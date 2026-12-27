@@ -16,14 +16,18 @@ class SpecError(Exception):
 
 
 def section(text, title):
-    match = re.search(rf"^## {re.escape(title)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    match = re.search(
+        rf"^## {re.escape(title)}\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL
+    )
     if not match:
         raise SpecError(f"немає розділу «{title}»")
     return match.group(1)
 
 
 def tree(text, title):
-    block = re.search(r"^```text\n(.*?)^```", section(text, title), re.M | re.S)
+    block = re.search(
+        r"^```text\n(.*?)^```", section(text, title), re.MULTILINE | re.DOTALL
+    )
     if not block:
         raise SpecError(f"немає дерева в розділі «{title}»")
     nodes, stack = {}, []
