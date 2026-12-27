@@ -2,9 +2,14 @@
 # Виняток: test-images перевіряє опубліковані образи і запускається лише окремо.
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test infra-test $(TEST_TARGETS)
+.PHONY: test checks-test infra-test $(TEST_TARGETS)
+
+# Цілі test-infra* виконує infra.yml, решту checks.yml.
+INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
 
 test: $(filter-out test-images,$(TEST_TARGETS))
+
+checks-test: $(filter-out test-images $(INFRA_TESTS),$(TEST_TARGETS))
 
 test-structure:
 	python3 scripts/checks/structure_test.py
@@ -35,4 +40,9 @@ test-infra:
 		tofu -chdir="$$module" test -no-color; \
 	done
 
-infra-test: test-infra
+test-infra-policy: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-policy:
+	python3 scripts/checks/infra_policy_test.py
+	python3 scripts/checks/infra_policy.py
+
+infra-test: $(INFRA_TESTS)
