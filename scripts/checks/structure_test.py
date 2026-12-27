@@ -87,9 +87,13 @@ class RulesTest(unittest.TestCase):
                 self.assertIn(path, found[0])
 
     def test_missing_readme(self):
-        found = structure.missing_readmes(
-            SPEC, ["infra/modules/dns/main.tf", ".github/x"]
+        tops = sorted(
+            top
+            for top in structure.Rules(SPEC).top_dirs()
+            if not top.startswith(".")
         )
+        paths = [f"{top}/README.md" for top in tops if top != "infra"]
+        found = structure.missing_readmes(SPEC, paths + [".github/x"])
         self.assertEqual(len(found), 1)
         self.assertIn("infra/README.md", found[0])
 
@@ -104,7 +108,10 @@ class CommandTest(unittest.TestCase):
             repo = pathlib.Path(tmp)
             (repo / "docs").mkdir()
             shutil.copy(ROOT / "docs" / "structure.md", repo / "docs")
-            (repo / "docs" / "README.md").write_text("# docs\n", encoding="utf-8")
+            for top in structure.Rules(SPEC).top_dirs():
+                if not top.startswith("."):
+                    (repo / top).mkdir(exist_ok=True)
+                    (repo / top / "README.md").write_text("# x\n", encoding="utf-8")
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
 
             def run():
@@ -118,6 +125,12 @@ class CommandTest(unittest.TestCase):
                 )
 
             self.assertEqual(run().returncode, 0)
+            # README.md був єдиним файлом каталогу.
+            (repo / "apps" / "README.md").unlink()
+            result = run()
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("apps/README.md", result.stdout)
+            (repo / "apps" / "README.md").write_text("# x\n", encoding="utf-8")
             (repo / "чужий").mkdir()
             (repo / "чужий" / "x").write_text("x", encoding="utf-8")
             result = run()
