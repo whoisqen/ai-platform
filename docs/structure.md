@@ -357,7 +357,9 @@ ai-platform-config/
 │   │   ├── runbooks.py                    # 004
 │   │   ├── structure.py                   # 001
 │   │   └── structure_test.py              # 001
-│   ├── ci/                                # 002 · лише для GitHub Actions
+│   ├── ci/                                # 001 · лише для GitHub Actions
+│   │   ├── changed-images.py              # 001
+│   │   ├── changed_images_test.py         # 001
 │   │   ├── deploy.sh                      # 002
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері

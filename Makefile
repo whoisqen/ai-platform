@@ -1,13 +1,20 @@
 # Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
+# Виняток: test-images перевіряє опубліковані образи і запускається лише окремо.
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
 .PHONY: test infra-test $(TEST_TARGETS)
 
-test: $(TEST_TARGETS)
+test: $(filter-out test-images,$(TEST_TARGETS))
 
 test-structure:
 	python3 scripts/checks/structure_test.py
 	python3 scripts/checks/structure.py
+
+test-changed-images:
+	python3 scripts/ci/changed_images_test.py
+
+test-images:
+	tests/images/verify_test.sh
 
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
