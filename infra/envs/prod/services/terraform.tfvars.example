@@ -1,0 +1,5 @@
+# Вигадані значення; справжні лежать у приватному ai-platform-config.
+state_bucket   = "example-state"
+state_key      = "prod/cluster.tfstate"
+state_region   = "eu-north1"
+state_endpoint = "https://storage.eu-north1.nebius.cloud"

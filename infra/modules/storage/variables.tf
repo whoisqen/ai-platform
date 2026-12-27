@@ -62,3 +62,21 @@ variable "state_noncurrent_days" {
     error_message = "Версії стану зберігаються щонайменше 90 днів."
   }
 }
+
+variable "state_replication" {
+  description = "Access key IDs for copying state to the replica; null disables the copy."
+  type = object({
+    source_access_key_id      = string
+    destination_access_key_id = string
+    secrets_version           = string
+  })
+  default = null
+}
+
+variable "state_replication_secrets" {
+  description = "Secret keys of state_replication; ephemeral, never stored in state."
+  type        = object({ source = string, destination = string })
+  default     = null
+  sensitive   = true
+  ephemeral   = true
+}
