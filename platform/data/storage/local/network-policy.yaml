@@ -1,0 +1,11 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: local-path-storage
+  namespace: local-path-storage
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - toEntities: [kube-apiserver]
