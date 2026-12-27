@@ -1,0 +1,1 @@
+# No policy on purpose: the Cilium agent and operator use the host network, which NetworkPolicy does not restrict.
