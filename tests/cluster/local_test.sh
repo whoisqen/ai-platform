@@ -40,6 +40,8 @@ trap cleanup EXIT
 home_before=$(home_sums)
 workers=$(sed -n 's/^# aip:workers=//p' "$repo/talos/$PROFILE/cluster.yaml")
 nodes=$((workers + 1))
+expected_caches=0
+if grep -qx '# aip:mirrors=true' "$repo/talos/$PROFILE/cluster.yaml"; then expected_caches=4; fi
 
 # interrupted run: stop after the nodes exist, then resume
 setsid "$repo/scripts/local/up.sh" >"$logdir/up-interrupted.log" 2>&1 &
@@ -62,7 +64,8 @@ kubectl wait --for=condition=Ready nodes --all --timeout=300s
 ok "$nodes nodes Ready"
 [[ $(kubectl -n kube-system get ds kube-proxy --ignore-not-found -o name) == "" ]] || fail "kube-proxy is deployed"
 kubectl -n kube-system rollout status ds/cilium --timeout=300s
-kubectl get storageclass -o jsonpath='{range .items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")]}{.metadata.name}{end}' | grep -qx local-path || fail "local-path is not the default StorageClass"
+default_class=$(kubectl get storageclass -o jsonpath='{range .items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")]}{.metadata.name}{end}')
+[[ $default_class == local-path ]] || fail "local-path is not the default StorageClass"
 ok "cilium running, no kube-proxy, default StorageClass"
 
 kubectl create namespace "$ns"
@@ -124,7 +127,7 @@ kubectl delete namespace "$ns" --timeout=180s
 docker volume create --label "ai-platform.cache=$AIP_CACHE" "$keep_volume" >/dev/null
 node_volumes=$(for c in $(containers); do docker inspect "$c" --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}}{{"\n"}}{{end}}{{end}}'; done | sed '/^$/d' | sort)
 caches=$(cache_volumes)
-[[ $(grep -c -- "-cache-" <<<"$caches") -eq 4 ]] || fail "expected 4 registry cache volumes, got: $caches"
+[[ $(grep -c -- "-cache-" <<<"$caches") -eq $expected_caches ]] || fail "expected $expected_caches registry cache volumes, got: $caches"
 "$repo/scripts/local/down.sh" 2>&1 | tee "$logdir/down.log"
 [[ -z $(containers) ]] || fail "node containers remain after down"
 [[ -z $(cache_containers) ]] || fail "cache containers remain after down"
@@ -141,5 +144,5 @@ ok "down removes containers, network and node volumes and keeps caches"
 ok "purge removes caches and local state"
 
 [[ $(home_sums) == "$home_before" ]] || fail "files in \$HOME were changed"
-ok "~/.kube/config and ~/.talos/config untouched"
+ok "kube and talos configs in the home directory are untouched"
 echo "PASS"
