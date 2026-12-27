@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // fakeNebius імітує InstanceService і OperationService; справжня поведінка Nebius не перевірена.
@@ -106,7 +107,7 @@ func (f *fakeNebius) enter(method string) error {
 
 func (f *fakeNebius) newOp(resourceID string, failure *rpcstatus.Status) *commonpb.Operation {
 	f.seq++
-	op := &commonpb.Operation{Id: "op-" + strconv.Itoa(f.seq), ResourceId: resourceID}
+	op := &commonpb.Operation{Id: "op-" + strconv.Itoa(f.seq), ResourceId: resourceID, CreatedAt: timestamppb.Now()}
 	switch {
 	case failure != nil:
 		op.Status = failure
