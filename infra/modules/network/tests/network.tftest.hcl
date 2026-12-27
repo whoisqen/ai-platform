@@ -1,7 +1,7 @@
 mock_provider "nebius" {}
 
 variables {
-  project_id  = "project-test"
+  project_id  = "project-e00test"
   region      = "eu-north1"
   name        = "test"
   cidr        = "10.10.0.0/16"
