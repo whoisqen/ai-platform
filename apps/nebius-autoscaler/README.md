@@ -25,6 +25,8 @@ grpc_timeout: 60s
 
 Приклад із вигаданими значеннями: [internal/provider/testdata/config.yaml](./internal/provider/testdata/config.yaml). Конфігурація вузла пулу читається з `machineConfigFile` під час кожного запуску сервера. Адаптер підставляє `${PROVIDER_ID}` (обов'язково) і `${NODE_NAME}`. Разом із підстановкою файл має вміщуватися в 32768 байтів.
 
+У `template.cpu` і `template.memory` задаються значення, доступні подам (allocatable) після системних резервів, інакше autoscaler додасть сервер під под, який на ньому не поміститься.
+
 ## Як працює
 
 - Стан відновлюється зі списку серверів за мітками `ai-platform-cluster` і `ai-platform-pool`. Інші сервери адаптер не змінює.

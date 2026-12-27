@@ -463,6 +463,10 @@ func (s *state) remove(ctx context.Context, entry server) error {
 		op, err := call(ctx, s, func(ctx context.Context) (operations.Operation, error) {
 			return s.api.Delete(ctx, request, key)
 		})
+		// Операція може завершитися помилкою одразу: тоді сервер лишився.
+		if err == nil && op.Done() && !op.Successful() {
+			err = serviceerror.FromError(op.Status().Err())
+		}
 		if err != nil && !isNotFound(err) {
 			s.log.Warn("видалення сервера не вдалося", "server", entry.name, "codes", errorCodes(err))
 			return err

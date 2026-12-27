@@ -43,7 +43,9 @@ type fakeNebius struct {
 	createOpFail  *rpcstatus.Status
 	updateOpFail  *rpcstatus.Status
 	loseResponses int
+	deleteOpFail  *rpcstatus.Status
 	pendingOps    bool
+	results       map[string]*rpcstatus.Status
 }
 
 type fakeOperations struct {
@@ -59,6 +61,7 @@ func startFake(t *testing.T) *fakeNebius {
 		ops:       map[string]*commonpb.Operation{},
 		byKey:     map[string]*commonpb.Operation{},
 		calls:     map[string]int{},
+		results:   map[string]*rpcstatus.Status{},
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -108,14 +111,37 @@ func (f *fakeNebius) enter(method string) error {
 func (f *fakeNebius) newOp(resourceID string, failure *rpcstatus.Status) *commonpb.Operation {
 	f.seq++
 	op := &commonpb.Operation{Id: "op-" + strconv.Itoa(f.seq), ResourceId: resourceID, CreatedAt: timestamppb.Now()}
-	switch {
-	case failure != nil:
-		op.Status = failure
-	case !f.pendingOps:
-		op.Status = &rpcstatus.Status{Code: int32(codes.OK)}
+	result := failure
+	if result == nil {
+		result = &rpcstatus.Status{Code: int32(codes.OK)}
+	}
+	if f.pendingOps {
+		f.results[op.Id] = result
+	} else {
+		op.Status = result
 	}
 	f.ops[op.Id] = op
 	return op
+}
+
+// finish завершує відкладені операції так, як їх потім покаже OperationService.
+func (f *fakeNebius) finish() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, result := range f.results {
+		op := proto.Clone(f.ops[id]).(*commonpb.Operation)
+		op.Status = result
+		f.ops[id] = op
+		instance := f.instances[op.GetResourceId()]
+		if instance.GetStatus().GetState() == computepb.InstanceStatus_DELETING {
+			if result.GetCode() == int32(codes.OK) {
+				delete(f.instances, op.GetResourceId())
+			} else {
+				instance.Status.State = computepb.InstanceStatus_RUNNING
+			}
+		}
+	}
+	clear(f.results)
 }
 
 func (f *fakeNebius) byName(name string) *computepb.Instance {
@@ -246,8 +272,13 @@ func (f *fakeNebius) Delete(_ context.Context, request *computepb.DeleteInstance
 		return nil, status.Error(codes.NotFound, "fake: not found")
 	}
 	f.deleted = append(f.deleted, request.GetId())
-	delete(f.instances, request.GetId())
-	return f.newOp(request.GetId(), nil), nil
+	switch {
+	case f.pendingOps:
+		f.instances[request.GetId()].Status.State = computepb.InstanceStatus_DELETING
+	case f.deleteOpFail == nil:
+		delete(f.instances, request.GetId())
+	}
+	return f.newOp(request.GetId(), f.deleteOpFail), nil
 }
 
 func (s *fakeOperations) Get(_ context.Context, request *commonpb.GetOperationRequest) (*commonpb.Operation, error) {
