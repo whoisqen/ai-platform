@@ -1,0 +1,32 @@
+# Приклад із вигаданими значеннями; шляхи відносні до каталогу пакета.
+cluster: example
+gpuLabel: ai-platform/gpu-type
+gpuResourceName: nvidia.com/gpu
+provisionTimeout: 15m
+nebius:
+  parentID: project-example
+  subnetID: vpcsubnet-example
+  imageID: computeimage-example
+  securityGroupIDs:
+    - vpcsecuritygroup-example
+pools:
+  - name: gpu-shared
+    minSize: 0
+    maxSize: 4
+    platform: gpu-platform-example
+    preset: gpu-preset-example
+    bootDiskGiB: 200
+    machineConfigFile: testdata/machine-config.yaml
+    gpuType: h100
+    template:
+      cpu: "16"
+      memory: 200Gi
+      pods: 110
+      gpus: 1
+      gpuShares: 4
+      labels:
+        ai-platform/pool: gpu-shared
+      taints:
+        - key: nvidia.com/gpu
+          value: "true"
+          effect: NoSchedule
