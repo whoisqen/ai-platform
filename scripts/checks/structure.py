@@ -62,7 +62,11 @@ class Rules:
         self.templates = [pattern(t) for t in templates(text)]
         self.services = {
             kind: tree(text, f"Склад {what} в `{kind}/`")
-            for kind, what in (("platform", "сервісу"), ("apps", "сервісу"), ("clusters", "профілю"))
+            for kind, what in (
+                ("platform", "сервісу"),
+                ("apps", "сервісу"),
+                ("clusters", "профілю"),
+            )
         }
         self.profiles = {
             node.split("/")[1]
@@ -71,7 +75,9 @@ class Rules:
         }
 
     def top_dirs(self):
-        return {node for node, is_dir in self.tree.items() if is_dir and "/" not in node}
+        return {
+            node for node, is_dir in self.tree.items() if is_dir and "/" not in node
+        }
 
     def allows(self, path):
         parts = path.split("/")
@@ -97,7 +103,9 @@ class Rules:
     def allows_service(self, parts):
         kind = parts[0]
         depth = 3 if kind == "platform" else 2
-        if len(parts) <= depth or (kind == "clusters" and parts[1] not in self.profiles):
+        if len(parts) <= depth or (
+            kind == "clusters" and parts[1] not in self.profiles
+        ):
             return False
         rest = parts[depth:]
         composition = self.services[kind]
@@ -144,7 +152,9 @@ def git(*args, cwd=None):
 def main():
     try:
         root = pathlib.Path(git("rev-parse", "--show-toplevel").rstrip("\n"))
-        listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=root)
+        listed = git(
+            "ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=root
+        )
         paths = sorted({p for p in listed.split("\0") if p and (root / p).exists()})
         text = (root / SPEC_PATH).read_text(encoding="utf-8")
         violations = check(text, paths) + missing_readmes(text, paths)
