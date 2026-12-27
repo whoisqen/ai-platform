@@ -1,0 +1,87 @@
+# Tasks: Розклад і масштабування GPU
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [research.md](./research.md)
+
+`[P]` означає, що задачу можна виконувати паралельно. `[US1]` вказує на сценарій зі spec.md. Тести пишуться першими.
+
+## Phase 1: Setup
+
+- [ ] T001 Додати сценарії навантаження в `tests/scaling/README.md`
+
+## Phase 2: Foundational
+
+Блокує всі сценарії нижче.
+
+- [ ] T002 Встановити KEDA в `platform/gpu/keda/`
+- [ ] T003 Додати ціни пулів у `serving/prices.yaml`
+- [ ] T004 Перевірити, що метрики симулятора й vLLM мають однакові назви: `tests/scaling/metrics_test.py`
+- [ ] T005 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/scaling_test.sh`
+
+## Phase 3: User Story 1 - Модель готова до початку дня (P1)
+
+**Goal**: Перший сервер DeepSeek запускається о 07:00, решта денних пулів о 07:30, другий сервер DeepSeek о 08:00 для роботи з 09:00. Трафік іде лише на прогріту модель.
+
+**Independent Test**: Прискорити годинник розкладу й перевірити, що трафік іде після прогріву.
+
+- [ ] T006 [US1] Написати тести розкладу, свят, літнього часу й заборони трафіку до прогріву в `tests/scaling/schedule_test.py`
+- [ ] T007 [US1] Описати робочі години й свята в `serving/schedule.yaml`
+- [ ] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`
+- [ ] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
+- [ ] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`
+
+## Phase 4: User Story 2 - Нуль, пік і повернення (P1)
+
+**Goal**: Кількість реплік зростає до появи черги й падає до нуля поза розкладом.
+
+**Independent Test**: Подати навантаження на симулятор: 0 → N → 0 без втрачених запитів.
+
+- [ ] T011 [US2] Написати тест навантаження 0 → N → 0, роботи без Datadog і нічних запитів до закритого пулу, DeepSeek і `qwen-code` у `tests/scaling/scale_test.js`
+- [ ] T012 [US2] Додати правила черги, зайнятих місць, KV-кешу й поведінку без Prometheus у `serving/chart/templates/scaledobject.yaml`
+- [ ] T013 [US2] Рахувати запити до вимкненої моделі на шлюзі в `apps/gateway/metrics.yaml`
+- [ ] T014 [US2] Якщо в закритому пулі або пулі коду немає готових реплік, направляти їхні запити на `qwen-shared`; уночі ця модель є запасною й для DeepSeek; у `apps/gateway/night-routes.yaml`
+- [ ] T015 [US2] Задати межі: 4 репліки Qwen на пул і 4 DeepSeek у `serving/catalog/`
+
+## Phase 5: User Story 3 - Сервери з'являються й зникають (P2)
+
+**Goal**: Cluster Autoscaler додає сервер для нової репліки й видаляє порожній.
+
+**Independent Test**: Створити под для KWOK і перевірити появу та видалення вузла.
+
+- [ ] T016 [US3] Написати тест появи й видалення вузла KWOK і переходу на звичайний сервер у `tests/scaling/nodes_test.sh`
+- [ ] T017 [US3] Встановити Cluster Autoscaler із провайдером KWOK для local у `platform/gpu/cluster-autoscaler/values-local.yaml`
+- [ ] T018 [US3] Підключити адаптер Nebius для prod і сертифікати взаємного TLS між ним та autoscaler у `platform/gpu/cluster-autoscaler/values-prod.yaml`
+- [ ] T019 [US3] Описати порядок вибору тимчасових і звичайних серверів у `platform/gpu/cluster-autoscaler/priorities.yaml`
+
+## Phase 6: User Story 4 - Форма «Нічна зміна» (P2)
+
+**Goal**: Відповідальний працівник обирає пули й час завершення у формі та бачить ціну.
+
+**Independent Test**: Запустити форму від імені `gpu-operators` і перевірити вимкнення після вказаного часу.
+
+- [ ] T020 [US4] Написати тести прав і завершення зміни в `tests/scaling/night_shift_test.py`
+- [ ] T021 [US4] Встановити Argo Workflows із входом через Keycloak у `platform/automation/argo-workflows/`
+- [ ] T022 [US4] Створити форму з вибором пулів, часу й ціною в `platform/automation/night-shift/template.yaml`
+- [ ] T023 [US4] Утримувати пули ввімкненими через под-мітку й правило KEDA в `platform/automation/night-shift/`
+- [ ] T024 [US4] Записувати, хто й навіщо запустив зміну, у `platform/automation/night-shift/audit.yaml`
+
+## Phase 7: Polish & Cross-Cutting Concerns
+
+- [ ] T025 Описати ручне ввімкнення пулу в `docs/runbooks/gpu-pools.md`
+
+## Phase 8: Перевірка на Nebius
+
+Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
+
+- [ ] T026 Вести журнал готовності п'ять робочих днів: `docs/verification/warmup-log.md`
+- [ ] T027 Виміряти створення та видалення сервера: `docs/verification/nebius-autoscaler.md`
+
+## Dependencies & Execution Order
+
+- Етап залежить від: 001, 003, 004, 005.
+- Setup, потім Foundational, далі сценарії в порядку фаз.
+- У межах сценарію спершу тест, потім реалізація в порядку номерів; `[P]` можна брати паралельно.
+- Polish виконується після всіх сценаріїв.
+
+## Implementation Strategy
+
+Перша корисна частина: сценарій 1 «Модель готова до початку дня». Після неї етап можна показувати, решта сценаріїв додається по одному.

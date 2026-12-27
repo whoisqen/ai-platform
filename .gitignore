@@ -1,0 +1,11 @@
+.env
+*.tfstate*
+*.tfplan
+.terraform/
+.local/
+kubeconfig
+talosconfig
+*.key
+.DS_Store
+node_modules/
+__pycache__/

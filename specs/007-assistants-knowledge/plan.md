@@ -1,0 +1,148 @@
+# Implementation Plan: Чат, агент для коду й база знань
+
+**Branch**: `007-assistants-knowledge` | **Date**: 2026-12-27 | **Spec**: [spec.md](./spec.md)
+
+## Summary
+
+LibreChat і OpenCode через спільний шлюз, індексатор із версіями індексу, MCP-сервери з перевіркою токена, агент із доступом лише на читання.
+
+## Technical Context
+
+**Language/Version**: Go для індексатора й MCP, TypeScript для плагіна
+
+**Primary Dependencies**: LibreChat, OpenCode, opencode-worktrees, Qdrant, Neo4j, Kubernetes MCP, Argo CD MCP
+
+**Storage**: MongoDB, Qdrant, Neo4j
+
+**Testing**: go test, pytest, набір перевірок витоків
+
+**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `stage`, `prod`
+
+**Project Type**: infrastructure
+
+**Performance Goals**: Новий документ до 5 хвилин
+
+**Constraints**: Без доступу до секретів
+
+**Scale/Scope**: 230 користувачів, 8 асистентів
+
+Версії компонентів закріплюються під час реалізації у `mise.toml` і файлах чартів. Оновлення пропонує Renovate.
+
+## Constitution Check
+
+- III. Безпека: права перевіряє сервер, агент працює лише на читання.
+- IV. Дані: набір перевірок витоків є умовою приймання.
+- VII. Власний код: індексатор, MCP-сервери й невеликий плагін; для кожного написані тести.
+
+Порушень немає.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/007-assistants-knowledge/
+spec.md
+plan.md
+research.md
+quickstart.md
+tasks.md
+contracts/mcp-tools.md
+contracts/file-limits.md
+```
+
+### Source Code (repository root)
+
+```text
+├── apps/
+│   ├── agent/
+│   │   ├── config/
+│   │   │   └── AGENTS.md
+│   │   ├── plugins/
+│   │   │   └── loop-guard/
+│   │   └── token/
+│   ├── gateway/
+│   │   └── file-limits/
+│   ├── indexer/
+│   │   ├── cmd/
+│   │   │   └── main.go
+│   │   └── internal/
+│   │       ├── connectors/
+│   │       ├── gaps/
+│   │       ├── graph/
+│   │       ├── reconcile/
+│   │       ├── summaries/
+│   │       ├── uploads/
+│   │       └── versions/
+│   ├── librechat/
+│   │   ├── audio.yaml
+│   │   └── config.yaml
+│   └── mcp-servers/
+│       ├── cmd/
+│       │   ├── actions/
+│       │   │   └── main.go
+│       │   ├── calc/
+│       │   │   └── main.go
+│       │   ├── graph/
+│       │   │   └── main.go
+│       │   ├── infra/
+│       │   │   └── main.go
+│       │   └── search/
+│       │       └── main.go
+│       └── internal/
+│           ├── actions/
+│           ├── auth/
+│           ├── calc/
+│           ├── graph/
+│           ├── infra/
+│           ├── oauth/
+│           ├── redact/
+│           └── search/
+├── assistants/
+├── docs/
+│   ├── runbooks/
+│   │   └── add-assistant.md
+│   ├── verification/
+│   │   └── knowledge-quality.md
+│   └── local-resources.md
+├── images/
+│   └── demo-data/
+├── observability/
+│   └── alerts/
+│       └── index.yaml
+├── platform/
+│   ├── data/
+│   │   ├── neo4j/
+│   │   └── qdrant/
+│   └── security/
+│       └── agent-access/
+│           └── role.yaml
+├── scripts/
+│   └── local/
+│       └── demo.sh
+└── tests/
+    ├── agent/
+    │   ├── loop_test.ts
+    │   └── safety_test.py
+    ├── backup/
+    │   └── restore_mongo_test.sh
+    ├── chat/
+    │   ├── actions_test.py
+    │   └── chat_test.py
+    ├── knowledge/
+    │   ├── graph_test.py
+    │   ├── index_test.py
+    │   └── leak_test.py
+    ├── network/
+    │   └── assistants_test.sh
+    └── observability/
+        └── no_prompts_chat_test.py
+```
+
+## Verification
+
+| Рівень | Що перевіряється | Де записано результат |
+| --- | --- | --- |
+| local | Сценарії зі spec.md командами з [quickstart.md](./quickstart.md) | Звіт CI |
+| Код prod | План, схеми, політики й тести без хмари | Звіт CI |
+| Nebius | Окрема фаза в [tasks.md](./tasks.md) | `docs/verification/` |

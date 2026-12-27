@@ -1,0 +1,81 @@
+# Tasks: Моніторинг, алерти й резервні копії
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [research.md](./research.md)
+
+`[P]` означає, що задачу можна виконувати паралельно. `[US1]` вказує на сценарій зі spec.md. Тести пишуться першими.
+
+## Phase 1: Setup
+
+- [ ] T001 Описати перелік показників і їхні назви в `observability/README.md`
+
+## Phase 2: Foundational
+
+Блокує всі сценарії нижче.
+
+- [ ] T002 Запустити SeaweedFS у Docker поруч із кластером на окремому томі; `make local-down` його не видаляє, для цього є `make local-purge`; у `scripts/local/s3.sh`
+- [ ] T003 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/monitoring_test.sh`
+
+## Phase 3: User Story 1 - Стан платформи видно (P1)
+
+**Goal**: Черговий відкриває одну панель і бачить доступність, затримки, GPU та черги.
+
+**Independent Test**: Надіслати тестове навантаження й побачити його на панелі.
+
+- [ ] T004 [US1] Написати тест, що контрольна фраза, надіслана тестовому сервісу, не потрапляє в журнали й метрики, у `tests/observability/no_prompts_test.py`
+- [ ] T005 [US1] Розгорнути Prometheus і Grafana з входом через Keycloak у `platform/monitoring/prometheus/` та `platform/monitoring/grafana/`
+- [ ] T006 [US1] Розгорнути Loki для журналів local у `platform/monitoring/loki/`
+- [ ] T007 [US1] Описати панелі як код у `observability/dashboards/`
+- [ ] T008 [US1] Описати агент Datadog і вимкнути збір текстів у `platform/monitoring/datadog/`
+- [ ] T009 [P] [US1] Розгорнути Langfuse з ClickHouse, Valkey і S3 у `platform/monitoring/langfuse/`; строк 30 днів задати через TTL ClickHouse і правило S3
+- [ ] T010 [US1] Зберігати журнал доступу без текстів 12 місяців у S3: `platform/monitoring/access-log/`
+
+## Phase 4: User Story 2 - Алерт веде до дії (P1)
+
+**Goal**: Черговий отримує лише алерти, які потребують дії, і в кожному є посилання на інструкцію.
+
+**Independent Test**: Зупинити сервіс і перевірити, що надійшов один алерт із посиланням.
+
+- [ ] T011 [US2] Написати тести правил алертів у `observability/alerts/tests/`
+- [ ] T012 [US2] Описати цілі доступності 99% у робочий час і затримок у `observability/slo/`
+- [ ] T013 [US2] Описати правила алертів Prometheus у `observability/alerts/platform.yaml`
+- [ ] T014 [US2] Налаштувати Alertmanager: у робочий час черговому, уночі лише GPU без потреби, решта задачею в Jira, групування за сервісом, тестовий отримувач у local, у `platform/monitoring/alertmanager/`
+- [ ] T015 [US2] Описати ті самі алерти для Datadog у `infra/modules/datadog/`
+- [ ] T016 [US2] Написати інструкцію для кожного алерту в `docs/runbooks/`
+- [ ] T017 [P] [US2] Перевіряти в CI, що кожен алерт має чинне посилання: `scripts/checks/runbooks.py`
+
+## Phase 5: User Story 3 - Дані відновлюються з копії (P1)
+
+**Goal**: Копії баз створюються кожні 6 годин, а раз на тиждень одна з них автоматично відновлюється. Старі копії видаляються за розкладом.
+
+**Independent Test**: Видалити базу й відновити її в другому кластері.
+
+- [ ] T018 [US3] Написати тест відновлення однієї копії кожного виду в другому кластері в `tests/backup/restore_test.sh`
+- [ ] T019 [US3] Написати тест: прострочені копії видаляються, обліковий запис копій не може видаляти, у `tests/backup/retention_test.sh`
+- [ ] T020 [US3] Налаштувати логічні копії PostgreSQL у префікси `6h/`, `daily/`, `weekly/` без архіву журналів у `platform/data/postgres/backup.yaml`
+- [ ] T021 [P] [US3] Налаштувати копії OpenBao в `platform/data/backup/`; копії MongoDB додає етап 007
+- [ ] T022 [US3] Описати строки зберігання й заборону видалення в `infra/modules/storage/retention.tf` і `scripts/local/s3.sh`
+- [ ] T023 [US3] Щотижня створювати тимчасовий кластер на Nebius через `.github/workflows/restore-check.yml`; відновлення виконує завдання всередині кластера, запускач отримує лише «успіх» або «помилка»; у local `scripts/backup/restore-check.sh` запускає `make test-restore`
+- [ ] T024 [US3] Додати алерт на вік копії в `observability/alerts/backup.yaml`
+
+## Phase 6: Polish & Cross-Cutting Concerns
+
+- [ ] T025 Додати шаблон розбору інциденту в `docs/postmortem-template.md`
+- [ ] T026 Оновити виміри пам'яті й диска в `docs/local-resources.md`
+
+## Phase 7: Перевірка на Nebius
+
+Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
+
+- [ ] T027 Підключити Datadog і порівняти алерти: `docs/verification/nebius-alerts.md`
+- [ ] T028 Перевірити копії в іншому регіоні: `docs/verification/nebius-backup.md`
+
+## Dependencies & Execution Order
+
+- Етап залежить від: 002, 003.
+- Setup, потім Foundational, далі сценарії в порядку фаз.
+- У межах сценарію спершу тест, потім реалізація в порядку номерів; `[P]` можна брати паралельно.
+- Polish виконується після всіх сценаріїв.
+
+## Implementation Strategy
+
+Перша корисна частина: сценарій 1 «Стан платформи видно». Після неї етап можна показувати, решта сценаріїв додається по одному.

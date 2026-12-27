@@ -1,0 +1,82 @@
+# Tasks: Випуск моделей: тести, canary і відкат
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [research.md](./research.md)
+
+`[P]` означає, що задачу можна виконувати паралельно. `[US1]` вказує на сценарій зі spec.md. Тести пишуться першими.
+
+## Phase 1: Setup
+
+- [ ] T001 Додати дві версії симулятора в `serving/catalog/local/`
+
+## Phase 2: Foundational
+
+Блокує всі сценарії нижче.
+
+- [ ] T002 Описати єдиний формат результату тестів у `tests/quality/result.schema.json`
+- [ ] T003 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/release_test.sh`
+
+## Phase 3: User Story 1 - Погіршення не проходить (P1)
+
+**Goal**: Інженер відкриває pull request із новою моделлю чи промптом і отримує порівняння з поточною версією.
+
+**Independent Test**: Запропонувати навмисно погіршену версію й отримати відмову.
+
+- [ ] T004 [US1] Додати погіршені версії моделі, промпту й пошуку із заданими відповідями в `tests/release/fixtures/`
+- [ ] T005 [US1] Описати набори питань і правила оцінки в `tests/quality/`
+- [ ] T006 [US1] Створити завдання якості й швидкості в `platform/automation/model-tests/workflow.yaml`
+- [ ] T007 [US1] Порівнювати результат із поточною версією в `scripts/models/compare.py`
+- [ ] T008 [US1] Додавати звіт у pull request через `.github/workflows/models.yml`
+
+## Phase 4: User Story 2 - Canary і повний перехід (P1)
+
+**Goal**: Нова версія отримує 10% трафіку на робочий день, потім увесь.
+
+**Independent Test**: Запустити дві версії симулятора й порахувати розподіл трафіку.
+
+- [ ] T009 [US2] Написати тест розподілу й закріплення розмови в `tests/release/canary_test.py`
+- [ ] T010 [US2] Обирати версію випуску за хешем ідентифікатора розмови; те саме правило використовують шлюз для моделі, LibreChat для промпту й MCP-сервер для індексу: `apps/gateway/canary.yaml`, `apps/mcp-servers/internal/release/`
+- [ ] T011 [US2] Створити процес canary з перевіркою метрик у `platform/automation/model-release/workflow.yaml`
+- [ ] T012 [US2] Збільшувати частку через pull request в окремому застосунку Argo CD `model-canary`: `scripts/models/promote.sh`
+
+## Phase 5: User Story 3 - Швидкий відкат (P1)
+
+**Goal**: Якщо показники падають, трафік повертається на попередню версію.
+
+**Independent Test**: Увімкнути помилки в новій версії симулятора під час canary.
+
+- [ ] T013 [US3] Написати тест автоматичного відкату й перевірити, що сторонній коміт після нього не повертає частку, у `tests/release/rollback_test.py`
+- [ ] T014 [US3] Якщо показники порушено: вимкнути автосинхронізацію лише `model-canary`, поставити частку 0, відкрити pull request із тим самим значенням, після злиття ввімкнути синхронізацію, у `platform/automation/model-release/rollback.yaml`; кореневий застосунок ігнорує `spec.syncPolicy` лише для `model-canary`
+- [ ] T015 [US3] Тримати попередню репліку до завершення canary в `serving/chart/`
+- [ ] T016 [US3] Описати відкат моделі в `docs/runbooks/model-rollback.md`
+
+## Phase 6: User Story 4 - Відповідь можна пояснити (P2)
+
+**Goal**: Для скарги видно модель, промпт і версію індексу, які дали відповідь.
+
+**Independent Test**: Знайти запис відповіді й перевірити три версії.
+
+- [ ] T017 [US4] Написати тест трьох версій і оцінки працівника в `tests/release/trace_test.py`
+- [ ] T018 [US4] Записувати версії моделі, промпту й індексу в Langfuse: `apps/gateway/tracing.yaml`
+- [ ] T019 [US4] Передавати оцінку «погано» з LibreChat у Langfuse: `apps/librechat/feedback/`
+- [ ] T020 [US4] Описати додавання питання до набору в `docs/runbooks/quality-feedback.md`
+
+## Phase 7: Polish & Cross-Cutting Concerns
+
+- [ ] T021 Описати повний шлях випуску моделі в `docs/model-release.md`
+
+## Phase 8: Перевірка на Nebius
+
+Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
+
+- [ ] T022 Випустити нову версію Qwen через canary: `docs/verification/model-release.md`
+
+## Dependencies & Execution Order
+
+- Етап залежить від: 005, 006, 007.
+- Setup, потім Foundational, далі сценарії в порядку фаз.
+- У межах сценарію спершу тест, потім реалізація в порядку номерів; `[P]` можна брати паралельно.
+- Polish виконується після всіх сценаріїв.
+
+## Implementation Strategy
+
+Перша корисна частина: сценарій 1 «Погіршення не проходить». Після неї етап можна показувати, решта сценаріїв додається по одному.
