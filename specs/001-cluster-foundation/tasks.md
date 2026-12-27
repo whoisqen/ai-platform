@@ -41,12 +41,12 @@
 
 **Independent Test**: Змінити код одного образу, злити зміну й перевірити підпис опублікованого образу.
 
-- [ ] T017 [US2] Написати перевірку підпису, SBOM і двох архітектур для опублікованого образу в `tests/images/verify_test.sh`
+- [x] T017 [US2] Написати перевірку підпису, SBOM і двох архітектур для опублікованого образу в `tests/images/verify_test.sh`
 - [ ] T018 [US2] Створити спільний пайплайн збірки, сканування Trivy, SBOM і підпису Cosign у `.github/workflows/image.yml`
 - [ ] T019 [P] [US2] Додати образ `local-model`: llama.cpp, мала Qwen із зображеннями й викликом інструментів, Qwen3-Embedding-0.6B, у `images/local-model/Dockerfile`; записати розмір і пам'ять
 - [ ] T020 [P] [US2] Додати образ `demo-data` із синтетичними документами в `images/demo-data/Dockerfile`
 - [ ] T021 [US2] Запускати збірку лише для змінених образів через `.github/workflows/images-changed.yml`
-- [ ] T022 [US2] Описати одноразове перемикання пакетів на публічний доступ у `docs/runbooks/packages.md`
+- [x] T022 [US2] Описати одноразове перемикання пакетів на публічний доступ у `docs/runbooks/packages.md`
 
 ## Phase 5: User Story 3 - Хмарна інфраструктура в коді (P2)
 
