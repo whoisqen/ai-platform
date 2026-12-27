@@ -32,7 +32,7 @@
 - [ ] T012 [US1] Встановити local-path-provisioner як StorageClass для local у `platform/data/storage/local/`
 - [ ] T013 [P] [US1] Додати кеш реєстрів для docker.io, ghcr.io, quay.io і registry.k8s.io у `talos/local/registry-mirrors.yaml`
 - [ ] T014 [P] [US1] Написати перевірку вільної пам'яті, диска, портів і версій інструментів у `scripts/local/doctor.sh`
-- [ ] T015 [US1] Додати цілі `doctor`, `local` з параметром `PROFILE`, `local-down` у `Makefile`
+- [ ] T015 [US1] Додати цілі `doctor`, `local` з параметром `PROFILE`, `local-down`, `local-purge` у `Makefile`
 - [ ] T016 [US1] Виміряти пам'ять і диск Talos та Cilium, записати в `docs/local-resources.md`; наступні етапи доповнюють таблицю
 
 ## Phase 4: User Story 2 - Власні образи в GitHub Packages (P1)
