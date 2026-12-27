@@ -2,8 +2,17 @@ mock_provider "nebius" {
   mock_resource "nebius_vpc_v1_allocation" {
     defaults = {
       status = {
+        state  = "ALLOCATED"
+        static = true
+        assignment = {
+          load_balancer     = { id = "" }
+          network_interface = { instance_id = "", name = "", type = "" }
+        }
         details = {
           allocated_cidr = "203.0.113.10/32"
+          pool_id        = "vpcpool-e00test"
+          subnet_id      = "vpcsubnet-e00test"
+          version        = "IPV4"
         }
       }
     }
@@ -11,7 +20,7 @@ mock_provider "nebius" {
 }
 
 variables {
-  project_id                = "project-test"
+  project_id                = "project-e00test"
   region                    = "eu-north1"
   name                      = "test"
   subnet_id                 = "subnet-test"
