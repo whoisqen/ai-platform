@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 SPEC_PATH = "docs/structure.md"
-# Вміст цих каталогів керують GitHub, Spec Kit і агенти, тому він не перевіряється.
+# Вмістом цих каталогів керують GitHub, Spec Kit і агенти, тому він не перевіряється.
 FREE = {".github", ".specify", ".claude", "specs"}
 
 
