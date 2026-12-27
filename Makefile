@@ -48,4 +48,14 @@ test-infra-policy:
 	python3 scripts/checks/infra_policy_test.py
 	python3 scripts/checks/infra_policy.py
 
+test-infra-envs: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-envs:
+	./tests/cluster/infra_envs_test.sh
+
+test-talos-prod:
+	./tests/cluster/talos_prod_test.sh
+
+test-storage-prod:
+	./tests/cluster/storage_prod_test.sh
+
 infra-test: $(INFRA_TESTS)

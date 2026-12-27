@@ -43,8 +43,5 @@ jobs:
         run: gitleaks dir --redact --no-banner --verbose infra
 
       # плани не зберігаються й не друкуються: хмарних ключів тут немає
-      - name: Check format and run module tests
-        run: make test-infra
-
-      - name: Check policies
-        run: make test-infra-policy
+      - name: Check format, run tests and policies
+        run: make infra-test
