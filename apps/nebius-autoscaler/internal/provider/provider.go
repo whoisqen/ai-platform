@@ -9,6 +9,11 @@ import (
 	commonpb "github.com/nebius/gosdk/proto/nebius/common/v1"
 	computepb "github.com/nebius/gosdk/proto/nebius/compute/v1"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/whoisqen/ai-platform/apps/nebius-autoscaler/internal/protos"
 )
@@ -25,16 +30,254 @@ type InstanceAPI interface {
 // Provider реалізує CloudProvider із externalgrpc.
 type Provider struct {
 	protos.UnimplementedCloudProviderServer
+	state
 }
 
 // Option змінює параметри Provider.
 type Option func(*Provider)
 
 // WithLogger задає журнал.
-func WithLogger(*slog.Logger) Option { return func(*Provider) {} }
+func WithLogger(log *slog.Logger) Option { return func(p *Provider) { p.log = log } }
 
 // WithRetry задає першу паузу між спробами та межу однієї спроби.
-func WithRetry(_, _ time.Duration) Option { return func(*Provider) {} }
+func WithRetry(backoff, perAttempt time.Duration) Option {
+	return func(p *Provider) { p.backoff, p.perAttempt = backoff, perAttempt }
+}
 
 // New створює Provider.
-func New(*Config, InstanceAPI, ...Option) *Provider { return &Provider{} }
+func New(cfg *Config, api InstanceAPI, options ...Option) *Provider {
+	p := &Provider{state: newState(cfg, api)}
+	for _, option := range options {
+		option(p)
+	}
+	return p
+}
+
+func (p *Provider) pool(id string) (*PoolConfig, error) {
+	for i := range p.cfg.Pools {
+		if p.cfg.Pools[i].Name == id {
+			return &p.cfg.Pools[i], nil
+		}
+	}
+	return nil, status.Errorf(codes.NotFound, "пул %q не описано", id)
+}
+
+func nodeGroup(pool *PoolConfig) *protos.NodeGroup {
+	return &protos.NodeGroup{Id: pool.Name, MinSize: int32(pool.MinSize), MaxSize: int32(pool.MaxSize), Debug: pool.Name}
+}
+
+// NodeGroups повертає пули з конфігурації.
+func (p *Provider) NodeGroups(context.Context, *protos.NodeGroupsRequest) (*protos.NodeGroupsResponse, error) {
+	response := &protos.NodeGroupsResponse{}
+	for i := range p.cfg.Pools {
+		response.NodeGroups = append(response.NodeGroups, nodeGroup(&p.cfg.Pools[i]))
+	}
+	return response, nil
+}
+
+// NodeGroupForNode визначає пул за providerID; чужі вузли отримують порожню групу.
+func (p *Provider) NodeGroupForNode(ctx context.Context, request *protos.NodeGroupForNodeRequest) (*protos.NodeGroupForNodeResponse, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.ensureLoaded(ctx); err != nil {
+		return nil, err
+	}
+	response := &protos.NodeGroupForNodeResponse{NodeGroup: &protos.NodeGroup{}}
+	if found, ok := p.find(request.GetNode().GetProviderID()); ok {
+		pool, err := p.pool(found.pool)
+		if err != nil {
+			return nil, err
+		}
+		response.NodeGroup = nodeGroup(pool)
+	}
+	return response, nil
+}
+
+// GPULabel повертає назву мітки вузла з GPU.
+func (p *Provider) GPULabel(context.Context, *protos.GPULabelRequest) (*protos.GPULabelResponse, error) {
+	return &protos.GPULabelResponse{Label: p.cfg.GPULabel}, nil
+}
+
+// GetAvailableGPUTypes повертає типи GPU з конфігурації.
+func (p *Provider) GetAvailableGPUTypes(context.Context, *protos.GetAvailableGPUTypesRequest) (*protos.GetAvailableGPUTypesResponse, error) {
+	types := map[string]*anypb.Any{}
+	for i := range p.cfg.Pools {
+		types[p.cfg.Pools[i].GPUType] = &anypb.Any{}
+	}
+	return &protos.GetAvailableGPUTypesResponse{GpuTypes: types}, nil
+}
+
+// Cleanup нічого не закриває: його викликає autoscaler під час своєї зупинки, а адаптер працює далі.
+func (p *Provider) Cleanup(context.Context, *protos.CleanupRequest) (*protos.CleanupResponse, error) {
+	return &protos.CleanupResponse{}, nil
+}
+
+// Refresh оновлює стан серверів і дописує конфігурацію новим серверам.
+func (p *Provider) Refresh(ctx context.Context, _ *protos.RefreshRequest) (*protos.RefreshResponse, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.sync(ctx); err != nil {
+		return nil, err
+	}
+	p.configureAll(ctx)
+	return &protos.RefreshResponse{}, nil
+}
+
+// NodeGroupTargetSize повертає кількість серверів разом із тими, що створюються.
+func (p *Provider) NodeGroupTargetSize(ctx context.Context, request *protos.NodeGroupTargetSizeRequest) (*protos.NodeGroupTargetSizeResponse, error) {
+	if _, err := p.pool(request.GetId()); err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.ensureLoaded(ctx); err != nil {
+		return nil, err
+	}
+	return &protos.NodeGroupTargetSizeResponse{TargetSize: int32(p.targetSize(request.GetId()))}, nil
+}
+
+// NodeGroupNodes повертає стан кожного сервера пулу.
+func (p *Provider) NodeGroupNodes(ctx context.Context, request *protos.NodeGroupNodesRequest) (*protos.NodeGroupNodesResponse, error) {
+	if _, err := p.pool(request.GetId()); err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.ensureLoaded(ctx); err != nil {
+		return nil, err
+	}
+	response := &protos.NodeGroupNodesResponse{}
+	for _, s := range p.servers(request.GetId()) {
+		response.Instances = append(response.Instances, &protos.Instance{Id: s.providerID, Status: s.status()})
+	}
+	return response, nil
+}
+
+// NodeGroupIncreaseSize замовляє сервери; брак місць видно як помилку екземпляра, а не виклику.
+func (p *Provider) NodeGroupIncreaseSize(ctx context.Context, request *protos.NodeGroupIncreaseSizeRequest) (*protos.NodeGroupIncreaseSizeResponse, error) {
+	pool, err := p.pool(request.GetId())
+	if err != nil {
+		return nil, err
+	}
+	delta := int(request.GetDelta())
+	if delta <= 0 {
+		return nil, status.Error(codes.InvalidArgument, "delta має бути додатною")
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.sync(ctx); err != nil {
+		return nil, err
+	}
+	if size := p.targetSize(pool.Name); delta > pool.MaxSize-size {
+		return nil, status.Errorf(codes.InvalidArgument, "пул %q: %d + %d перевищує межу %d", pool.Name, size, delta, pool.MaxSize)
+	}
+	for i := range delta {
+		err := p.create(ctx, pool)
+		if isCapacity(err) {
+			for range delta - i {
+				p.fail(pool.Name, p.freeName(pool.Name), "", err)
+			}
+			break
+		}
+		if err != nil {
+			return nil, apiError("Create", err)
+		}
+	}
+	return &protos.NodeGroupIncreaseSizeResponse{}, nil
+}
+
+// NodeGroupDeleteNodes видаляє саме передані вузли.
+func (p *Provider) NodeGroupDeleteNodes(ctx context.Context, request *protos.NodeGroupDeleteNodesRequest) (*protos.NodeGroupDeleteNodesResponse, error) {
+	pool, err := p.pool(request.GetId())
+	if err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.sync(ctx); err != nil {
+		return nil, err
+	}
+	// Спершу перевіряються всі вузли, щоб чужий вузол не залишив видалення наполовину.
+	var victims []server
+	chosen := map[string]bool{}
+	for _, node := range request.GetNodes() {
+		id := node.GetProviderID()
+		found, ok := p.find(id)
+		if !ok && p.removed[id] {
+			continue
+		}
+		if !ok || found.pool != pool.Name {
+			return nil, status.Errorf(codes.InvalidArgument, "вузол %q не належить пулу %q", id, pool.Name)
+		}
+		if !found.deleting && !chosen[found.name] {
+			chosen[found.name] = true
+			victims = append(victims, found)
+		}
+	}
+	healthy, leaving, running := 0, 0, false
+	for _, s := range p.servers(pool.Name) {
+		if !s.deleting && s.failure == nil {
+			healthy++
+		}
+	}
+	for _, s := range victims {
+		if s.failure == nil {
+			leaving++
+			running = running || s.instance.GetStatus().GetState() == computepb.InstanceStatus_RUNNING
+		}
+	}
+	if running && healthy-leaving < pool.MinSize {
+		return nil, status.Errorf(codes.FailedPrecondition, "пул %q не може бути меншим за %d", pool.Name, pool.MinSize)
+	}
+	for _, s := range victims {
+		if err := p.remove(ctx, s); err != nil {
+			return nil, apiError("Delete", err)
+		}
+	}
+	return &protos.NodeGroupDeleteNodesResponse{}, nil
+}
+
+// NodeGroupDecreaseTargetSize прибирає лише замовлення, за якими сервер не створився.
+func (p *Provider) NodeGroupDecreaseTargetSize(ctx context.Context, request *protos.NodeGroupDecreaseTargetSizeRequest) (*protos.NodeGroupDecreaseTargetSizeResponse, error) {
+	pool, err := p.pool(request.GetId())
+	if err != nil {
+		return nil, err
+	}
+	count := -int(request.GetDelta())
+	if count <= 0 {
+		return nil, status.Error(codes.InvalidArgument, "delta має бути від'ємною")
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.sync(ctx); err != nil {
+		return nil, err
+	}
+	var failed []server
+	for _, s := range p.servers(pool.Name) {
+		if s.failure != nil && !s.deleting {
+			failed = append(failed, s)
+		}
+	}
+	if count > len(failed) {
+		return nil, status.Errorf(codes.FailedPrecondition, "пул %q: невдалих замовлень лише %d", pool.Name, len(failed))
+	}
+	for _, s := range failed[len(failed)-count:] {
+		if err := p.remove(ctx, s); err != nil {
+			return nil, apiError("Delete", err)
+		}
+	}
+	return &protos.NodeGroupDecreaseTargetSizeResponse{}, nil
+}
+
+// NodeGroupGetOptions передає autoscaler час на приєднання вузла; після нього той сам викликає DeleteNodes.
+func (p *Provider) NodeGroupGetOptions(_ context.Context, request *protos.NodeGroupAutoscalingOptionsRequest) (*protos.NodeGroupAutoscalingOptionsResponse, error) {
+	if _, err := p.pool(request.GetId()); err != nil {
+		return nil, err
+	}
+	options := &protos.NodeGroupAutoscalingOptions{}
+	if request.GetDefaults() != nil {
+		options = proto.Clone(request.GetDefaults()).(*protos.NodeGroupAutoscalingOptions)
+	}
+	options.MaxNodeProvisionDuration = durationpb.New(p.cfg.ProvisionTimeout)
+	return &protos.NodeGroupAutoscalingOptionsResponse{NodeGroupAutoscalingOptions: options}, nil
+}
