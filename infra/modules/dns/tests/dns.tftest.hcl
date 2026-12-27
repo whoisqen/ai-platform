@@ -51,3 +51,13 @@ run "rejects_single_label" {
 
   expect_failures = [var.domain_name]
 }
+
+run "rejects_region_outside_eu" {
+  command = plan
+
+  variables {
+    region = "us-central1"
+  }
+
+  expect_failures = [var.region]
+}
