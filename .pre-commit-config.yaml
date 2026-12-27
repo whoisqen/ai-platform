@@ -1,0 +1,50 @@
+# запуск: mise exec -- pre-commit run --all-files
+minimum_pre_commit_version: "4.7.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: &vendored ^(\.specify/|\.claude/skills/)
+      - id: end-of-file-fixer
+        exclude: *vendored
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: *vendored
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+        exclude: *vendored
+      - id: check-added-large-files
+        args: [--enforce-all]
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+        exclude: *vendored
+      - id: detect-private-key
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: cba56bcde1fdd01c1deb3f945e69764c291a6530 # v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict]
+        exclude: *vendored
+
+  # версії цих інструментів закріплені в mise.toml
+  - repo: local
+    hooks:
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+        exclude: *vendored
+      - id: actionlint
+        name: actionlint
+        entry: actionlint
+        language: system
+        files: ^\.github/workflows/.*\.ya?ml$
+      - id: gitleaks
+        name: gitleaks
+        entry: bash -c 'for f in "$@"; do gitleaks dir --redact --no-banner --log-level=warn --verbose "$f" || exit 1; done' --
+        language: system
