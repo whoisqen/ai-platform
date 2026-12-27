@@ -108,11 +108,12 @@ class Rules:
             subdir = "/".join(parts[: depth + 1])
             return composition.get(rest[0]) is True or self.tree.get(subdir) is True
         profiles = "|".join(map(re.escape, sorted(self.profiles)))
-        return any(
-            re.fullmatch(re.escape(name).replace(re.escape("<профіль>"), f"(?:{profiles})"), rest[0])
+        names = [
+            re.escape(name).replace(re.escape("<профіль>"), f"(?:{profiles})")
             for name, is_dir in composition.items()
             if not is_dir
-        )
+        ]
+        return any(re.fullmatch(name, rest[0]) for name in names)
 
 
 def check(text, paths):
