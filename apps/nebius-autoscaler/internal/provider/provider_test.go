@@ -15,6 +15,7 @@ import (
 	"github.com/nebius/gosdk"
 	"github.com/nebius/gosdk/conn"
 	computepb "github.com/nebius/gosdk/proto/nebius/compute/v1"
+	rpcstatus "google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -523,6 +524,105 @@ func TestMachineConfigNotLogged(t *testing.T) {
 	if strings.Contains(e.logs.String(), secretMarker) || strings.Contains(groups.String(), secretMarker) {
 		t.Fatal("конфігурація вузла потрапила в журнал")
 	}
+}
+
+func running(t *testing.T, count int32) *env {
+	t.Helper()
+	e := newEnv(t)
+	e.mustIncrease("gpu-shared", count)
+	e.refresh()
+	e.fake.boot()
+	e.refresh()
+	return e
+}
+
+func TestPendingCreateThenNoCapacity(t *testing.T) {
+	e := newEnv(t)
+	e.fake.with(func() { e.fake.pendingOps, e.fake.createOpFail = true, opFailure(noResources()) })
+	e.mustIncrease("gpu-shared", 1)
+	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetErrorInfo().GetErrorCode(), "", "помилка до завершення")
+	e.fake.finish()
+	e.refresh()
+	checkOutOfResources(e, 1)
+	if err := e.remove("gpu-shared", e.nodes("gpu-shared")[0].GetId()); err != nil {
+		t.Fatal(err)
+	}
+	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
+}
+
+func TestPendingStartThenNoCapacity(t *testing.T) {
+	e := newEnv(t)
+	e.mustIncrease("gpu-shared", 1)
+	e.fake.with(func() { e.fake.pendingOps, e.fake.updateOpFail = true, opFailure(noResources()) })
+	e.refresh()
+	e.fake.finish()
+	e.refresh()
+	checkOutOfResources(e, 1)
+	e.fake.with(func() { e.fake.pendingOps = false })
+	if err := e.remove("gpu-shared", e.nodes("gpu-shared")[0].GetId()); err != nil {
+		t.Fatal(err)
+	}
+	e.refresh()
+	wantEqual(t, len(e.fake.all()), 0, "серверів")
+	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
+}
+
+func TestPendingDelete(t *testing.T) {
+	e := running(t, 1)
+	victim := e.nodes("gpu-shared")[0].GetId()
+	e.fake.with(func() { e.fake.pendingOps = true })
+	for range 2 {
+		if err := e.remove("gpu-shared", victim); err != nil {
+			t.Fatal(err)
+		}
+		e.refresh()
+	}
+	wantEqual(t, e.fake.count("Delete"), 1, "викликів Delete")
+	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceDeleting, "стан")
+	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
+	e.mustIncrease("gpu-shared", 1)
+	wantEqual(t, len(e.fake.all()), 2, "новий сервер не займає слот того, що видаляється")
+	e.fake.finish()
+	e.refresh()
+	wantEqual(t, len(e.nodes("gpu-shared")), 1, "екземплярів")
+}
+
+func checkDeleteRetried(e *env, victim string) {
+	t := e.t
+	t.Helper()
+	wantEqual(t, e.target("gpu-shared"), 1, "ціль після невдалого видалення")
+	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceRunning, "стан")
+	e.fake.with(func() { e.fake.pendingOps, e.fake.deleteOpFail = false, nil })
+	if err := e.remove("gpu-shared", victim); err != nil {
+		t.Fatal(err)
+	}
+	wantEqual(t, e.fake.count("Delete"), 2, "викликів Delete")
+	wantEqual(t, len(e.fake.all()), 0, "серверів")
+}
+
+func diskFailure() *rpcstatus.Status {
+	return &rpcstatus.Status{Code: int32(codes.FailedPrecondition), Message: "fake: disk is busy"}
+}
+
+func TestDeleteFailsImmediately(t *testing.T) {
+	e := running(t, 1)
+	victim := e.nodes("gpu-shared")[0].GetId()
+	e.fake.with(func() { e.fake.deleteOpFail = diskFailure() })
+	wantCode(t, e.remove("gpu-shared", victim), codes.Internal)
+	e.refresh()
+	checkDeleteRetried(e, victim)
+}
+
+func TestDeleteFailsLater(t *testing.T) {
+	e := running(t, 1)
+	victim := e.nodes("gpu-shared")[0].GetId()
+	e.fake.with(func() { e.fake.pendingOps, e.fake.deleteOpFail = true, diskFailure() })
+	if err := e.remove("gpu-shared", victim); err != nil {
+		t.Fatal(err)
+	}
+	e.fake.finish()
+	e.refresh()
+	checkDeleteRetried(e, victim)
 }
 
 const validConfig = `cluster: test
