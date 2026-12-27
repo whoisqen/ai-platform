@@ -10,7 +10,7 @@ package user.infra.public_ingress
 
 import rego.v1
 
-# Той самий перелік був у перевірці vpn_public_ports модуля network.
+# Порти баз даних платформи.
 database_ports := {3306, 5432, 6333, 6334, 6379, 7474, 7687, 8123, 9000, 27017}
 
 private_networks := {"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"}
