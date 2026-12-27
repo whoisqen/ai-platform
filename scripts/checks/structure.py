@@ -139,10 +139,9 @@ def check(text, paths):
 
 def missing_readmes(text, paths):
     present = set(paths)
-    used = {path.split("/")[0] for path in paths if "/" in path}
     return [
         f"{top}/README.md: каталог верхнього рівня без README.md"
-        for top in sorted(used & Rules(text).top_dirs())
+        for top in sorted(Rules(text).top_dirs())
         if not top.startswith(".") and f"{top}/README.md" not in present
     ]
 
