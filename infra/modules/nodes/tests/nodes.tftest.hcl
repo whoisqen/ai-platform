@@ -127,3 +127,24 @@ run "rejects_region_outside_eu" {
 
   expect_failures = [var.region]
 }
+
+run "system_nodes_get_shared_filesystems" {
+  command = apply
+
+  variables {
+    system_filesystems = { weights = "computefilesystem-e00test" }
+  }
+
+  assert {
+    condition = alltrue([
+      for node in values(nebius_compute_v1_instance.system) :
+      [for fs in node.filesystems : "${fs.mount_tag}=${fs.existing_filesystem.id}:${fs.attach_mode}"] == ["weights=computefilesystem-e00test:READ_WRITE"]
+    ])
+    error_message = "Системні вузли мають отримати спільну файлову систему з mount tag."
+  }
+
+  assert {
+    condition     = nebius_compute_v1_instance.vpn.filesystems == null
+    error_message = "Серверу VPN файлова система не потрібна."
+  }
+}

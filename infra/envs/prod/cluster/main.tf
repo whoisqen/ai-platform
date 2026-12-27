@@ -37,6 +37,7 @@ module "nodes" {
   system_disk_gibibytes     = var.system_disk_gibibytes
   talos_image_id            = var.talos_image_id
   system_user_data          = var.system_user_data
+  system_filesystems        = { weights = module.storage.weights_filesystem_id }
   vpn_platform              = var.vpn_platform
   vpn_preset                = var.vpn_preset
   vpn_disk_gibibytes        = var.vpn_disk_gibibytes
