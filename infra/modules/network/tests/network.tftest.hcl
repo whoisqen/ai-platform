@@ -12,20 +12,23 @@ run "only_vpn_is_public" {
   command = apply
 
   assert {
-    condition = [
+    condition = toset([
       for key, rule in nebius_vpc_v1_security_rule.this : key
       if rule.ingress != null && try(rule.ingress.source_security_group_id, null) == null
-    ] == ["vpn_tunnel_in"]
+    ]) == toset(["vpn_public_tcp_in", "vpn_public_udp_in"])
     error_message = "Без джерела-групи дозволений лише вхід VPN."
   }
 
   assert {
     condition = (
-      nebius_vpc_v1_security_rule.this["vpn_tunnel_in"].protocol == "UDP" &&
-      tolist(nebius_vpc_v1_security_rule.this["vpn_tunnel_in"].ingress.destination_ports) == tolist([51820]) &&
-      nebius_vpc_v1_security_rule.this["vpn_tunnel_in"].parent_id == nebius_vpc_v1_security_group.vpn.id
+      nebius_vpc_v1_security_rule.this["vpn_public_tcp_in"].protocol == "TCP" &&
+      tolist(nebius_vpc_v1_security_rule.this["vpn_public_tcp_in"].ingress.destination_ports) == tolist([443]) &&
+      nebius_vpc_v1_security_rule.this["vpn_public_udp_in"].protocol == "UDP" &&
+      tolist(nebius_vpc_v1_security_rule.this["vpn_public_udp_in"].ingress.destination_ports) == tolist([3478]) &&
+      nebius_vpc_v1_security_rule.this["vpn_public_tcp_in"].parent_id == nebius_vpc_v1_security_group.vpn.id &&
+      nebius_vpc_v1_security_rule.this["vpn_public_udp_in"].parent_id == nebius_vpc_v1_security_group.vpn.id
     )
-    error_message = "Публічно відкритий лише UDP-порт VPN на сервері VPN."
+    error_message = "Публічні лише TCP 443 і UDP 3478 на сервері VPN."
   }
 
   assert {
@@ -73,8 +76,18 @@ run "rejects_database_port_as_public" {
   command = plan
 
   variables {
-    vpn_port = 5432
+    vpn_public_ports = { tcp = [443, 5432], udp = [3478] }
   }
 
-  expect_failures = [var.vpn_port]
+  expect_failures = [var.vpn_public_ports]
+}
+
+run "rejects_region_outside_eu" {
+  command = plan
+
+  variables {
+    region = "us-central1"
+  }
+
+  expect_failures = [var.region]
 }

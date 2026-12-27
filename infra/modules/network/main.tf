@@ -4,15 +4,16 @@ locals {
 
   # Усе, чого тут немає, заборонено: трафік без відповідного правила відкидається.
   rules = {
-    nodes_self_in    = { group = "nodes", direction = "ingress", protocol = "ANY", ports = null, cidrs = null, peer = "nodes" }
-    nodes_self_out   = { group = "nodes", direction = "egress", protocol = "ANY", ports = null, cidrs = null, peer = "nodes" }
-    nodes_admin_in   = { group = "nodes", direction = "ingress", protocol = "TCP", ports = local.admin_ports, cidrs = null, peer = "vpn" }
-    nodes_https_out  = { group = "nodes", direction = "egress", protocol = "TCP", ports = [443], cidrs = local.anywhere, peer = null }
-    nodes_ntp_out    = { group = "nodes", direction = "egress", protocol = "UDP", ports = [123], cidrs = local.anywhere, peer = null }
-    vpn_tunnel_in    = { group = "vpn", direction = "ingress", protocol = "UDP", ports = [var.vpn_port], cidrs = local.anywhere, peer = null }
-    vpn_to_nodes_out = { group = "vpn", direction = "egress", protocol = "TCP", ports = local.admin_ports, cidrs = null, peer = "nodes" }
-    vpn_https_out    = { group = "vpn", direction = "egress", protocol = "TCP", ports = [443], cidrs = local.anywhere, peer = null }
-    vpn_ntp_out      = { group = "vpn", direction = "egress", protocol = "UDP", ports = [123], cidrs = local.anywhere, peer = null }
+    nodes_self_in     = { group = "nodes", direction = "ingress", protocol = "ANY", ports = null, cidrs = null, peer = "nodes" }
+    nodes_self_out    = { group = "nodes", direction = "egress", protocol = "ANY", ports = null, cidrs = null, peer = "nodes" }
+    nodes_admin_in    = { group = "nodes", direction = "ingress", protocol = "TCP", ports = local.admin_ports, cidrs = null, peer = "vpn" }
+    nodes_https_out   = { group = "nodes", direction = "egress", protocol = "TCP", ports = [443], cidrs = local.anywhere, peer = null }
+    nodes_ntp_out     = { group = "nodes", direction = "egress", protocol = "UDP", ports = [123], cidrs = local.anywhere, peer = null }
+    vpn_public_tcp_in = { group = "vpn", direction = "ingress", protocol = "TCP", ports = var.vpn_public_ports.tcp, cidrs = local.anywhere, peer = null }
+    vpn_public_udp_in = { group = "vpn", direction = "ingress", protocol = "UDP", ports = var.vpn_public_ports.udp, cidrs = local.anywhere, peer = null }
+    vpn_to_nodes_out  = { group = "vpn", direction = "egress", protocol = "TCP", ports = local.admin_ports, cidrs = null, peer = "nodes" }
+    vpn_https_out     = { group = "vpn", direction = "egress", protocol = "TCP", ports = [443], cidrs = local.anywhere, peer = null }
+    vpn_ntp_out       = { group = "vpn", direction = "egress", protocol = "UDP", ports = [123], cidrs = local.anywhere, peer = null }
   }
 
   group_ids = {
