@@ -110,3 +110,9 @@ variable "vpn_user_data" {
   type        = string
   sensitive   = true
 }
+
+variable "system_filesystems" {
+  description = "Shared filesystems of system nodes: mount tag to filesystem ID."
+  type        = map(string)
+  default     = {}
+}

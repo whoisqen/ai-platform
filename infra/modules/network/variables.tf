@@ -41,13 +41,10 @@ variable "vpn_public_ports" {
 
   validation {
     condition = (
-      length(var.vpn_public_ports.tcp) >= 1 && length(var.vpn_public_ports.tcp) <= 8 &&
-      length(var.vpn_public_ports.udp) >= 1 && length(var.vpn_public_ports.udp) <= 8 &&
-      length(setintersection(
-        concat(var.vpn_public_ports.tcp, var.vpn_public_ports.udp),
-        [3306, 5432, 6333, 6334, 6379, 7474, 7687, 8123, 9000, 27017],
-      )) == 0
+      length(var.vpn_public_ports.tcp) >= 1 && length(var.vpn_public_ports.udp) >= 1 &&
+      alltrue([for port in var.vpn_public_ports.tcp : contains([443], port)]) &&
+      alltrue([for port in var.vpn_public_ports.udp : contains([3478], port)])
     )
-    error_message = "vpn_public_ports: від 1 до 8 портів на протокол, порти баз даних заборонені."
+    error_message = "vpn_public_ports: дозволені лише порти NetBird: TCP 443 і UDP 3478."
   }
 }

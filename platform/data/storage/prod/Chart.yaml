@@ -1,0 +1,8 @@
+apiVersion: v2
+name: storage
+description: Shared filesystem CSI driver of Nebius for stage and prod.
+version: 0.1.0
+dependencies:
+  - name: csi-mounted-fs-path
+    version: 0.1.10
+    repository: oci://cr.eu-north1.nebius.cloud/mk8s/helm
