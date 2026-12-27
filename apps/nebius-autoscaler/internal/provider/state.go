@@ -36,6 +36,8 @@ const (
 	classOther          = 99
 
 	attempts = 3
+	// Скільки чужих назв пропускає один запит, щоб вкластися в час виклику.
+	nameAttempts = 3
 )
 
 type pendingCreate struct {
@@ -73,6 +75,8 @@ type state struct {
 	updates  map[string]operations.Operation
 	deletes  map[string]operations.Operation
 	removed  map[string]bool
+	// Назви, зайняті чужими серверами, і сервери пулів, яких немає в конфігурації.
+	taken, orphans map[string]bool
 }
 
 func newState(cfg *Config, api InstanceAPI) state {
@@ -85,6 +89,8 @@ func newState(cfg *Config, api InstanceAPI) state {
 		updates:  map[string]operations.Operation{},
 		deletes:  map[string]operations.Operation{},
 		removed:  map[string]bool{},
+		taken:    map[string]bool{},
+		orphans:  map[string]bool{},
 	}
 }
 
@@ -151,8 +157,13 @@ func (s *state) sync(ctx context.Context) error {
 			return apiError("List", err)
 		}
 		for _, instance := range response.GetItems() {
-			if _, ok := s.ours(instance); ok {
-				listed[instance.GetMetadata().GetName()] = instance
+			name := instance.GetMetadata().GetName()
+			switch pool, ok := s.ours(instance); {
+			case ok:
+				listed[name] = instance
+			case instance.GetMetadata().GetLabels()[labelCluster] == s.cfg.Cluster && !s.orphans[name]:
+				s.orphans[name] = true
+				s.log.Warn("сервер пулу, якого немає в конфігурації, не обліковується", "server", name, "pool", pool)
 			}
 		}
 		if response.GetNextPageToken() == "" {
@@ -330,15 +341,27 @@ func (e server) status() *protos.InstanceStatus {
 func (s *state) freeName(pool string) string {
 	for slot := 0; ; slot++ {
 		name := serverName(s.cfg.Cluster, pool, slot)
-		if s.listed[name] == nil && s.creates[name] == nil && s.failures[name] == nil {
+		if s.listed[name] == nil && s.creates[name] == nil && s.failures[name] == nil && !s.taken[name] {
 			return name
 		}
 	}
 }
 
-// create замовляє зупинений сервер: його id потрібен у конфігурації вузла ще до першого запуску.
+// create замовляє сервер, переходячи до наступного номера, якщо назву зайнято чужим сервером.
 func (s *state) create(ctx context.Context, pool *PoolConfig) error {
-	name := s.freeName(pool.Name)
+	var err error
+	for range nameAttempts {
+		name := s.freeName(pool.Name)
+		if err = s.createNamed(ctx, pool, name); !errors.Is(err, errForeignName) {
+			return err
+		}
+		s.taken[name] = true
+	}
+	return err
+}
+
+// createNamed замовляє зупинений сервер: його id потрібен у конфігурації вузла ще до першого запуску.
+func (s *state) createNamed(ctx context.Context, pool *PoolConfig, name string) error {
 	labels := map[string]string{labelCluster: s.cfg.Cluster, labelPool: pool.Name}
 	request := &computepb.CreateInstanceRequest{
 		Metadata: &commonpb.ResourceMetadata{ParentId: s.cfg.Nebius.ParentID, Name: name, Labels: labels},
@@ -350,7 +373,7 @@ func (s *state) create(ctx context.Context, pool *PoolConfig) error {
 				Size:     &computepb.ResourcesSpec_Preset{Preset: pool.Preset},
 			},
 			NetworkInterfaces: []*computepb.NetworkInterfaceSpec{
-				{Name: "eth0", SubnetId: s.cfg.Nebius.SubnetID, IpAddress: &computepb.IPAddress{}},
+				{Name: "eth0", SubnetId: s.cfg.Nebius.SubnetID, IpAddress: &computepb.IPAddress{}, SecurityGroups: s.securityGroups()},
 			},
 			BootDisk: &computepb.AttachedDiskSpec{
 				AttachMode: computepb.AttachedDiskSpec_READ_WRITE,
@@ -390,6 +413,14 @@ func (s *state) create(ctx context.Context, pool *PoolConfig) error {
 	s.creates[name] = &pendingCreate{pool: pool.Name, id: op.ResourceID(), op: op, since: time.Now()}
 	s.log.Info("сервер замовлено", "pool", pool.Name, "server", name)
 	return nil
+}
+
+func (s *state) securityGroups() []*computepb.SecurityGroup {
+	groups := make([]*computepb.SecurityGroup, 0, len(s.cfg.Nebius.SecurityGroupIDs))
+	for _, id := range s.cfg.Nebius.SecurityGroupIDs {
+		groups = append(groups, &computepb.SecurityGroup{Id: id})
+	}
+	return groups
 }
 
 // adopt приймає сервер із тією самою назвою, лише якщо він належить цьому пулу.

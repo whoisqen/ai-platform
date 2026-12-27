@@ -7,6 +7,8 @@ nebius:
   parentID: project-example
   subnetID: vpcsubnet-example
   imageID: computeimage-example
+  securityGroupIDs:
+    - vpcsecuritygroup-example
 pools:
   - name: gpu-shared
     minSize: 0
