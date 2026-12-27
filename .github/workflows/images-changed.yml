@@ -34,7 +34,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           MERGE_BASE: ${{ github.event_name == 'pull_request' && '--merge-base' || '' }}
         run: |
-          images="$(python3 scripts/ci/changed_images.py --base "$BASE" ${MERGE_BASE:+"$MERGE_BASE"})"
+          images="$(python3 scripts/ci/changed-images.py --base "$BASE" ${MERGE_BASE:+"$MERGE_BASE"})"
           echo "images=$images" >>"$GITHUB_OUTPUT"
 
   build:

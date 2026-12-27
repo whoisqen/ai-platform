@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-SCRIPT = pathlib.Path(__file__).resolve().parent / "changed_images.py"
+SCRIPT = pathlib.Path(__file__).resolve().parent / "changed-images.py"
 ZERO = "0" * 40
 
 
