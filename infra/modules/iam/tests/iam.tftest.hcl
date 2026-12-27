@@ -1,7 +1,7 @@
 mock_provider "nebius" {}
 
 variables {
-  project_id = "project-test"
+  project_id = "project-e00test"
   name       = "test"
   service_accounts = {
     backup = {
@@ -55,7 +55,7 @@ run "rejects_admin_role" {
     service_accounts = {
       root = {
         description = "too broad"
-        grants      = [{ resource_id = "project-test", role = "admin" }]
+        grants      = [{ resource_id = "project-e00test", role = "admin" }]
       }
     }
   }
