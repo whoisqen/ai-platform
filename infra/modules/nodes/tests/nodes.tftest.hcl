@@ -117,3 +117,13 @@ run "rejects_gpu_platform" {
 
   expect_failures = [var.system_platform]
 }
+
+run "rejects_region_outside_eu" {
+  command = plan
+
+  variables {
+    region = "us-central1"
+  }
+
+  expect_failures = [var.region]
+}

@@ -6,6 +6,11 @@ variable "project_id" {
 variable "region" {
   description = "Region of all servers."
   type        = string
+
+  validation {
+    condition     = contains(["eu-north1", "eu-west1", "eu-west2", "eu-south1"], var.region)
+    error_message = "region: лише регіони Nebius у ЄС (eu-north1, eu-west1, eu-west2, eu-south1)."
+  }
 }
 
 variable "name" {
