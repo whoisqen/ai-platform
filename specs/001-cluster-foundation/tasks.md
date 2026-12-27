@@ -54,12 +54,12 @@
 
 **Independent Test**: Запустити `make infra-test`: усі модулі проходять перевірку з імітацією провайдера.
 
-- [ ] T023 [US3] Написати тести модулів з імітацією провайдера в `infra/modules/*/tests/*.tftest.hcl` і додати ціль `make infra-test`
+- [x] T023 [US3] Написати тести модулів з імітацією провайдера в `infra/modules/*/tests/*.tftest.hcl` і додати ціль `make infra-test`
 - [ ] T024 [US3] Описати два стани `cluster` і `services`: шифрування, блокування, версії 90 днів, копія в іншому регіоні, у `infra/envs/README.md`
-- [ ] T025 [P] [US3] Створити модуль мережі та правил доступу в `infra/modules/network/`
-- [ ] T026 [P] [US3] Створити модуль системного пулу й сервера VPN у `infra/modules/nodes/`
-- [ ] T027 [P] [US3] Створити модуль сховищ: S3, спільна файлова система для ваг, сховище копій баз в іншому регіоні, у `infra/modules/storage/`
-- [ ] T028 [P] [US3] Створити модулі DNS і сервісних облікових записів у `infra/modules/dns/` та `infra/modules/iam/`
+- [x] T025 [P] [US3] Створити модуль мережі та правил доступу в `infra/modules/network/`
+- [x] T026 [P] [US3] Створити модуль системного пулу й сервера VPN у `infra/modules/nodes/`
+- [x] T027 [P] [US3] Створити модуль сховищ: S3, спільна файлова система для ваг, сховище копій баз в іншому регіоні, у `infra/modules/storage/`
+- [x] T028 [P] [US3] Створити модулі DNS і сервісних облікових записів у `infra/modules/dns/` та `infra/modules/iam/`
 - [ ] T029 [US3] Описати CSI-драйвер Nebius для prod у `platform/data/storage/prod/`
 - [ ] T030 [US3] Зібрати окремий образ Talos для вузлів із GPU: опис розширень у `talos/prod/gpu-schematic.yaml`
 - [ ] T031 [US3] Описати конфігурацію вузлів prod, завантаження образу й перший запуск кластера в `talos/prod/`
@@ -72,10 +72,10 @@
 
 **Independent Test**: Запустити адаптер проти імітації API Nebius і пройти сценарії додавання, видалення та помилок.
 
-- [ ] T034 [US4] Написати тести контракту `contracts/autoscaler.md` з імітацією API Nebius, зокрема зменшення цілі після браку місць, у `apps/nebius-autoscaler/internal/provider/provider_test.go`
-- [ ] T035 [US4] Реалізувати gRPC-сервер externalgrpc у `apps/nebius-autoscaler/cmd/main.go`
-- [ ] T036 [US4] Реалізувати групи вузлів, межі, повторні спроби, захист від дублікатів, передачу конфігурації Talos і `providerID` у `apps/nebius-autoscaler/internal/provider/`
-- [ ] T037 [US4] Повертати шаблон вузла з кількістю часток GPU для порожнього пулу в `apps/nebius-autoscaler/internal/provider/template.go`
+- [x] T034 [US4] Написати тести контракту `contracts/autoscaler.md` з імітацією API Nebius, зокрема зменшення цілі після браку місць, у `apps/nebius-autoscaler/internal/provider/provider_test.go`
+- [x] T035 [US4] Реалізувати gRPC-сервер externalgrpc у `apps/nebius-autoscaler/cmd/main.go`
+- [x] T036 [US4] Реалізувати групи вузлів, межі, повторні спроби, захист від дублікатів, передачу конфігурації Talos і `providerID` у `apps/nebius-autoscaler/internal/provider/`
+- [x] T037 [US4] Повертати шаблон вузла з кількістю часток GPU для порожнього пулу в `apps/nebius-autoscaler/internal/provider/template.go`
 - [ ] T038 [US4] Додати образ `nebius-autoscaler` у пайплайн збірки: `apps/nebius-autoscaler/Dockerfile`
 
 ## Phase 7: Polish & Cross-Cutting Concerns
