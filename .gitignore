@@ -9,3 +9,4 @@ talosconfig
 .DS_Store
 node_modules/
 __pycache__/
+.claude/worktrees/
