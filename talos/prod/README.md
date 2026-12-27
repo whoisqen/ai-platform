@@ -40,7 +40,7 @@ curl -sSIL -H 'Accept: application/vnd.oci.image.index.v1+json' \
 
 ## Завантаження образу в Nebius
 
-Nebius приймає образ у режимі BIOS у форматі qcow2. Образ `nocloud-amd64` має GRUB у MBR і розділ BIOS (перевірено для GPU schematic). Кроки повторюються для обох schematic, в тому самому регіоні, що й сервери.
+Nebius приймає образ у режимі BIOS у форматі qcow2. Для GPU schematic перевірено образ `nocloud-amd64.raw.zst`: у нього GRUB у MBR і розділ BIOS. Сам `qcow2` і образ без розширень не завантажувалися й не перевірялися. Кроки повторюються для обох schematic, в тому самому регіоні, що й сервери.
 
 ```bash
 curl -fL -o talos.qcow2 https://factory.talos.dev/image/<schematic>/v1.14.9/nocloud-amd64.qcow2
