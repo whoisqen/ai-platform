@@ -44,6 +44,14 @@ type NebiusConfig struct {
 	ImageID  string `json:"imageID"`
 	// Без явних груп інтерфейс отримує типову групу мережі, яка дозволяє все.
 	SecurityGroupIDs []string `json:"securityGroupIDs"`
+	// Без диска ваг під із томом weights писав би на локальний диск вузла.
+	Filesystems []FilesystemConfig `json:"filesystems"`
+}
+
+// FilesystemConfig описує спільну файлову систему, яку отримує кожен сервер пулів.
+type FilesystemConfig struct {
+	MountTag string `json:"mountTag"`
+	ID       string `json:"id"`
 }
 
 // PoolConfig описує один пул серверів.
@@ -123,6 +131,16 @@ func (c *Config) validate() error {
 	}
 	if len(c.Nebius.SecurityGroupIDs) == 0 || slices.Contains(c.Nebius.SecurityGroupIDs, "") {
 		return errors.New("nebius: потрібен непорожній список securityGroupIDs")
+	}
+	if len(c.Nebius.Filesystems) == 0 {
+		return errors.New("nebius: потрібен непорожній список filesystems")
+	}
+	tags := map[string]bool{}
+	for _, fs := range c.Nebius.Filesystems {
+		if fs.MountTag == "" || fs.ID == "" || tags[fs.MountTag] {
+			return errors.New("nebius.filesystems: потрібні непорожні id і унікальні mountTag")
+		}
+		tags[fs.MountTag] = true
 	}
 	if len(c.Pools) == 0 {
 		return errors.New("немає жодного пулу")
