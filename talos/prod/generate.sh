@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Генерує конфігурацію вузлів prod; результат містить ключі кластера й не комітиться.
+set -euo pipefail
+
+usage() {
+  echo "Використання: $0 <https://адреса:6443> <каталог> [<пул>:<тип GPU> ...]" >&2
+  exit 2
+}
+
+[[ $# -ge 2 && "$1" == https://*:6443 ]] || usage
+endpoint="$1"
+out="$2"
+shift 2
+for pool in "$@"; do
+  [[ "$pool" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?:[a-z0-9-]+$ ]] || usage
+done
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cluster="${CLUSTER_NAME:-ai-platform}"
+talos_version=v1.14.9
+installer=factory.talos.dev/nocloud-installer
+system_image="$installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:$talos_version@sha256:14f0d6a93e27e92c1f6896eff2a3f19d3936309e6228becf4b74387ce17ce70b"
+gpu_image="$installer/$(sha256sum "$here/gpu-schematic.yaml" | cut -d' ' -f1):$talos_version@sha256:d45698b14c2ae76687f6d04504f0e088339d70aa7cb3fdc4d04241aa8d8969cf"
+
+umask 077
+mkdir -p "$out"
+[[ -f "$out/secrets.yaml" ]] || talosctl gen secrets -o "$out/secrets.yaml"
+
+generate() {
+  local type="$1" target="$2" image="$3"
+  shift 3
+  talosctl gen config "$cluster" "$endpoint" \
+    --with-secrets "$out/secrets.yaml" \
+    --talos-version "$talos_version" \
+    --install-image "$image" \
+    --install-disk /dev/vda \
+    --with-docs=false --with-examples=false \
+    --output-types "$type" --output "$target" --force \
+    "$@" >/dev/null
+}
+
+generate controlplane "$out/controlplane.yaml" "$system_image" \
+  --config-patch "@$here/all-nodes.yaml" --config-patch "@$here/controlplane.yaml"
+generate talosconfig "$out/talosconfig" "$system_image"
+
+for pool in "$@"; do
+  name="${pool%%:*}"
+  labels="apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  ai-platform/pool: $name
+  ai-platform/gpu-type: ${pool#*:}"
+  generate worker "$out/$name.yaml" "$gpu_image" \
+    --config-patch "@$here/all-nodes.yaml" --config-patch "@$here/gpu-worker.yaml" --config-patch "$labels"
+done
+
+echo "Конфігурацію записано в $out"

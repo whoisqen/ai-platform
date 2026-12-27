@@ -92,3 +92,41 @@ run "rejects_backup_region_outside_eu" {
 
   expect_failures = [var.backup_region]
 }
+
+run "state_is_not_replicated_without_keys" {
+  command = plan
+
+  assert {
+    condition     = length(nebius_storage_v1_transfer.state) == 0
+    error_message = "Без ключів копіювання не створюється."
+  }
+}
+
+# Лише plan: імітація провайдера в OpenTofu 1.13 не вміє apply з write-only полями.
+run "state_is_copied_to_the_replica" {
+  command = plan
+
+  variables {
+    state_replication         = { source_access_key_id = "key-source", destination_access_key_id = "key-destination", secrets_version = "1" }
+    state_replication_secrets = { source = "example-secret", destination = "example-secret" }
+  }
+
+  assert {
+    condition = (
+      nebius_storage_v1_transfer.state[0].source.nebius.bucket_name == "test-state" &&
+      nebius_storage_v1_transfer.state[0].source.nebius.region == "eu-north1" &&
+      nebius_storage_v1_transfer.state[0].destination.nebius.bucket_name == "test-state-replica" &&
+      nebius_storage_v1_transfer.state[0].destination.nebius.region == "eu-west1"
+    )
+    error_message = "Стан копіюється в репліку в іншому регіоні."
+  }
+
+  assert {
+    condition = (
+      !nebius_storage_v1_transfer.state[0].enable_deletes_in_destination &&
+      nebius_storage_v1_transfer.state[0].source.nebius.access_key.secret_access_key == null &&
+      nebius_storage_v1_transfer.state[0].destination.nebius.access_key.secret_access_key == null
+    )
+    error_message = "Видалення не переносяться, а секрети лише у write-only полях."
+  }
+}

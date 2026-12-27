@@ -37,6 +37,11 @@ resource "nebius_compute_v1_instance" "system" {
   resources            = { platform = var.system_platform, preset = var.system_preset }
   cloud_init_user_data = var.system_user_data
 
+  filesystems = length(var.system_filesystems) == 0 ? null : [
+    for tag, id in var.system_filesystems :
+    { attach_mode = "READ_WRITE", mount_tag = tag, existing_filesystem = { id = id } }
+  ]
+
   boot_disk = {
     attach_mode   = "READ_WRITE"
     existing_disk = { id = nebius_compute_v1_disk.system[each.key].id }
