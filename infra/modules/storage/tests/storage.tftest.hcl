@@ -1,9 +1,9 @@
 mock_provider "nebius" {}
 
 variables {
-  project_id        = "project-test"
+  project_id        = "project-e00test"
   region            = "eu-north1"
-  backup_project_id = "project-backup"
+  backup_project_id = "project-e00backup"
   backup_region     = "eu-west1"
   name              = "test"
   bucket_names      = ["logs", "traces"]
@@ -39,7 +39,7 @@ run "backups_live_in_another_region" {
   assert {
     condition = alltrue([
       for bucket in [nebius_storage_v1_bucket.backup, nebius_storage_v1_bucket.state_replica] :
-      bucket.region == "eu-west1" && bucket.parent_id == "project-backup"
+      bucket.region == "eu-west1" && bucket.parent_id == "project-e00backup"
     ])
     error_message = "Копії лежать в іншому регіоні та проєкті."
   }
@@ -77,9 +77,18 @@ run "rejects_region_outside_eu" {
   command = plan
 
   variables {
-    region        = "us-central1"
+    region = "us-central1"
+  }
+
+  expect_failures = [var.region]
+}
+
+run "rejects_backup_region_outside_eu" {
+  command = plan
+
+  variables {
     backup_region = "eu-north2"
   }
 
-  expect_failures = [var.region, var.backup_region]
+  expect_failures = [var.backup_region]
 }
