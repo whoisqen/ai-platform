@@ -114,6 +114,7 @@ class CommandTest(unittest.TestCase):
                     cwd=repo,
                     capture_output=True,
                     text=True,
+                    check=False,
                 )
 
             self.assertEqual(run().returncode, 0)
