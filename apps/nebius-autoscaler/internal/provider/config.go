@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,6 +42,8 @@ type NebiusConfig struct {
 	ParentID string `json:"parentID"`
 	SubnetID string `json:"subnetID"`
 	ImageID  string `json:"imageID"`
+	// Без явних груп інтерфейс отримує типову групу мережі, яка дозволяє все.
+	SecurityGroupIDs []string `json:"securityGroupIDs"`
 }
 
 // PoolConfig описує один пул серверів.
@@ -117,6 +120,9 @@ func (c *Config) validate() error {
 	}
 	if c.Nebius.ParentID == "" || c.Nebius.SubnetID == "" || c.Nebius.ImageID == "" {
 		return errors.New("nebius: потрібні parentID, subnetID та imageID")
+	}
+	if len(c.Nebius.SecurityGroupIDs) == 0 || slices.Contains(c.Nebius.SecurityGroupIDs, "") {
+		return errors.New("nebius: потрібен непорожній список securityGroupIDs")
 	}
 	if len(c.Pools) == 0 {
 		return errors.New("немає жодного пулу")

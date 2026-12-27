@@ -3,6 +3,7 @@ package provider_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
@@ -76,7 +77,7 @@ func testConfig(t *testing.T) *provider.Config {
 	return &provider.Config{
 		Cluster: "test", GPULabel: "ai-platform/gpu-type", GPUResourceName: "nvidia.com/gpu",
 		ProvisionTimeout: 15 * time.Minute,
-		Nebius:           provider.NebiusConfig{ParentID: "project-example", SubnetID: "subnet-example", ImageID: "image-example"},
+		Nebius:           provider.NebiusConfig{ParentID: "project-example", SubnetID: "subnet-example", ImageID: "image-example", SecurityGroupIDs: []string{"sg-nodes-example", "sg-extra-example"}},
 		Pools:            []provider.PoolConfig{pool, other},
 	}
 }
@@ -423,11 +424,53 @@ func TestRepeatedRequestAfterRestartAdoptsUnlistedServer(t *testing.T) {
 	wantEqual(t, e.target("gpu-shared"), 1, "ціль")
 }
 
-func TestNameTakenByForeignServer(t *testing.T) {
+func TestCreateUsesSecurityGroups(t *testing.T) {
 	e := newEnv(t)
-	e.fake.add("test-gpu-shared-0", nil, computepb.InstanceStatus_RUNNING)
+	e.mustIncrease("gpu-shared", 1)
+	check := func(when string) {
+		var ids []string
+		for _, group := range e.fake.all()[0].GetSpec().GetNetworkInterfaces()[0].GetSecurityGroups() {
+			ids = append(ids, group.GetId())
+		}
+		wantEqual(t, strings.Join(ids, ","), "sg-nodes-example,sg-extra-example", "групи доступу "+when)
+	}
+	check("у Create")
+	e.refresh()
+	check("після Update")
+}
+
+func TestNameTakenByForeignServerIsSkipped(t *testing.T) {
+	e := newEnv(t)
+	foreign := e.fake.add("test-gpu-shared-0", nil, computepb.InstanceStatus_RUNNING)
+	e.mustIncrease("gpu-shared", 1)
+	e.mustIncrease("gpu-shared", 1)
+	wantEqual(t, e.target("gpu-shared"), 2, "ціль")
+	names := []string{}
+	for _, instance := range e.fake.all() {
+		names = append(names, instance.GetMetadata().GetName())
+	}
+	wantEqual(t, strings.Join(names, ","), "test-gpu-shared-0,test-gpu-shared-1,test-gpu-shared-2", "назви")
+	wantCode(t, e.remove("gpu-shared", "nebius://"+foreign), codes.InvalidArgument)
+}
+
+func TestManyForeignNamesDoNotStopGrowth(t *testing.T) {
+	e := newEnv(t)
+	for slot := range 5 {
+		e.fake.add(fmt.Sprintf("test-gpu-shared-%d", slot), nil, computepb.InstanceStatus_RUNNING)
+	}
+	// Один виклик обмежений кількістю спроб, але зайняті назви запам'ятовуються.
 	wantCode(t, e.increase("gpu-shared", 1), codes.FailedPrecondition)
-	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
+	e.mustIncrease("gpu-shared", 1)
+	wantEqual(t, e.target("gpu-shared"), 1, "ціль")
+}
+
+func TestServerOfRemovedPoolIsReported(t *testing.T) {
+	e := newEnv(t)
+	e.fake.add("test-gpu-old-0", map[string]string{"ai-platform-cluster": "test", "ai-platform-pool": "gpu-old"}, computepb.InstanceStatus_RUNNING)
+	e.refresh()
+	e.refresh()
+	wantEqual(t, strings.Count(e.logs.String(), `"server":"test-gpu-old-0","pool":"gpu-old"`), 1, "попереджень")
+	wantEqual(t, e.fake.count("Delete"), 0, "викликів Delete")
 }
 
 func TestOptionsSetProvisionTimeout(t *testing.T) {
@@ -631,6 +674,7 @@ nebius:
   parentID: project-example
   subnetID: subnet-example
   imageID: image-example
+  securityGroupIDs: [vpcsecuritygroup-example]
 pools:
   - name: gpu-shared
     minSize: 0
@@ -665,15 +709,18 @@ func TestLoadConfig(t *testing.T) {
 	wantEqual(t, cfg.Pools[0].Template.Pods, 110, "поди")
 
 	invalid := map[string]string{
-		"невідоме поле":      validConfig + "extra: 1\n",
-		"мінімум понад межу": strings.Replace(validConfig, "minSize: 0", "minSize: 3", 1),
-		"без пулів":          strings.Split(validConfig, "pools:")[0],
-		"повтор назви":       validConfig + strings.Split(validConfig, "pools:\n")[1],
-		"погана назва":       strings.Replace(validConfig, "name: gpu-shared", "name: GPU_1", 1),
-		"погана кількість":   strings.Replace(validConfig, "memory: 200Gi", "memory: багато", 1),
-		"немає файлу вузла":  strings.Replace(validConfig, "MACHINE", "/nonexistent", 1),
-		"без проєкту":        strings.Replace(validConfig, "parentID: project-example", "parentID: \"\"", 1),
-		"без часток":         strings.Replace(validConfig, "gpuShares: 4", "gpuShares: 0", 1),
+		"невідоме поле":        validConfig + "extra: 1\n",
+		"мінімум понад межу":   strings.Replace(validConfig, "minSize: 0", "minSize: 3", 1),
+		"без пулів":            strings.Split(validConfig, "pools:")[0],
+		"повтор назви":         validConfig + strings.Split(validConfig, "pools:\n")[1],
+		"погана назва":         strings.Replace(validConfig, "name: gpu-shared", "name: GPU_1", 1),
+		"погана кількість":     strings.Replace(validConfig, "memory: 200Gi", "memory: багато", 1),
+		"немає файлу вузла":    strings.Replace(validConfig, "MACHINE", "/nonexistent", 1),
+		"без проєкту":          strings.Replace(validConfig, "parentID: project-example", "parentID: \"\"", 1),
+		"без груп доступу":     strings.Replace(validConfig, "  securityGroupIDs: [vpcsecuritygroup-example]\n", "", 1),
+		"порожній список груп": strings.Replace(validConfig, "[vpcsecuritygroup-example]", "[]", 1),
+		"порожня група":        strings.Replace(validConfig, "[vpcsecuritygroup-example]", `[""]`, 1),
+		"без часток":           strings.Replace(validConfig, "gpuShares: 4", "gpuShares: 0", 1),
 	}
 	for name, content := range invalid {
 		if _, err := load(content); err == nil {
