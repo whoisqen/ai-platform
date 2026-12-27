@@ -58,6 +58,7 @@
 ```text
 platform/<група>/<назва>/
 ├── Chart.yaml            # версія стороннього чарта
+├── Chart.lock            # якщо чарт має залежності
 ├── values.yaml           # спільні значення
 ├── values-<профіль>.yaml # лише відмінності профілю
 ├── templates/            # власні маніфести, якщо потрібні
@@ -72,6 +73,8 @@ apps/<назва>/
 ├── cmd/                  # точки входу
 ├── internal/             # код і модульні тести
 ├── chart/                # чарт сервісу
+├── go.mod                # лише сервіси на Go
+├── go.sum                # лише сервіси на Go
 ├── Dockerfile
 └── README.md
 ```
@@ -303,6 +306,8 @@ ai-platform-config/
 │   │   ├── gpu-types.yaml                 # 009
 │   │   └── schema.json                    # 005
 │   ├── chart/                             # 005
+│   │   ├── Chart.yaml                     # 005
+│   │   ├── values.yaml                    # 005
 │   │   └── templates/                     # 005
 │   │       ├── deployment.yaml            # 005
 │   │       └── scaledobject.yaml          # 006
@@ -488,6 +493,7 @@ ai-platform-config/
 ├── CLAUDE.md                              # правила для агента
 ├── Makefile                               # єдина точка запуску команд
 ├── README.md                              # опис і запуск
+├── mise.lock                              # 001 · контрольні суми інструментів
 ├── mise.toml                              # версії інструментів
 └── renovate.json                          # оновлення версій
 ```
