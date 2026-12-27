@@ -169,7 +169,12 @@ ai-platform-config/
 │   │   ├── cluster.yaml                   # 001
 │   │   └── registry-mirrors.yaml          # 001
 │   └── prod/                              # 001
-│       └── gpu-schematic.yaml             # 001
+│       ├── README.md                          # 001
+│       ├── all-nodes.yaml                     # 001
+│       ├── controlplane.yaml                  # 001
+│       ├── generate.sh                        # 001
+│       ├── gpu-schematic.yaml                 # 001
+│       └── gpu-worker.yaml                    # 001
 ├── clusters/                              # що й якої версії стоїть у кожному профілі
 │   ├── ci/                                # 002
 │   ├── local/                             # 002

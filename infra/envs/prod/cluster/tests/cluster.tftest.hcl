@@ -1,0 +1,108 @@
+mock_provider "nebius" {
+  mock_resource "nebius_vpc_v1_allocation" {
+    defaults = {
+      status = {
+        state  = "ALLOCATED"
+        static = true
+        assignment = {
+          load_balancer     = { id = "" }
+          network_interface = { instance_id = "", name = "", type = "" }
+        }
+        details = {
+          allocated_cidr = "203.0.113.10/32"
+          pool_id        = "vpcpool-e00test"
+          subnet_id      = "vpcsubnet-e00test"
+          version        = "IPV4"
+        }
+      }
+    }
+  }
+}
+
+variables {
+  name                  = "test"
+  project_id            = "project-e00test"
+  backup_project_id     = "project-e00backup"
+  region                = "eu-north1"
+  backup_region         = "eu-west1"
+  cidr                  = "10.10.0.0/16"
+  subnet_cidr           = "10.10.1.0/24"
+  domain_name           = "test.internal."
+  system_node_addresses = ["10.10.1.11", "10.10.1.12", "10.10.1.13"]
+  system_platform       = "cpu-d3"
+  system_preset         = "8vcpu-32gb"
+  system_disk_gibibytes = 100
+  talos_image_id        = "image-talos"
+  system_user_data      = "example-config"
+  vpn_platform          = "cpu-d3"
+  vpn_preset            = "2vcpu-8gb"
+  vpn_disk_gibibytes    = 30
+  vpn_image_id          = "image-vpn"
+  vpn_user_data         = "example-config"
+  weights_gibibytes     = 1024
+  gpu_platform          = "gpu-h200-sxm"
+  gpu_preset            = "8gpu-128vcpu-1600gb"
+}
+
+run "location_and_gpu_type_come_from_variables" {
+  command = apply
+
+  variables {
+    region        = "eu-west1"
+    backup_region = "eu-north1"
+  }
+
+  assert {
+    condition     = output.region == "eu-west1" && output.gpu_platform == "gpu-h200-sxm" && output.gpu_preset == "8gpu-128vcpu-1600gb"
+    error_message = "Локація й тип GPU задаються змінними."
+  }
+
+  assert {
+    condition     = output.state_bucket.name == "test-state" && output.state_replica_bucket.name == "test-state-replica"
+    error_message = "Середовище створює бакет стану та його копію."
+  }
+}
+
+run "replication_is_off_without_keys" {
+  command = apply
+
+  assert {
+    condition     = output.state_replication_id == null
+    error_message = "Без ключів копіювання стану не створюється."
+  }
+}
+
+# Лише plan: імітація провайдера в OpenTofu 1.13 не вміє apply з write-only полями.
+run "environment_passes_replication_keys" {
+  command = plan
+
+  variables {
+    state_replication         = { source_access_key_id = "key-source", destination_access_key_id = "key-destination", secrets_version = "1" }
+    state_replication_secrets = { source = "example-secret", destination = "example-secret" }
+  }
+
+  assert {
+    condition     = output.region == "eu-north1"
+    error_message = "План із копіюванням стану має проходити."
+  }
+}
+
+run "rejects_region_outside_eu" {
+  command = plan
+
+  variables {
+    region = "us-central1"
+  }
+
+  expect_failures = [var.region]
+}
+
+run "rejects_cpu_platform_as_gpu" {
+  command = plan
+
+  variables {
+    gpu_platform = "cpu-d3"
+  }
+
+  expect_failures = [var.gpu_platform]
+}
