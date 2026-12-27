@@ -1,0 +1,26 @@
+csi-mounted-fs-path:
+  fullnameOverride: csi-mounted-fs-path
+  # Каталог на спільній файловій системі, яку Talos монтує з mount tag weights.
+  dataDir: /var/mnt/weights/csi-mounted-fs-path-data/
+  tolerations:
+    - operator: Exists
+  image:
+    tag: "0.1.10@sha256:0f85d52a5d0f46ea9e183320a6f8695727eb1a918cb7ed79497a2e7e008e9719"
+  # Ті самі версії, що в чарті, але з registry.k8s.io замість дзеркала.
+  sidecars:
+    externalHealthMonitorController:
+      image:
+        repository: registry.k8s.io/sig-storage/csi-external-health-monitor-controller
+        tag: "v0.3.0@sha256:46346c621c4d7e0976ddfb1e8722f1eb0af4e32a1d9648228b04364d9d4830ec"
+    nodeDriverRegistrar:
+      image:
+        repository: registry.k8s.io/sig-storage/csi-node-driver-registrar
+        tag: "v2.2.0@sha256:2dee3fe5fe861bb66c3a4ac51114f3447a4cd35870e0f2e2b558c7a400d89589"
+    livenessProbe:
+      image:
+        repository: registry.k8s.io/sig-storage/livenessprobe
+        tag: "v2.3.0@sha256:1b7c978a792a8fa4e96244e8059bd71bb49b07e2e5a897fb0c867bdc6db20d5d"
+    provisioner:
+      image:
+        repository: registry.k8s.io/sig-storage/csi-provisioner
+        tag: "v3.4.1@sha256:893e37a388e7a7463d6c3523311b28cfbc5ae536dbef35430eed272cdc6850dc"

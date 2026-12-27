@@ -82,6 +82,46 @@ run "rejects_database_port_as_public" {
   expect_failures = [var.vpn_public_ports]
 }
 
+run "rejects_ssh_as_public" {
+  command = plan
+
+  variables {
+    vpn_public_ports = { tcp = [443, 22], udp = [3478] }
+  }
+
+  expect_failures = [var.vpn_public_ports]
+}
+
+run "rejects_kubernetes_api_as_public" {
+  command = plan
+
+  variables {
+    vpn_public_ports = { tcp = [443, 6443], udp = [3478] }
+  }
+
+  expect_failures = [var.vpn_public_ports]
+}
+
+run "rejects_talos_api_as_public" {
+  command = plan
+
+  variables {
+    vpn_public_ports = { tcp = [443, 50000], udp = [3478] }
+  }
+
+  expect_failures = [var.vpn_public_ports]
+}
+
+run "rejects_extra_udp_as_public" {
+  command = plan
+
+  variables {
+    vpn_public_ports = { tcp = [443], udp = [3478, 51820] }
+  }
+
+  expect_failures = [var.vpn_public_ports]
+}
+
 run "rejects_region_outside_eu" {
   command = plan
 
