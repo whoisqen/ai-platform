@@ -18,6 +18,9 @@ test-structure:
 test-changed-images:
 	python3 scripts/ci/changed_images_test.py
 
+test-image-publish:
+	python3 scripts/ci/image_publish_test.py
+
 test-images:
 	tests/images/verify_test.sh
 
