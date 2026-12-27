@@ -1,0 +1,17 @@
+extends: default
+
+ignore:
+  - .specify/
+  - .claude/skills/
+  # шаблони Helm не є коректним YAML
+  - "**/templates/"
+
+rules:
+  document-start: disable
+  line-length: disable
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  indentation:
+    indent-sequences: consistent
