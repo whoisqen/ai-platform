@@ -1,0 +1,16 @@
+# Драйверу потрібен лише Kubernetes API; проби здоров'я надходять із вузла.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: csi-mounted-fs-path
+  namespace: storage
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: csi-mounted-fs-path
+  ingress:
+    - fromEntities:
+        - host
+  egress:
+    - toEntities:
+        - kube-apiserver

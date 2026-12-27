@@ -1,0 +1,7 @@
+# Драйверу потрібні privileged-контейнери й hostPath.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
