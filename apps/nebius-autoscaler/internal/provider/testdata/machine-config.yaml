@@ -1,0 +1,15 @@
+# Неробочий приклад конфігурації Talos без секретів.
+version: v1alpha1
+machine:
+  type: worker
+  nodeLabels:
+    ai-platform/pool: gpu-shared
+    ai-platform/gpu-type: h100
+  nodeTaints:
+    nvidia.com/gpu: "true:NoSchedule"
+  kubelet:
+    extraArgs:
+      provider-id: ${PROVIDER_ID}
+cluster:
+  controlPlane:
+    endpoint: https://cluster.example.invalid:6443
