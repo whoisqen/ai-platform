@@ -1,0 +1,69 @@
+name: images-changed
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # ручний запуск збирає всі образи, наприклад після невдалої публікації
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # на main кожен коміт має свою групу, інакше черга скасувала б чиюсь збірку
+  group: images-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.changed.outputs.images }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select changed images
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          MERGE_BASE: ${{ github.event_name == 'pull_request' && '--merge-base' || '' }}
+        run: |
+          images="$(python3 scripts/ci/changed_images.py --base "$BASE" ${MERGE_BASE:+"$MERGE_BASE"})"
+          echo "images=$images" >>"$GITHUB_OUTPUT"
+
+  build:
+    needs: select
+    if: needs.select.outputs.images != '[]' && (github.event_name == 'pull_request' || github.ref != 'refs/heads/main')
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.select.outputs.images) }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/image.yml
+    with:
+      name: ${{ matrix.image.name }}
+      context: ${{ matrix.image.context }}
+
+  publish:
+    needs: select
+    if: needs.select.outputs.images != '[]' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.select.outputs.images) }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/image.yml
+    with:
+      name: ${{ matrix.image.name }}
+      context: ${{ matrix.image.context }}
+      publish: true
