@@ -9,6 +9,11 @@ test-structure:
 	python3 scripts/checks/structure_test.py
 	python3 scripts/checks/structure.py
 
+test-autoscaler:
+	go -C apps/nebius-autoscaler vet ./...
+	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
+	go -C apps/nebius-autoscaler test -race ./...
+
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
 
