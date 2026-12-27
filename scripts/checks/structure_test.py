@@ -87,7 +87,9 @@ class RulesTest(unittest.TestCase):
                 self.assertIn(path, found[0])
 
     def test_missing_readme(self):
-        found = structure.missing_readmes(SPEC, ["infra/modules/dns/main.tf", ".github/x"])
+        found = structure.missing_readmes(
+            SPEC, ["infra/modules/dns/main.tf", ".github/x"]
+        )
         self.assertEqual(len(found), 1)
         self.assertIn("infra/README.md", found[0])
 
@@ -108,7 +110,10 @@ class CommandTest(unittest.TestCase):
             def run():
                 script = ROOT / "scripts" / "checks" / "structure.py"
                 return subprocess.run(
-                    [sys.executable, str(script)], cwd=repo, capture_output=True, text=True
+                    [sys.executable, str(script)],
+                    cwd=repo,
+                    capture_output=True,
+                    text=True,
                 )
 
             self.assertEqual(run().returncode, 0)
