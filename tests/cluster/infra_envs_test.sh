@@ -10,7 +10,7 @@ fail() {
 }
 
 export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$PWD/.local/tofu-plugins}"
-mkdir -p "$TF_PLUGIN_CACHE_DIR"
+mkdir -p .local "$TF_PLUGIN_CACHE_DIR"
 # Окремий TF_DATA_DIR, щоб не зачепити справжню ініціалізацію з backend.
 work="$(mktemp -d "$PWD/.local/infra-envs-test.XXXXXX")"
 trap 'rm -rf "$work"' EXIT

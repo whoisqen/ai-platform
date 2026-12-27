@@ -40,4 +40,6 @@ StorageClass: `csi-mounted-fs-path-sc`, не позначений типовим
 
 ## Перевірка
 
-Без кластера: `./tests/cluster/storage_prod_test.sh`. На Nebius: T042.
+Без кластера: `./tests/cluster/storage_prod_test.sh`.
+
+Цей драйвер не закриває T042 і SC-008: вони вимагають перенесення диска, а дисків тут немає. На Nebius для нього можна перевірити лише RWX-том із подами на двох вузлах.
