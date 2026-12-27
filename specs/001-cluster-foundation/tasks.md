@@ -6,18 +6,18 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Створити каталоги верхнього рівня з коротким `README.md` у кожному за `docs/structure.md`
-- [ ] T002 Закріпити версії інструментів у `mise.toml`
-- [ ] T003 [P] Налаштувати перевірки перед комітом у `.pre-commit-config.yaml`
+- [x] T001 Створити каталоги верхнього рівня з коротким `README.md` у кожному за `docs/structure.md`
+- [x] T002 Закріпити версії інструментів у `mise.toml`
+- [x] T003 [P] Налаштувати перевірки перед комітом у `.pre-commit-config.yaml`
 
 ## Phase 2: Foundational
 
 Блокує всі сценарії нижче.
 
-- [ ] T004 Описати профілі `local`, `local-lite` (без Langfuse, ClickHouse і Neo4j), `ci` (один вузол), `stage`, `prod` у `clusters/README.md`
-- [ ] T005 Описати назви цілей `make test-<назва>` і єдиний запуск тестів у `Makefile` та `docs/conventions.md`
-- [ ] T006 Додати загальні перевірки pull request у `.github/workflows/checks.yml`
-- [ ] T007 Перевіряти розміщення файлів за `docs/structure.md` у `scripts/checks/structure.py`
+- [x] T004 Описати профілі `local`, `local-lite` (без Langfuse, ClickHouse і Neo4j), `ci` (один вузол), `stage`, `prod` у `clusters/README.md`
+- [x] T005 Описати назви цілей `make test-<назва>` і єдиний запуск тестів у `Makefile` та `docs/conventions.md`
+- [x] T006 Додати загальні перевірки pull request у `.github/workflows/checks.yml`
+- [x] T007 Перевіряти розміщення файлів за `docs/structure.md` у `scripts/checks/structure.py`
 
 ## Phase 3: User Story 1 - Локальний кластер однією командою (P1)
 
