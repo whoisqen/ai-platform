@@ -69,6 +69,7 @@ has "$pool" 'ai-platform/gpu-type: h200$' "мітка типу GPU"
 has "$pool" 'key: nvidia.com/gpu$' "taint GPU"
 
 # Валідатор бачить те, що отримає вузол після підстановки адаптером.
+# shellcheck disable=SC2016
 sed -e 's|\${PROVIDER_ID}|nebius://computeinstance-e00test|' -e 's|\${NODE_NAME}|example-gpu-shared-1|' "$pool" >"$work/rendered.yaml"
 for file in "$controlplane" "$work/rendered.yaml"; do
   talosctl validate --mode cloud --strict --config "$file" >/dev/null || fail "$(basename "$file"): talosctl validate"
