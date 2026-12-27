@@ -1,0 +1,5 @@
+namespace: local-path-storage
+image: docker.io/rancher/local-path-provisioner:v0.0.39@sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7
+helperImage: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+# Talos keeps the root filesystem read-only, /var is writable
+path: /var/local-path-provisioner
