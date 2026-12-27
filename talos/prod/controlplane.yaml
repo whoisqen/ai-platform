@@ -1,0 +1,14 @@
+# CNI і заміну kube-proxy встановлює Cilium.
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+$patch: delete
+---
+# Системні вузли є і control plane, і виконавцями системних подів.
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  $patch: delete
