@@ -7,7 +7,7 @@
 ```text
 ├── .github/        # GitHub Actions і шаблон pull request
 ├── .specify/       # принципи й шаблони Spec Kit
-├── .claude/        # навички Spec Kit для агента
+├── .claude/        # навички, ролі й правила агентів
 ├── specs/          # вимоги, плани й задачі етапів 001–009
 ├── infra/          # OpenTofu: усе, що створюється в хмарі
 ├── talos/          # конфігурація вузлів
@@ -40,6 +40,8 @@
 | Увімкнення сервісу в профілі | `clusters/<профіль>/apps/<назва>.yaml` | `clusters/local/apps/postgres.yaml` |
 | Правило кластера | `policies/<тема>/` | `policies/pods/` |
 | Панель, ціль або алерт | `observability/<вид>/` | `observability/alerts/cost.yaml` |
+| Роль агента | `.claude/agents/<роль>.md` і рядок у `docs/ownership.md` | `.claude/agents/code-reviewer.md` |
+| Правило для агентів | `.claude/rules/<тема>.md` | `.claude/rules/go.md` |
 | Команда | ціль у `Makefile` і файл у `scripts/<група>/` | `scripts/local/doctor.sh` |
 | Перевірка сервісу | `tests/<тема>/` | `tests/gateway/routing_test.py` |
 | Інструкція для чергового | `docs/runbooks/<дія>.md` | `docs/runbooks/rollback.md` |
@@ -123,9 +125,14 @@ ai-platform-config/
 │   │   ├── nightly.yml                    # 001
 │   │   ├── restore-check.yml              # 004
 │   │   └── stage.yml                      # 002
+│   ├── CODEOWNERS                         # 001
 │   └── pull_request_template.md
 ├── .specify/                              # принципи й шаблони Spec Kit
-├── .claude/                               # навички Spec Kit для агента
+├── .claude/                               # навички, ролі й правила агентів
+│   ├── agents/                            # 001 · ролі агентів
+│   ├── rules/                             # 001 · правила для агентів
+│   ├── skills/                            # навички Spec Kit
+│   └── settings.json                      # 001
 ├── specs/                                 # вимоги, плани й задачі етапів 001–009
 ├── infra/                                 # OpenTofu: усе, що створюється в хмарі
 │   ├── envs/                              # 001 · по два стани на середовище: cluster і services
@@ -464,6 +471,7 @@ ai-platform-config/
 │   │   ├── summary.md                     # 009
 │   │   └── warmup-log.md                  # 006
 │   ├── conventions.md                     # 001
+│   ├── ownership.md                       # 001
 │   ├── delivery.md                        # 002
 │   ├── load-report.md                     # 009
 │   ├── local-resources.md                 # 001
