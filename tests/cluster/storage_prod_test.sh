@@ -17,7 +17,7 @@ work="$(mktemp -d "$PWD/.local/storage-prod-test.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 # Залежність завантажується в копію, щоб архів не потрапив у репозиторій.
-cp -r "$chart" "$work/chart"
+cp -R "$chart" "$work/chart"
 helm dependency build "$work/chart" >/dev/null
 echo "45029f21afbba042ff8a3e8c243775b76d9865043254154081487e65b24bdd8c  $work/chart/charts/csi-mounted-fs-path-0.1.10.tgz" |
   sha256sum --check --status || fail "архів чарта не збігається із закріпленою сумою"
