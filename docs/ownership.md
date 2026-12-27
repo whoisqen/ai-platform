@@ -8,7 +8,7 @@
 | `platform-engineer` | `platform/`, `clusters/`, `policies/`, `observability/`, `scripts/backup/`, `tests/access/`, `tests/network/`, `tests/observability/`, `tests/gitops/`, `tests/chaos/` |
 | `service-developer` | `apps/`, `images/`, `tests/agent/`, `tests/chat/`, `tests/knowledge/`, `tests/gateway/` |
 | `model-engineer` | `serving/`, `assistants/`, `scripts/models/`, `tests/serving/`, `tests/scaling/`, `tests/quality/`, `tests/release/`, `tests/load/` |
-| `automation-engineer` | `.github/`, `scripts/checks/`, `scripts/ci/`, `scripts/local/`, `scripts/reports/`, `tests/ci/`, `tests/images/`, `tests/cost/`, `Makefile`, `mise.toml`, `renovate.json`, `.pre-commit-config.yaml`, `.yamllint.yaml`, `.gitignore` |
+| `automation-engineer` | `.github/`, `scripts/checks/`, `scripts/ci/`, `scripts/local/`, `scripts/reports/`, `tests/ci/`, `tests/images/`, `tests/cost/`, `Makefile`, `mise.toml`, `mise.lock`, `renovate.json`, `.pre-commit-config.yaml`, `.yamllint.yaml`, `.gitignore` |
 | `code-reviewer` | Нічого не змінює, перевіряє роботу всіх ролей |
 | Головна сесія | `specs/`, `.specify/`, `.claude/`, `CLAUDE.md`, `README.md`, `docs/structure.md`, `docs/conventions.md`, `docs/ownership.md` |
 
@@ -22,4 +22,4 @@
 
 ## Спільні файли
 
-`Makefile`, `mise.toml` і `.pre-commit-config.yaml` одночасно змінює лише один агент. Задачі, які їх зачіпають, паралельно не запускаються.
+`Makefile`, `mise.toml`, `mise.lock` і `.pre-commit-config.yaml` одночасно змінює лише один агент. Задачі, які їх зачіпають, паралельно не запускаються.

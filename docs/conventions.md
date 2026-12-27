@@ -12,3 +12,7 @@
 ## Структура репозиторію
 
 `make test-structure` запускає тести перевірки та `python3 scripts/checks/structure.py`. Перевірка читає [structure.md](structure.md) і виходить із кодом 1, якщо файл лежить не на місці.
+
+## Версії інструментів
+
+Після зміни версії в `mise.toml` виконати `mise lock --platform linux-x64,linux-arm64`, інакше CI зупиниться.
