@@ -1,4 +1,4 @@
-# Сховище prod і stage
+# Сховище prod
 
 CSI-драйвер Nebius `csi-mounted-fs-path` 0.1.10: томи як каталоги на спільній файловій системі. Це офіційний чарт із `cr.eu-north1.nebius.cloud/mk8s/helm`; Nebius описує його лише для керованого Kubernetes.
 

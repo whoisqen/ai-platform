@@ -16,7 +16,7 @@ KEDA поєднує розклад, метрики моделей і под-мі
 
 **Testing**: k6, pytest, перевірка вузлів
 
-**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `stage`, `prod`
+**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `prod`
 
 **Project Type**: infrastructure
 

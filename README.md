@@ -13,7 +13,6 @@
 | `local` | Один комп'ютер, без GPU й хмари | Мала Qwen на процесорі та симулятор vLLM |
 | `local-lite` | Те саме, близько 12 ГБ вільної пам'яті, без Langfuse, ClickHouse і Neo4j | Мала Qwen |
 | `ci` | Запускач GitHub | Симулятор |
-| `stage` | Nebius, створюється перед релізом | Як у prod |
 | `prod` | Nebius, eu-south1 | DeepSeek V4.1 Flash, Qwen4-35B |
 
 ## Основні інструменти
@@ -30,10 +29,10 @@
 | № | Етап | Залежить від | Задач |
 | --- | --- | --- | --- |
 | [001](specs/001-cluster-foundation/spec.md) | Кластер, інфраструктура як код і власні образи | немає | 44 |
-| [002](specs/002-gitops-delivery/spec.md) | GitOps, CI/CD і перевірка образів | 001 | 35 |
+| [002](specs/002-gitops-delivery/spec.md) | GitOps, CI/CD і перевірка образів | 001 | 34 |
 | [003](specs/003-identity-security/spec.md) | Доступ, секрети й мережа | 001, 002 | 27 |
 | [004](specs/004-observability-backup/spec.md) | Моніторинг, алерти й резервні копії | 002, 003 | 28 |
-| [005](specs/005-model-serving/spec.md) | Сервінг моделей, каталог і шлюз | 002, 003, 004 | 32 |
+| [005](specs/005-model-serving/spec.md) | Сервінг моделей, каталог і шлюз | 002, 003, 004 | 36 |
 | [006](specs/006-gpu-autoscaling/spec.md) | Розклад і масштабування GPU | 001, 003, 004, 005 | 27 |
 | [007](specs/007-assistants-knowledge/spec.md) | Чат, агент для коду й база знань | 003, 004, 005, 006 | 46 |
 | [008](specs/008-model-release/spec.md) | Випуск моделей: тести, canary і відкат | 005, 006, 007 | 22 |
