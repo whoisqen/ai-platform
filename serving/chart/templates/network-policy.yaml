@@ -1,0 +1,23 @@
+{{- $name := required "name: обов'язкове поле запису каталогу" .Values.name }}
+{{- $selector := dict "app.kubernetes.io/name" "model-server" "app.kubernetes.io/instance" $name }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $selector | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  {{- if .Values.network.ingressFrom }}
+  ingress:
+    - from:
+        {{- toYaml .Values.network.ingressFrom | nindent 8 }}
+      ports:
+        - {port: 8000, protocol: TCP}
+  {{- else }}
+  ingress: []
+  {{- end }}
+  egress: []
