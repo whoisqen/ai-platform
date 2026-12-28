@@ -18,6 +18,10 @@ KEDA 2.21 тестується на Kubernetes 1.34–1.36. Іншу версі�
 - У просторі `keda` оператор читає й пише секрети (власні сертифікати). `TriggerAuthentication` поза `keda` не може посилатися на Secret: потрібен `ClusterTriggerAuthentication`.
 - Чарт не дозволяє прибрати: читання configmaps, pods, services у всьому кластері, керування HPA й Jobs, зміну `validatingwebhookconfigurations` і `apiservices`, `system:auth-delegator` для сервера метрик.
 
+## Відкрита вразливість
+
+[GHSA-2888-9c3p-wjq9](https://github.com/kedacore/keda/security/advisories/GHSA-2888-9c3p-wjq9) (medium) у 2.21.2 не виправлена: `CloudEventSource` отримує події з чужих просторів. Не створювати `CloudEventSource` і не давати прав на нього, доки не вийде виправлення.
+
 ## Мережа
 
 Дозволено лише напрямки з `network-policy.yaml`. Правила для портів 6443 і 9443 не обмежують адресу.
