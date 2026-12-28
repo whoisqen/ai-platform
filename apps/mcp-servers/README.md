@@ -29,3 +29,14 @@ go test -race ./...
 ```
 
 Тести піднімають власного видавця з тимчасовими ключами, Keycloak і кластер не потрібні.
+
+## Образ
+
+Один образ `mcp-servers` містить усі програми: `/usr/local/bin/{search,graph,actions,calc,infra}`. `ENTRYPOINT` немає, маніфест обирає сервер через `command`.
+
+```sh
+docker build -t mcp-servers:dev apps/mcp-servers
+apps/mcp-servers/smoke_test.sh mcp-servers:dev
+```
+
+Smoke-тест для кожної програми перевіряє користувача не root, відмову старту без `MCP_OIDC_*` і `401` без токена. У CI його запускає `image.yml`.
