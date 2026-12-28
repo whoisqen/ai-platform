@@ -432,6 +432,7 @@ ai-platform-config/
 │   │   ├── drift_test.sh                  # 002
 │   │   └── rollback_test.sh               # 002
 │   ├── images/                            # 001
+│   │   ├── cluster_images_test.sh         # 001
 │   │   └── verify_test.sh                 # 001
 │   ├── knowledge/                         # 007
 │   │   ├── graph_test.py                  # 007
