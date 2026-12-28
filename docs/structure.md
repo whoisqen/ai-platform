@@ -495,13 +495,16 @@ ai-platform-config/
 │   │   ├── add-assistant.md               # 007
 │   │   ├── add-model.md                   # 005
 │   │   ├── admin-access.md                # 003
+│   │   ├── backup-stale.md                # 004
 │   │   ├── disaster-recovery.md           # 009
+│   │   ├── gpu-idle.md                    # 004
 │   │   ├── gpu-pools.md                   # 006
 │   │   ├── local.md                       # 001
 │   │   ├── model-rollback.md              # 008
 │   │   ├── packages.md                    # 001
 │   │   ├── quality-feedback.md            # 008
 │   │   ├── rollback.md                    # 002
+│   │   ├── service-unavailable.md         # 004
 │   │   └── upgrade.md                     # 002
 │   ├── verification/                      # 001 · результати перевірок на Nebius
 │   │   ├── comparison.md                  # 009
