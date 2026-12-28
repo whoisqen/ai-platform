@@ -15,6 +15,8 @@ weights:
 llamacpp:
   modelPath: /models/model.gguf
   parallel: 1
+  # тримати рівним ліміту CPU в resources.llamacpp
+  threads: 4
 
 # додаткові аргументи сервера; прапорці, які задає чарт, заборонені
 extraArgs: []
