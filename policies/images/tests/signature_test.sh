@@ -61,8 +61,8 @@ trust_ref="s#githubWorkflowRef: refs/heads/main#githubWorkflowRef: refs/tags/v0.
 
 run "контроль: довірений підпис проходить" "$signed" pass "pass: 1" \
   -e "$trust_subject" -e "$trust_repo" -e "$trust_ref"
-run "образ без підпису" "$unsigned" fail "no matching" -e "s#^\$##"
-run "підпис іншого репозиторію й пайплайна" "$signed" fail "no matching CertificateIdentity" -e "s#^\$##"
+run "образ без підпису" "$unsigned" fail "no signatures found"
+run "підпис іншого репозиторію й пайплайна" "$signed" fail "no matching CertificateIdentity"
 run "наш пайплайн, викликаний чужим репозиторієм" "$signed" fail "expected GithubWorkflowRepository" \
   -e "$trust_subject" -e "$trust_ref"
 run "наш репозиторій, інша гілка" "$signed" fail "expected GithubWorkflowRef" \
