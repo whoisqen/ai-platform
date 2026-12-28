@@ -1,7 +1,7 @@
 # Алерти платформи (004 T013); час і маршрут сповіщень задає Alertmanager (004 T014).
 groups:
   - name: availability
-    interval: 1m
+    interval: 30s
     rules:
       - alert: service.up
         # припущення: job цілі збігається з назвою Deployment, інакше буде два алерти
