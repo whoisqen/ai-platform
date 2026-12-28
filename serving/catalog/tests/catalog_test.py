@@ -2,8 +2,10 @@
 """Перевіряє каталог моделей за schema.json і правилами між полями та записами."""
 
 import copy
+import hashlib
 import json
 import pathlib
+import re
 import tempfile
 import unittest
 
@@ -207,6 +209,55 @@ class CatalogTest(unittest.TestCase):
                 records = read_profile(CATALOG / profile)
                 print(f"{profile}: записів {len(records)}")
                 self.assertEqual(check(records, licenses), [])
+
+
+class LocalProfileTest(unittest.TestCase):
+    """The local records match the artifacts that really run."""
+
+    ROOT = CATALOG.parents[1]
+
+    def setUp(self):
+        self.records = read_profile(CATALOG / "local")
+
+    def test_local_models_are_listed(self):
+        self.assertEqual(set(self.records), {"local-chat", "local-simulator"})
+
+    def test_llamacpp_record_is_pinned_to_the_local_model_image(self):
+        record = self.records["local-chat"]
+        dockerfile = (self.ROOT / "images" / "local-model" / "Dockerfile").read_text(encoding="utf-8")
+        checksum, revision, filename = re.search(
+            r"--checksum=sha256:([0-9a-f]{64}) \\\n\s+https://huggingface\.co/ggml-org/Qwen3\.5-0\.8B-GGUF"
+            r"/resolve/([0-9a-f]{40})/(\S+) /models/chat\.gguf",
+            dockerfile,
+        ).groups()
+        sums = f"{checksum}  {filename}\n"
+        self.assertEqual(record["engine"], "llamacpp")
+        self.assertEqual(record["revision"], revision)
+        self.assertEqual(record["sha256"], hashlib.sha256(sums.encode()).hexdigest())
+        self.assertEqual(record["license"], "Apache-2.0")
+        # the chart passes no --mmproj, so the record must not promise image input
+        self.assertEqual(record["inputs"], ["text"])
+
+    def test_simulator_record_is_pinned_to_the_chart_image(self):
+        record = self.records["local-simulator"]
+        values = load(CATALOG.parent / "chart" / "values.yaml")
+        tag, digest = re.search(r":(v[0-9.]+)@sha256:([0-9a-f]{64})$", values["images"]["simulator"]).groups()
+        self.assertEqual(tag, "v1.1.0")
+        self.assertEqual(record["engine"], "simulator")
+        self.assertEqual(record["sha256"], digest)
+        # commit of the v1.1.0 tag in llm-d/llm-d-inference-sim
+        self.assertEqual(record["revision"], "c94a55a24e1508040f6821ac0d3cd315f1a99b93")
+        self.assertEqual(record["license"], "Apache-2.0")
+        self.assertEqual(record["replicas"], {"min": 1, "max": 3})
+
+    def test_every_assistant_has_its_model_and_group(self):
+        paths = sorted(self.ROOT.glob("assistants/*/assistant.json"))
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=path.parent.name):
+                assistant = json.loads(path.read_text(encoding="utf-8"))
+                record = self.records[assistant["model"]]
+                self.assertLessEqual(set(assistant["groups"]), set(record["groups"]))
 
 
 if __name__ == "__main__":
