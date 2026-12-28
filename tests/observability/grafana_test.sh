@@ -24,15 +24,17 @@ done
 mkdir -p .local
 work="$(mktemp -d "$PWD/.local/grafana-test.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-# -L: панелі підключені посиланнями на observability/dashboards.
-cp -RL "$chart" "$work/chart"
-rm -rf "$work/chart/charts"
-mkdir "$work/chart/charts"
-helm pull grafana --repo "$repo" --version "$version" --destination "$work/chart/charts" >/dev/null
-echo "$sha256  $work/chart/charts/grafana-$version.tgz" | sha256sum --check --quiet || fail "архів чарта змінився"
+# Копія зберігає відносні посилання на observability/, як у репозиторії.
+mkdir -p "$work/repo/platform/monitoring"
+cp -R "$chart" "$work/repo/$chart"
+cp -R observability "$work/repo/observability"
+rm -rf "$work/repo/$chart/charts"
+mkdir "$work/repo/$chart/charts"
+helm pull grafana --repo "$repo" --version "$version" --destination "$work/repo/$chart/charts" >/dev/null
+echo "$sha256  $work/repo/$chart/charts/grafana-$version.tgz" | sha256sum --check --quiet || fail "архів чарта змінився"
 
 out="$work/rendered.yaml"
-helm template grafana "$work/chart" --namespace monitoring --kube-version 1.37.4 --include-crds >"$out"
+helm template grafana "$work/repo/$chart" --namespace monitoring --kube-version 1.37.4 --include-crds >"$out"
 kubeconform -strict -summary -kubernetes-version 1.37.4 "$out" || fail "схеми Kubernetes 1.37"
 
 python3 -B - "$out" "$work" <<'PY'
