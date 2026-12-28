@@ -42,7 +42,7 @@
 
 ## Cilium у Talos у Docker: перевірено в T009
 
-Cilium 1.20.6 працює в Talos 1.14.8 у Docker без kube-proxy, QEMU не потрібен. KubePrism `localhost:7445`, `cgroup.autoMount` вимкнено (`hostRoot=/sys/fs/cgroup`), capabilities задані явно без `SYS_MODULE`, Hubble й окремий Envoy вимкнені.
+Cilium 1.20.6 працює в Talos 1.14.8 у Docker без kube-proxy, QEMU не потрібен. Після T015 образ Talos вирівняно з `talosctl` на 1.14.9, `make test-cluster` пройшов. KubePrism `localhost:7445`, `cgroup.autoMount` вимкнено (`hostRoot=/sys/fs/cgroup`), capabilities задані явно без `SYS_MODULE`, Hubble й окремий Envoy вимкнені.
 
 - `$patch: delete` для `KubeProxyConfig` не вимикає kube-proxy: потрібне `enabled: false`, і цей документ дозволений лише на control plane.
 - Docker віддає вузлам DNS-сервери хоста, мертвий сервер затримує відповідь довше за тайм-аут Talos, тому `up.sh` передає лише ті, що відповідають.
