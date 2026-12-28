@@ -1,5 +1,5 @@
 # Grafana і Prometheus ще не встановлені: простір monitoring і їхні мітки є припущенням.
-# Запис журналів закрито: збирача ще немає. Читання й запис мають один порт 3100.
+# Збирача ще немає й не допущено; Grafana і Prometheus можуть писати, бо порт 3100 спільний.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
