@@ -57,6 +57,25 @@ test-autoscaler:
 	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/nebius-autoscaler test -race ./...
 
+MODELS_VENV := .local/venv-models
+QUALITY_VENV := .local/venv-quality
+
+# Залежності ставляться з PyPI лише за хешами.
+test-models:
+	python3 -m venv $(MODELS_VENV)
+	$(MODELS_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/catalog_test.py
+
+test-quality:
+	python3 -m venv $(QUALITY_VENV)
+	$(QUALITY_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+	$(QUALITY_VENV)/bin/python -B tests/quality/result_schema_test.py
+
+test-mcp-servers:
+	go -C apps/mcp-servers vet ./...
+	out="$$(gofmt -l apps/mcp-servers)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
+	go -C apps/mcp-servers test -race ./...
+
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
 
