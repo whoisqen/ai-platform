@@ -21,10 +21,10 @@
 
 **Independent Test**: Запропонувати навмисно погіршену версію й отримати відмову.
 
-- [ ] T004 [US1] Додати погіршені версії моделі, промпту й пошуку із заданими відповідями в `tests/release/fixtures/`
+- [x] T004 [US1] Додати погіршені версії моделі, промпту й пошуку із заданими відповідями в `tests/release/fixtures/`
 - [ ] T005 [US1] Описати набори питань і правила оцінки в `tests/quality/`
 - [ ] T006 [US1] Створити завдання якості й швидкості в `platform/automation/model-tests/workflow.yaml`
-- [ ] T007 [US1] Порівнювати результат із поточною версією в `scripts/models/compare.py`
+- [x] T007 [US1] Порівнювати результат із поточною версією в `scripts/models/compare.py`
 - [ ] T008 [US1] Додавати звіт у pull request через `.github/workflows/models.yml`
 
 ## Phase 4: User Story 2 - Canary і повний перехід (P1)
