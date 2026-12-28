@@ -16,7 +16,7 @@ LibreChat і OpenCode через спільний шлюз, індексатор
 
 **Testing**: go test, pytest, набір перевірок витоків
 
-**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `stage`, `prod`
+**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `prod`
 
 **Project Type**: infrastructure
 

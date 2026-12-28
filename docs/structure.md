@@ -128,8 +128,7 @@ ai-platform-config/
 │   │   ├── manifests.yml                  # 002
 │   │   ├── models.yml                     # 005
 │   │   ├── nightly.yml                    # 001
-│   │   ├── restore-check.yml              # 004
-│   │   └── stage.yml                      # 002
+│   │   └── restore-check.yml              # 004
 │   ├── CODEOWNERS                         # 001
 │   └── pull_request_template.md
 ├── .specify/                              # принципи й шаблони Spec Kit
@@ -148,9 +147,6 @@ ai-platform-config/
 │   │   │   ├── services/
 │   │   │   └── tests/                     # 009
 │   │   │       └── relocation.tftest.hcl  # 009
-│   │   ├── stage/
-│   │   │   ├── cluster/
-│   │   │   └── services/
 │   │   └── README.md                      # 001
 │   └── modules/                           # 001 · багаторазові модулі, без значень середовища
 │       ├── datadog/                       # 004
@@ -186,7 +182,6 @@ ai-platform-config/
 │   │   └── users_test.py                  # 003
 │   ├── local-lite/                        # 002
 │   ├── prod/                              # 002
-│   ├── stage/                             # 002
 │   └── README.md                          # 001
 ├── platform/                              # сторонні сервіси кластера
 │   ├── automation/                        # 006 · форми й фонові процеси
@@ -325,6 +320,9 @@ ai-platform-config/
 │   │   ├── licenses.yaml                  # 005
 │   │   ├── gpu-types.yaml                 # 009
 │   │   └── schema.json                    # 005
+│   ├── bench/                             # 005 · заміри швидкості й ціни
+│   │   ├── tests/                         # 005
+│   │   └── colab.ipynb                    # 005
 │   ├── chart/                             # 005
 │   │   ├── Chart.yaml                     # 005
 │   │   ├── values.yaml                    # 005

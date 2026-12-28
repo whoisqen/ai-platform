@@ -1,1 +1,0 @@
-../../../prod/services/tests/services.tftest.hcl
