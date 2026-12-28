@@ -1,0 +1,74 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Handler віддає MCP-сервер за перевіркою токена.
+func Handler(name string, cfg Config, server *mcp.Server) (http.Handler, error) {
+	protect, err := Protect(name, cfg)
+	if err != nil {
+		return nil, err
+	}
+	// Без сесій: особа визначається токеном кожного запиту.
+	streamable := mcp.NewStreamableHTTPHandler(
+		func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true},
+	)
+	return protect(streamable), nil
+}
+
+// Main запускає програму одного MCP-сервера й завершує процес у разі помилки.
+func Main(name string, server *mcp.Server) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, name, server); err != nil {
+		slog.Error("server stopped", "server", name, "error", err)
+		os.Exit(1)
+	}
+}
+
+// NewServer створює порожній MCP-сервер, інструменти додає його програма.
+func NewServer(name string) *mcp.Server {
+	return mcp.NewServer(&mcp.Implementation{Name: name, Version: "0.1.0"}, nil)
+}
+
+func run(ctx context.Context, name string, server *mcp.Server) error {
+	handler, err := Handler(name, Config{
+		Issuer:   os.Getenv("MCP_OIDC_ISSUER"),
+		JWKSURL:  os.Getenv("MCP_OIDC_JWKS_URL"),
+		Audience: os.Getenv("MCP_OIDC_AUDIENCE"),
+	}, server)
+	if err != nil {
+		return fmt.Errorf("configure: %w", err)
+	}
+	address := os.Getenv("MCP_LISTEN_ADDR")
+	if address == "" {
+		address = ":8080"
+	}
+	web := &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	failed := make(chan error, 1)
+	go func() { failed <- web.ListenAndServe() }()
+	slog.Info("listening", "server", name, "address", address)
+	select {
+	case err := <-failed:
+		return fmt.Errorf("listen: %w", err)
+	case <-ctx.Done():
+	}
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := web.Shutdown(shutdown); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	return nil
+}
