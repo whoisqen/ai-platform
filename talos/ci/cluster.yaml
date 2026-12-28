@@ -1,0 +1,17 @@
+# aip:workers=0
+# aip:cpus=4.0
+# aip:memory=6GiB
+# aip:mirrors=false
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  node-role.kubernetes.io/control-plane:
+    $patch: delete

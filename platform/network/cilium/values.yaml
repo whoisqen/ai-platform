@@ -1,0 +1,36 @@
+cilium:
+  ipam:
+    mode: kubernetes
+  kubeProxyReplacement: true
+  # KubePrism, the in-node API endpoint of Talos
+  k8sServiceHost: localhost
+  k8sServicePort: 7445
+  # Talos mounts cgroup2 itself and forbids loading kernel modules from pods
+  cgroup:
+    autoMount:
+      enabled: false
+    hostRoot: /sys/fs/cgroup
+  securityContext:
+    capabilities:
+      ciliumAgent: [CHOWN, KILL, NET_ADMIN, NET_RAW, IPC_LOCK, SYS_ADMIN, SYS_RESOURCE, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+      cleanCiliumState: [NET_ADMIN, SYS_ADMIN, SYS_RESOURCE]
+  # Hubble and the separate Envoy daemonset are off to save memory and keep reruns unchanged
+  hubble:
+    enabled: false
+  envoy:
+    enabled: false
+  operator:
+    replicas: 1
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {memory: 256Mi}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+  initResources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 1Gi}
+  cni:
+    resources:
+      requests: {cpu: 50m, memory: 16Mi}
+      limits: {memory: 256Mi}
