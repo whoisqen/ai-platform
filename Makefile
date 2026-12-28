@@ -1,12 +1,12 @@
 # Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
-# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, репозиторії чартів KEDA й Argo CD).
+# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, репозиторії чартів KEDA, Argo CD і CloudNativePG).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
 .PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data
 CLUSTER_TESTS := test-cluster
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -91,6 +91,10 @@ test-keda:
 # Качає чарт з argoproj.github.io, тому серед мережевих.
 test-argocd:
 	tests/gitops/argocd_test.sh
+
+# Качає чарт із cloudnative-pg.github.io, тому серед мережевих.
+test-postgres:
+	tests/gitops/postgres_test.sh
 
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
