@@ -13,6 +13,7 @@ cluster=${AIP_CLUSTER:-ai-platform-$(basename "$talos_dir")}
 cache=${AIP_CACHE:-ai-platform}
 dir=${AIP_DIR:-$repo/.local/$cluster}
 cache_dir=$repo/.local/cache/$cache
+export PROFILE=$profile
 export KUBECONFIG=$dir/kubeconfig TALOSCONFIG=$dir/talosconfig
 export HELM_CACHE_HOME=$cache_dir/helm/cache HELM_CONFIG_HOME=$cache_dir/helm/config HELM_DATA_HOME=$cache_dir/helm/data
 
@@ -104,6 +105,12 @@ if existing=$(docker network inspect "$cluster" --format '{{range .IPAM.Config}}
 else
   docker network create --subnet "$subnet" --label talos.owned=true --label "talos.cluster.name=$cluster" "$cluster" >/dev/null ||
     die "cannot create network $cluster with subnet $subnet (is another cluster running?)"
+fi
+
+# Argo CD and make dev use it; the ci profile gets its own temporary registry (T015)
+if [[ $profile != ci ]]; then
+  stage local Git storage
+  "$repo/scripts/local/git.sh" start
 fi
 
 mirror_args=()
