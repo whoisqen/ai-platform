@@ -4,7 +4,7 @@
 
 ## Залежить від
 
-- Argo CD (ще не встановлений, етап 002, T008) читає `clusters/local/apps/example.yaml`.
+- Argo CD читає `clusters/local/apps/example.yaml` з локального Git-сховища.
 - Мережева політика забороняє весь трафік. Helm включає `network-policy.yaml` через `templates/network-policy.yaml`.
 
 ## Перевірка

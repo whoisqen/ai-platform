@@ -33,7 +33,7 @@
 
 **Independent Test**: Запустити дві версії симулятора й порахувати розподіл трафіку.
 
-- [ ] T009 [US2] Написати тест розподілу й закріплення розмови в `tests/release/canary_test.py`
+- [ ] T009 [US2] Написати тест відмови набору перевірок при частці 0, розподілу й закріплення розмови в `tests/release/canary_test.py`
 - [ ] T010 [US2] Обирати версію випуску за хешем ідентифікатора розмови; те саме правило використовують шлюз для моделі, LibreChat для промпту й MCP-сервер для індексу: `apps/gateway/canary.yaml`, `apps/mcp-servers/internal/release/`
 - [ ] T011 [US2] Створити процес canary: спершу набір перевірок на новій версії з часткою 0, далі перевірка метрик, у `platform/automation/model-release/workflow.yaml`
 - [ ] T012 [US2] Збільшувати частку через pull request в окремому застосунку Argo CD `model-canary`: `scripts/models/promote.sh`

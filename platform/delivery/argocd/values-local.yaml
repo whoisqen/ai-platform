@@ -1,0 +1,3 @@
+# Адреса scripts/local/git.sh у мережі кластера local.
+gitServer:
+  cidr: 10.5.0.231/32

@@ -24,6 +24,18 @@ argo-cd:
       # Без локального admin: пароля немає ні в Git, ні в кластері.
       admin.enabled: false
       exec.enabled: false
+      # Без цього здоров'я дочірніх Application не рахується і хвилі між застосунками не чекають.
+      resource.customizations.health.argoproj.io_Application: |
+        hs = {}
+        hs.status = "Progressing"
+        hs.message = ""
+        if obj.status ~= nil and obj.status.health ~= nil then
+          hs.status = obj.status.health.status
+          if obj.status.health.message ~= nil then
+            hs.message = obj.status.health.message
+          end
+        end
+        return hs
 
   # Межі не вимірювались, їх треба перевірити на живому кластері.
   controller:

@@ -1,13 +1,15 @@
-# Приклад застосунку профілю local; адресу репозиторію для local ще задасть локальне Git-сховище (T005, T009).
+# Приклад застосунку профілю local; на ньому drift_test перевіряє повернення ручної зміни.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: example
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 spec:
   project: default
   source:
-    repoURL: https://github.com/whoisqen/ai-platform.git
+    repoURL: git://10.5.0.231/ai-platform.git
     targetRevision: main
     path: platform/delivery/example
   destination:
@@ -17,5 +19,8 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
     syncOptions:
       - CreateNamespace=true

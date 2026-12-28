@@ -1,0 +1,23 @@
+# Перший застосунок: створює решту з clusters/local/apps (002, T009).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: clusters/local/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # Невдала спроба інакше не повторюється для того самого коміту й пізніші хвилі не створюються.
+    retry:
+      limit: 20
+      backoff: {duration: 30s, factor: 2, maxDuration: 5m}
