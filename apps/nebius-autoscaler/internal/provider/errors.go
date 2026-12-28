@@ -17,7 +17,7 @@ func serviceDetails(err error) []serviceerror.Detail {
 	return nil
 }
 
-// isCapacity означає брак місць або квоти; повторювати такий запит немає сенсу.
+// isCapacity means no capacity or quota; retrying such a request is pointless.
 func isCapacity(err error) bool {
 	for _, detail := range serviceDetails(err) {
 		if detail.Proto().GetNotEnoughResources() != nil || detail.Proto().GetQuotaFailure() != nil {
@@ -46,7 +46,7 @@ func isTransient(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded)
 }
 
-// errorCodes повертає лише коди: текст помилки API може містити частину запиту.
+// errorCodes returns only codes: the API error text may contain part of the request.
 func errorCodes(err error) []string {
 	result := []string{status.Code(err).String()}
 	for _, detail := range serviceDetails(err) {

@@ -1,5 +1,5 @@
-# Один образ на всі MCP-сервери; програму обирає command у маніфесті.
-# Збірка крос-компіляцією на платформі збирача, тож arm64 не потребує емуляції.
+# One image for all MCP servers; the program is selected by command in the manifest.
+# Cross-compiled on the builder platform, so arm64 needs no emulation.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
 
 WORKDIR /src
@@ -11,11 +11,11 @@ COPY internal ./internal
 ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/...
 
-# Distroless static містить кореневі сертифікати для ключів видавця токенів.
+# Distroless static ships the root certificates needed for the token issuer keys.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 COPY --from=build /out/ /usr/local/bin/
 
-# UID числом, щоб Kubernetes міг перевірити runAsNonRoot.
+# Numeric UID so that Kubernetes can verify runAsNonRoot.
 USER 65532:65532
 EXPOSE 8080

@@ -1,4 +1,4 @@
-# Вміст файлів не проходить через tpl: у правилах є власні шаблони Prometheus.
+# File contents are not passed through tpl: the rules have their own Prometheus templates.
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -9,7 +9,7 @@ variable "region" {
 
   validation {
     condition     = contains(["eu-north1", "eu-west1", "eu-west2", "eu-south1"], var.region)
-    error_message = "region: лише регіони Nebius у ЄС (eu-north1, eu-west1, eu-west2, eu-south1)."
+    error_message = "region: only Nebius regions in the EU (eu-north1, eu-west1, eu-west2, eu-south1)."
   }
 }
 
@@ -45,6 +45,6 @@ variable "vpn_public_ports" {
       alltrue([for port in var.vpn_public_ports.tcp : contains([443], port)]) &&
       alltrue([for port in var.vpn_public_ports.udp : contains([3478], port)])
     )
-    error_message = "vpn_public_ports: дозволені лише порти NetBird: TCP 443 і UDP 3478."
+    error_message = "vpn_public_ports: only NetBird ports are allowed: TCP 443 and UDP 3478."
   }
 }

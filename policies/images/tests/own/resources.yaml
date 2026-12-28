@@ -1,4 +1,4 @@
-# Приклади дозволених і заборонених ресурсів для політик образів.
+# Examples of allowed and denied resources for the image policies.
 apiVersion: v1
 kind: Pod
 metadata:

@@ -1,4 +1,4 @@
-// Command actions — MCP-сервер actions; інструменти додають наступні задачі.
+// Command actions is the actions MCP server; later tasks add its tools.
 package main
 
 import "github.com/whoisqen/ai-platform/apps/mcp-servers/internal/auth"

@@ -1,4 +1,4 @@
-// Command calc — MCP-сервер calc; інструменти додають наступні задачі.
+// Command calc is the calc MCP server; later tasks add its tools.
 package main
 
 import "github.com/whoisqen/ai-platform/apps/mcp-servers/internal/auth"

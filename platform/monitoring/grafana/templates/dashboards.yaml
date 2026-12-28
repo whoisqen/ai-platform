@@ -1,4 +1,4 @@
-# Вміст файлів не проходить через tpl: у панелях є власні шаблони Grafana.
+# File contents are not passed through tpl: the panels have their own Grafana templates.
 apiVersion: v1
 kind: ConfigMap
 metadata:

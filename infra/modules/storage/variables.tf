@@ -9,7 +9,7 @@ variable "region" {
 
   validation {
     condition     = contains(["eu-north1", "eu-west1", "eu-west2", "eu-south1"], var.region)
-    error_message = "region: лише регіони Nebius у ЄС (eu-north1, eu-west1, eu-west2, eu-south1)."
+    error_message = "region: only Nebius regions in the EU (eu-north1, eu-west1, eu-west2, eu-south1)."
   }
 }
 
@@ -27,7 +27,7 @@ variable "backup_region" {
       contains(["eu-north1", "eu-west1", "eu-west2", "eu-south1"], var.backup_region) &&
       var.backup_region != var.region
     )
-    error_message = "backup_region: регіон у ЄС, відмінний від region."
+    error_message = "backup_region: a region in the EU different from region."
   }
 }
 
@@ -43,7 +43,7 @@ variable "bucket_names" {
 
   validation {
     condition     = length(setintersection(var.bucket_names, ["state", "state-replica", "backup"])) == 0
-    error_message = "bucket_names: назви state, state-replica і backup зайняті модулем."
+    error_message = "bucket_names: the names state, state-replica and backup are taken by the module."
   }
 }
 
@@ -59,7 +59,7 @@ variable "state_noncurrent_days" {
 
   validation {
     condition     = var.state_noncurrent_days >= 90
-    error_message = "Версії стану зберігаються щонайменше 90 днів."
+    error_message = "State versions are kept for at least 90 days."
   }
 }
 

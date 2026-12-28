@@ -22,7 +22,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// fakeNebius імітує InstanceService і OperationService; справжня поведінка Nebius не перевірена.
+// fakeNebius imitates InstanceService and OperationService; real Nebius behaviour is not verified.
 type fakeNebius struct {
 	computepb.UnimplementedInstanceServiceServer
 	mu sync.Mutex
@@ -124,7 +124,7 @@ func (f *fakeNebius) newOp(resourceID string, failure *rpcstatus.Status) *common
 	return op
 }
 
-// finish завершує відкладені операції так, як їх потім покаже OperationService.
+// finish completes pending operations the way OperationService will later show them.
 func (f *fakeNebius) finish() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -218,7 +218,7 @@ func (f *fakeNebius) List(_ context.Context, request *computepb.ListInstancesReq
 	sort.Strings(ids)
 	start, _ := strconv.Atoi(request.GetPageToken())
 	response := &computepb.ListInstancesResponse{}
-	// Сторінка з двох серверів змушує клієнта читати всі сторінки.
+	// A page of two servers forces the client to read all pages.
 	for i := start; i < len(ids) && i < start+2; i++ {
 		response.Items = append(response.Items, proto.Clone(f.instances[ids[i]]).(*computepb.Instance))
 	}

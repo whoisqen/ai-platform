@@ -1,4 +1,4 @@
-# Вигадані значення; справжні лежать у приватному ai-platform-config.
+# Made-up values; the real ones live in the private ai-platform-config.
 name              = "example"
 project_id        = "project-e00example"
 backup_project_id = "project-e00examplebackup"
@@ -21,4 +21,4 @@ vpn_disk_gibibytes    = 30
 vpn_image_id          = "computeimage-e00examplevpn"
 weights_gibibytes     = 1024
 
-# system_user_data і vpn_user_data передаються змінними TF_VAR_*, а не у файлі.
+# system_user_data and vpn_user_data are passed via TF_VAR_* variables, not in the file.

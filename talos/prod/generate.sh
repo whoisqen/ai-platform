@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Генерує конфігурацію вузлів prod; результат містить ключі кластера й не комітиться.
+# Generates prod node configuration; the output contains cluster keys and is not committed.
 set -euo pipefail
 
 usage() {
-  echo "Використання: $0 <https://адреса:6443> <каталог> [<пул>:<тип GPU> ...]" >&2
+  echo "Usage: $0 <https://address:6443> <directory> [<pool>:<GPU type> ...]" >&2
   exit 2
 }
 
@@ -54,4 +54,4 @@ labels:
     --config-patch "@$here/all-nodes.yaml" --config-patch "@$here/gpu-worker.yaml" --config-patch "$labels"
 done
 
-echo "Конфігурацію записано в $out"
+echo "Configuration written to $out"

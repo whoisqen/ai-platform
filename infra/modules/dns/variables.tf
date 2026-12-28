@@ -9,7 +9,7 @@ variable "region" {
 
   validation {
     condition     = contains(["eu-north1", "eu-west1", "eu-west2", "eu-south1"], var.region)
-    error_message = "region: лише регіони Nebius у ЄС (eu-north1, eu-west1, eu-west2, eu-south1)."
+    error_message = "region: only Nebius regions in the EU (eu-north1, eu-west1, eu-west2, eu-south1)."
   }
 }
 
@@ -29,7 +29,7 @@ variable "domain_name" {
 
   validation {
     condition     = can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.){2,}$", var.domain_name))
-    error_message = "domain_name: щонайменше дві мітки й крапка в кінці, наприклад platform.internal."
+    error_message = "domain_name: at least two labels and a trailing dot, for example platform.internal."
   }
 }
 

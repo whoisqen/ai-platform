@@ -1,4 +1,4 @@
-# Вигадані значення; справжні лежать у приватному ai-platform-config.
+# Made-up values; the real ones live in the private ai-platform-config.
 state_bucket   = "example-state"
 state_key      = "prod/cluster.tfstate"
 state_region   = "eu-north1"

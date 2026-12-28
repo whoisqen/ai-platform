@@ -17,6 +17,6 @@ variable "state_endpoint" {
 
   validation {
     condition     = startswith(var.state_endpoint, "https://")
-    error_message = "state_endpoint: лише https."
+    error_message = "state_endpoint: https only."
   }
 }
