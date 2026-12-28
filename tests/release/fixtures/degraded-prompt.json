@@ -1,0 +1,20 @@
+{
+  "change": "prompt",
+  "versions": {
+    "model": "demo-model-v1",
+    "prompt": "demo-prompt-v2",
+    "index": "demo-index-v1"
+  },
+  "latency": [
+    {
+      "metric": "ttft-p95",
+      "value_ms": 800,
+      "slo_ms": 1000
+    }
+  ],
+  "answers": {
+    "kn-sales-07": "Мабуть, так, це можливо.",
+    "kn-sales-10": "Так, є.",
+    "kn-support-10": "Так, є."
+  }
+}
