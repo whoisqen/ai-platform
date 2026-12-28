@@ -1,0 +1,36 @@
+# Ціни пулів GPU (006 T003, звірка 009 T002); перевірка: serving/catalog/tests/prices_test.py.
+# Ціна сервера за годину: pools.<пул>.gpus * platforms.<platform>.onDemand; диски сюди не входять.
+currency: USD
+unit: gpu-hour
+taxesIncluded: false
+# дата звірки; сторінки Nebius не вказують, з якої дати діє ціна
+checked: "2026-12-28"
+sources:
+  - https://docs.nebius.com/compute/resources/pricing
+  - https://docs.nebius.com/compute/virtual-machines/types
+  - https://nebius.com/prices
+# платформа й регіон prod; для перенесення (009) змінюються ці два поля
+platform: gpu-rtx6000-a
+region: eu-south1
+# лише регіони ЄС, дозволені в infra/; vCPU і RAM окремим рядком у прайсі для цих платформ немає
+platforms:
+  gpu-rtx6000-a:
+    regions: [eu-south1]
+    onDemand: 1.80
+    preemptible:
+      # невідомо: ціна динамічна (зміна до разу на 15 хвилин) і може перевищити onDemand
+      current: null
+      # нижня межа "From" із прайсу, не для розрахунку витрат
+      from: 0.79
+  gpu-h200-sxm:
+    regions: [eu-north1, eu-west1]
+    onDemand: 5.40
+    preemptible:
+      current: null
+      from: 0.79
+# припущення: репліка shared, closed і code займає сервер з однією карткою, DeepSeek з вісьмома
+pools:
+  shared: {preset: 1gpu-24vcpu-218gb, gpus: 1}
+  closed: {preset: 1gpu-24vcpu-218gb, gpus: 1}
+  code: {preset: 1gpu-24vcpu-218gb, gpus: 1}
+  deepseek: {preset: 8gpu-192vcpu-1744gb, gpus: 8}
