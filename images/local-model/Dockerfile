@@ -19,6 +19,8 @@ FROM ghcr.io/ggml-org/llama.cpp:server-v1.2.0@sha256:e3f7294ef852457f7eaebcd34bf
 COPY --from=assets /models/ /models/
 COPY --from=assets /licenses/ /licenses/
 USER 65534:65534
+# Змінна, а не прапорець у CMD: /metrics лишається й тоді, коли аргументи замінено.
+ENV LLAMA_ARG_ENDPOINT_METRICS=1
 # За замовчуванням чат; для ембедингів аргументи замінюються повністю.
 CMD ["--model", "/models/chat.gguf", "--mmproj", "/models/mmproj.gguf", "--alias", "local-chat", \
      "--jinja", "--reasoning", "off", "--ctx-size", "8192", "--parallel", "1", "--threads", "4", \
