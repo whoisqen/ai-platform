@@ -9,6 +9,9 @@ nebius:
   imageID: computeimage-example
   securityGroupIDs:
     - vpcsecuritygroup-example
+  filesystems:
+    - mountTag: weights
+      id: computefilesystem-example
 pools:
   - name: gpu-shared
     minSize: 0
