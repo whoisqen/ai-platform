@@ -1,0 +1,86 @@
+name: nightly
+
+# Щонічний запуск профілю local на чистій машині; після етапу 003 тут буде local-lite на більшому запускачі.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      PROFILE: local
+      # запускач гарантує 14 ГБ диска, а кластер займає близько 5 ГБ (docs/local-resources.md), тому поріг doctor знижено
+      AIP_MIN_DISK_GB: "10"
+      # лише інструменти з install_args, решта mise.toml не довстановлюється
+      MISE_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
+      MISE_NOT_FOUND_AUTO_INSTALL: "false"
+      # лише URL і контрольні суми з mise.lock
+      MISE_LOCKED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: talosctl kubectl helm
+          cache: false
+
+      - name: Show resources
+        run: |
+          nproc
+          free -h
+          df -h /
+
+      # SC-001: перший запуск до 30 хвилин
+      - name: Create local cluster
+        timeout-minutes: 30
+        run: make local
+
+      - name: Check nodes
+        run: |
+          export KUBECONFIG="$PWD/.local/ai-platform-local/kubeconfig"
+          mise exec -- kubectl get nodes -o wide
+          ready=$(mise exec -- kubectl get nodes --no-headers | awk '$2 == "Ready"' | wc -l)
+          [ "$ready" -eq 3 ] || { echo "Ready nodes: $ready, expected 3" >&2; exit 1; }
+
+      # SC-001: повторний запуск до 10 хвилин
+      - name: Run make local again
+        timeout-minutes: 10
+        run: make local
+
+      # тестовий кластер бере ту саму підмережу, тому спочатку видаляємо основний
+      - name: Remove local cluster
+        run: make local-down
+
+      - name: Test interrupted run, storage and removal
+        timeout-minutes: 40
+        run: make test-cluster
+
+      # .local не вивантажується артефактом: там ключі кластера
+      - name: Show diagnostics
+        if: failure()
+        run: |
+          docker ps -a
+          df -h /
+          free -h
+          for log in .local/ai-platform-*/create.log .local/ai-platform-test.test-logs/*.log; do
+            [ -f "$log" ] || continue
+            echo "== $log"
+            tail -n 50 "$log"
+          done
