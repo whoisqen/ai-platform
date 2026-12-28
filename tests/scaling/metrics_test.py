@@ -260,7 +260,7 @@ class OfflineSimulatorTest(unittest.TestCase):
         # cleanups run in reverse order: the container goes before the network
         cls.addClassCleanup(subprocess.run, ["docker", "network", "rm", network], capture_output=True)
         cls.addClassCleanup(subprocess.run, ["docker", "rm", "-f", cls.container], capture_output=True)
-        # no route out and a DNS server that never answers, like egress: [] in the cluster
+        # no route out and an unreachable DNS server; silent packet drops of a cluster policy are not reproduced
         subprocess.run(["docker", "network", "create", "--internal", network], check=True, capture_output=True)
         subprocess.run(
             ["docker", "run", "-d", "--name", cls.container, "--network", network, "--dns", "192.0.2.1",
