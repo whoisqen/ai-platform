@@ -1,0 +1,7 @@
+# Вміст файлів не проходить через tpl: у панелях є власні шаблони Grafana.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-platform
+data:
+  {{- (.Files.Glob "files/*.json").AsConfig | nindent 2 }}

@@ -1,0 +1,7 @@
+# Вміст файлів не проходить через tpl: у правилах є власні шаблони Prometheus.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+data:
+  {{- (.Files.Glob "files/rules/*.yaml").AsConfig | nindent 2 }}
