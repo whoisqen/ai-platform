@@ -1,4 +1,4 @@
-bucket    = "example-state"
+bucket    = "example-stage-state"
 key       = "stage/cluster.tfstate"
 region    = "eu-north1"
 endpoints = { s3 = "https://storage.eu-north1.nebius.cloud" }
