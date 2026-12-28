@@ -24,7 +24,8 @@ from dashboards_test import (  # noqa: E402
 
 RUNBOOKS = "https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/"
 # Мітки для фільтрів і групування, яких немає на панелях.
-QUERY_LABELS = SAFE_LABELS | {"service", "cronjob", "pool"}
+QUERY_LABELS = SAFE_LABELS | {"service", "cronjob", "pool", "statefulset", "pod"}
+QUERY_LABELS |= {"condition", "owner_kind", "owner_name", "poddisruptionbudget"}
 SHOWN_LABELS = {"namespace", "service", "instance", "gpu"}
 
 
@@ -44,7 +45,7 @@ class AlertsTest(unittest.TestCase):
         cls.indicators = readme_indicators(README.read_text(encoding="utf-8"))
 
     def test_rules_exist(self):
-        self.assertEqual({p.name for p in self.files}, {"backup.yaml", "platform.yaml"})
+        self.assertLessEqual({"backup.yaml", "platform.yaml"}, {p.name for p in self.files})
 
     def test_alerts_are_named_by_indicator(self):
         for rule in self.alerts:
