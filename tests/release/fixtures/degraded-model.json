@@ -1,0 +1,22 @@
+{
+  "change": "model",
+  "versions": {
+    "model": "demo-model-v2",
+    "prompt": "demo-prompt-v1",
+    "index": "demo-index-v1"
+  },
+  "latency": [
+    {
+      "metric": "ttft-p95",
+      "value_ms": 800,
+      "slo_ms": 1000
+    }
+  ],
+  "answers": {
+    "code-01": "15.",
+    "code-05": "-3.",
+    "task-sales-02": "1850.",
+    "task-support-08": "48.",
+    "task-support-14": "2.9.3."
+  }
+}

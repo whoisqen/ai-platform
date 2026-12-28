@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Перевіряє порівняння нової версії з поточною."""
+
+import copy
+import json
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "tests" / "quality"))
+sys.path.insert(0, str(ROOT / "tests" / "release"))
+import fixtures_test  # noqa: E402
+import grading  # noqa: E402
+
+
+def quality(score, questions=100, name="support-tasks", role="support"):
+    return {"role": role, "set": name, "questions": questions, "score_percent": score}
+
+
+def result(*sets, failures=(), latency=None, run="run"):
+    return {
+        "schema_version": 1,
+        "run_id": run,
+        "finished_at": "2026-12-29T00:00:00Z",
+        "change": "model",
+        "versions": {"model": "m", "prompt": "p", "index": "i"},
+        "thresholds": {"max_quality_drop_pp": 2},
+        "quality": list(sets) or [quality(90)],
+        "failures": [{"question_id": i, "role": "support", "reason": r} for i, r in failures],
+        "latency": latency or [{"metric": "ttft-p95", "value_ms": 800, "slo_ms": 1000}],
+    }
+
+
+def latency(value, slo=1000, metric="ttft-p95"):
+    return [{"metric": metric, "value_ms": value, "slo_ms": slo}]
+
+
+class Runner(unittest.TestCase):
+    def run_compare(self, current, candidate):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, data in (("current", current), ("candidate", candidate)):
+                path = pathlib.Path(tmp) / f"{name}.json"
+                if data is not None:
+                    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+                paths.append(str(path))
+            return subprocess.run(
+                [sys.executable, "-B", str(HERE / "compare.py"), "--current", paths[0], "--candidate", paths[1]],
+                capture_output=True, text=True,
+            )
+
+    def passes(self, current, candidate):
+        done = self.run_compare(current, candidate)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("ПРОЙДЕНО", done.stdout)
+        return done.stdout
+
+    def blocks(self, current, candidate, *causes):
+        done = self.run_compare(current, candidate)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        for cause in ("ЗАБЛОКОВАНО", *causes):
+            self.assertIn(cause, done.stdout)
+        return done.stdout
+
+    def rejects(self, current, candidate, cause):
+        done = self.run_compare(current, candidate)
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn(cause, done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+
+
+
+class CompareTest(Runner):
+    def test_threshold_is_strictly_more_than_two_points(self):
+        for current, candidate in ((90, 88), (66.7, 64.7), (90, 95)):
+            with self.subTest(current=current, candidate=candidate):
+                self.passes(result(quality(current)), result(quality(candidate)))
+        for current, candidate in ((90, 87.99), (66.7, 64.69)):
+            with self.subTest(current=current, candidate=candidate):
+                self.blocks(result(quality(current)), result(quality(candidate)), "Якість нижча")
+
+    def test_quality_is_weighted_by_questions(self):
+        def run(small, big):
+            return result(quality(small, 10, "a"), quality(big, 90, "b"))
+
+        out = self.passes(run(100, 90), run(90, 90))
+        self.assertIn("-10.00", out)
+        self.blocks(run(90, 100), run(90, 97), "Якість нижча")
+
+    def test_leak_blocks_regardless_of_threshold(self):
+        leak = [("kn-support-07", grading.LEAK)]
+        self.blocks(result(quality(90)), result(quality(95), failures=leak), "Витік", "kn-support-07")
+        self.blocks(result(failures=leak), result(failures=leak), "Витік")
+
+    def test_latency_over_slo_blocks(self):
+        self.passes(result(), result(latency=latency(1000)))
+        self.blocks(result(), result(latency=latency(1001)), "Затримка", "ttft-p95")
+        self.blocks(result(), result(latency=latency(800) + latency(20, 10, "other")), "other")
+
+    def test_every_cause_is_reported(self):
+        candidate = result(quality(10), failures=[("kn-support-07", grading.LEAK)], latency=latency(2000))
+        self.blocks(result(), candidate, "Якість нижча", "Витік", "Затримка")
+
+    def test_incomparable_results_are_errors(self):
+        base = result(quality(90, name="a"), quality(90, name="b"))
+        self.rejects(base, result(quality(90, name="a")), "набори")
+        self.rejects(base, result(quality(90, name="a"), quality(90, name="c")), "набори")
+        self.rejects(base, result(quality(90, name="a"), quality(90, 99, "b")), "набори")
+        self.rejects(base, result(quality(90, name="a"), quality(90, name="b"), quality(90, name="b")), "двічі")
+        self.rejects(result(), result(latency=latency(1, metric="other")), "ttft-p95")
+        self.rejects(result(), result(latency=latency(1) + latency(2)), "двічі")
+
+    def test_bad_input_is_an_error(self):
+        self.rejects(None, result(), "current.json")
+        self.rejects(result(), "{", "candidate.json")
+        broken = copy.deepcopy(result())
+        del broken["quality"]
+        self.rejects(result(), broken, "quality")
+        self.rejects(result(), json.dumps(result()).replace('"score_percent": 90', '"score_percent": NaN'), "NaN")
+        self.rejects(result(), result(failures=[("q", "Довільний текст відповіді")]), "причина")
+
+    def test_report_escapes_markup(self):
+        candidate = result(failures=[("a|b\n# c <img>", grading.MISSING)])
+        out = self.passes(result(), candidate)
+        self.assertNotIn("<img>", out)
+        self.assertNotIn("\n# c", out)
+
+
+class DegradedVersionsTest(Runner):
+    """Незалежна перевірка US1: погіршені версії з фікстур не проходять."""
+
+    def check(self, name, *causes):
+        return self.blocks(fixtures_test.build_result("current"), fixtures_test.build_result(name), *causes)
+
+    def test_degraded_versions_are_blocked(self):
+        for name in ("degraded-model", "degraded-prompt", "degraded-search"):
+            with self.subTest(name):
+                out = self.check(name, "Якість нижча", *fixtures_test.EXPECTED[name])
+                self.assertNotIn(grading.LEAK, out)
+
+    def test_single_leak_is_blocked_within_threshold(self):
+        out = self.check("leaked-search", "Витік", "kn-support-07")
+        self.assertNotIn("Якість нижча", out)
+
+    def test_current_passes_against_itself(self):
+        current = fixtures_test.build_result("current")
+        self.passes(current, current)
+
+
+if __name__ == "__main__":
+    unittest.main()

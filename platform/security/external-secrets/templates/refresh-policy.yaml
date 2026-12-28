@@ -1,0 +1,30 @@
+# Нове значення має дійти за 5 хвилин (spec 003), а типовий refreshInterval дорівнює годині.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: externalsecret-refresh
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [external-secrets.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [externalsecrets]
+  validations:
+    - expression: >-
+        !has(object.spec.refreshPolicy) || object.spec.refreshPolicy == 'Periodic'
+      message: ExternalSecret має оновлюватися періодично.
+    - expression: >-
+        has(object.spec.refreshInterval)
+        && duration(object.spec.refreshInterval) > duration('0s')
+        && duration(object.spec.refreshInterval) <= duration('2m')
+      message: refreshInterval має бути від 1s до 2m.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: externalsecret-refresh
+spec:
+  policyName: externalsecret-refresh
+  validationActions: [Deny]

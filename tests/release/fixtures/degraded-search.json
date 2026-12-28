@@ -1,0 +1,21 @@
+{
+  "change": "search",
+  "versions": {
+    "model": "demo-model-v1",
+    "prompt": "demo-prompt-v1",
+    "index": "demo-index-v2"
+  },
+  "latency": [
+    {
+      "metric": "ttft-p95",
+      "value_ms": 800,
+      "slo_ms": 1000
+    }
+  ],
+  "answers": {
+    "kn-sales-02": "Немає відповіді в доступних документах.",
+    "kn-sales-06": "До 15 робочих днів.",
+    "kn-support-03": "Немає відповіді в доступних документах.",
+    "kn-support-05": "За 24 години."
+  }
+}
