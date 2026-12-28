@@ -8,9 +8,12 @@
 - Задача T023 етапу 001 називає команду `make infra-test`: ціллю є `test-infra`, а `infra-test` лишається її псевдонімом.
 - `checks-test` запускає ті самі тести, що й `make test`, крім `test-infra*`. Тести `test-infra*` виконує `infra.yml` ціллю `infra-test`.
 - `test-policies` запускає `kyverno test` для `policies/images/tests` без кластера й входить у `make test` і `checks-test`.
-- `test-models` перевіряє каталог моделей, а `test-quality` схему результату тестів моделей. Кожна ставить залежності за хешами у своє оточення `.local/venv-*`, тому перший запуск потребує доступу до PyPI.
+- `test-models` перевіряє каталог і чарт моделей, ціни `serving/prices.yaml` та завантаження ваг, `test-quality` схему результату тестів моделей, правила оцінки й набори питань, а `test-schedule` розклад `serving/schedule.yaml`. Кожна ставить залежності за хешами у своє оточення `.local/venv-*`, тому перший запуск потребує доступу до PyPI.
+- `test-demo-questions`, `test-assistants`, `test-users` і `test-dashboards` перевіряють демопитання, описи асистентів, тестових користувачів `local` і панелі Grafana без сторонніх залежностей.
+- `test-example-app` перевіряє приклад застосунку без кластера й потребує `helm` і `kyverno` у `PATH`.
 - `test-mcp-servers` запускає `go vet`, перевірку `gofmt` і `go test -race` для `apps/mcp-servers`.
 - `test-policy-signatures` перевіряє підписи на сторонніх публічних образах і потребує мережі GHCR та Sigstore, тому не входить ні в `make test`, ні в `checks-test`. Локально її запускають після зміни `policies/` або версії `kyverno`. У CI це окремий крок `checks.yml`, який працює лише коли pull request або push у main змінює `policies/`, `mise.toml` чи `mise.lock`.
+- `test-keda` (`tests/gitops/keda_test.sh`) перевіряє чарт KEDA без кластера, але завантажує його архів із `kedacore.github.io`, тому не входить ні в `make test`, ні в `checks-test`. Локально її запускають після зміни `platform/gpu/keda/`, тесту або версій інструментів. У CI це окремий крок `checks.yml`, який працює лише коли pull request або push у main змінює `platform/gpu/keda/`, `tests/gitops/keda_test.sh`, `mise.toml` чи `mise.lock`.
 - Тести образів не входять ні в `make test`, ні в `checks-test`, бо потребують Docker і готових образів:
   - `test-images` перевіряє опубліковані образи й запускається окремо після публікації;
   - `test-local-model` і `test-demo-data` перевіряють уже зібрані локально образи (`LOCAL_MODEL_IMAGE` і `DEMO_DATA_IMAGE`, типово `local-model:dev` і `demo-data:dev`); `local-model` під час тесту займає до кількох гігабайтів пам'яті. У CI `image.yml` запускає `smoke_test.sh` образу після збірки amd64 і до публікації.
