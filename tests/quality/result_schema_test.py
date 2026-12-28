@@ -12,6 +12,7 @@ EXAMPLES = HERE / "examples"
 # Очікувана єдина помилка кожного невалідного прикладу: правило та місце.
 INVALID = {
     "missing-index-version": ("required", "$.versions"),
+    "missing-set": ("required", "$.quality[0]"),
     "missing-slo-limit": ("required", "$.latency[0]"),
     "question-text-in-failure": ("additionalProperties", "$.failures[0]"),
     "score-above-100": ("maximum", "$.quality[0].score_percent"),
