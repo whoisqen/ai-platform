@@ -64,3 +64,18 @@ jobs:
             1) make test-policy-signatures ;;
             *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
           esac
+
+      # чарт із kedacore.github.io, тому лише коли змінено KEDA, її тест або версії інструментів
+      - name: Verify KEDA chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/gpu/keda tests/gitops/keda_test.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "KEDA і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-keda ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
