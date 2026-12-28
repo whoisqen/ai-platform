@@ -28,7 +28,7 @@ uid=$(docker exec "$chat" id -u)
 [ "$uid" -ne 0 ] || { echo "образ працює від root"; exit 1; }
 
 python3 -I - "$(url "$chat")" "$(url "$embed")" <<'PY'
-import base64, json, struct, sys, time, urllib.request, zlib
+import base64, json, struct, sys, time, urllib.error, urllib.request, zlib
 
 chat, embed = sys.argv[1:3]
 
@@ -97,6 +97,21 @@ assert [len(v) for v in vectors] == [1024] * 3, [len(v) for v in vectors]
 score = [sum(a * b for a, b in zip(vectors[0], v)) for v in vectors[1:]]
 assert score[0] > score[1], f"близький текст не ближчий: {score}"
 print("OK ембединги: 1024, схожість", [round(s, 3) for s in score])
+
+# Імена, на які спирається observability/README.md.
+names = ["llamacpp:requests_processing", "llamacpp:requests_deferred",
+         "llamacpp:prompt_tokens_cached_total", "llamacpp:prompt_tokens_total"]
+for process, url in (("чат", chat), ("ембединги", embed)):
+    try:
+        with urllib.request.urlopen(url + "/metrics", timeout=60) as response:
+            text = response.read().decode()
+    except urllib.error.HTTPError as error:
+        sys.exit(f"{process}: /metrics відповідає {error.code}")
+    values = dict(line.rsplit(" ", 1) for line in text.splitlines() if line and line[0] != "#")
+    missing = [name for name in names if name not in values]
+    assert not missing, f"{process}: у /metrics немає {missing}"
+    assert float(values["llamacpp:prompt_tokens_total"]) > 0, f"{process}: токени не пораховано"
+    print(f"OK метрики ({process})")
 PY
 
 for name in "$chat" "$embed"; do
