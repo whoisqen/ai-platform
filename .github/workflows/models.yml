@@ -1,0 +1,53 @@
+name: models
+
+# Ліцензії, схема каталогу моделей і пам'ять на картці; без GPU, кластера й секретів.
+on:
+  # без фільтра paths: пропущений обов'язковий check залишив би pull request у очікуванні
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: models-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # лише інструменти з install_args, решта mise.toml не довстановлюється
+      MISE_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
+      MISE_NOT_FOUND_AUTO_INSTALL: "false"
+      # лише URL і контрольні суми з mise.lock
+      MISE_LOCKED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: python
+
+      # залежності з PyPI лише за хешами
+      - name: Install dependencies
+        run: |
+          python3 -m venv .local/venv-models
+          .local/venv-models/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+
+      - name: Check licenses and catalog schema
+        run: .local/venv-models/bin/python -B serving/catalog/tests/catalog_test.py
+
+      - name: Check GPU memory budget
+        run: |
+          .local/venv-models/bin/python -B serving/catalog/tests/gpu_budget_test.py
+          .local/venv-models/bin/python -B scripts/checks/gpu-budget.py

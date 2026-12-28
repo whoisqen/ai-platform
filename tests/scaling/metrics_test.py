@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Перевіряє, що симулятор і vLLM називають метрики однаково (006 T004)."""
+
+import json
+import os
+import pathlib
+import re
+import subprocess
+import time
+import unittest
+import urllib.error
+import urllib.request
+import uuid
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+VALUES = ROOT / "serving" / "chart" / "values.yaml"
+OBSERVABILITY = ROOT / "observability"
+
+# Переліки виписано з коду тегів; зміна тега образу вимагає звірити їх знову.
+# https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py
+VLLM_TAG = "v0.36.0"
+# https://github.com/llm-d/llm-d-inference-sim/blob/v1.1.0/pkg/engine/vllm/metrics.go
+# https://github.com/llm-d/llm-d-inference-sim/blob/v1.1.0/docs/metrics.md
+SIMULATOR_TAG = "v1.1.0"
+
+# Назва в /metrics: (тип, мітки); None означає мітки з конфігурації.
+VLLM = {
+    "vllm:admission_rejections_total": ("counter", ("model_name", "reason")),
+    "vllm:cache_config_info": ("gauge", None),
+    "vllm:corrupted_requests_total": ("counter", ("model_name", "engine")),
+    "vllm:e2e_request_latency_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:engine_sleep_state": ("gauge", ("model_name", "engine", "sleep_state")),
+    "vllm:external_prefix_cache_hits_total": ("counter", ("model_name", "engine")),
+    "vllm:external_prefix_cache_queries_total": ("counter", ("model_name", "engine")),
+    "vllm:generation_tokens_total": ("counter", ("model_name", "engine")),
+    "vllm:inter_token_latency_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:iteration_tokens_total": ("histogram", ("model_name", "engine")),
+    "vllm:kv_block_idle_before_evict_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:kv_block_lifetime_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:kv_block_reuse_gap_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:kv_cache_usage_perc": ("gauge", ("model_name", "engine")),
+    "vllm:lora_requests_info": ("gauge", ("max_lora", "waiting_lora_adapters", "running_lora_adapters")),
+    "vllm:mm_cache_hits_total": ("counter", ("model_name", "engine")),
+    "vllm:mm_cache_queries_total": ("counter", ("model_name", "engine")),
+    "vllm:num_preemptions_total": ("counter", ("model_name", "engine")),
+    "vllm:num_requests_kv_fetch_by_stage": ("gauge", ("model_name", "engine", "stage")),
+    "vllm:num_requests_running": ("gauge", ("model_name", "engine")),
+    "vllm:num_requests_waiting": ("gauge", ("model_name", "engine")),
+    "vllm:num_requests_waiting_by_reason": ("gauge", ("model_name", "engine", "reason")),
+    "vllm:prefix_cache_hits_total": ("counter", ("model_name", "engine")),
+    "vllm:prefix_cache_queries_total": ("counter", ("model_name", "engine")),
+    "vllm:prompt_tokens_by_source_total": ("counter", ("model_name", "engine", "source")),
+    "vllm:prompt_tokens_cached_by_source_total": ("counter", ("model_name", "engine", "source")),
+    "vllm:prompt_tokens_cached_total": ("counter", ("model_name", "engine")),
+    "vllm:prompt_tokens_total": ("counter", ("model_name", "engine")),
+    "vllm:request_decode_time_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:request_generation_tokens": ("histogram", ("model_name", "engine")),
+    "vllm:request_inference_time_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:request_max_num_generation_tokens": ("histogram", ("model_name", "engine")),
+    "vllm:request_num_preemptions": ("histogram", ("model_name", "engine")),
+    "vllm:request_params_max_tokens": ("histogram", ("model_name", "engine")),
+    "vllm:request_params_n": ("histogram", ("model_name", "engine")),
+    "vllm:request_prefill_kv_computed_tokens": ("histogram", ("model_name", "engine")),
+    "vllm:request_prefill_time_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:request_prompt_tokens": ("histogram", ("model_name", "engine")),
+    "vllm:request_queue_time_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:request_success_total": ("counter", ("model_name", "engine", "finished_reason")),
+    "vllm:request_time_per_output_token_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:time_to_first_token_seconds": ("histogram", ("model_name", "engine")),
+    "vllm:watermark_requests_total": ("counter", ("model_name", "engine", "status")),
+}
+SIMULATOR = {
+    "vllm:cache_config_info": ("gauge", None),
+    "vllm:e2e_request_latency_seconds": ("histogram", ("model_name",)),
+    "vllm:generation_tokens_total": ("counter", ("model_name",)),
+    "vllm:inter_token_latency_seconds": ("histogram", ("model_name",)),
+    "vllm:kv_cache_usage_perc": ("gauge", ("model_name",)),
+    "vllm:lora_requests_info": ("gauge", ("max_lora", "running_lora_adapters", "waiting_lora_adapters")),
+    "vllm:num_preemptions_total": ("counter", ("model_name",)),
+    "vllm:num_requests_running": ("gauge", ("model_name",)),
+    "vllm:num_requests_waiting": ("gauge", ("model_name",)),
+    "vllm:prefix_cache_hits_total": ("counter", ("model_name",)),
+    "vllm:prefix_cache_queries_total": ("counter", ("model_name",)),
+    "vllm:prompt_tokens_by_source_total": ("counter", ("model_name", "source")),
+    "vllm:prompt_tokens_cached_total": ("counter", ("model_name",)),
+    "vllm:prompt_tokens_total": ("counter", ("model_name",)),
+    "vllm:request_decode_time_seconds": ("histogram", ("model_name",)),
+    "vllm:request_generation_tokens": ("histogram", ("model_name",)),
+    "vllm:request_inference_time_seconds": ("histogram", ("model_name",)),
+    "vllm:request_max_num_generation_tokens": ("histogram", ("model_name",)),
+    "vllm:request_params_max_tokens": ("histogram", ("model_name",)),
+    "vllm:request_prefill_time_seconds": ("histogram", ("model_name",)),
+    "vllm:request_prompt_tokens": ("histogram", ("model_name",)),
+    "vllm:request_queue_time_seconds": ("histogram", ("model_name",)),
+    "vllm:request_success_total": ("counter", ("model_name", "finished_reason")),
+    "vllm:request_time_per_output_token_seconds": ("histogram", ("model_name",)),
+    "vllm:time_per_output_token_seconds": ("histogram", ("model_name",)),
+    "vllm:time_to_first_token_seconds": ("histogram", ("model_name",)),
+}
+
+# Є лише в симуляторі, тому в панелях і правилах ці назви заборонені.
+SIMULATOR_ONLY = {
+    # У loggers.py v0.36.0 її немає: є request_time_per_output_token_seconds та inter_token_latency_seconds.
+    "vllm:time_per_output_token_seconds",
+}
+
+SUFFIXES = ("_bucket", "_sum", "_count")
+NAME = re.compile(r"vllm:[a-z0-9_]+")
+
+
+def image(key):
+    found = re.search(rf"^  {key}: (\S+:(?:server-)?(v[\d.]+)@sha256:[0-9a-f]{{64}})$", VALUES.read_text(encoding="utf-8"), re.M)
+    assert found, f"{VALUES}: образ {key} без тега й digest"
+    return found.group(1), found.group(2)
+
+
+def family(name, known):
+    """Назва сімейства для ряду: суфікси гістограми відкидаються лише в гістограм."""
+    for suffix in SUFFIXES:
+        base = name.removesuffix(suffix)
+        if base != name and known.get(base, ("",))[0] == "histogram":
+            return base
+    return name
+
+
+def queries():
+    """Тексти файлів, у яких живуть запити PromQL."""
+    paths = [*OBSERVABILITY.glob("dashboards/*.json"), *OBSERVABILITY.glob("alerts/*.yaml")]
+    paths += (ROOT / "serving" / "chart" / "templates").glob("*.yaml")
+    for path in sorted(paths):
+        yield path.relative_to(ROOT), path.read_text(encoding="utf-8")
+
+
+class SourcesTest(unittest.TestCase):
+    def test_lists_match_the_pinned_images(self):
+        self.assertEqual(image("vllm")[1], VLLM_TAG)
+        self.assertEqual(image("simulator")[1], SIMULATOR_TAG)
+
+    def test_simulator_names_and_types_exist_in_vllm(self):
+        self.assertTrue(SIMULATOR, "перелік симулятора порожній")
+        missing = sorted(set(SIMULATOR) - set(VLLM) - set(SIMULATOR_ONLY))
+        self.assertEqual(missing, [], "є в симуляторі, немає у vLLM")
+        for name in set(SIMULATOR) & set(VLLM):
+            with self.subTest(name):
+                self.assertEqual(SIMULATOR[name][0], VLLM[name][0])
+
+    def test_exceptions_are_still_real(self):
+        for name in SIMULATOR_ONLY:
+            with self.subTest(name):
+                self.assertIn(name, SIMULATOR)
+                self.assertNotIn(name, VLLM)
+
+    def test_labels_differ_only_by_engine(self):
+        for name in sorted(set(SIMULATOR) & set(VLLM)):
+            simulator, vllm = SIMULATOR[name][1], VLLM[name][1]
+            if simulator is not None and vllm is not None:
+                with self.subTest(name):
+                    self.assertEqual(set(simulator), set(vllm) - {"engine"})
+
+    def test_model_metrics_listed_for_the_platform_exist_in_both(self):
+        text = (OBSERVABILITY / "README.md").read_text(encoding="utf-8")
+        rows = [line.split("|") for line in text.split("## Моделі")[1].split("llama.cpp у")[0].splitlines() if line.startswith("| `model.")]
+        names = set()
+        for row in rows:
+            if row[3].strip() in ("так", "чисельник"):
+                names.update(NAME.findall(row[2]))
+        self.assertGreaterEqual(len(names), 9, "таблицю моделей не прочитано")
+        self.assertEqual(sorted(names - set(VLLM)), [], "немає у vLLM")
+        self.assertEqual(sorted(names - set(SIMULATOR)), [], "немає в симуляторі")
+
+    def test_queries_use_only_shared_names(self):
+        seen = set()
+        for path, text in queries():
+            for name in NAME.findall(text):
+                with self.subTest(f"{path}: {name}"):
+                    base = family(name, VLLM)
+                    seen.add(base)
+                    self.assertIn(base, VLLM)
+                    self.assertIn(base, SIMULATOR)
+        self.assertTrue(seen, "жодного запиту з метриками моделей не знайдено")
+
+    def test_queries_do_not_depend_on_the_engine_label(self):
+        # Симулятор не має мітки engine.
+        used = re.compile(r"\{[^{}\n]*\bengine\s*[=!]|\b(?:by|without|on|ignoring|group_left|group_right)\s*\([^)]*\bengine\b|\{\{\s*engine\s*\}\}")
+        for path, text in queries():
+            if "vllm:" in text:
+                with self.subTest(str(path)):
+                    self.assertIsNone(used.search(text))
+
+
+@unittest.skipUnless(os.environ.get("SIMULATOR_LIVE") == "1", "живий симулятор: SIMULATOR_LIVE=1, потрібен Docker")
+class LiveSimulatorTest(unittest.TestCase):
+    """Запускає образ із чарту й порівнює /metrics із переліком."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.container = f"metrics-test-{uuid.uuid4().hex[:8]}"
+        cls.addClassCleanup(subprocess.run, ["docker", "rm", "-f", cls.container], capture_output=True)
+        subprocess.run(
+            ["docker", "run", "-d", "--name", cls.container, "--memory", "512m", "--cpus", "1",
+             "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65532:65532",
+             "--tmpfs", "/tmp", "-e", "HOME=/tmp", "-e", "POD_IP=127.0.0.1", "-p", "127.0.0.1::8000", image("simulator")[0],
+             "--model", "example-chat", "--served-model-name", "example-chat", "--port", "8000",
+             # без KV-кешу симулятор не віддає метрик prefix_cache; чарт його типово не вмикає
+             "--max-model-len", "4096", "--enable-kvcache"],
+            check=True, capture_output=True, timeout=300,
+        )
+        port = subprocess.run(["docker", "port", cls.container, "8000/tcp"], check=True, capture_output=True, text=True)
+        cls.url = "http://" + port.stdout.split()[0]
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                urllib.request.urlopen(cls.url + "/health/ready", timeout=2).close()
+                break
+            except (urllib.error.URLError, ConnectionError, TimeoutError):
+                if time.monotonic() > deadline:
+                    logs = subprocess.run(["docker", "logs", "--tail", "20", cls.container], capture_output=True, text=True)
+                    raise AssertionError("симулятор не готовий:\n" + logs.stdout + logs.stderr)
+                time.sleep(0.5)
+        # без ignore_eos відповідь може мати один токен, і гістограми між токенами не з'являться
+        body = json.dumps({"model": "example-chat", "max_tokens": 8, "ignore_eos": True, "messages": [{"role": "user", "content": "hi"}]})
+        request = urllib.request.Request(cls.url + "/v1/chat/completions", body.encode(), {"Content-Type": "application/json"})
+        urllib.request.urlopen(request, timeout=30).close()
+        time.sleep(1)
+        with urllib.request.urlopen(cls.url + "/metrics", timeout=10) as response:
+            cls.exposition = response.read().decode()
+
+    def test_exposed_names_and_types_match_the_list(self):
+        exposed = dict(re.findall(r"^# TYPE (vllm:\S+) (\S+)$", self.exposition, re.M))
+        # lora_requests_info з'являється лише з налаштованими LoRA.
+        expected = {name: kind for name, (kind, _) in SIMULATOR.items() if name != "vllm:lora_requests_info"}
+        self.assertEqual(exposed, expected)
+
+    def test_exposed_labels_match_the_list(self):
+        samples = re.findall(r"^(vllm:[a-z0-9_]+)\{([^}]*)\}", self.exposition, re.M)
+        self.assertTrue(samples)
+        for name, labels in samples:
+            base = family(name, SIMULATOR)
+            with self.subTest(name):
+                self.assertIn(base, SIMULATOR)
+                if SIMULATOR[base][1] is not None:
+                    self.assertEqual(set(re.findall(r'(\w+)="', labels)) - {"le"}, set(SIMULATOR[base][1]))
+
+
+if __name__ == "__main__":
+    unittest.main()
