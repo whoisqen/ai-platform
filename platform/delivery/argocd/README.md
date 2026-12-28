@@ -11,6 +11,15 @@
 
 ## Встановлення
 
+У `local` реліз ставиться з `values-local.yaml`, мережеві політики застосовуються окремо, якщо `network-policy.yaml` прибрано з копії чарта. Далі в Git-сховище відправляють гілку `main` і застосовують кореневий застосунок:
+
+```bash
+scripts/local/git.sh push HEAD main
+kubectl apply -f clusters/local/root.yaml
+```
+
+`scripts/local/up.sh` цих кроків ще не виконує. Порядок застосунків описано у [waves.md](waves.md).
+
 CRD `applicationsets` більший за межу анотації клієнтського `kubectl apply`, тому маніфести застосовують `helm install` або `kubectl apply --server-side`. Для наступних синхронізацій CRD мають `ServerSideApply=true`. Пароль Redis створює Job `argocd-redis-secret-init` у самому кластері, ключ і сертифікат сервера створює `argocd-server`.
 
 ## Доступ
@@ -32,10 +41,18 @@ CRD `applicationsets` більший за межу анотації клієнт
 
 ## Мережа
 
-Дозволено лише напрямки з `network-policy.yaml`. Порт 6443 не обмежений за адресою; 443 з `repo-server` відкритий лише до публічних адрес. Локальне Git-сховище (T005) у приватній мережі й метрики для Prometheus не відкриті, це треба додати разом із ними.
+Дозволено лише напрямки з `network-policy.yaml`. Порт 6443 не обмежений за адресою; 443 з `repo-server` відкритий лише до публічних адрес. `values-local.yaml` додатково відкриває `repo-server` порт 9418 локального Git-сховища `10.5.0.231`. Метрики для Prometheus не відкриті.
 
 ## Перевірка
 
 Без кластера (потрібен доступ до репозиторію чарта): `mise exec -- tests/gitops/argocd_test.sh`.
+
+Застосунки `local`, хвилі й мережевий напрямок до Git (потрібні `helm` із `mise.toml`, `jq`, `kubeconform`, `kyverno`, PyYAML і репозиторії чартів):
+
+```bash
+PATH="$(dirname "$(mise which helm)"):$PATH" tests/gitops/drift_test.sh
+```
+
+На живому кластері той самий скрипт із `AIP_LIVE=1` і `KUBECONFIG` перевіряє стан Synced, повернення ручної зміни та HPA.
 
 Встановлення, синхронізацію, мережеві напрямки й межі ресурсів на живому кластері не перевірено.

@@ -1,1 +1,20 @@
 {{ .Files.Get "network-policy.yaml" }}
+{{- with .Values.gitServer }}
+---
+# Локальне Git-сховище поза кластером, у приватній мережі.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: argocd-repo-server-local-git
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-repo-server
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: {{ .cidr }}
+      ports:
+        - {protocol: TCP, port: 9418}
+{{- end }}
