@@ -62,7 +62,7 @@ platform/<група>/<назва>/
 ├── values.yaml           # спільні значення
 ├── values-<профіль>.yaml # лише відмінності профілю
 ├── templates/            # власні маніфести, якщо потрібні
-├── files/                # посилання на файли з observability/ для ConfigMap
+├── files/                # файли для ConfigMap (посилання на observability/) і скриптів запуску
 ├── network-policy.yaml   # дозволені напрямки
 └── README.md             # навіщо сервіс, від чого залежить, як перевірити
 ```
@@ -407,7 +407,8 @@ ai-platform-config/
 │   │   ├── local_services_test.sh         # 002
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
-│   │   └── up.sh                          # 001
+│   │   ├── up.sh                          # 001
+│   │   └── up_test.sh                     # 002
 │   ├── models/                            # 008 · випуск моделей
 │   │   ├── compare.py                     # 008
 │   │   ├── compare_test.py                # 008
@@ -444,6 +445,7 @@ ai-platform-config/
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
 │   │   ├── example_app_test.sh            # 002
+│   │   ├── ingress_test.sh                # 002
 │   │   ├── keda_test.sh                   # 006
 │   │   ├── argocd_test.sh                 # 002
 │   │   ├── postgres_test.sh               # 003

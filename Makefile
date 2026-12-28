@@ -7,7 +7,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster
 DOCKER_TESTS := test-local-services
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-loki test-prometheus test-grafana test-external-secrets
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-loki test-prometheus test-grafana test-external-secrets test-ingress
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -34,6 +34,10 @@ test-doctor:
 
 test-local-pins:
 	bash tests/images/cluster_images_test.sh
+
+# Аргументи кластера за профілем; Docker не потрібен.
+test-local-up:
+	bash scripts/local/up_test.sh
 
 test-demo-questions:
 	python3 images/demo-data/questions_test.py
@@ -126,6 +130,10 @@ test-loki:
 # Качає чарти з github.com і stakater.github.io, тому серед мережевих.
 test-external-secrets:
 	tests/gitops/external_secrets_test.sh
+
+# Качає чарти з charts.jetstack.io, helm.cilium.io і CRD з GitHub, тому серед мережевих.
+test-ingress:
+	tests/gitops/ingress_test.sh
 
 # Скрипти викликають python3 з PATH і потребують PyYAML, тому попереду стоїть venv.
 MONITORING_VENV := .local/venv-monitoring

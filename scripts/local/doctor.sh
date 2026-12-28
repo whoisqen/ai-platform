@@ -16,7 +16,7 @@ esac
 memory_gb=${AIP_MIN_MEMORY_GB:-$memory_gb}
 disk_gb=${AIP_MIN_DISK_GB:-$disk_gb}
 cluster=${AIP_CLUSTER:-$default_cluster}
-# the cluster publishes random host ports, so no port is required until the ingress gateway exists
+# up.sh checks the gateway port itself before creating nodes, AIP_PORTS adds more ports
 ports=${AIP_PORTS:-}
 meminfo=${AIP_MEMINFO:-/proc/meminfo}
 

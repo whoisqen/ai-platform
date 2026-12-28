@@ -20,6 +20,21 @@ make local-down PROFILE=ci
 
 Повторний `make local` продовжує перерваний запуск і не перестворює вузли, якщо вони всі є.
 
+Кластер, створений до появи вхідного шлюзу, треба перестворити, бо порт і дзеркало реєстру задаються лише під час створення вузлів (кеші зберігаються):
+
+```bash
+make local-down
+make local
+```
+
+## Шлюз, локальні Git і реєстр
+
+- `local` і `local-lite` публікують порт шлюзу на `127.0.0.1:8443`, а поди знаходять `*.localhost` через CoreDNS. Профіль `ci` отримує лише CRD Gateway API: без порту, слухача на мережі вузла й правила DNS.
+- `make local` не встановлює сам шлюз і сертифікати: це робить застосунок із [platform/network/ingress](../../platform/network/ingress/README.md).
+- Git-сховище має сталу адресу в мережі кластера, і з неї Argo CD лише читає. Коміт туди кладе `mise exec -- scripts/local/git.sh push`.
+- Реєстр образів також поза кластером: вузли читають його за адресою `scripts/local/registry.sh address`, а пишуть у нього з комп'ютера за адресою `scripts/local/registry.sh push-address`.
+- Профіль `ci` локальних Git і реєстру не запускає.
+
 ## Інструменти
 
 ### `is not installed`
@@ -89,6 +104,29 @@ AIP_CLUSTER=ai-platform-test make local-down
 ```
 
 Мережу, яка не належить проєкту, не видаляти без згоди її власника (`docker network ls`).
+
+### `has no gateway port`
+
+Вузли створені без порту шлюзу. Перестворити кластер:
+
+```bash
+make local-down
+make local
+```
+
+### `is busy, free it or set AIP_GATEWAY_PORT`
+
+Порт `127.0.0.1:8443` зайнятий іншою програмою (`ss -ltnp`). Звільнити його або, якщо програму зупиняти не можна, задати інший порт хоста:
+
+```bash
+AIP_GATEWAY_PORT=18443 make local
+```
+
+Адреси `*.localhost:8443` тоді з комп'ютера не працюють: адреса для браузера й подів перестає збігатися, тому це лише для перевірок. Запит до шлюзу з правильними назвою та Host:
+
+```bash
+curl --cacert .local/local-ca.crt --connect-to keycloak.localhost:8443:127.0.0.1:18443 https://keycloak.localhost:8443/
+```
 
 ### `exists with other settings`
 

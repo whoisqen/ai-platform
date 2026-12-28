@@ -32,6 +32,8 @@ coredns_image=registry.k8s.io/coredns/coredns:v1.14.7@sha256:7efd3c635b03efd68c4
 pause_image=registry.k8s.io/pause:3.10.2@sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4
 subnet=10.5.0.0/24
 controlplane_ip=10.5.0.2
+# the gateway listens on 8443 in the nodes; another host port is only for a machine where 8443 is taken
+gateway_port=${AIP_GATEWAY_PORT:-8443}
 
 die() { echo "up.sh: $*" >&2; exit 1; }
 stage() { echo "==> $*"; }
@@ -85,9 +87,20 @@ if [[ ${1:-} == image-patch ]]; then
   exit
 fi
 
+# ci has no browser: it gets only the Gateway API CRDs, without host network, published port and DNS rewrite
+cluster_args() {
+  [[ $profile == ci ]] || printf -- '--exposed-ports\n%s:8443/tcp\n' "$gateway_port"
+}
+[[ $gateway_port =~ ^[0-9]{1,5}$ ]] || die "AIP_GATEWAY_PORT must be a port number: $gateway_port"
+# prints the profile arguments of the cluster and exits, used by up_test.sh
+if [[ ${1:-} == cluster-args ]]; then
+  cluster_args
+  exit
+fi
+
 [[ $cluster == ai-platform* ]] || die "cluster name must start with ai-platform"
 [[ $dir == */.local/* ]] || die "state directory must be inside a .local directory: $dir"
-for tool in docker talosctl kubectl helm; do
+for tool in docker talosctl kubectl helm curl sha256sum; do
   command -v "$tool" >/dev/null || die "$tool is not installed (run through mise exec)"
 done
 docker info >/dev/null 2>&1 || die "Docker is not running"
@@ -107,7 +120,7 @@ else
     die "cannot create network $cluster with subnet $subnet (is another cluster running?)"
 fi
 
-# Argo CD and make dev use these; the ci profile gets its own temporary registry (T015)
+# Argo CD and make dev use these; ci starts neither, it deploys the checked commit and gets a temporary registry (T015, T016)
 local_args=()
 if [[ $profile != ci ]]; then
   stage local Git storage and registry
@@ -141,6 +154,10 @@ fi
 
 stage nodes
 if [[ $(node_ids | wc -l) -eq $((workers + 1)) && -s $TALOSCONFIG ]]; then
+  if [[ $profile != ci ]]; then
+    ports=$(docker inspect "$cluster-controlplane-1" --format '{{range $port, $_ := .HostConfig.PortBindings}}{{$port}} {{end}}')
+    [[ " $ports " == *" 8443/tcp "* ]] || die "cluster $cluster has no gateway port, recreate it: make local-down, then make local"
+  fi
   echo "all nodes exist, keeping them"
   # shellcheck disable=SC2046
   docker start $(node_ids) >/dev/null
@@ -150,6 +167,10 @@ else
     # shellcheck disable=SC2046
     docker rm -f -v $(node_ids) >/dev/null
   fi
+  if [[ $profile != ci ]] && (exec 3<>"/dev/tcp/127.0.0.1/$gateway_port") 2>/dev/null; then
+    die "port $gateway_port is busy, free it or set AIP_GATEWAY_PORT"
+  fi
+  mapfile -t profile_args < <(cluster_args)
   rm -rf "${dir:?}/state"
   rm -f "$TALOSCONFIG" "$KUBECONFIG"
   resolver_patch >"$dir/resolver.yaml"
@@ -161,7 +182,7 @@ else
     --workers "$workers" --cpus-controlplanes "$(param cpus)" --cpus-workers "$(param cpus)" \
     --memory-controlplanes "$(param memory)" --memory-workers "$(param memory)" \
     --config-patch-controlplanes "@$talos_dir/cluster.yaml" --config-patch "@$dir/resolver.yaml" \
-    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" "${local_args[@]}" >"$dir/create.log" 2>&1 &
+    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" "${local_args[@]}" "${profile_args[@]}" >"$dir/create.log" 2>&1 &
   create_pid=$!
 fi
 
@@ -185,7 +206,7 @@ until [[ -s $TALOSCONFIG ]] &&
   sleep 3
 done
 
-install_chart() { # release source-dir
+install_chart() { # release source-dir helm-arguments...
   local release=$1 source=$2 chart=$cache_dir/charts/$1
   mkdir -p "$chart"
   # keep charts/ with the downloaded dependency, replace everything that comes from git
@@ -203,11 +224,40 @@ install_chart() { # release source-dir
   if [[ -n $(helm list -n kube-system --pending -q --filter "^$release\$") ]]; then
     helm uninstall "$release" -n kube-system --wait >/dev/null
   fi
-  helm upgrade --install "$release" "$chart" -n kube-system --wait --timeout 15m >/dev/null
+  helm upgrade --install "$release" "$chart" -n kube-system --wait --timeout 15m "${@:3}" >/dev/null
 }
 
+# downloaded once per cache; the checksum is verified on every run
+gateway_api_crds() {
+  local store=$cache_dir/gateway-api sum url file files=()
+  mkdir -p "$store"
+  while read -r sum url; do
+    file=$store/$sum.yaml
+    if ! echo "$sum  $file" | sha256sum --check --status 2>/dev/null; then
+      curl -fsSL --retry 3 "$url" -o "$file.part" || die "$url is unreachable"
+      echo "$sum  $file.part" | sha256sum --check --status || die "checksum mismatch: $url"
+      mv "$file.part" "$file"
+    fi
+    files+=(-f "$file")
+  done <"$repo/platform/network/cilium/files/gateway-api.sha256"
+  kubectl apply --server-side "${files[@]}" >/dev/null
+  kubectl wait --for=condition=Established "${files[@]}" --timeout=120s >/dev/null
+}
+
+# a running operator ignores CRDs that appeared after its start
+had_crds=$(kubectl get crd gatewayclasses.gateway.networking.k8s.io --ignore-not-found -o name)
+had_operator=$(kubectl -n kube-system get deployment cilium-operator --ignore-not-found -o name)
+stage gateway API
+gateway_api_crds
+
 stage cilium
-install_chart cilium "$repo/platform/network/cilium"
+cilium_args=()
+[[ $profile == ci ]] || cilium_args=(-f "$cache_dir/charts/cilium/values-local.yaml")
+install_chart cilium "$repo/platform/network/cilium" "${cilium_args[@]}"
+if [[ -z $had_crds && -n $had_operator ]]; then
+  kubectl -n kube-system rollout restart deployment/cilium-operator
+  kubectl -n kube-system rollout status deployment/cilium-operator --timeout=600s
+fi
 
 stage nodes ready
 if [[ -n $create_pid ]]; then
@@ -222,6 +272,18 @@ done
 kubectl wait --for=condition=Ready nodes --all --timeout=600s
 # after a resume nothing else waits for DNS
 kubectl -n kube-system rollout status deployment/coredns --timeout=600s
+
+# pods resolve *.localhost to the gateway, so they use the same address as the browser
+if [[ $profile != ci ]]; then
+  stage cluster DNS
+  corefile() { kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'; }
+  before=$(corefile)
+  kubectl apply --server-side --force-conflicts -f "$repo/platform/network/ingress/files/coredns.yaml" >/dev/null
+  if [[ $(corefile) != "$before" ]]; then
+    kubectl -n kube-system rollout restart deployment/coredns
+    kubectl -n kube-system rollout status deployment/coredns --timeout=600s
+  fi
+fi
 
 stage storage
 install_chart local-path "$repo/platform/data/storage/local"
