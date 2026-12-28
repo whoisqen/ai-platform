@@ -1,12 +1,12 @@
 # Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
-# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі GHCR і Sigstore.
+# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, репозиторій чартів KEDA).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
 .PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data
 CLUSTER_TESTS := test-cluster
-NETWORK_TESTS := test-policy-signatures
+NETWORK_TESTS := test-policy-signatures test-keda
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -83,6 +83,10 @@ test-policies:
 
 test-policy-signatures:
 	policies/images/tests/signature_test.sh
+
+# Качає чарт із kedacore.github.io, тому серед мережевих.
+test-keda:
+	tests/gitops/keda_test.sh
 
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
