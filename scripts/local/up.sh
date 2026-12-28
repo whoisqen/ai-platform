@@ -167,6 +167,8 @@ until [[ $(kubectl get nodes --no-headers | wc -l) -eq $((workers + 1)) ]]; do
   sleep 3
 done
 kubectl wait --for=condition=Ready nodes --all --timeout=600s
+# after a resume nothing else waits for DNS
+kubectl -n kube-system rollout status deployment/coredns --timeout=600s
 
 stage storage
 install_chart local-path "$repo/platform/data/storage/local"
