@@ -314,6 +314,7 @@ ai-platform-config/
 │   │   ├── local/                         # 005
 │   │   ├── prod/                          # 005
 │   │   ├── tests/                         # 005
+│   │   ├── licenses.yaml                  # 005
 │   │   ├── gpu-types.yaml                 # 009
 │   │   └── schema.json                    # 005
 │   ├── chart/                             # 005
