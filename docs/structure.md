@@ -410,6 +410,7 @@ ai-platform-config/
 │   │   └── up.sh                          # 001
 │   ├── models/                            # 008 · випуск моделей
 │   │   ├── compare.py                     # 008
+│   │   ├── compare_test.py                # 008
 │   │   └── promote.sh                     # 008
 │   └── reports/                           # 002 · звіти
 │       ├── cost.py                        # 009
@@ -481,6 +482,7 @@ ai-platform-config/
 │   ├── release/                           # 008
 │   │   ├── fixtures/                      # 008
 │   │   ├── canary_test.py                 # 008
+│   │   ├── fixtures_test.py               # 008
 │   │   ├── rollback_test.py               # 008
 │   │   └── trace_test.py                  # 008
 │   ├── scaling/                           # 006
