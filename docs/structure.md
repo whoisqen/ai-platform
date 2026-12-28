@@ -360,6 +360,9 @@ ai-platform-config/
 ├── observability/                         # вміст моніторингу: панелі, цілі, правила
 │   ├── alerts/                            # 004
 │   │   ├── tests/                         # 004
+│   │   │   ├── alerts_test.py                 # 004
+│   │   │   ├── backup_test.yaml               # 004
+│   │   │   ├── platform_test.yaml             # 004
 │   │   │   └── cost_test.yaml             # 009
 │   │   ├── backup.yaml                    # 004
 │   │   ├── cache.yaml                     # 005
@@ -435,6 +438,8 @@ ai-platform-config/
 │   │   ├── drift_test.sh                  # 002
 │   │   ├── example_app_test.sh            # 002
 │   │   ├── keda_test.sh                   # 006
+│   │   ├── argocd_test.sh                 # 002
+│   │   ├── postgres_test.sh               # 003
 │   │   └── rollback_test.sh               # 002
 │   ├── images/                            # 001
 │   │   └── verify_test.sh                 # 001

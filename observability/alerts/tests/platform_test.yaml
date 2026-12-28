@@ -1,0 +1,253 @@
+rule_files:
+  - ../platform.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # US2.1, US2.3: спрацьовує після 10 хвилин, закривається через 5 після відновлення
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
+        values: '1x4 0x20 1x20'
+      - series: 'kube_deployment_spec_replicas{namespace="platform", deployment="gateway"}'
+        values: '1x45'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 14m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 30m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 31m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # под зник разом із рядом up: лишаються репліки
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
+        values: '0x20'
+      - series: 'kube_deployment_spec_replicas{namespace="platform", deployment="gateway"}'
+        values: '1x20'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 12m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # вимкнений за розкладом сервіс не є збоєм
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
+        values: '0x20'
+      - series: 'kube_deployment_spec_replicas{namespace="platform", deployment="gateway"}'
+        values: '0x20'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # ціль не відповідає
+  - interval: 1m
+    input_series:
+      - series: 'up{namespace="platform", job="gateway", instance="10.0.0.1:80"}'
+        values: '0x20'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 9m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # одна жива ціль із двох: сервіс доступний
+  - interval: 1m
+    input_series:
+      - series: 'up{namespace="platform", job="gateway", instance="10.0.0.1:80"}'
+        values: '0x20'
+      - series: 'up{namespace="platform", job="gateway", instance="10.0.0.2:80"}'
+        values: '1x20'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # обидві ознаки одного сервісу дають один алерт
+  - interval: 1m
+    input_series:
+      - series: 'up{namespace="platform", job="gateway", instance="10.0.0.1:80"}'
+        values: '0x20'
+      - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
+        values: '0x20'
+      - series: 'kube_deployment_spec_replicas{namespace="platform", deployment="gateway"}'
+        values: '1x20'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="service.up",alertstate="firing"}) or vector(0)'
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # зима, четвер: ніч, межі 07:00 і 19:00 за Києвом (05:00 і 17:00 UTC)
+  - interval: 1m
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
+        values: '0x1100'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 29m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 30m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 4h59m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 5h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 10h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 17h29m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 17h30m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # стара назва у відсотках
+  - interval: 1m
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL{instance="node-b", gpu="0"}'
+        values: '0x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 30m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # навантажена картка
+  - interval: 1m
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
+        values: '0.5x60'
+      - series: 'DCGM_FI_DEV_GPU_UTIL{instance="node-b", gpu="0"}'
+        values: '50x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 45m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # загальний пул працює вночі за розкладом
+  - interval: 1m
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0", pool="shared"}'
+        values: '0x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 45m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # субота вдень
+  - interval: 5m
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
+        values: '0x720'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 58h
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # літо, середа 1970-07-01: 07:00 і 19:00 за Києвом це 04:00 і 16:00 UTC
+  - interval: 1m
+    start_timestamp: 15638400
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
+        values: '0x1100'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 3h59m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 4h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 16h29m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 16h30m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # пʼятниця 1970-03-27, ще зимовий час: 04:30 UTC це 06:30
+  - interval: 1m
+    start_timestamp: 7344000
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
+        values: '0x1100'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 4h30m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # понеділок 1970-03-30, уже літній: 04:30 UTC це 07:30
+  - interval: 1m
+    start_timestamp: 7603200
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
+        values: '0x1100'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 4h30m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # пʼятниця 1970-10-23, ще літній час
+  - interval: 1m
+    start_timestamp: 25488000
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
+        values: '0x1100'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 4h30m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # понеділок 1970-10-26, уже зимовий
+  - interval: 1m
+    start_timestamp: 25747200
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
+        values: '0x1100'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 4h30m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # мітки й анотації сповіщення: репліки
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
+        values: '0x20'
+      - series: 'kube_deployment_spec_replicas{namespace="platform", deployment="gateway"}'
+        values: '1x20'
+    alert_rule_test:
+      - alertname: service.up
+        eval_time: 12m
+        exp_alerts:
+          - exp_labels: {namespace: platform, service: gateway}
+            exp_annotations:
+              summary: "Сервіс gateway недоступний понад 10 хвилин"
+              runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/service-unavailable.md
+
+  # мітки й анотації сповіщення: up
+  - interval: 1m
+    input_series:
+      - series: 'up{namespace="platform", job="gateway", instance="10.0.0.1:80"}'
+        values: '0x20'
+    alert_rule_test:
+      - alertname: service.up
+        eval_time: 12m
+        exp_alerts:
+          - exp_labels: {namespace: platform, service: gateway}
+            exp_annotations:
+              summary: "Сервіс gateway недоступний понад 10 хвилин"
+              runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/service-unavailable.md
