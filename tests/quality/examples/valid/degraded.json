@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "run_id": "example-run-002",
+  "finished_at": "2026-12-28T12:00:00Z",
+  "change": "prompt",
+  "versions": {
+    "model": "example-model-v2",
+    "prompt": "example-prompt-v1",
+    "index": "example-index-v1"
+  },
+  "thresholds": {
+    "max_quality_drop_pp": 2
+  },
+  "quality": [
+    {
+      "role": "support",
+      "questions": 20,
+      "score_percent": 72.5
+    }
+  ],
+  "failures": [
+    {
+      "question_id": "support-007",
+      "role": "support",
+      "reason": "Відповідь не відповідає очікуваному результату"
+    }
+  ],
+  "latency": [
+    {
+      "metric": "example-latency",
+      "value_ms": 1500,
+      "slo_ms": 1000
+    }
+  ]
+}
