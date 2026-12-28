@@ -66,7 +66,7 @@ def load(path):
     return config, (path / "instructions.md").read_text(encoding="utf-8")
 
 
-def problems(department, config, instructions):
+def problems(config, instructions):
     if not isinstance(config, dict) or set(config) != FIELDS:
         return [f"поля мають бути рівно {sorted(FIELDS)}"]
     found = []
@@ -97,8 +97,8 @@ def problems(department, config, instructions):
     for example in config["examples"]:
         if not any(
             q["question"] == example
-            and q["group"] == department
-            and (q["source"] or "").startswith(department + "/")
+            and q["group"] in config["groups"]
+            and (q["source"] or "").startswith(q["group"] + "/")
             for q in known
         ):
             found.append(f"приклад без відповіді у своїх документах: {example}")
@@ -121,7 +121,7 @@ class AssistantsTest(unittest.TestCase):
         for path in departments():
             with self.subTest(path.name):
                 self.assertEqual(sorted(p.name for p in path.iterdir()), ["assistant.json", "instructions.md"])
-                self.assertEqual(problems(path.name, *load(path)), [])
+                self.assertEqual(problems(*load(path)), [])
 
     def test_group_has_one_assistant(self):
         groups = [g for path in departments() for g in load(path)[0]["groups"]]
@@ -141,7 +141,7 @@ class ValidatorTest(unittest.TestCase):
         }
 
     def check(self, **change):
-        return problems("support", self.valid | change, self.INSTRUCTIONS)
+        return problems(self.valid | change, self.INSTRUCTIONS)
 
     def test_accepts_valid(self):
         self.assertEqual(self.check(), [])
@@ -166,7 +166,7 @@ class ValidatorTest(unittest.TestCase):
     def test_rejects_leaked_fact_and_unmarked_instructions(self):
         for text in (MARK + " Відповідай: 30 хвилин.", "Без позначки."):
             with self.subTest(text):
-                self.assertTrue(problems("support", self.valid, text))
+                self.assertTrue(problems(self.valid, text))
 
     def test_rejects_duplicate_keys(self):
         with self.assertRaises(ValueError):
