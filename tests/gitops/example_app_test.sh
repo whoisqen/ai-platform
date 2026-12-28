@@ -38,11 +38,11 @@ grep -Eq '^kind: Application$' "$app" || fail "$app: не Application"
 grep -Eq '^  name: example$' "$app" || fail "$app: назва не збігається з каталогом"
 grep -Eq "^    path: $chart\$" "$app" || fail "$app: шлях не вказує на $chart"
 
-# Політика образів справді зіставляє Deployment: має пройти дві перевірки без пропусків.
+# Політика образів справді зіставляє Deployment: є успішна перевірка без відмов і пропусків.
 policy=policies/images/public-images.yaml
 kyverno apply "$policy" --resource "$out" >"$work/allowed.log" 2>&1 ||
   fail "образ прикладу відхилено: $(cat "$work/allowed.log")"
-grep -Eq 'pass: [1-9][0-9]*, fail: 0, warn: 0, error: 0' "$work/allowed.log" ||
+grep -Eq 'pass: [1-9][0-9]*, fail: 0, warn: 0, error: 0, skip: 0' "$work/allowed.log" ||
   fail "політика образів не перевірила приклад: $(cat "$work/allowed.log")"
 
 sed -E 's/(image: .*)@sha256:[0-9a-f]{64}/\1/' "$out" >"$work/tag-only.yaml"
