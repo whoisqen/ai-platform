@@ -335,6 +335,7 @@ ai-platform-config/
 │   ├── prompt-order.md                    # 005
 │   └── schedule.yaml                      # 006
 ├── assistants/                            # один каталог на відділ
+│   ├── tests/                             # 007 · перевірка описів асистентів
 │   ├── accounting/
 │   ├── development/
 │   ├── hr/
