@@ -48,6 +48,7 @@ class QuestionsTest(unittest.TestCase):
             if q["source"] is None:
                 continue
             with self.subTest(q["id"]):
+                self.assertNotRegex(q["answer"], r"[|\n]")
                 self.assertIn(q["source"], self.documents)
                 self.assertIn(q["answer"], self.documents[q["source"]])
                 self.assertNotIn(q["answer"], q["question"])
