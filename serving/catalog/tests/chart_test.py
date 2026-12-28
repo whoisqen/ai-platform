@@ -192,6 +192,43 @@ class OtherEnginesTest(unittest.TestCase):
         self.assertNotIn("weights", names)
 
 
+class WeightsCheckTest(unittest.TestCase):
+    """Под стартує лише з позначкою перевірених ваг."""
+
+    def check(self, marker):
+        (init,) = pod(render(CHAT))["initContainers"]
+        *command, directory, expected = init["command"]
+        self.assertEqual(directory, f"/weights/example-chat/{CHAT['revision']}")
+        with tempfile.TemporaryDirectory() as temporary:
+            if marker is not None:
+                (pathlib.Path(temporary) / ".verified").write_text(marker)
+            return subprocess.run([*command, temporary, expected], capture_output=True).returncode
+
+    def test_marker_of_the_catalog_sum_passes(self):
+        self.assertEqual(self.check(CHAT["sha256"] + "\n"), 0)
+
+    def test_missing_or_foreign_marker_blocks_the_pod(self):
+        for marker in (None, "", "0" * 64 + "\n", CHAT["sha256"][:-1]):
+            with self.subTest(marker=marker):
+                self.assertNotEqual(self.check(marker), 0)
+
+    def test_check_is_read_only_and_restricted(self):
+        (init,) = pod(render(CHAT))["initContainers"]
+        self.assertEqual(
+            init["volumeMounts"], [{"name": "weights", "mountPath": "/weights", "readOnly": True}]
+        )
+        self.assertRegex(init["image"], r"@sha256:[0-9a-f]{64}$")
+        self.assertIs(init["securityContext"]["readOnlyRootFilesystem"], True)
+        self.assertIs(init["securityContext"]["allowPrivilegeEscalation"], False)
+        self.assertEqual(init["securityContext"]["capabilities"], {"drop": ["ALL"]})
+        self.assertIn("limits", init["resources"])
+
+    def test_no_check_without_a_weights_volume(self):
+        baked = render(EMBED, {"weights": {"claimName": ""}})
+        for objects in (baked, render(simulator())):
+            self.assertNotIn("initContainers", pod(objects))
+
+
 class WorkloadTest(unittest.TestCase):
     def records(self):
         return {"vllm": CHAT, "llamacpp": EMBED, "simulator": simulator()}
