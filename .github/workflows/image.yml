@@ -117,7 +117,7 @@ jobs:
         with:
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-          install_args: cosign crane
+          install_args: cosign crane jq
           cache: false
 
       - name: Download amd64 image
@@ -150,8 +150,10 @@ jobs:
             children+=("$image@$digest")
           done
 
-          docker buildx imagetools create --tag "$image:sha-$GITHUB_SHA" "${children[@]}"
-          index="$image@$(crane digest "$image:sha-$GITHUB_SHA")"
+          # digest із самого створення: тег міг би вже вказувати на інший індекс
+          docker buildx imagetools create --metadata-file "$RUNNER_TEMP/index.json" \
+            --tag "$image:sha-$GITHUB_SHA" "${children[@]}"
+          index="$image@$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/index.json")"
 
           cosign sign --yes --recursive "$index"
           cosign attest --yes --type spdxjson --predicate "$RUNNER_TEMP/amd64/sbom.spdx.json" "${children[0]}"
@@ -159,7 +161,11 @@ jobs:
 
           # Старіший запуск не повертає main назад, якщо образ уже змінили в новішому коміті.
           git fetch --depth=1 origin main
-          if git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- "$CONTEXT"; then
-            crane tag "$index" main
-          fi
+          changed=0
+          git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- "$CONTEXT" || changed=$?
+          case "$changed" in
+            0) crane tag "$index" main ;;
+            1) echo "Образ змінено в новішому коміті: тег main не чіпаємо" ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
           echo "Опубліковано \`$index\`" >>"$GITHUB_STEP_SUMMARY"
