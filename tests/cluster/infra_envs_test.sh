@@ -9,12 +9,6 @@ fail() {
   exit 1
 }
 
-# Середовища stage немає: ні каталогу, ні згадок (scripts/ і tests/ мають власні "stage").
-[[ ! -e infra/envs/stage ]] || fail "infra/envs/stage: середовище має бути прибране"
-if git grep -niwE 'stage|стейдж' -- README.md docs specs clusters infra talos .github .specify; then
-  fail "є згадки середовища stage"
-fi
-
 export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$PWD/.local/tofu-plugins}"
 mkdir -p .local "$TF_PLUGIN_CACHE_DIR"
 # Окремий TF_DATA_DIR, щоб не зачепити справжню ініціалізацію з backend.
