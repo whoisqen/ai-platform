@@ -25,15 +25,15 @@
 
 **Independent Test**: На чистій машині виконати `make doctor` і `make local`, потім перевірити стан вузлів.
 
-- [ ] T008 [US1] Написати перевірку створення кластера: вузли Ready, DNS працює, PVC отримує диск, перерваний запуск продовжується, `make local-down` видаляє контейнери, мережі й томи кластера, а кеш образів, Git, реєстр і S3 лишає до `make local-purge`, у `tests/cluster/local_test.sh`
-- [ ] T009 [US1] Перевірити Cilium у Talos у Docker і записати результат у `specs/001-cluster-foundation/research.md`; якщо не працює, перейти на Talos у QEMU
-- [ ] T010 [US1] Описати кластери без вбудованого CNI та kube-proxy: 3 вузли в `talos/local/cluster.yaml`, 1 вузол у `talos/ci/cluster.yaml`
-- [ ] T011 [US1] Описати Cilium у `platform/network/cilium/` і встановлювати його до решти компонентів у `scripts/local/up.sh`; видалення описати в `scripts/local/down.sh` і `scripts/local/purge.sh`
-- [ ] T012 [US1] Встановити local-path-provisioner як StorageClass для local у `platform/data/storage/local/`
-- [ ] T013 [P] [US1] Додати кеш реєстрів для docker.io, ghcr.io, quay.io і registry.k8s.io у `talos/local/registry-mirrors.yaml`
+- [x] T008 [US1] Написати перевірку створення кластера: вузли Ready, DNS працює, PVC отримує диск, перерваний запуск продовжується, `make local-down` видаляє контейнери, мережі й томи кластера, а кеш образів, Git, реєстр і S3 лишає до `make local-purge`, у `tests/cluster/local_test.sh`
+- [x] T009 [US1] Перевірити Cilium у Talos у Docker і записати результат у `specs/001-cluster-foundation/research.md`; якщо не працює, перейти на Talos у QEMU
+- [x] T010 [US1] Описати кластери без вбудованого CNI та kube-proxy: 3 вузли в `talos/local/cluster.yaml`, 1 вузол у `talos/ci/cluster.yaml`
+- [x] T011 [US1] Описати Cilium у `platform/network/cilium/` і встановлювати його до решти компонентів у `scripts/local/up.sh`; видалення описати в `scripts/local/down.sh` і `scripts/local/purge.sh`
+- [x] T012 [US1] Встановити local-path-provisioner як StorageClass для local у `platform/data/storage/local/`
+- [x] T013 [P] [US1] Додати кеш реєстрів для docker.io, ghcr.io, quay.io і registry.k8s.io у `talos/local/registry-mirrors.yaml`
 - [x] T014 [P] [US1] Написати перевірку вільної пам'яті, диска, портів і версій інструментів у `scripts/local/doctor.sh`
-- [ ] T015 [US1] Додати цілі `doctor`, `local` з параметром `PROFILE`, `local-down`, `local-purge` у `Makefile`
-- [ ] T016 [US1] Виміряти пам'ять і диск Talos та Cilium, записати в `docs/local-resources.md`; наступні етапи доповнюють таблицю
+- [x] T015 [US1] Додати цілі `doctor`, `local` з параметром `PROFILE`, `local-down`, `local-purge` у `Makefile`
+- [x] T016 [US1] Виміряти пам'ять і диск Talos та Cilium, записати в `docs/local-resources.md`; наступні етапи доповнюють таблицю
 
 ## Phase 4: User Story 2 - Власні образи в GitHub Packages (P1)
 
