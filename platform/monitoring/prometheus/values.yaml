@@ -1,0 +1,111 @@
+# Усі значення належать залежності prometheus.
+prometheus:
+  alertmanager:
+    enabled: false
+  prometheus-pushgateway:
+    enabled: false
+  prometheus-node-exporter:
+    enabled: false
+  # Оновлення конфігурації робить сам Prometheus (--config.auto-reload).
+  configmapReload:
+    prometheus:
+      enabled: false
+  # Цілі статичні, тому Prometheus не потребує жодних прав у API.
+  rbac:
+    create: false
+
+  server:
+    fullnameOverride: prometheus
+    # Digest багатоархітектурного індексу образу v3.17.0.
+    image:
+      digest: sha256:6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    # Без web.enable-lifecycle: інакше клієнт порту 9090 може зупинити сервер.
+    extraFlags:
+      - config.auto-reload
+    retention: 24h
+    retentionSize: 4GB
+    persistentVolume:
+      size: 5Gi
+    strategy:
+      type: Recreate
+    service:
+      servicePort: 9090
+    global:
+      scrape_interval: 30s
+      scrape_timeout: 10s
+      evaluation_interval: 30s
+    extraConfigmapMounts:
+      - name: rules
+        configMap: prometheus-rules
+        mountPath: /etc/rules
+        subPath: ""
+        readOnly: true
+    securityContext:
+      runAsUser: 65534
+      runAsGroup: 65534
+      fsGroup: 65534
+      runAsNonRoot: true
+      seccompProfile: {type: RuntimeDefault}
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+    # Межі не вимірювались, їх треба перевірити на живому кластері.
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 1Gi}
+
+  # Типові jobs чарта шукають цілі по всьому кластеру з інтервалом до 5 хвилин.
+  scrapeConfigs:
+    prometheus: {enabled: false}
+    kubernetes-api-servers: {enabled: false}
+    kubernetes-nodes: {enabled: false}
+    kubernetes-nodes-cadvisor: {enabled: false}
+    kubernetes-service-endpoints: {enabled: false}
+    kubernetes-service-endpoints-slow: {enabled: false}
+    prometheus-pushgateway: {enabled: false}
+    kubernetes-services: {enabled: false}
+    kubernetes-pods: {enabled: false}
+    kubernetes-pods-slow: {enabled: false}
+
+  serverFiles:
+    prometheus.yml:
+      rule_files:
+        - /etc/rules/*.yaml
+      # Назва job дорівнює назві Deployment: на це спирається алерт service.up.
+      scrape_configs:
+        - job_name: prometheus
+          static_configs:
+            - targets: ["localhost:9090"]
+              labels: {namespace: monitoring}
+        - job_name: kube-state-metrics
+          # Інакше namespace об'єктів стане exported_namespace.
+          honor_labels: true
+          static_configs:
+            - targets: ["kube-state-metrics.monitoring.svc:8080"]
+              labels: {namespace: monitoring}
+        - job_name: keda-operator
+          static_configs:
+            - targets: ["keda-operator.keda.svc:8080"]
+              labels: {namespace: keda}
+
+  kube-state-metrics:
+    fullnameOverride: kube-state-metrics
+    # Digest багатоархітектурного індексу образу v2.21.0.
+    image:
+      sha: f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
+    # Лише ресурси з панелей і правил: типовий набір читає Secret усього кластера.
+    collectors:
+      - cronjobs
+      - deployments
+      - horizontalpodautoscalers
+      - jobs
+      - poddisruptionbudgets
+      - pods
+      - statefulsets
+    resources:
+      requests: {cpu: 20m, memory: 64Mi}
+      limits: {cpu: 200m, memory: 256Mi}

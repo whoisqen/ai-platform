@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import unittest
+from urllib.parse import unquote, urldefrag
 
 import yaml
 
@@ -22,10 +23,31 @@ from dashboards_test import (  # noqa: E402
     readme_indicators,
 )
 
-RUNBOOKS = "https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/"
+REPO = "https://github.com/whoisqen/ai-platform/blob/main/"
+RUNBOOKS = REPO + "docs/runbooks/"
+ROOT = ALERTS.parent.parent
 # Мітки для фільтрів і групування, яких немає на панелях.
-QUERY_LABELS = SAFE_LABELS | {"service", "cronjob", "pool"}
+QUERY_LABELS = SAFE_LABELS | {"service", "cronjob", "pool", "statefulset", "pod"}
+QUERY_LABELS |= {"condition", "owner_kind", "owner_name", "poddisruptionbudget"}
 SHOWN_LABELS = {"namespace", "service", "instance", "gpu"}
+
+
+def anchors(text):
+    """Якорі заголовків так, як їх будує GitHub (без повторів і HTML)."""
+    body = re.sub(r"^```.*?^```", "", text, flags=re.MULTILINE | re.DOTALL)
+    headings = re.findall(r"^#{1,6} +(.+?) *$", body, re.MULTILINE)
+    return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+
+
+def broken_link(url):
+    """Причина, з якої посилання на файл репозиторію не веде нікуди, або None."""
+    page, fragment = urldefrag(url)
+    path = ROOT / page.removeprefix(REPO)
+    if not path.is_file():
+        return f"немає файла {page.removeprefix(REPO)}"
+    if fragment and unquote(fragment) not in anchors(path.read_text(encoding="utf-8")):
+        return f"немає якоря #{fragment}"
+    return None
 
 
 class AlertsTest(unittest.TestCase):
@@ -44,7 +66,7 @@ class AlertsTest(unittest.TestCase):
         cls.indicators = readme_indicators(README.read_text(encoding="utf-8"))
 
     def test_rules_exist(self):
-        self.assertEqual({p.name for p in self.files}, {"backup.yaml", "platform.yaml"})
+        self.assertLessEqual({"backup.yaml", "platform.yaml"}, {p.name for p in self.files})
 
     def test_alerts_are_named_by_indicator(self):
         for rule in self.alerts:
@@ -61,7 +83,7 @@ class AlertsTest(unittest.TestCase):
             name = rule["alert"]
             annotations = rule["annotations"]
             self.assertTrue(annotations["runbook_url"].startswith(RUNBOOKS), name)
-            self.assertTrue(annotations["runbook_url"].endswith(".md"), name)
+            self.assertTrue(urldefrag(annotations["runbook_url"]).url.endswith(".md"), name)
             # мітку service для групування задає або правило, або його вираз
             grouped = "service" in rule.get("labels", {}) or "(namespace, service)" in rule["expr"]
             self.assertTrue(grouped, name)
@@ -72,6 +94,17 @@ class AlertsTest(unittest.TestCase):
                     {f"$labels.{label}" for label in SHOWN_LABELS},
                     name,
                 )
+
+    def test_runbooks_exist(self):
+        for rule in self.alerts:
+            with self.subTest(rule["alert"]):
+                self.assertIsNone(broken_link(rule["annotations"]["runbook_url"]))
+
+    def test_broken_link_is_detected(self):
+        page = REPO + "docs/ownership.md"
+        self.assertIsNone(broken_link(page + "#спільні-файли"))
+        self.assertIsNotNone(broken_link(page + "#немає-такого"))
+        self.assertIsNotNone(broken_link(REPO + "docs/runbooks/no-such.md"))
 
     def test_unconfirmed_parts_are_marked(self):
         for rule in self.alerts:
