@@ -1,16 +1,16 @@
 # Вигадані значення; справжні лежать у приватному ai-platform-config.
-name              = "example"
-project_id        = "project-e00example"
-backup_project_id = "project-e00examplebackup"
+name              = "example-stage"
+project_id        = "project-e00examplestage"
+backup_project_id = "project-e00examplestagebackup"
 region            = "eu-north1"
 backup_region     = "eu-west1"
 gpu_platform      = "gpu-h200-sxm"
 gpu_preset        = "8gpu-128vcpu-1600gb"
 
-cidr                  = "10.10.0.0/16"
-subnet_cidr           = "10.10.1.0/24"
+cidr                  = "10.20.0.0/16"
+subnet_cidr           = "10.20.1.0/24"
 domain_name           = "platform.internal."
-system_node_addresses = ["10.10.1.11", "10.10.1.12", "10.10.1.13"]
+system_node_addresses = ["10.20.1.11", "10.20.1.12", "10.20.1.13"]
 system_platform       = "cpu-d3"
 system_preset         = "8vcpu-32gb"
 system_disk_gibibytes = 100
