@@ -4,14 +4,19 @@ groups:
     interval: 1m
     rules:
       - alert: backup.job_last_success
+        # без жодного успіху вік рахується від створення CronJob
         # припущення: лише шестигодинні CronJob мають backup у назві без daily і weekly (T020, T021)
         expr: |
           (
-            time() - max by (namespace, cronjob) (
-              kube_cronjob_status_last_successful_time{cronjob=~".*backup.*", cronjob!~".*(daily|weekly).*"}
+            time() - (
+              max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{cronjob=~".*backup.*", cronjob!~".*(daily|weekly).*"})
+              or max by (namespace, cronjob) (kube_cronjob_created{cronjob=~".*backup.*", cronjob!~".*(daily|weekly).*"})
             ) > 43200
           )
-          or absent(kube_cronjob_status_last_successful_time{cronjob=~".*backup.*", cronjob!~".*(daily|weekly).*"})
+          or absent(
+            kube_cronjob_status_last_successful_time{cronjob=~".*backup.*", cronjob!~".*(daily|weekly).*"}
+            or kube_cronjob_created{cronjob=~".*backup.*", cronjob!~".*(daily|weekly).*"}
+          )
         for: 5m
         labels:
           service: backup
