@@ -143,6 +143,23 @@ url = "https://dl.k8s.io/v1.37.4/bin/linux/arm64/kubectl"
 checksum = "sha256:dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8"
 url = "https://dl.k8s.io/v1.37.4/bin/linux/amd64/kubectl"
 
+[[tools.kyverno]]
+version = "1.20.0"
+backend = "aqua:kyverno/kyverno"
+specifiers = ["1.20.0"]
+
+[tools.kyverno."platforms.linux-arm64"]
+checksum = "sha256:7d002205369f8ebb8a5570efb6a1bfc4fa02e67ca74d6d8cf2f27783e0e54759"
+url = "https://github.com/kyverno/kyverno/releases/download/v1.20.0/kyverno-cli_v1.20.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/kyverno/kyverno/releases/assets/736104692"
+provenance = "cosign"
+
+[tools.kyverno."platforms.linux-x64"]
+checksum = "sha256:06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2"
+url = "https://github.com/kyverno/kyverno/releases/download/v1.20.0/kyverno-cli_v1.20.0_linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/kyverno/kyverno/releases/assets/736105729"
+provenance = "cosign"
+
 [[tools.opentofu]]
 version = "1.13.13"
 backend = "aqua:opentofu/opentofu"

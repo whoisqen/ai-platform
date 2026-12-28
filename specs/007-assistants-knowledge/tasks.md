@@ -12,7 +12,7 @@
 
 Блокує всі сценарії нижче.
 
-- [ ] T002 Реалізувати спільну перевірку токена у `apps/mcp-servers/internal/auth/` й окрему програму для кожного сервера у `apps/mcp-servers/cmd/{search,graph,actions,calc,infra}/main.go`
+- [x] T002 Реалізувати спільну перевірку токена у `apps/mcp-servers/internal/auth/` й окрему програму для кожного сервера у `apps/mcp-servers/cmd/{search,graph,actions,calc,infra}/main.go`
 - [ ] T003 Додати образи `indexer` і `mcp-servers` у пайплайн збірки
 - [ ] T004 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/assistants_test.sh`
 

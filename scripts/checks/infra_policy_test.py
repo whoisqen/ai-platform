@@ -80,6 +80,45 @@ class CommandTest(unittest.TestCase):
             encoding="utf-8",
         )
 
+    def add_flag(self):
+        (self.module / "flag.tf").write_text(
+            'variable "open_db" {\n  type    = bool\n  default = false\n}\n', encoding="utf-8"
+        )
+
+    def edit_main(self, old, new):
+        main = self.module / "main.tf"
+        text = main.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        main.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+    def assert_variable_blocks(self):
+        result = self.run_script()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("var.open_db", result.stdout)
+
+    def test_database_rule_behind_disabled_flag_blocks(self):
+        self.add_flag()
+        self.edit_main("  rules = {\n", "  rules = merge(var.open_db ? { db_open = {\n"
+            '    group = "nodes", direction = "ingress", protocol = "TCP",\n'
+            "    ports = [5432], cidrs = local.anywhere, peer = null\n"
+            "  } } : {}, {\n")  # fmt: skip
+        self.edit_main("peer = null }\n  }\n", "peer = null }\n  })\n")
+        self.assert_variable_blocks()
+
+    def test_database_port_behind_disabled_flag_blocks(self):
+        self.add_flag()
+        self.edit_main("ports = [123]", "ports = var.open_db ? [5432] : [123]")
+        self.assert_variable_blocks()
+
+    def test_flag_inside_rule_resource_blocks(self):
+        self.add_flag()
+        self.edit_main(
+            "for_each = local.rules",
+            "for_each = { for k, v in local.rules : k => v "
+            'if var.open_db || k != "nodes_ntp_out" }',
+        )
+        self.assert_variable_blocks()
+
     def run_script(self):
         return subprocess.run(
             [sys.executable, str(SCRIPT), str(self.infra)],

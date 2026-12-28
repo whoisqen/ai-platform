@@ -50,10 +50,10 @@
 
 **Independent Test**: Спробувати запустити непідписаний образ і образ із чужого реєстру.
 
-- [ ] T019 [US3] Написати тести політик для чотирьох випадків у `policies/images/tests/`
+- [x] T019 [US3] Написати тести політик для чотирьох випадків у `policies/images/tests/`
 - [ ] T020 [US3] Встановити Kyverno в `platform/security/kyverno/`
-- [ ] T021 [US3] Перевіряти підпис, репозиторій, пайплайн і гілку власних образів у `policies/images/own-images.yaml`
-- [ ] T022 [US3] Описати дозволені реєстри й вимогу digest у `policies/images/public-images.yaml`
+- [x] T021 [US3] Перевіряти підпис, репозиторій, пайплайн і гілку власних образів у `policies/images/own-images.yaml`
+- [x] T022 [US3] Описати дозволені реєстри й вимогу digest у `policies/images/public-images.yaml`
 - [ ] T023 [US3] Дозволити тимчасовий ключ профілю `ci`, а ключ розробника й локальний реєстр лише профілю `local` у `clusters/*/policies.yaml`; перевірити, що stage і prod відхиляють усе це
 
 ## Phase 6: User Story 4 - Відкат і оновлення версій (P2)

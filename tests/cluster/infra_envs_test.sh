@@ -25,6 +25,25 @@ remote_state_data_sources {
   default { method = method.aes_gcm.state }
 }"
 
+# Приклади stage і prod не мають спільних назви, проєктів і мережі, інакше їхні бакети конфліктують.
+value() {
+  sed -n "s/^$2 *= *\"\(.*\)\"$/\1/p" "$1"
+}
+for key in name project_id backup_project_id cidr subnet_cidr; do
+  prod="$(value infra/envs/prod/cluster/terraform.tfvars.example "$key")"
+  stage="$(value infra/envs/stage/cluster/terraform.tfvars.example "$key")"
+  [[ -n "$prod" && -n "$stage" && "$prod" != "$stage" ]] || fail "приклади stage і prod: однаковий або порожній $key"
+done
+for env in stage prod; do
+  bucket="$(value "infra/envs/$env/cluster/terraform.tfvars.example" name)-state"
+  for stack in cluster services; do
+    [[ "$(value "infra/envs/$env/$stack/backend.tfbackend.example" bucket)" == "$bucket" ]] ||
+      fail "infra/envs/$env/$stack: бакет стану в прикладі не $bucket"
+  done
+  [[ "$(value "infra/envs/$env/services/terraform.tfvars.example" state_bucket)" == "$bucket" ]] ||
+    fail "infra/envs/$env/services: state_bucket у прикладі не $bucket"
+done
+
 for env in stage prod; do
   for stack in cluster services; do
     root="infra/envs/$env/$stack"
