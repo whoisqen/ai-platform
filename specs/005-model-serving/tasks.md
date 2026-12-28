@@ -21,7 +21,7 @@
 
 **Independent Test**: Додати запис із неправильною контрольною сумою й отримати відмову.
 
-- [ ] T004 [US1] Створити схему за `contracts/model-catalog.md`, приклади помилок і перевірку параметрів vLLM на рендері чарту в `serving/catalog/schema.json` і `serving/catalog/tests/`
+- [x] T004 [US1] Створити схему за `contracts/model-catalog.md`, приклади помилок і перевірку параметрів vLLM на рендері чарту в `serving/catalog/schema.json` і `serving/catalog/tests/`
 - [x] T005 [US1] Створити чарт для vLLM, llama.cpp і симулятора в `serving/chart/`
 - [x] T006 [US1] Завантажувати ваги окремим завданням, звіряти суми файлів і ставити позначку версії, яку перевіряє под, у `serving/weights/`
 - [ ] T007 [US1] Задати формат KV-кешу, вікно, резерв, ліміти зображень, відео й аудіо та спекулятивну генерацію в `serving/catalog/` і `serving/chart/`; винесення в RAM вимкнене
