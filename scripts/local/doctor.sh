@@ -6,7 +6,7 @@ export LC_ALL=C
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 profile=${PROFILE:-local}
 
-# thresholds are assumptions until T016 measures them; only the local-lite memory figure comes from README
+# thresholds keep headroom for components of later stages; measurements are in docs/local-resources.md
 case $profile in
   local) memory_gb=12 disk_gb=30 nodes=3 default_cluster=ai-platform-local ;;
   local-lite) memory_gb=12 disk_gb=20 nodes=3 default_cluster=ai-platform-local ;;

@@ -35,12 +35,12 @@
 
 **Independent Test**: Зупинити сервіс і перевірити, що надійшов один алерт із посиланням.
 
-- [ ] T011 [US2] Написати тести правил алертів у `observability/alerts/tests/`
+- [x] T011 [US2] Написати тести правил алертів у `observability/alerts/tests/`
 - [ ] T012 [US2] Описати цілі доступності 99% у робочий час і затримок у `observability/slo/`
-- [ ] T013 [US2] Описати правила алертів Prometheus у `observability/alerts/platform.yaml`
+- [x] T013 [US2] Описати правила алертів Prometheus у `observability/alerts/platform.yaml`
 - [ ] T014 [US2] Налаштувати Alertmanager: у робочий час черговому, уночі лише GPU без потреби, решта задачею в Jira, групування за сервісом, тестовий отримувач у local, у `platform/monitoring/alertmanager/`
 - [ ] T015 [US2] Описати ті самі алерти для Datadog у `infra/modules/datadog/`
-- [ ] T016 [US2] Написати інструкцію для кожного алерту в `docs/runbooks/`
+- [x] T016 [US2] Написати інструкцію для кожного алерту в `docs/runbooks/`
 - [ ] T017 [P] [US2] Перевіряти в CI, що кожен алерт має чинне посилання: `scripts/checks/runbooks.py`
 
 ## Phase 5: User Story 3 - Дані відновлюються з копії (P1)
