@@ -61,6 +61,9 @@ jobs:
 
       # SC-001: повторний запуск до 10 хвилин
       - name: Run make local again
+        # кластер уже займає диск, а doctor перевіряє вільне місце й при повторному запуску
+        env:
+          AIP_MIN_DISK_GB: "3"
         timeout-minutes: 10
         run: make local
 
