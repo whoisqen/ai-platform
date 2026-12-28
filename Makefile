@@ -41,6 +41,10 @@ test-demo-questions:
 test-assistants:
 	python3 -B assistants/tests/assistants_test.py
 
+# Лише стандартна бібліотека: формат замірів і ноутбук Colab.
+test-bench:
+	python3 -B serving/bench/tests/report_test.py
+
 test-users:
 	python3 clusters/local/users_test.py
 
