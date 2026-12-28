@@ -2,9 +2,14 @@
 # Виняток: test-images перевіряє опубліковані образи і запускається лише окремо.
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test infra-test $(TEST_TARGETS)
+.PHONY: test checks-test infra-test $(TEST_TARGETS)
+
+# Цілі test-infra* виконує infra.yml, решту checks.yml.
+INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
 
 test: $(filter-out test-images,$(TEST_TARGETS))
+
+checks-test: $(filter-out test-images $(INFRA_TESTS),$(TEST_TARGETS))
 
 test-structure:
 	python3 scripts/checks/structure_test.py
@@ -12,6 +17,9 @@ test-structure:
 
 test-changed-images:
 	python3 scripts/ci/changed_images_test.py
+
+test-image-publish:
+	python3 scripts/ci/image_publish_test.py
 
 test-images:
 	tests/images/verify_test.sh
@@ -35,4 +43,19 @@ test-infra:
 		tofu -chdir="$$module" test -no-color; \
 	done
 
-infra-test: test-infra
+test-infra-policy: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-policy:
+	python3 scripts/checks/infra_policy_test.py
+	python3 scripts/checks/infra_policy.py
+
+test-infra-envs: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-envs:
+	./tests/cluster/infra_envs_test.sh
+
+test-talos-prod:
+	./tests/cluster/talos_prod_test.sh
+
+test-storage-prod:
+	./tests/cluster/storage_prod_test.sh
+
+infra-test: $(INFRA_TESTS)
