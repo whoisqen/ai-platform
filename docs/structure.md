@@ -363,7 +363,6 @@ ai-platform-config/
 │   │   │   ├── alerts_test.py                 # 004
 │   │   │   ├── backup_test.yaml               # 004
 │   │   │   ├── platform_test.yaml             # 004
-│   │   │   ├── requirements.txt               # 004
 │   │   │   └── cost_test.yaml             # 009
 │   │   ├── backup.yaml                    # 004
 │   │   ├── cache.yaml                     # 005
