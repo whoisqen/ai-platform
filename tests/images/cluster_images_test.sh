@@ -51,6 +51,29 @@ for kind in KubeAPIServerConfig KubeControllerManagerConfig KubeSchedulerConfig;
   check "$kind" "$work/out/controlplane.yaml"
 done
 
+# the tags of the remaining images come from the Talos release
+talosctl image default >"$work/defaults"
+default_of() { grep -m1 -E "^registry\.k8s\.io/$1:" "$work/defaults"; }
+pinned() { # name image default-reference file
+  if [[ -n $3 && $2 == "$3@sha256:"* && ${2#"$3@sha256:"} =~ ^[0-9a-f]{64}$ ]]; then
+    ok "$1 in ${4##*/}: $2"
+  else
+    problem "$1 in ${4##*/} is not pinned by digest: ${2:-no image}"
+  fi
+}
+etcd_image_of() { # file
+  awk '/^    etcd:/ {found = 1; next} found && /^ {0,4}[^ #]/ {exit} found && $1 == "image:" {print $2; exit}' "$1"
+}
+sandbox_of() { # file
+  sed -n 's/^ *sandbox = "\(.*\)"$/\1/p' "$1" | head -n 1
+}
+controlplane=$work/out/controlplane.yaml
+pinned etcd "$(etcd_image_of "$controlplane")" "$(default_of etcd)" "$controlplane"
+pinned CoreDNS "$(image_of KubeCoreDNSConfig "$controlplane")" "$(default_of coredns/coredns)" "$controlplane"
+for file in "$controlplane" "$work/out/worker.yaml"; do
+  pinned pause "$(sandbox_of "$file")" "$(default_of pause)" "$file"
+done
+
 # the patches must reach the cluster that up.sh creates
 # shellcheck disable=SC2016
 for flag in '--config-patch "@$dir/images.yaml"' '--config-patch-controlplanes "@$dir/images-controlplane.yaml"'; do
