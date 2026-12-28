@@ -2,6 +2,7 @@
 
 Вміст моніторингу: панелі, цілі та правила алертів.
 Prometheus і Grafana встановлює `platform/monitoring/`.
+Панель стану платформи: `dashboards/platform.json`; перевірка: `python3 -B observability/dashboards/dashboards_test.py`.
 
 ## Як читати перелік
 
