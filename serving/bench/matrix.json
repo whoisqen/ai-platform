@@ -1,0 +1,51 @@
+{
+  "vllm": "0.36.0",
+  "models": {
+    "float16": {
+      "repo": "Qwen/Qwen2.5-1.5B-Instruct",
+      "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+      "license": "apache-2.0"
+    },
+    "awq": {
+      "repo": "Qwen/Qwen2.5-1.5B-Instruct-AWQ",
+      "revision": "3ecffa0ceb27851800f45519bab9c457a04405e1",
+      "license": "apache-2.0"
+    }
+  },
+  "server": {
+    "port": 8000,
+    "served_model_name": "bench-model",
+    "dtype": "float16",
+    "max_model_len": 16384,
+    "gpu_memory_utilization": 0.85
+  },
+  "workload": {"num_prompts": 64, "num_warmups": 4, "seed": 1, "output_len": 128},
+  "baseline": {"model": "float16", "prefix_cache": false, "prefix_len": 0, "input_len": 512, "concurrency": 8},
+  "axes": [
+    {
+      "name": "batching",
+      "title": "Пакетна обробка",
+      "param": "concurrency",
+      "values": [1, 4, 8, 16, 32]
+    },
+    {
+      "name": "prefix-cache",
+      "title": "Кеш префікса",
+      "param": "prefix_cache",
+      "values": [false, true],
+      "fixed": {"prefix_len": 1536, "input_len": 256}
+    },
+    {
+      "name": "context",
+      "title": "Довжина контексту",
+      "param": "input_len",
+      "values": [512, 2048, 8192]
+    },
+    {
+      "name": "quantization",
+      "title": "Квантизація",
+      "param": "model",
+      "values": ["float16", "awq"]
+    }
+  ]
+}

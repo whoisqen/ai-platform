@@ -14,6 +14,7 @@ ROOT = BENCH.parents[1]
 sys.path.insert(0, str(BENCH))
 
 import report  # noqa: E402
+import run  # noqa: E402
 
 
 def record(case):
@@ -185,6 +186,30 @@ class PriceTest(unittest.TestCase):
         for speed, price in ((0, 1), (100, 0), (100, -1), (100, float("nan"))):
             with self.assertRaises(report.ResultError):
                 report.price_per_million(speed, price)
+
+
+class ServerOutputTest(unittest.TestCase):
+    """Рядки журналу й метрик скорочені з формату vLLM, числа вигадані."""
+
+    def test_memory_from_log(self):
+        log = (
+            "INFO 01-01 [model_runner.py:1] Model loading took 2.89 GiB memory and 9.1 seconds\n"
+            "INFO 01-01 [gpu_worker.py:2] Available KV cache memory: 9.05 GiB\n"
+        )
+        self.assertEqual(run.parse_log(log), {"weights_gib": 2.89, "kv_cache_gib": 9.05})
+
+    def test_log_without_memory_fails(self):
+        with self.assertRaises(report.ResultError):
+            run.parse_log("INFO nothing here\n")
+
+    def test_prefix_cache_counters(self):
+        metrics = (
+            "# HELP vllm:prefix_cache_queries_total Prefix cache queries.\n"
+            'vllm:prefix_cache_queries_total{engine="0",model_name="m"} 1000.0\n'
+            'vllm:prefix_cache_hits_total{engine="0",model_name="m"} 750.0\n'
+            'vllm:external_prefix_cache_hits_total{engine="0",model_name="m"} 5.0\n'
+        )
+        self.assertEqual(run.parse_metrics(metrics), {"queries": 1000, "hits": 750})
 
 
 class ReportTest(unittest.TestCase):
