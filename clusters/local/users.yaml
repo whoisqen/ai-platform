@@ -1,4 +1,4 @@
-# Тестові користувачі local і ci: дані вигадані, у prod не застосовуються.
+# Тестові користувачі local: дані вигадані, у prod не застосовуються.
 # Паролів тут немає: їх має генерувати scripts/local/bootstrap-secrets.sh у OpenBao (003/T009).
 users:
   - username: test-developers
