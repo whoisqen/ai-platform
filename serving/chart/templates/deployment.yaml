@@ -163,6 +163,10 @@ spec:
             - {name: VLLM_NO_USAGE_STATS, value: "1"}
             - {name: DO_NOT_TRACK, value: "1"}
             {{- end }}
+            {{- if eq $engine "simulator" }}
+            # без POD_IP симулятор не стартує з --enable-kvcache
+            - {name: POD_IP, valueFrom: {fieldRef: {fieldPath: status.podIP}}}
+            {{- end }}
           ports:
             - {name: http, containerPort: 8000}
           startupProbe:

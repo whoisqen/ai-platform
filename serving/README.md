@@ -17,6 +17,8 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 | `llamacpp` | `llama.cpp:server-v1.2.0` | назва, `context.window` на кожен слот | том, `llamacpp.modelPath`, або в образі |
 | `simulator` | `llm-d-inference-sim:v1.1.0` | назва, `model`, `context.window` | немає |
 
+Симулятор отримує `POD_IP`, тому KV-кеш і метрики `vllm:prefix_cache_*` вмикає окремий файл значень чарта: `extraArgs: ["--enable-kvcache"]`. Схема каталогу поля `extraArgs` не має. Типово кеш вимкнено: у v1.1.0 він вміщує 1024 блоки по 16 токенів, і довший запит (або сума одночасних) отримує 500. Розмір збільшує `--kv-cache-size`.
+
 Версії та digest записано в `chart/values.yaml`. Усі сервери слухають порт 8000.
 
 - Том ваг: PVC `weights.claimName`, каталог `<name>/<revision>`, лише читання. Для ваг в образі `llamacpp` задають `weights.claimName: ""`.

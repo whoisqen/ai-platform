@@ -162,9 +162,11 @@ class SourcesTest(unittest.TestCase):
         rows = [line.split("|") for line in text.split("## Моделі")[1].split("llama.cpp у")[0].splitlines() if line.startswith("| `model.")]
         names = set()
         for row in rows:
-            if row[3].strip() in ("так", "чисельник"):
+            # «так» може мати уточнення після коми
+            if row[3].strip().split(",")[0] in ("так", "чисельник"):
                 names.update(NAME.findall(row[2]))
         self.assertGreaterEqual(len(names), 9, "таблицю моделей не прочитано")
+        self.assertLessEqual({"vllm:prefix_cache_hits_total", "vllm:prefix_cache_queries_total"}, names)
         self.assertEqual(sorted(names - set(VLLM)), [], "немає у vLLM")
         self.assertEqual(sorted(names - set(SIMULATOR)), [], "немає в симуляторі")
 
@@ -201,7 +203,7 @@ class LiveSimulatorTest(unittest.TestCase):
              "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65532:65532",
              "--tmpfs", "/tmp", "-e", "HOME=/tmp", "-e", "POD_IP=127.0.0.1", "-p", "127.0.0.1::8000", image("simulator")[0],
              "--model", "example-chat", "--served-model-name", "example-chat", "--port", "8000",
-             # без KV-кешу симулятор не віддає метрик prefix_cache; чарт його типово не вмикає
+             # без KV-кешу симулятор не віддає метрик prefix_cache; чарт вмикає його лише через extraArgs
              "--max-model-len", "4096", "--enable-kvcache"],
             check=True, capture_output=True, timeout=300,
         )
