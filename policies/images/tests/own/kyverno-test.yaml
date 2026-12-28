@@ -1,0 +1,32 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: own-images
+policies:
+  - ../../own-images.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: own-images
+    isImageValidatingPolicy: true
+    kind: Pod
+    result: fail
+    resources:
+      - own-tag-only
+      - own-nested-tag-only
+      - own-init-tag-only
+      - own-ephemeral-tag-only
+      - own-volume-tag-only
+  - policy: own-images
+    isImageValidatingPolicy: true
+    kind: Deployment
+    result: fail
+    resources:
+      - own-deploy-tag-only
+  - policy: own-images
+    isImageValidatingPolicy: true
+    kind: Pod
+    result: skip
+    resources:
+      - foreign
+      - own-lookalike
