@@ -179,6 +179,8 @@ ai-platform-config/
 ├── clusters/                              # що й якої версії стоїть у кожному профілі
 │   ├── ci/                                # 002
 │   ├── local/                             # 002
+│   │   ├── apps/                          # 002
+│   │   │   └── example.yaml               # 002
 │   │   ├── users.yaml                     # 003
 │   │   └── users_test.py                  # 003
 │   ├── local-lite/                        # 002
@@ -206,6 +208,7 @@ ai-platform-config/
 │   │       ├── local/                     # 001
 │   │       └── prod/                      # 001
 │   ├── delivery/                          # 002 · розгортання
+│   │   ├── example/                       # 002 · приклад застосунку
 │   │   └── argocd/                        # 002
 │   │       └── waves.md                   # 002
 │   ├── gpu/                               # 005 · картки й масштабування
@@ -430,6 +433,8 @@ ai-platform-config/
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
+│   │   ├── example_app_test.sh            # 002
+│   │   ├── keda_test.sh                   # 006
 │   │   └── rollback_test.sh               # 002
 │   ├── images/                            # 001
 │   │   ├── cluster_images_test.sh         # 001

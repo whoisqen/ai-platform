@@ -1,0 +1,21 @@
+# Приклад застосунку профілю local; адресу репозиторію для local ще задасть локальне Git-сховище (T005, T009).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: example
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/whoisqen/ai-platform.git
+    targetRevision: main
+    path: platform/delivery/example
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: example
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

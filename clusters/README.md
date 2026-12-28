@@ -4,9 +4,9 @@
 
 ## Стан
 
-Кластери профілів `local`, `local-lite` і `ci` створює `make local` (параметр `PROFILE`) за конфігурацією з `talos/local/` та `talos/ci/`. Наборів застосунків ще немає.
+Кластери профілів `local`, `local-lite` і `ci` створює `make local` (параметр `PROFILE`) за конфігурацією з `talos/local/` та `talos/ci/`.
 
-Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються) і його тест `local/users_test.py`.
+Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються), його тест `local/users_test.py` і `local/apps/example.yaml` ([приклад застосунку](../platform/delivery/example/README.md), ще ніде не застосовується).
 
 | Що | Стан |
 | --- | --- |
