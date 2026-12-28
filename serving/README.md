@@ -3,6 +3,15 @@
 Моделі: каталог, чарт, ваги та розклад.
 Один файл каталогу описує одну модель.
 
+## Каталог local
+
+| Запис | Сервер | `revision` | `sha256` |
+| --- | --- | --- | --- |
+| `local-chat` | llama.cpp, Qwen3.5-0.8B | ревізія репозиторію GGUF із `images/local-model` | сума `SHA256SUMS` з одним рядком для `Qwen3.5-0.8B-Q8_0.gguf` |
+| `local-simulator` | симулятор, вигадана модель `Demo-Chat-1B` | коміт тегу v1.1.0 `llm-d-inference-sim` | digest образу симулятора з `chart/values.yaml` |
+
+Симулятор не має ваг, тому обидва поля фіксують його образ, а `license` є ліцензією самого симулятора. `local-chat` приймає лише текст: `mmproj` чарт не підключає. Список `catalog/licenses.yaml` має затвердити людина.
+
 ## Чарт
 
 `chart/` розгортає один сервер моделі: `Deployment`, `Service` і `NetworkPolicy`. Один реліз на модель, запис каталогу передається файлом значень:
@@ -28,6 +37,16 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 - Межі CPU і пам'яті у `values.yaml` є припущеннями, вимірювань ще немає.
 
 Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Контрольного запиту чарт ще не робить, тому под стає готовим лише за `/health`. Жоден із трьох образів із цим чартом у кластері не запускався.
+
+## Масштабування за чергою
+
+`autoscaling.enabled: true` (типово вимкнено) додає три речі:
+
+- `ScaledObject` KEDA з межами `replicas.min` і `replicas.max` запису. Тригер один: `vllm:num_requests_waiting` моделі з Prometheus, `autoscaling.waitingPerReplica` запитів на репліку. Розкладу ще немає.
+- headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
+- дозвіл входу від Prometheus у `NetworkPolicy`.
+
+Для `llamacpp` і для `replicas.min: 0` рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` має лише статичні цілі. На кластері масштабування не перевірено.
 
 ## Перевірка
 

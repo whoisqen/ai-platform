@@ -11,10 +11,17 @@ spec:
     matchLabels:
       {{- toYaml $selector | nindent 6 }}
   policyTypes: [Ingress, Egress]
-  {{- if .Values.network.ingressFrom }}
+  {{- $peers := .Values.network.ingressFrom }}
+  {{- if .Values.autoscaling.enabled }}
+  {{- /* the queue trigger reads what Prometheus scrapes */}}
+  {{- $peers = append $peers (dict
+    "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "monitoring"))
+    "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "prometheus"))) }}
+  {{- end }}
+  {{- if $peers }}
   ingress:
     - from:
-        {{- toYaml .Values.network.ingressFrom | nindent 8 }}
+        {{- toYaml $peers | nindent 8 }}
       ports:
         - {port: 8000, protocol: TCP}
   {{- else }}
