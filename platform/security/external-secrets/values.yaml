@@ -1,0 +1,78 @@
+# Залежність External Secrets: один екземпляр на один простір застосунків.
+external-secrets:
+  # Простір, у якому читаються ExternalSecret і створюються Secret.
+  scopedRBAC: true
+  scopedNamespace: postgres
+
+  # Лише SecretStore і ExternalSecret; решта контролерів вимкнена.
+  processClusterStore: false
+  processClusterExternalSecret: false
+  processClusterPushSecret: false
+  processPushSecret: false
+  processClusterGenerator: false
+  crds:
+    # Видалення релізу не має забрати ExternalSecret і створені ними Secret.
+    annotations:
+      helm.sh/resource-policy: keep
+    createClusterExternalSecret: false
+    createClusterSecretStore: false
+    createClusterGenerator: false
+    createClusterPushSecret: false
+    createPushSecret: false
+
+  # Без вебхука й cert-controller: другий читає всі секрети кластера.
+  webhook:
+    create: false
+  certController:
+    create: false
+
+  # Токен видається лише одному ServiceAccount, див. templates/rbac.yaml.
+  rbac:
+    serviceAccountTokenCreate: false
+    aggregateToView: false
+    aggregateToEdit: false
+    aggregateToAdmin: false
+    servicebindings:
+      create: false
+    leaderElection:
+      create: false
+
+  # Digest багатоархітектурного індексу образу v3.0.0.
+  image:
+    tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
+  podSpecExtra:
+    enableServiceLinks: false
+  # Межі не вимірювались, їх треба перевірити на живому кластері.
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+
+# Залежність Reloader: перезапускає Deployment, StatefulSet і DaemonSet після зміни Secret.
+reloader:
+  fullnameOverride: reloader
+  # Digest багатоархітектурного індексу образу v1.4.25.
+  image:
+    tag: v1.4.25@sha256:db8b1818f5da373ab85c05b30220fcae80a9ac0532052e6d68a6a5999111f18f
+  reloader:
+    watchGlobally: false
+    # Простір релізу чарт додає сам; список звіряє tests/gitops/external_secrets_test.sh.
+    namespaces: [postgres]
+    autoReloadAll: true
+    # Анотація пода замість env, щоб не конфліктувати з Argo CD.
+    reloadStrategy: annotations
+    ignoreConfigMaps: true
+    ignoreJobs: true
+    ignoreCronJobs: true
+    readOnlyRootFileSystem: true
+    # Права чарта дають керування Jobs, тому власні в templates/rbac.yaml.
+    rbac:
+      enabled: false
+    deployment:
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      # Межі не вимірювались, їх треба перевірити на живому кластері.
+      resources:
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {cpu: 200m, memory: 256Mi}
