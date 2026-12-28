@@ -235,5 +235,34 @@ class ReportTest(unittest.TestCase):
                 report.load_records(MATRIX, directory)
 
 
+class NotebookTest(unittest.TestCase):
+    def setUp(self):
+        notebook = json.loads((BENCH / "colab.ipynb").read_text(encoding="utf-8"))
+        self.cells = notebook["cells"]
+        self.code = "\n".join("".join(c["source"]) for c in self.cells if c["cell_type"] == "code")
+
+    def test_no_saved_outputs(self):
+        for cell in self.cells:
+            if cell["cell_type"] == "code":
+                self.assertEqual((cell["outputs"], cell["execution_count"]), ([], None))
+
+    def test_no_external_access_or_secrets(self):
+        for word in ("ngrok", "cloudflared", "localtunnel", "proxy_port", "0.0.0.0", "--share",
+                     "userdata", "drive.mount", "HF_TOKEN", "getpass", "ssh "):
+            self.assertNotIn(word.lower(), self.code.lower())
+
+    def test_runs_matrix_and_report(self):
+        for text in ("serving/bench/run.py", "serving/bench/report.py", "--hour-price",
+                     "--require-hashes", "serving/bench/requirements.txt", "HOUR_PRICE = None"):
+            self.assertIn(text, self.code)
+
+    def test_dependencies_are_locked(self):
+        lock = (BENCH / "requirements.txt").read_text(encoding="utf-8")
+        self.assertIn(f"\nvllm=={MATRIX['vllm']} \\\n", "\n" + lock)
+        for line in lock.splitlines():
+            if line and not line.startswith((" ", "#")):
+                self.assertRegex(line, r"^[A-Za-z0-9_.\[\]-]+==\S+.* \\$")
+
+
 if __name__ == "__main__":
     unittest.main()
