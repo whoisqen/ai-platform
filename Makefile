@@ -1,12 +1,12 @@
 # Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
-# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, репозиторій чартів KEDA).
+# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, репозиторії чартів KEDA, Argo CD і CloudNativePG).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
 .PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data
 CLUSTER_TESTS := test-cluster
-NETWORK_TESTS := test-policy-signatures test-keda
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -88,6 +88,14 @@ test-policy-signatures:
 test-keda:
 	tests/gitops/keda_test.sh
 
+# Качає чарт з argoproj.github.io, тому серед мережевих.
+test-argocd:
+	tests/gitops/argocd_test.sh
+
+# Качає чарт із cloudnative-pg.github.io, тому серед мережевих.
+test-postgres:
+	tests/gitops/postgres_test.sh
+
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
 	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
@@ -96,6 +104,7 @@ test-autoscaler:
 MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
 SCHEDULE_VENV := .local/venv-schedule
+ALERTS_VENV := .local/venv-alerts
 
 # Залежності ставляться з PyPI лише за хешами.
 test-models:
@@ -118,6 +127,12 @@ test-schedule:
 	python3 -m venv $(SCHEDULE_VENV)
 	$(SCHEDULE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(SCHEDULE_VENV)/bin/python -B tests/scaling/schedule_test.py
+
+# promtool бере з PATH.
+test-alerts:
+	python3 -m venv $(ALERTS_VENV)
+	$(ALERTS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ALERTS_VENV)/bin/python -B observability/alerts/tests/alerts_test.py
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
