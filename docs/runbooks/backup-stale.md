@@ -9,7 +9,7 @@ CronJob копій (004 T020, T021), сховища S3 (SeaweedFS у local, T002
 ## Два випадки
 
 - **Є мітка `cronjob`**: CronJob існує (або існував щойно), але успіху понад 12 годин немає.
-- **Мітки `cronjob` немає**: Prometheus не бачить жодного CronJob копії. Його не створено, видалено, перейменовано (у назві немає `backup`) або не працює kube-state-metrics.
+- **Мітки `cronjob` немає**: Prometheus не бачить жодного CronJob копії. Його не створено, видалено, перейменовано (у назві немає `backup`) або не працює kube-state-metrics. Якщо `get cronjobs -A` показує CronJob копії, шукати причину в назві чи kube-state-metrics, а не в самій копії.
 
 ## Діагностика
 
@@ -41,6 +41,13 @@ mise exec -- kubectl -n "$NS" logs job/<job> --all-containers --tail=100
 JOB="$CRONJOB-manual-$(date +%s)"
 mise exec -- kubectl -n "$NS" create job "$JOB" --from=cronjob/"$CRONJOB"
 mise exec -- kubectl -n "$NS" wait --for=condition=complete job/"$JOB" --timeout=30m
+```
+
+Невдале завдання `wait` чекатиме всі 30 хвилин, тому в іншому терміналі (з тими самими `KUBECONFIG`, `NS`, `JOB`) дивитися:
+
+```bash
+mise exec -- kubectl -n "$NS" get job/"$JOB"
+mise exec -- kubectl -n "$NS" logs job/"$JOB" --all-containers --tail=100
 ```
 
 Якщо CronJob зник, повернути його з Git, а не створювати вручну. Наявні копії не видаляти: старі прибирає правило зберігання сховища.

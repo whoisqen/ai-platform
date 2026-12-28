@@ -34,10 +34,25 @@ mise exec -- kubectl -n "$NS" describe deployment/"$SERVICE"
 mise exec -- kubectl -n "$NS" logs deployment/"$SERVICE" --tail=100
 ```
 
-- `Pending`: бракує вузла, ресурсів або тому. Причина є в подіях пода (`describe pod/<под>`).
-- `ImagePullBackOff`: образу немає, пакет приватний ([packages.md](packages.md)) або образ відхилила політика.
-- `CrashLoopBackOff`: дивитися `logs <под> --previous`.
-- Сервер моделі не стартує через ваги: `logs deployment/"$SERVICE" -c check-weights`.
+- `Pending`: бракує вузла, ресурсів або тому.
+- `ImagePullBackOff`: образу немає або пакет приватний ([packages.md](packages.md)).
+- `CrashLoopBackOff`: дивитися журнал попереднього запуску.
+- Подів немає зовсім: у подіях простору чи ReplicaSet є `FailedCreate`, або Argo CD не синхронізує реліз. Однією з причин є [політика образів](../../policies/images/) (`Deny`). Kyverno у `platform/` ще немає.
+
+Назву пода взяти зі списку вище:
+
+```bash
+POD=<под>
+mise exec -- kubectl -n "$NS" describe pod/"$POD"
+mise exec -- kubectl -n "$NS" logs pod/"$POD" --previous --tail=100
+mise exec -- kubectl -n "$NS" describe replicasets
+```
+
+Якщо сервер моделі не стартує через ваги:
+
+```bash
+mise exec -- kubectl -n "$NS" logs deployment/"$SERVICE" -c check-weights
+```
 
 Якщо причина тимчасова, перезапустити:
 
