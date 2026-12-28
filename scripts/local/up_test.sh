@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Перевіряє порт шлюзу для кожного профілю; Docker і кластер не потрібні.
+# Checks the gateway port for every profile; no Docker or cluster needed.
 set -euo pipefail
 
 up=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/up.sh

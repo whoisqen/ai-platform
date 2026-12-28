@@ -35,7 +35,7 @@ test-doctor:
 test-local-pins:
 	bash tests/images/cluster_images_test.sh
 
-# Аргументи кластера за профілем; Docker не потрібен.
+# Cluster arguments per profile; no Docker needed.
 test-local-up:
 	bash scripts/local/up_test.sh
 
@@ -131,7 +131,7 @@ test-loki:
 test-external-secrets:
 	tests/gitops/external_secrets_test.sh
 
-# Качає чарти з charts.jetstack.io, helm.cilium.io і CRD з GitHub, тому серед мережевих.
+# Downloads charts from charts.jetstack.io and helm.cilium.io and CRDs from GitHub, so it is a network test.
 test-ingress:
 	tests/gitops/ingress_test.sh
 
