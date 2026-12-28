@@ -61,10 +61,10 @@
 - [x] T027 [P] [US3] Створити модуль сховищ: S3, спільна файлова система для ваг, сховище копій баз в іншому регіоні, у `infra/modules/storage/`
 - [x] T028 [P] [US3] Створити модулі DNS і сервісних облікових записів у `infra/modules/dns/` та `infra/modules/iam/`
 - [ ] T029 [US3] Описати CSI-драйвер Nebius для prod у `platform/data/storage/prod/`
-- [ ] T030 [US3] Зібрати окремий образ Talos для вузлів із GPU: опис розширень у `talos/prod/gpu-schematic.yaml`
-- [ ] T031 [US3] Описати конфігурацію вузлів prod, завантаження образу й перший запуск кластера в `talos/prod/`
-- [ ] T032 [US3] Описати середовища `stage` і `prod` зі змінними локації та типу GPU і сховищем стану S3 із шифруванням та блокуванням у `infra/envs/`
-- [ ] T033 [US3] Додати перевірки формату, тестів, політик і секретів без друку плану в `.github/workflows/infra.yml`
+- [x] T030 [US3] Зібрати окремий образ Talos для вузлів із GPU: опис розширень у `talos/prod/gpu-schematic.yaml`
+- [x] T031 [US3] Описати конфігурацію вузлів prod, завантаження образу й перший запуск кластера в `talos/prod/`
+- [x] T032 [US3] Описати середовища `stage` і `prod` зі змінними локації та типу GPU і сховищем стану S3 із шифруванням та блокуванням у `infra/envs/`
+- [x] T033 [US3] Додати перевірки формату, тестів, політик і секретів без друку плану в `.github/workflows/infra.yml`
 
 ## Phase 6: User Story 4 - Додавання й видалення серверів із GPU (P2)
 
@@ -76,7 +76,7 @@
 - [x] T035 [US4] Реалізувати gRPC-сервер externalgrpc у `apps/nebius-autoscaler/cmd/main.go`
 - [x] T036 [US4] Реалізувати групи вузлів, межі, повторні спроби, захист від дублікатів, передачу конфігурації Talos і `providerID` у `apps/nebius-autoscaler/internal/provider/`
 - [x] T037 [US4] Повертати шаблон вузла з кількістю часток GPU для порожнього пулу в `apps/nebius-autoscaler/internal/provider/template.go`
-- [ ] T038 [US4] Додати образ `nebius-autoscaler` у пайплайн збірки: `apps/nebius-autoscaler/Dockerfile`
+- [x] T038 [US4] Додати образ `nebius-autoscaler` у пайплайн збірки: `apps/nebius-autoscaler/Dockerfile`
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
