@@ -22,12 +22,15 @@ Prometheus і Grafana встановлює `platform/monitoring/`.
 
 ## Сервіси та шлюз
 
-Зупинений сервіс може не лишити ряду `up`: коли под зникає з виявлення цілей, ряд пропадає, а не стає 0. Тому відсутність ряду теж означає недоступність, і правило перевіряє ще й `service.available_replicas`.
+Зупинений сервіс може не лишити ряду `up`: коли под зникає з виявлення цілей, ряд пропадає, а не стає 0. Тому відсутність ряду теж означає недоступність, і правило перевіряє ще й `service.available_replicas`, `service.statefulset_available` і стан баз. Бази CNPG не мають Deployment чи StatefulSet: зниклий под видно лише за PDB первинного екземпляра, тому `enablePDB` не можна вимикати.
 
 | Показник | Метрика | Вимога | Джерело | Статус |
 | --- | --- | --- | --- | --- |
 | `service.up` | `up` | 004 US2.1, US2.3, SC-001, T012 (99%) | [prom] | підтв. |
 | `service.available_replicas` | `kube_deployment_status_replicas_available` | 004 US2.1, SC-001, T012 | [ksm-deploy] | підтв. |
+| `service.statefulset_available` | `kube_statefulset_status_replicas_available`, `kube_statefulset_replicas` | 004 US2.1, T013 | [ksm-sts] | підтв. |
+| `service.database_pod_ready` | `kube_pod_status_ready{condition}`, `kube_pod_owner{owner_kind="Cluster"}` | 004 US2.1, T013 | [ksm-pod], [cnpg-pod] | підтв. |
+| `service.database_primary_healthy` | `kube_poddisruptionbudget_status_current_healthy`, PDB `<база>-primary` | 004 US2.1, T013 | [ksm-pdb], [cnpg-pdb] | підтв. |
 | `service.alert_state` | `ALERTS{alertname,alertstate}` | 004 US2.1, US2.3 | [prom-alerts] | підтв. |
 | `service.restarts` | `kube_pod_container_status_restarts_total` | 004 US2.1 | [ksm-pod] | підтв. |
 | `gateway.requests` | `gen_ai_server_request_duration_seconds_count` | 004 US1.1 | [ar-test], [ar-dash] | підтв. |
@@ -105,6 +108,7 @@ llama.cpp у `local` віддає `/metrics`: образ `local-model` вмик�
 | Показник | Метрика | Вимога | Джерело | Статус |
 | --- | --- | --- | --- | --- |
 | `backup.job_last_success` | `kube_cronjob_status_last_successful_time` | 004 FR-004 | [ksm-cron] | підтв. |
+| `backup.job_created` | `kube_cronjob_created` | 004 FR-004, US3.2 | [ksm-cron] | підтв. |
 | `backup.job_failed` | `kube_job_status_failed` | 004 FR-004 | [ksm-job] | підтв. |
 | `backup.last_object_age` | вік останньої копії в S3, окремо для кожної бази | 004 US3.2 (12 годин) | немає | власна: 004 T020, T021, T024 |
 | `backup.restore_last_success` | час і результат щотижневого відновлення | 004 FR-009, US3 | немає | власна: 004 T023 |
@@ -129,6 +133,10 @@ llama.cpp у `local` віддає `/metrics`: образ `local-model` вмик�
 [kubelet]: https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/kubelet/metrics/metrics.go
 [ksm-pod]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/pod-metrics.md
 [ksm-deploy]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/deployment-metrics.md
+[ksm-sts]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/statefulset-metrics.md
+[ksm-pdb]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/policy/poddisruptionbudget-metrics.md
+[cnpg-pod]: https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.31.0/internal/controller/cluster_create.go
+[cnpg-pdb]: https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.31.0/pkg/specs/poddisruptionbudget.go
 [ksm-hpa]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/horizontalpodautoscaler-metrics.md
 [ksm-cron]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/cronjob-metrics.md
 [ksm-job]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/job-metrics.md
