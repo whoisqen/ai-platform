@@ -94,3 +94,18 @@ jobs:
             1) make test-argocd ;;
             *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
           esac
+
+      # чарт із cloudnative-pg.github.io, тому лише коли змінено PostgreSQL, його тест, політику образів, версію Kubernetes або інструментів
+      - name: Verify PostgreSQL operator chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/data/postgres tests/gitops/postgres_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "PostgreSQL, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-postgres ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
