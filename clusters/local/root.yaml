@@ -17,3 +17,7 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # Невдала спроба інакше не повторюється для того самого коміту й пізніші хвилі не створюються.
+    retry:
+      limit: 20
+      backoff: {duration: 30s, factor: 2, maxDuration: 5m}

@@ -1,13 +1,13 @@
 # Хвилі синхронізації
 
-Порядок задає анотація `argocd.argoproj.io/sync-wave` на `Application` у `clusters/<профіль>/apps/`. Застосунок `root` починає наступну хвилю, коли всі застосунки попередньої стали Synced і Healthy. Це працює завдяки перевірці здоров'я `Application` у `values.yaml`.
+Порядок задає анотація `argocd.argoproj.io/sync-wave` на `Application` у `clusters/<профіль>/apps/`. Застосунок `root` починає наступну хвилю, коли всі застосунки попередньої стали Healthy. Це працює завдяки перевірці здоров'я `Application` у `values.yaml`.
 
 | Хвиля | Застосунки | Чому тут |
 | --- | --- | --- |
 | 1 | `prometheus` | Джерело метрик для KEDA |
 | 2 | `keda` | CRD `ScaledObject` мають з'явитися до моделей |
 | 3 | `demo-chat`, `example` | Застосунки |
-| 4 | `ingress` | Останнім: несправний шлюз не блокує решту |
+| 4 | `ingress` | Останнім: несправний шлюз не блокує решту, хоча `root` тоді не стане Healthy |
 
 Cilium і `local-path` ставить `scripts/local/up.sh` до Argo CD, тому їх тут немає. Усередині застосунку `ingress` свої хвилі задає його чарт.
 

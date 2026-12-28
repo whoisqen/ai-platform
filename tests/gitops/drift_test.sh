@@ -94,6 +94,7 @@ for path in sorted(pathlib.Path(apps_dir).glob("*.yaml")):
 
 (root,) = documents(root_file)
 check(root["spec"]["source"]["path"] == apps_dir, "root: шлях не вказує на apps/")
+check(root["spec"].get("syncPolicy", {}).get("retry", {}).get("limit", 0) > 5, "root: без повторів невдала хвиля зупиняє наступні")
 for name, app in [("root", root), *apps.items()]:
     spec = app["spec"]
     check(app["kind"] == "Application" and app["metadata"]["namespace"] == "argocd", f"{name}: не Application в argocd")
