@@ -62,6 +62,7 @@ platform/<група>/<назва>/
 ├── values.yaml           # спільні значення
 ├── values-<профіль>.yaml # лише відмінності профілю
 ├── templates/            # власні маніфести, якщо потрібні
+├── files/                # посилання на файли з observability/ для ConfigMap
 ├── network-policy.yaml   # дозволені напрямки
 └── README.md             # навіщо сервіс, від чого залежить, як перевірити
 ```
@@ -462,6 +463,8 @@ ai-platform-config/
 │   │   ├── scaling_test.sh                # 006
 │   │   └── serving_test.sh                # 005
 │   ├── observability/                     # 004
+│   │   ├── grafana_test.sh                # 004
+│   │   ├── prometheus_test.sh             # 004
 │   │   ├── no_prompts_chat_test.py        # 007
 │   │   └── no_prompts_test.py             # 004
 │   ├── quality/                           # 008
