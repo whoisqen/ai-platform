@@ -15,7 +15,7 @@
 
 External Secrets перечитує OpenBao за `refreshInterval`, Reloader перезапускає `Deployment`, `StatefulSet` і `DaemonSet`, які посилаються на `Secret`. Решта часу йде на перезапуск подів.
 
-`ValidatingAdmissionPolicy` відхиляє `ExternalSecret` з `refreshInterval`, не вказаним, нульовим або довшим за 2 хвилини, і з іншим `refreshPolicy`, ніж `Periodic`.
+`ValidatingAdmissionPolicy` відхиляє `ExternalSecret` з `refreshInterval`, не вказаним, нульовим або довшим за 2 хвилини, і з іншим `refreshPolicy`, ніж `Periodic`. Політика діє на весь кластер, а не лише на `postgres`.
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -38,8 +38,13 @@ spec:
 ```
 
 - Анотація не потрібна: Reloader стежить за всіма навантаженнями своїх просторів. Вимкнути для одного: `reloader.stakater.com/auto: "false"`.
+- Оператор CloudNativePG у `postgres` є `Deployment`, тому зміна `Secret`, на який він посилається, перезапустить і його.
 - Поди CloudNativePG Reloader не перезапускає: це не `Deployment` і не `StatefulSet`.
 - Зміна, зроблена, поки Reloader не працював, може не спричинити перезапуск.
+
+## Встановлення
+
+CRD мають `helm.sh/resource-policy: keep`, тому видалення релізу не видаляє `ExternalSecret` і створені ними `Secret`.
 
 ## Права
 

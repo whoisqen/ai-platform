@@ -121,6 +121,13 @@ mapfile -t secrets < <(docs 'Secret|ValidatingWebhookConfiguration')
 ((${#secrets[@]} == 0)) || fail "у рендері є Secret або вебхук"
 if grep -Eq '^ +strategy: Webhook$' "$out"; then fail "CRD потребує conversion webhook"; fi
 
+# CRD лишаються після видалення релізу, інакше зникнуть ExternalSecret і створені ними Secret.
+mapfile -t crds < <(docs CustomResourceDefinition)
+((${#crds[@]} > 0)) || fail "немає CRD"
+for doc in "${crds[@]}"; do
+  grep -q 'helm.sh/resource-policy: keep' "$doc" || fail "$(doc_name "$doc"): CRD не захищено від видалення"
+done
+
 mapfile -t policies < <(docs NetworkPolicy)
 ((${#policies[@]} == 2)) || fail "очікується 2 NetworkPolicy, є ${#policies[@]}"
 for doc in "${policies[@]}"; do
@@ -151,7 +158,7 @@ if kyverno apply "$policy" --resource "$work/tag-only.yaml" >"$work/denied.log" 
 fi
 grep -Eq 'fail: [1-9]' "$work/denied.log" || fail "відмова не від політики: $(cat "$work/denied.log")"
 
-# Нове значення за 5 хвилин: приклад з README проходить схему CRD, повільне оновлення відхиляється.
+# Нове значення за 5 хвилин: політика оновлення пропускає приклад з README і відхиляє повільне оновлення.
 admission=()
 for doc in $(docs 'ValidatingAdmissionPolicy|ValidatingAdmissionPolicyBinding'); do
   admission+=("$doc")

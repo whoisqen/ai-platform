@@ -11,6 +11,9 @@ external-secrets:
   processPushSecret: false
   processClusterGenerator: false
   crds:
+    # Видалення релізу не має забрати ExternalSecret і створені ними Secret.
+    annotations:
+      helm.sh/resource-policy: keep
     createClusterExternalSecret: false
     createClusterSecretStore: false
     createClusterGenerator: false
