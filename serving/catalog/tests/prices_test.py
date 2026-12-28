@@ -67,6 +67,8 @@ def check(data):
         preset = re.match(r"(\d+)gpu-\d+vcpu-\d+gb$", str(pool.get("preset")))
         if not preset or type(pool.get("gpus")) is not int or pool["gpus"] != int(preset[1]):
             found.append(f"{name}: gpus або preset")
+        elif pool["preset"] not in platforms.get(data.get("platform"), {}).get("presets", []):
+            found.append(f"{name}: preset не з платформи")
     return found
 
 
@@ -96,6 +98,10 @@ class PricesTest(unittest.TestCase):
                     target = target[key]
                 target[path[-1]] = value
                 self.assertEqual(check(data), [expected])
+
+    def test_presets_of_another_platform_are_rejected(self):
+        self.data.update(platform="gpu-h200-sxm", region="eu-north1")
+        self.assertEqual(check(self.data), [f"{name}: preset не з платформи" for name in self.data["pools"]])
 
     def test_missing_pool_is_rejected(self):
         del self.data["pools"]["code"]

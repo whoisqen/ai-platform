@@ -9,13 +9,14 @@ sources:
   - https://docs.nebius.com/compute/resources/pricing
   - https://docs.nebius.com/compute/virtual-machines/types
   - https://nebius.com/prices
-# платформа й регіон prod; для перенесення (009) змінюються ці два поля
+# платформа й регіон prod; для перенесення (009) змінюються platform, region і preset пулів
 platform: gpu-rtx6000-a
 region: eu-south1
 # лише регіони ЄС, дозволені в infra/; vCPU і RAM окремим рядком у прайсі для цих платформ немає
 platforms:
   gpu-rtx6000-a:
     regions: [eu-south1]
+    presets: [1gpu-24vcpu-218gb, 8gpu-192vcpu-1744gb]
     onDemand: 1.80
     preemptible:
       # невідомо: ціна динамічна (зміна до разу на 15 хвилин) і може перевищити onDemand
@@ -24,6 +25,7 @@ platforms:
       from: 0.79
   gpu-h200-sxm:
     regions: [eu-north1, eu-west1]
+    presets: [1gpu-16vcpu-200gb, 8gpu-128vcpu-1600gb]
     onDemand: 5.40
     preemptible:
       current: null
