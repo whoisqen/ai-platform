@@ -3,6 +3,9 @@ gateway:
   port: 8443
   hostname: "*.localhost"
 
+cert-manager:
+  enabled: true
+
 selfSigned:
   enabled: true
   # Wildcard прямо під .localhost клієнти не приймають, тому назви перелічені.

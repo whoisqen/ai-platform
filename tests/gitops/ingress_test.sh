@@ -81,7 +81,10 @@ has "$gateway" '^      hostname: "\*\.localhost"$' "слухач не обмеж
 has "$gateway" '^        mode: Terminate$' "TLS не завершується на шлюзі"
 has "$gateway" '^          from: Selector$' "маршрути дозволені не за міткою"
 has "$gateway" 'ai-platform/gateway-access: "true"' "немає мітки дозволу"
-split "$work/common.yaml" "$work/common"
+if grep -qE '^kind: (Deployment|ClusterRole|ClusterRoleBinding|CustomResourceDefinition|NetworkPolicy)$' "$work/common.yaml"; then
+  fail "cert-manager і його права поза local"
+fi
+if grep -q 'rbac.authorization.k8s.io/aggregate-to-' "$local_out"; then fail "права cert-manager додані до вбудованих ролей"; fi
 grep -qE '^      port: 443$' "$work/common.yaml" || fail "спільний порт не 443"
 if grep -qE '^kind: (Issuer|ClusterIssuer|Certificate)$' "$work/common.yaml"; then fail "самопідписаний CA поза local"; fi
 

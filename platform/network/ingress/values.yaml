@@ -12,12 +12,16 @@ selfSigned:
   hosts: []
 
 cert-manager:
+  # Права на Secret усіх просторів, тому лише там, де є видавець (local).
+  enabled: false
   # Назви ресурсів не залежать від назви релізу.
   fullnameOverride: cert-manager
   crds:
     enabled: true
     keep: true
   global:
+    rbac:
+      aggregateClusterRoles: false
     leaderElection:
       namespace: ingress
   image:
