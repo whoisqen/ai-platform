@@ -74,6 +74,13 @@ run "safe_monitors" {
   }
 
   assert {
+    condition = toset([
+      for m in datadog_monitor.this : m.name if m.on_missing_data == "show_and_notify_no_data"
+    ]) == toset(["backup.job_last_success"])
+    error_message = "Про відсутність даних сповіщає лише монітор копій."
+  }
+
+  assert {
     condition = alltrue([
       for name in flatten([for m in datadog_monitor.this : regexall("\\{\\{\\s*([^}]*?)\\s*\\}\\}", m.message)]) :
       contains([
@@ -114,8 +121,8 @@ run "gpu_pages_outside_working_hours" {
   }
 
   assert {
-    condition     = contains(var.gpu_downtime.notify_end_states, "alert")
-    error_message = "Картка, що простоює на кінець дня, має дати сповіщення."
+    condition     = toset(var.gpu_downtime.notify_end_states) == toset(["alert"])
+    error_message = "Кінець простою сповіщає лише про простій, а не про вимкнений вузол."
   }
 }
 

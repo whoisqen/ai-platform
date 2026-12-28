@@ -91,6 +91,6 @@ resource "datadog_downtime_schedule" "gpu_day" {
   }
 
   display_timezone  = "Europe/Kyiv"
-  notify_end_states = ["alert", "no data", "warn"]
+  notify_end_states = ["alert"]
   notify_end_types  = ["expired"]
 }
