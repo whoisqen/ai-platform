@@ -30,6 +30,9 @@ test-images:
 test-doctor:
 	bash tests/cluster/doctor_test.sh
 
+test-local-pins:
+	bash tests/images/cluster_images_test.sh
+
 PROFILE ?= local
 
 doctor:
