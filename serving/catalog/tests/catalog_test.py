@@ -13,6 +13,8 @@ import yaml
 TESTS = pathlib.Path(__file__).resolve().parent
 CATALOG = TESTS.parent
 PROFILES = ("local", "prod")
+# запис поза каталогами профілів обійшов би всі перевірки
+ENTRIES = {*PROFILES, "tests", "schema.json", "licenses.yaml", "gpu-types.yaml"}
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -76,6 +78,21 @@ def read_profile(directory):
     if other:
         raise ValueError(f"{directory}: очікуються лише .yaml, знайдено {other}")
     return {path.stem: load(path) for path in sorted(directory.glob("*.yaml"))}
+
+
+def load_licenses(catalog):
+    path = catalog / "licenses.yaml"
+    # без затвердженого списку кожен справжній запис відхиляється
+    if not path.exists():
+        return set()
+    licenses = load(path)
+    if not isinstance(licenses, list) or not all(isinstance(item, str) for item in licenses):
+        raise ValueError(f"{path}: очікується список ідентифікаторів SPDX")
+    return set(licenses)
+
+
+def stray_entries(catalog):
+    return sorted(path.name for path in catalog.iterdir() if path.name not in ENTRIES)
 
 
 class SchemaTest(unittest.TestCase):
@@ -154,11 +171,37 @@ class ProfileFilesTest(unittest.TestCase):
                 read_profile(profile)
 
 
+class ApprovalTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.catalog = pathlib.Path(directory.name)
+
+    def test_without_the_approved_list_every_record_is_rejected(self):
+        records = read_profile(TESTS / "valid")
+        found = check(records, load_licenses(self.catalog))
+        self.assertEqual(found, [f"{stem}: license не зі списку" for stem in records])
+
+    def test_license_list_must_be_a_list_of_strings(self):
+        for text in ("", "Example-1.0\n", "Example-1.0: rejected\n", "- 1\n"):
+            with self.subTest(text=text):
+                (self.catalog / "licenses.yaml").write_text(text, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_licenses(self.catalog)
+
+    def test_record_outside_the_checked_profiles_is_rejected(self):
+        for name in ("local", "prod", "tests", "stage"):
+            (self.catalog / name).mkdir()
+        (self.catalog / "extra.yaml").write_text("{}", encoding="utf-8")
+        self.assertEqual(stray_entries(self.catalog), ["extra.yaml", "stage"])
+
+
 class CatalogTest(unittest.TestCase):
+    def test_no_entries_outside_the_checked_profiles(self):
+        self.assertEqual(stray_entries(CATALOG), [])
+
     def test_profiles_match_contract(self):
-        licenses_path = CATALOG / "licenses.yaml"
-        # без затвердженого списку кожен справжній запис відхиляється
-        licenses = set(load(licenses_path)) if licenses_path.exists() else set()
+        licenses = load_licenses(CATALOG)
         for profile in PROFILES:
             with self.subTest(profile=profile):
                 records = read_profile(CATALOG / profile)
