@@ -16,7 +16,7 @@
 
 **Testing**: pytest із двома симуляторами
 
-**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `stage`, `prod`
+**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `prod`
 
 **Project Type**: infrastructure
 

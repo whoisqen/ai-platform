@@ -1,6 +1,6 @@
 apiVersion: v2
 name: storage
-description: Shared filesystem CSI driver of Nebius for stage and prod.
+description: Shared filesystem CSI driver of Nebius for prod.
 version: 0.1.0
 dependencies:
   - name: csi-mounted-fs-path

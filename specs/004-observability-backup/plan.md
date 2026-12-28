@@ -16,7 +16,7 @@ Prometheus у кожному профілі, Datadog у prod, алерти в р
 
 **Testing**: promtool, pytest, тест відновлення
 
-**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `stage`, `prod`
+**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `prod`
 
 **Project Type**: infrastructure
 

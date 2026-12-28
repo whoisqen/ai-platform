@@ -16,7 +16,7 @@ Keycloak для входу, OpenBao з автоматичним розпечат
 
 **Testing**: pytest, kyverno test, перевірки мережі
 
-**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `stage`, `prod`
+**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `prod`
 
 **Project Type**: infrastructure
 

@@ -16,7 +16,7 @@ Agent Router як єдина точка входу, каталог моделе�
 
 **Testing**: pytest, тести схем, навантаження симулятора
 
-**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `stage`, `prod`
+**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `prod`
 
 **Project Type**: infrastructure
 
