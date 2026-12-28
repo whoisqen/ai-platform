@@ -24,7 +24,7 @@
 **Independent Test**: Прискорити годинник розкладу й перевірити, що трафік іде після прогріву.
 
 - [ ] T006 [US1] Написати тести розкладу, свят, літнього часу й заборони трафіку до прогріву в `tests/scaling/schedule_test.py`
-- [ ] T007 [US1] Описати робочі години й свята в `serving/schedule.yaml`
+- [x] T007 [US1] Описати робочі години й свята в `serving/schedule.yaml`
 - [ ] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`
 - [ ] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
 - [ ] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`

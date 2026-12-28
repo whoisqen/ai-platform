@@ -181,7 +181,7 @@ ai-platform-config/
 │   ├── local/                             # 002
 │   │   ├── apps/                          # 002
 │   │   │   └── example.yaml               # 002
-│   │   └── users.yaml                     # 003
+│   │   ├── users.yaml                     # 003
 │   │   └── users_test.py                  # 003
 │   ├── local-lite/                        # 002
 │   ├── prod/                              # 002
