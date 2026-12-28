@@ -1,0 +1,8 @@
+apiVersion: v2
+name: postgres
+description: CloudNativePG operator for PostgreSQL clusters.
+version: 0.1.0
+dependencies:
+  - name: cloudnative-pg
+    version: 0.30.0
+    repository: https://cloudnative-pg.github.io/charts
