@@ -1,0 +1,13 @@
+gateway:
+  # Порт понад 1023 не потребує NET_BIND_SERVICE; той самий порт має бути відкритий на 127.0.0.1.
+  port: 8443
+  hostname: "*.localhost"
+
+selfSigned:
+  enabled: true
+  # Wildcard прямо під .localhost клієнти не приймають, тому назви перелічені.
+  hosts:
+    - keycloak.localhost
+    - argocd.localhost
+    - grafana.localhost
+    - chat.localhost

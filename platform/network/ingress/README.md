@@ -1,0 +1,49 @@
+# Вхідний шлюз
+
+Cilium Gateway API з одним HTTPS-слухачем `platform` і cert-manager v1.22.0. Простір імен і реліз: `ingress`.
+
+## Залежить від
+
+- CRD Gateway API v1.6.3 із `platform/network/cilium/files/gateway-api.sha256`, встановлених до Cilium.
+- Cilium із `gatewayAPI.enabled` (у `local` також `values-local.yaml` цього чарта).
+
+## Адреси local
+
+- Браузер і поди використовують ту саму адресу, для Keycloak `https://keycloak.localhost:8443`.
+- Браузер веде `*.localhost` на `127.0.0.1`, тому порт 8443 вузла control plane має бути опублікований на `127.0.0.1:8443`.
+- У подах `*.localhost` на Service `cilium-gateway-platform` веде CoreDNS: `files/coredns.yaml`. Це повна заміна `ConfigMap` Talos, її треба звіряти після зміни версії Talos. Файл не входить у шаблони, щоб видалення застосунку не прибрало DNS кластера.
+- Деякі клієнти самі вважають `*.localhost` петлею й не питають DNS (наприклад, `curl`): у поді потрібен `--connect-to`.
+
+`scripts/local/up.sh` поки не ставить CRD, не публікує порт і не застосовує `files/coredns.yaml`, тому адреса ще не працює.
+
+## Сертифікати
+
+У `local` власний CA: `Issuer` selfsigned, сертифікат `local-ca`, далі `gateway` із назвами з `selfSigned.hosts`. Нова назва додається в цей список.
+
+Браузер і кожен клієнт OIDC мають довіряти CA. Експортувати лише сертифікат, ключ не виносити:
+
+```bash
+kubectl -n ingress get secret local-ca -o jsonpath='{.data.ca\.crt}' | base64 -d >.local/local-ca.crt
+```
+
+Роздача CA подам ще не налаштована. Поза `local` секрет `gateway-tls` створюється поза Git; видавець і спосіб зовнішнього доступу не визначені.
+
+## Підключення сервісу
+
+- Простір сервісу має мітку `ai-platform/gateway-access: "true"`, сервіс додає свій `HTTPRoute`. Мітку ставить той, хто керує просторами.
+- Трафік зі шлюзу має в Cilium ідентичність `ingress`, яку `NetworkPolicy` не описує: потрібна `CiliumNetworkPolicy` з `fromEntities: [ingress]`.
+
+## Встановлення
+
+Через Argo CD: хвилі синхронізації чекають на CRD і вебхук cert-manager. Один `helm install` на порожньому кластері може впасти, бо `Issuer` створюється раніше, ніж відповідає вебхук.
+
+## Права й мережа
+
+- cert-manager за стандартним RBAC чарта читає й змінює `Secret` в усіх просторах. Це свідоме відхилення від найменших прав.
+- Дозволені DNS і порт 6443, для вебхука вхід на 10250. Вихід до зовнішнього ACME не відкритий.
+
+## Перевірка
+
+Без кластера (потрібна мережа): `mise exec -- tests/gitops/ingress_test.sh`.
+
+Шлюз, видачу сертифікатів, DNS подів, TPROXY у Talos у Docker і мережеві напрямки на живому кластері не перевірено.
