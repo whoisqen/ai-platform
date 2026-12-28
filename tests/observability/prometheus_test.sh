@@ -92,10 +92,20 @@ if server:
 service = kind("Service").get("prometheus")
 check(service and [p["port"] for p in service["spec"]["ports"]] == [9090], "Service prometheus має порт 9090")
 
+# Кожна kube_* метрика з правил потребує ввімкненого колектора.
+ksm = deployments.get("kube-state-metrics")
+if ksm:
+    args = ksm["spec"]["template"]["spec"]["containers"][0]["args"]
+    collectors = {c for a in args if a.startswith("--resources=") for c in a.split("=", 1)[1].split(",")}
+    text = "".join(p.read_text() for p in pathlib.Path("observability/alerts").glob("*.yaml"))
+    needed = {f"{resource}s" for resource in re.findall(r"\bkube_([a-z]+)_\w+", text)}
+    check(needed, "у правилах не знайдено kube_* метрик")
+    check(needed <= collectors, f"немає колекторів KSM: {sorted(needed - collectors)}")
+
 # Лише kube-state-metrics читає API, і лише переліченi ресурси.
 roles = kind("ClusterRole")
 check(set(roles) == {"kube-state-metrics"}, f"ClusterRole: {sorted(roles)}")
-allowed = {"deployments", "pods", "horizontalpodautoscalers", "cronjobs", "jobs"}
+allowed = {"deployments", "pods", "horizontalpodautoscalers", "cronjobs", "jobs", "statefulsets", "poddisruptionbudgets"}
 for role in roles.values():
     for rule in role["rules"]:
         check(set(rule["resources"]) <= allowed, f"зайві ресурси {rule['resources']}")

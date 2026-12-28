@@ -1,4 +1,4 @@
-# Grafana і Prometheus ще не встановлені: простір monitoring і їхні мітки є припущенням.
+# Чарти Grafana і Prometheus є, але не розгорнуті: простір і мітки на кластері не перевірені.
 # Збирача ще немає й не допущено; Grafana і Prometheus можуть писати, бо порт 3100 спільний.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
