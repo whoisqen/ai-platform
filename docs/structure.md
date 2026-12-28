@@ -180,6 +180,7 @@ ai-platform-config/
 │   ├── ci/                                # 002
 │   ├── local/                             # 002
 │   │   └── users.yaml                     # 003
+│   │   └── users_test.py                  # 003
 │   ├── local-lite/                        # 002
 │   ├── prod/                              # 002
 │   ├── stage/                             # 002
