@@ -14,7 +14,7 @@
 
 Блокує всі сценарії нижче.
 
-- [x] T004 Описати профілі `local`, `local-lite` (без Langfuse, ClickHouse і Neo4j), `ci` (один вузол), `stage`, `prod` у `clusters/README.md`
+- [x] T004 Описати профілі `local`, `local-lite` (без Langfuse, ClickHouse і Neo4j), `ci` (один вузол), `prod` у `clusters/README.md`
 - [x] T005 Описати назви цілей `make test-<назва>` і єдиний запуск тестів у `Makefile` та `docs/conventions.md`
 - [x] T006 Додати загальні перевірки pull request у `.github/workflows/checks.yml`
 - [x] T007 Перевіряти розміщення файлів за `docs/structure.md` у `scripts/checks/structure.py`
@@ -63,7 +63,7 @@
 - [ ] T029 [US3] Описати CSI-драйвер Nebius для prod у `platform/data/storage/prod/`
 - [x] T030 [US3] Зібрати окремий образ Talos для вузлів із GPU: опис розширень у `talos/prod/gpu-schematic.yaml`
 - [x] T031 [US3] Описати конфігурацію вузлів prod, завантаження образу й перший запуск кластера в `talos/prod/`
-- [x] T032 [US3] Описати середовища `stage` і `prod` зі змінними локації та типу GPU і сховищем стану S3 із шифруванням та блокуванням у `infra/envs/`
+- [x] T032 [US3] Описати середовище `prod` зі змінними локації та типу GPU і сховищем стану S3 із шифруванням та блокуванням у `infra/envs/`
 - [x] T033 [US3] Додати перевірки формату, тестів, політик і секретів без друку плану в `.github/workflows/infra.yml`
 
 ## Phase 6: User Story 4 - Додавання й видалення серверів із GPU (P2)

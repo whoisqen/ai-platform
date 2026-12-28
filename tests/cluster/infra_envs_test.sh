@@ -9,6 +9,12 @@ fail() {
   exit 1
 }
 
+# Середовища stage немає: ні каталогу, ні згадок (scripts/ і tests/ мають власні "stage").
+[[ ! -e infra/envs/stage ]] || fail "infra/envs/stage: середовище має бути прибране"
+if git grep -niwE 'stage|стейдж' -- README.md docs specs clusters infra talos platform serving .github .specify; then
+  fail "є згадки середовища stage"
+fi
+
 export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$PWD/.local/tofu-plugins}"
 mkdir -p .local "$TF_PLUGIN_CACHE_DIR"
 # Окремий TF_DATA_DIR, щоб не зачепити справжню ініціалізацію з backend.
@@ -25,44 +31,38 @@ remote_state_data_sources {
   default { method = method.aes_gcm.state }
 }"
 
-# Приклади stage і prod не мають спільних назви, проєктів і мережі, інакше їхні бакети конфліктують.
 value() {
   sed -n "s/^$2 *= *\"\(.*\)\"$/\1/p" "$1"
 }
+# Приклади prod узгоджені між собою: непорожні назви й мережі, бакет стану з назви.
 for key in name project_id backup_project_id cidr subnet_cidr; do
-  prod="$(value infra/envs/prod/cluster/terraform.tfvars.example "$key")"
-  stage="$(value infra/envs/stage/cluster/terraform.tfvars.example "$key")"
-  [[ -n "$prod" && -n "$stage" && "$prod" != "$stage" ]] || fail "приклади stage і prod: однаковий або порожній $key"
+  [[ -n "$(value infra/envs/prod/cluster/terraform.tfvars.example "$key")" ]] || fail "приклад prod: порожній $key"
 done
-for env in stage prod; do
-  bucket="$(value "infra/envs/$env/cluster/terraform.tfvars.example" name)-state"
-  for stack in cluster services; do
-    [[ "$(value "infra/envs/$env/$stack/backend.tfbackend.example" bucket)" == "$bucket" ]] ||
-      fail "infra/envs/$env/$stack: бакет стану в прикладі не $bucket"
-  done
-  [[ "$(value "infra/envs/$env/services/terraform.tfvars.example" state_bucket)" == "$bucket" ]] ||
-    fail "infra/envs/$env/services: state_bucket у прикладі не $bucket"
+bucket="$(value infra/envs/prod/cluster/terraform.tfvars.example name)-state"
+for stack in cluster services; do
+  [[ "$(value "infra/envs/prod/$stack/backend.tfbackend.example" bucket)" == "$bucket" ]] ||
+    fail "infra/envs/prod/$stack: бакет стану в прикладі не $bucket"
 done
+[[ "$(value infra/envs/prod/services/terraform.tfvars.example state_bucket)" == "$bucket" ]] ||
+  fail "infra/envs/prod/services: state_bucket у прикладі не $bucket"
 
-for env in stage prod; do
-  for stack in cluster services; do
-    root="infra/envs/$env/$stack"
-    [[ -f "$root/main.tf" ]] || fail "$root: немає середовища"
-    grep -q 'backend "s3"' "$root/versions.tf" || fail "$root: стан не в S3"
-    grep -Eq 'use_lockfile += true' "$root/versions.tf" || fail "$root: стан без блокування"
-    grep -Eq "^key += \"$env/$stack.tfstate\"" "$root/backend.tfbackend.example" ||
-      fail "$root: хибний ключ стану в прикладі"
-    export TF_DATA_DIR="$work/$env-$stack"
+for stack in cluster services; do
+  root="infra/envs/prod/$stack"
+  [[ -f "$root/main.tf" ]] || fail "$root: немає середовища"
+  grep -q 'backend "s3"' "$root/versions.tf" || fail "$root: стан не в S3"
+  grep -Eq 'use_lockfile += true' "$root/versions.tf" || fail "$root: стан без блокування"
+  grep -Eq "^key += \"prod/$stack.tfstate\"" "$root/backend.tfbackend.example" ||
+    fail "$root: хибний ключ стану в прикладі"
+  export TF_DATA_DIR="$work/$stack"
 
-    TF_ENCRYPTION="$encryption" tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly -no-color >/dev/null
-    # Без TF_ENCRYPTION план має зупинитися на вимозі шифрувати.
-    if out="$(unset TF_ENCRYPTION && tofu -chdir="$root" plan -input=false -no-color 2>&1)"; then
-      fail "$root: план пройшов без шифрування стану"
-    fi
-    grep -Eq '^ +[0-9]+: +(state|plan) \{' <<<"$out" || fail "$root: план зупинився не через шифрування"
-    TF_ENCRYPTION="$encryption" tofu -chdir="$root" validate -no-color
-    TF_ENCRYPTION="$encryption" tofu -chdir="$root" test -no-color
-  done
+  TF_ENCRYPTION="$encryption" tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly -no-color >/dev/null
+  # Без TF_ENCRYPTION план має зупинитися на вимозі шифрувати.
+  if out="$(unset TF_ENCRYPTION && tofu -chdir="$root" plan -input=false -no-color 2>&1)"; then
+    fail "$root: план пройшов без шифрування стану"
+  fi
+  grep -Eq '^ +[0-9]+: +(state|plan) \{' <<<"$out" || fail "$root: план зупинився не через шифрування"
+  TF_ENCRYPTION="$encryption" tofu -chdir="$root" validate -no-color
+  TF_ENCRYPTION="$encryption" tofu -chdir="$root" test -no-color
 done
 
-echo "PASS: середовища stage і prod"
+echo "PASS: середовище prod"
