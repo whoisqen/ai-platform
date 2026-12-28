@@ -124,6 +124,29 @@ spec:
         runAsGroup: {{ $uid }}
         seccompProfile:
           type: RuntimeDefault
+      {{- if $weights }}
+      # трафік лише після позначки завдання ваг; корінь тому, щоб kubelet не створив каталог моделі
+      initContainers:
+        - name: check-weights
+          image: {{ .Values.images.weightsCheck }}
+          command:
+            - sh
+            - -c
+            - 'test "$(cat "$1/.verified")" = "$2" || { echo "weights are not verified: $1" >&2; exit 1; }'
+            - check-weights
+            - {{ printf "/weights/%s/%s" $name .Values.revision | quote }}
+            - {{ required "sha256: обов'язкове поле запису каталогу" .Values.sha256 | quote }}
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 32Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: weights, mountPath: /weights, readOnly: true}
+      {{- end }}
       containers:
         - name: server
           image: {{ get .Values.images $engine }}

@@ -1,0 +1,76 @@
+{{- $name := toString (required "name: обов'язкове поле запису каталогу" .Values.name) }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" $name) }}
+{{- fail "name: недозволена назва моделі" }}
+{{- end }}
+{{- if eq (toString .Values.engine) "simulator" }}
+{{- fail "engine: simulator не має ваг" }}
+{{- end }}
+{{- $revision := toString (required "revision: обов'язкове поле запису каталогу" .Values.revision) }}
+{{- if not (regexMatch "^[0-9a-f]{40}$" $revision) }}
+{{- fail "revision: потрібен коміт ваг із 40 символів" }}
+{{- end }}
+{{- $sums := required "sums: передайте SHA256SUMS через --set-file" .Values.sums }}
+{{- $sha := toString (required "sha256: обов'язкове поле запису каталогу" .Values.sha256) }}
+{{- if ne (sha256sum $sums) $sha }}
+{{- fail "sha256: не є сумою переданого SHA256SUMS" }}
+{{- end }}
+{{- $repo := toString (required "sourceRepo: обов'язкове поле" .Values.sourceRepo) }}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$" $repo) }}
+{{- fail "sourceRepo: потрібен формат <організація>/<назва>" }}
+{{- end }}
+{{- if not (hasPrefix "https://" .Values.endpoint) }}
+{{- fail "endpoint: дозволено лише https://" }}
+{{- end }}
+{{- $claim := required "claimName: без тому ваг завдання не потрібне" .Values.claimName }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "weights.name" . }}
+  labels:
+    {{- include "weights.labels" . | nindent 4 }}
+spec:
+  backoffLimit: {{ int .Values.backoffLimit }}
+  template:
+    metadata:
+      labels:
+        {{- include "weights.labels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # той самий UID, під яким сервер моделі читає ваги
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fetch
+          image: {{ .Values.image }}
+          command: [/bin/sh, /job/fetch.sh]
+          env:
+            - {name: SUMS_FILE, value: /job/SHA256SUMS}
+            - {name: SUMS_SHA256, value: {{ $sha | quote }}}
+            - {name: SOURCE_URL, value: {{ printf "%s/%s/resolve/%s" .Values.endpoint $repo $revision | quote }}}
+            - {name: TARGET_DIR, value: {{ printf "/weights/%s/%s" $name $revision | quote }}}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: job, mountPath: /job, readOnly: true}
+            # корінь тому без subPath, щоб каталоги створював скрипт, а не kubelet
+            - {name: weights, mountPath: /weights}
+      volumes:
+        - name: job
+          configMap:
+            name: {{ include "weights.name" . }}
+        - name: weights
+          persistentVolumeClaim:
+            claimName: {{ $claim }}
