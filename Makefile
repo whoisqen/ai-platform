@@ -1,13 +1,13 @@
 # Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
-# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, DOCKER_TESTS лише Docker, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, репозиторії чартів KEDA, Argo CD і CloudNativePG).
+# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, DOCKER_TESTS лише Docker, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, схеми Kubernetes, репозиторії чартів).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
 .PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
 
-IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image
+IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster
 DOCKER_TESTS := test-local-services
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-loki test-prometheus test-grafana test-external-secrets
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -49,6 +49,20 @@ test-dashboards:
 
 test-example-app:
 	tests/gitops/example_app_test.sh
+
+test-nightly:
+	python3 -B scripts/ci/nightly_test.py
+
+test-local-runbook:
+	python3 -B scripts/checks/local_runbook_test.py
+
+# Порожній SIMULATOR_LIVE, щоб успадковане значення не запустило Docker.
+test-metric-names:
+	SIMULATOR_LIVE= python3 -B tests/scaling/metrics_test.py
+
+# Той самий файл разом із живим симулятором: потрібні Docker і образ із чарту.
+test-simulator-metrics:
+	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
 
 PROFILE ?= local
 
@@ -105,6 +119,28 @@ test-argocd:
 test-postgres:
 	tests/gitops/postgres_test.sh
 
+# Качає чарт із grafana-community.github.io, тому серед мережевих.
+test-loki:
+	tests/gitops/loki_test.sh
+
+# Качає чарти з github.com і stakater.github.io, тому серед мережевих.
+test-external-secrets:
+	tests/gitops/external_secrets_test.sh
+
+# Скрипти викликають python3 з PATH і потребують PyYAML, тому попереду стоїть venv.
+MONITORING_VENV := .local/venv-monitoring
+
+# Качають чарти та схеми Kubernetes, тому серед мережевих.
+test-prometheus:
+	python3 -m venv $(MONITORING_VENV)
+	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/observability/prometheus_test.sh
+
+test-grafana:
+	python3 -m venv $(MONITORING_VENV)
+	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/observability/grafana_test.sh
+
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
 	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
@@ -114,6 +150,7 @@ MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
 SCHEDULE_VENV := .local/venv-schedule
 ALERTS_VENV := .local/venv-alerts
+RELEASE_VENV := .local/venv-release
 
 # Залежності ставляться з PyPI лише за хешами.
 test-models:
@@ -122,6 +159,9 @@ test-models:
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/catalog_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/chart_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/prices_test.py
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/gpu_budget_test.py
+	$(MODELS_VENV)/bin/python -B scripts/checks/gpu-budget.py
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/workflow_test.py
 	$(MODELS_VENV)/bin/python -B serving/weights/fetch_test.py
 	$(MODELS_VENV)/bin/python -B serving/weights/job_test.py
 
@@ -131,6 +171,12 @@ test-quality:
 	$(QUALITY_VENV)/bin/python -B tests/quality/result_schema_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/grading_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
+
+test-release:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+	$(RELEASE_VENV)/bin/python -B tests/release/fixtures_test.py
+	$(RELEASE_VENV)/bin/python -B scripts/models/compare_test.py
 
 test-schedule:
 	python3 -m venv $(SCHEDULE_VENV)

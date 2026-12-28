@@ -35,7 +35,7 @@ jobs:
         with:
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool
+          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform
 
       - name: Run pre-commit
         run: pre-commit run --all-files --show-diff-on-failure
@@ -107,5 +107,65 @@ jobs:
           case "$changed" in
             0) echo "PostgreSQL, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
             1) make test-postgres ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із grafana-community.github.io, тому лише коли змінено Loki, його тест, політику образів, версію Kubernetes або інструментів
+      - name: Verify Loki chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/loki tests/gitops/loki_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Loki, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-loki ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із prometheus-community.github.io і схеми Kubernetes, тому лише коли змінено Prometheus, observability/, тест, політику образів або версії інструментів
+      - name: Verify Prometheus chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/prometheus observability tests/observability/prometheus_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Prometheus, observability/, політику образів і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-prometheus ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із grafana-community.github.io і схеми Kubernetes, тому лише коли змінено Grafana, observability/, тест, політику образів або версії інструментів
+      - name: Verify Grafana chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/grafana observability tests/observability/grafana_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Grafana, observability/, політику образів і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-grafana ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарти з github.com і stakater.github.io, тому лише коли змінено External Secrets, його тест, політику образів, версію Kubernetes або інструментів
+      - name: Verify External Secrets charts
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/security/external-secrets tests/gitops/external_secrets_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "External Secrets, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-external-secrets ;;
             *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
           esac
