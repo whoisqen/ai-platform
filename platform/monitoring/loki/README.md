@@ -7,7 +7,7 @@
 ## Залежить від
 
 - StorageClass за замовчуванням (`local-path` у `local`) і DNS кластера.
-- Grafana (ще не встановлена): читає журнали. Prometheus (ще не встановлений): збирає метрики. Політика припускає простір `monitoring` і мітки `app.kubernetes.io/name: grafana` та `prometheus`.
+- Grafana: читатиме журнали. Prometheus: збиратиме метрики. Чарти обох є, але не розгорнуті; джерела Loki в Grafana, цілі Loki в Prometheus і відповідного egress у них ще немає. Політика припускає простір `monitoring` і мітки `app.kubernetes.io/name: grafana` та `prometheus`.
 - Збирач журналів: його ще немає, тому Loki нічого не отримує.
 - Argo CD: `clusters/local/apps/loki.yaml` ще не додано.
 

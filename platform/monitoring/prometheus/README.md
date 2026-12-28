@@ -24,7 +24,7 @@
 ## Права
 
 - Prometheus не має токена API і прав у кластері.
-- kube-state-metrics має лише `list` і `watch` на `cronjobs`, `deployments`, `horizontalpodautoscalers`, `jobs`, `pods`. Секретів не читає.
+- kube-state-metrics має лише `list` і `watch` на `cronjobs`, `deployments`, `horizontalpodautoscalers`, `jobs`, `poddisruptionbudgets`, `pods`, `statefulsets`. Секретів не читає.
 
 ## Обмеження
 
