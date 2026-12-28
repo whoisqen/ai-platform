@@ -19,9 +19,12 @@ Prometheus і Grafana встановлює `platform/monitoring/`.
 
 ## Сервіси та шлюз
 
+Зупинений сервіс може не лишити ряду `up`: коли под зникає з виявлення цілей, ряд пропадає, а не стає 0. Тому відсутність ряду теж означає недоступність, і правило перевіряє ще й `service.available_replicas`.
+
 | Показник | Метрика | Вимога | Джерело | Статус |
 | --- | --- | --- | --- | --- |
-| `service.up` | `up` | 004 US2.1, US2.3, SC-001 | [prom] | підтв. |
+| `service.up` | `up` | 004 US2.1, US2.3, SC-001, T012 (99%) | [prom] | підтв. |
+| `service.available_replicas` | `kube_deployment_status_replicas_available` | 004 US2.1, SC-001, T012 | [ksm-deploy] | підтв. |
 | `service.alert_state` | `ALERTS{alertname,alertstate}` | 004 US2.1, US2.3 | [prom-alerts] | підтв. |
 | `service.restarts` | `kube_pod_container_status_restarts_total` | 004 US2.1 | [ksm-pod] | підтв. |
 | `gateway.requests` | `gen_ai_server_request_duration_seconds_count` | 004 US1.1 | [ar-test], [ar-dash] | підтв. |
@@ -49,7 +52,7 @@ vLLM: мітки `model_name` і `engine`. Лічильники в коді на
 | `model.inter_token` | `vllm:inter_token_latency_seconds` | так | 004 US1.1 | підтв. [vllm], [sim] |
 | `model.latency` | `vllm:e2e_request_latency_seconds` | так | 004 US1.1 | підтв. [vllm], [sim] |
 | `model.finished` | `vllm:request_success_total{finished_reason}` | так | 004 US1.1 | підтв. [vllm], [sim] |
-| `model.http_errors` | `http_requests_total{handler,method,status}`, `status="5xx"` | немає в переліку | 004 US1.1 | підтв. назву [vllm-http]; групування статусів узято з [pfi], версію бібліотеки в образі не перевірено |
+| `model.http_errors` | `http_requests_total{handler,method,status}`, `status="5xx"` | немає в переліку | 004 US1.1 | підтв. назву [vllm-http], [vllm-instr]; групування статусів узято з [pfi], версію бібліотеки в образі не перевірено |
 
 Симулятор заявляє лише частину метрик vLLM ([sim-doc]) і в коді додає тільки мітку `model_name`, без `engine`. Запити не повинні залежати від `engine`. Збіг назв перевіряє 006 T004.
 
@@ -59,7 +62,9 @@ llama.cpp у `local` віддає `/metrics` лише з прапорцем `--m
 | --- | --- | --- |
 | `model.running` | `llamacpp:requests_processing` | підтв. [llama] |
 | `model.waiting` | `llamacpp:requests_deferred` | підтв. [llama] |
-| `model.slot_usage`, `model.kv_cache_usage`, `model.cache_hit_ratio`, `model.first_token` | немає в переліку | не підтв. |
+| `model.slot_usage` | `llamacpp:requests_processing` / кількість слотів із конфігурації | підтв. чисельник [llama] |
+| `model.cache_hit_ratio` | `llamacpp:prompt_tokens_cached_total` / (`llamacpp:prompt_tokens_cached_total` + `llamacpp:prompt_tokens_total`), бо другий лічильник не містить кешованих токенів | підтв. [llama] |
+| `model.kv_cache_usage`, `model.first_token` | немає в переліку | не підтв. |
 
 ## GPU
 
@@ -81,7 +86,7 @@ llama.cpp у `local` віддає `/metrics` лише з прапорцем `--m
 | `scale.replicas_desired` | `kube_deployment_spec_replicas` | 006 US2 | [ksm-deploy] | підтв. |
 | `scale.replicas_ready` | `kube_deployment_status_replicas_ready` | 006 US2, US1.3 | [ksm-deploy] | підтв. |
 | `scale.replicas_max` | `kube_horizontalpodautoscaler_spec_max_replicas` | 006 FR-005, US2.4 | [ksm-hpa] | підтв. |
-| `scale.model_not_ready` | готових реплік DeepSeek 0 о 07:50 робочого дня | 006 US1.3 | [ksm-deploy] | власна (правило); припущення, що готовність поду означає завершений прогрів |
+| `scale.model_not_ready` | 0 готових реплік о 07:50 робочого дня в кожної моделі, яка за розкладом уже мала запуститися | 006 US1.3 | [ksm-deploy] | власна (правило); припущення, що готовність поду означає завершений прогрів |
 | `scale.schedule_active` | `keda_scaler_active{scaledObject,scaler}` | 006 US1.4 (свята) | [keda] | підтв. назву; придатність для календаря не перевірено |
 | `scale.scaler_errors` | `keda_scaler_detail_errors_total`, `keda_scaled_object_errors_total` | 006 US2.5 і недоступний Prometheus | [keda] | підтв. |
 | `scale.night_shift` | `keda_scaler_active` тригера нічної зміни | 006 US4.1 | [keda] | не підтв.: тригер ще не описаний (006 T023) |
@@ -130,6 +135,7 @@ llama.cpp у `local` віддає `/metrics` лише з прапорцем `--m
 [ar-dash]: https://github.com/theagentrouter/agent-router/blob/v1.3.0/examples/monitoring/grafana-dashboard.json
 [vllm]: https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py
 [vllm-http]: https://github.com/vllm-project/vllm/blob/v0.36.0/rust/src/metrics/src/api_server.rs
+[vllm-instr]: https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/entrypoints/serve/instrumentator/metrics.py
 [pfi]: https://github.com/trallnag/prometheus-fastapi-instrumentator/blob/v7.1.0/src/prometheus_fastapi_instrumentator/instrumentation.py
 [sim]: https://github.com/llm-d/llm-d-inference-sim/blob/v1.1.0/pkg/engine/vllm/metrics.go
 [sim-doc]: https://github.com/llm-d/llm-d-inference-sim/blob/v1.1.0/docs/metrics.md
