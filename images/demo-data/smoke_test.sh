@@ -16,5 +16,7 @@ docker run --rm --network none --read-only --memory 64m --memory-swap 64m "$imag
   for group in support sales; do
     [ -d "/demo-data/$group" ] || { echo "немає відділу $group"; exit 1; }
   done
+  [ -s /demo-questions/questions.json ] || { echo "немає набору питань"; exit 1; }
+  [ -z "$(find /demo-data -type f ! -name "*.md")" ] || { echo "у документах є зайві файли"; exit 1; }
   echo "OK: $count синтетичних документів, uid $(id -u)"
 '
