@@ -1,0 +1,4 @@
+apiVersion: v2
+name: example
+description: Example application that shows the layout of a platform service.
+version: 0.1.0

@@ -6,14 +6,14 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Додати сценарії навантаження в `tests/scaling/README.md`
+- [x] T001 Додати сценарії навантаження в `tests/scaling/README.md`
 
 ## Phase 2: Foundational
 
 Блокує всі сценарії нижче.
 
 - [ ] T002 Встановити KEDA в `platform/gpu/keda/`
-- [ ] T003 Додати ціни пулів у `serving/prices.yaml`
+- [x] T003 Додати ціни пулів у `serving/prices.yaml`
 - [ ] T004 Перевірити, що метрики симулятора й vLLM мають однакові назви: `tests/scaling/metrics_test.py`
 - [ ] T005 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/scaling_test.sh`
 
