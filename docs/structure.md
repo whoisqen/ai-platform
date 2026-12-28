@@ -447,6 +447,7 @@ ai-platform-config/
 │   │   ├── keda_test.sh                   # 006
 │   │   ├── argocd_test.sh                 # 002
 │   │   ├── postgres_test.sh               # 003
+│   │   ├── external_secrets_test.sh       # 003
 │   │   ├── loki_test.sh                   # 004
 │   │   └── rollback_test.sh               # 002
 │   ├── images/                            # 001
