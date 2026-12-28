@@ -434,6 +434,7 @@ ai-platform-config/
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
 │   │   ├── example_app_test.sh            # 002
+│   │   ├── keda_test.sh                   # 006
 │   │   └── rollback_test.sh               # 002
 │   ├── images/                            # 001
 │   │   └── verify_test.sh                 # 001
