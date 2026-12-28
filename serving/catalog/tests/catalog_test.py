@@ -190,10 +190,10 @@ class ApprovalTest(unittest.TestCase):
                     load_licenses(self.catalog)
 
     def test_record_outside_the_checked_profiles_is_rejected(self):
-        for name in ("local", "prod", "tests", "stage"):
+        for name in ("local", "prod", "tests", "unknown"):
             (self.catalog / name).mkdir()
         (self.catalog / "extra.yaml").write_text("{}", encoding="utf-8")
-        self.assertEqual(stray_entries(self.catalog), ["extra.yaml", "stage"])
+        self.assertEqual(stray_entries(self.catalog), ["extra.yaml", "unknown"])
 
 
 class CatalogTest(unittest.TestCase):

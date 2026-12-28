@@ -26,7 +26,7 @@
 
 - [ ] T007 [US1] Написати тест: застосунки Synced, ручна зміна повертається, зміна реплік через HPA не вважається розбіжністю, у `tests/gitops/drift_test.sh`
 - [ ] T008 [US1] Встановити Argo CD із `platform/delivery/argocd/`
-- [ ] T009 [US1] Описати набір застосунків для кожного профілю в `clusters/{local,local-lite,ci,stage,prod}/`
+- [ ] T009 [US1] Описати набір застосунків для кожного профілю в `clusters/{local,local-lite,ci,prod}/`
 - [ ] T010 [US1] Задати порядок запуску хвилями синхронізації в `platform/delivery/argocd/waves.md` і маніфестах застосунків
 - [ ] T011 [US1] Ігнорувати `spec.replicas` лише в застосунках, де є HPA або ScaledObject, у маніфестах цих застосунків `clusters/*/`
 
@@ -54,7 +54,7 @@
 - [ ] T020 [US3] Встановити Kyverno в `platform/security/kyverno/`
 - [x] T021 [US3] Перевіряти підпис, репозиторій, пайплайн і гілку власних образів у `policies/images/own-images.yaml`
 - [x] T022 [US3] Описати дозволені реєстри й вимогу digest у `policies/images/public-images.yaml`
-- [ ] T023 [US3] Дозволити тимчасовий ключ профілю `ci`, а ключ розробника й локальний реєстр лише профілю `local` у `clusters/*/policies.yaml`; перевірити, що stage і prod відхиляють усе це
+- [ ] T023 [US3] Дозволити тимчасовий ключ профілю `ci`, а ключ розробника й локальний реєстр лише профілю `local` у `clusters/*/policies.yaml`; перевірити, що prod відхиляє все це
 
 ## Phase 6: User Story 4 - Відкат і оновлення версій (P2)
 
@@ -76,8 +76,7 @@
 - [ ] T028 [US5] Написати тест пайплайнів на стані без хмари в `tests/ci/infra_apply_test.sh`
 - [ ] T029 [US5] Зберігати план зашифрованим у S3, а не як артефакт GitHub, і застосовувати саме його після схвалення в захищеному середовищі; ключ VPN підключити після етапу 003; у `.github/workflows/infra-apply.yml`
 - [ ] T030 [US5] Запускати щоденний план і створювати задачу в приватному репозиторії конфігурації, а в публічному журналі показувати лише «є» або «немає», у `.github/workflows/infra-drift.yml`
-- [ ] T031 [US5] Створювати й видаляти stage в `.github/workflows/stage.yml`
-- [ ] T032 [US5] Описати оновлення Talos і Kubernetes: stage, потім prod по одному вузлу, у `docs/runbooks/upgrade.md`
+- [ ] T032 [US5] Описати оновлення Talos і Kubernetes: prod по одному вузлу, у `docs/runbooks/upgrade.md`
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
@@ -87,7 +86,7 @@
 
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
-- [ ] T034 Розгорнути застосунки на stage і prod, записати стан у `docs/verification/nebius-gitops.md`
+- [ ] T034 Розгорнути застосунки на prod, записати стан у `docs/verification/nebius-gitops.md`
 - [ ] T035 Виміряти відкат на prod, записати в `docs/verification/nebius-gitops.md`
 
 ## Dependencies & Execution Order

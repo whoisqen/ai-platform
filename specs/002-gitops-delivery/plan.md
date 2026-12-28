@@ -16,7 +16,7 @@ Argo CD з окремим набором застосунків для кожн�
 
 **Testing**: kyverno test, перевірка схем, тимчасовий кластер
 
-**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `stage`, `prod`
+**Target Platform**: Kubernetes на Talos Linux, профілі `local`, `ci`, `prod`
 
 **Project Type**: infrastructure
 
@@ -57,16 +57,14 @@ tasks.md
 │       ├── cluster-ci.yml
 │       ├── infra-apply.yml
 │       ├── infra-drift.yml
-│       ├── manifests.yml
-│       └── stage.yml
+│       └── manifests.yml
 ├── clusters/
 │   ├── */
 │   │   └── policies.yaml
 │   ├── ci/
 │   ├── local/
 │   ├── local-lite/
-│   ├── prod/
-│   └── stage/
+│   └── prod/
 ├── docs/
 │   ├── runbooks/
 │   │   ├── rollback.md
