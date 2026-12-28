@@ -91,6 +91,9 @@ class MatrixTest(unittest.TestCase):
 
 
 class CommandTest(unittest.TestCase):
+    def test_plots_need_no_display(self):
+        self.assertEqual(run.ENV["MPLBACKEND"], "Agg")
+
     def test_server_listens_on_localhost_only(self):
         for case in report.cases(MATRIX):
             args = report.serve_args(MATRIX, case, "/models/x")

@@ -16,8 +16,8 @@ import urllib.request
 
 import report
 
-# Без телеметрії vLLM і Hugging Face.
-ENV = {"VLLM_NO_USAGE_STATS": "1", "DO_NOT_TRACK": "1", "HF_HUB_DISABLE_TELEMETRY": "1"}
+# No vLLM or Hugging Face telemetry; matplotlib renders without a display.
+ENV = {"VLLM_NO_USAGE_STATS": "1", "DO_NOT_TRACK": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "MPLBACKEND": "Agg"}
 START_TIMEOUT = 900
 BENCH_TIMEOUT = 1800
 

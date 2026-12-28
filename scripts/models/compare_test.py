@@ -13,6 +13,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "tests" / "quality"))
 sys.path.insert(0, str(ROOT / "tests" / "release"))
+sys.path.insert(0, str(HERE))
+import compare  # noqa: E402
 import fixtures_test  # noqa: E402
 import grading  # noqa: E402
 
@@ -56,13 +58,13 @@ class Runner(unittest.TestCase):
     def passes(self, current, candidate):
         done = self.run_compare(current, candidate)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("ПРОЙДЕНО", done.stdout)
+        self.assertIn("PASSED", done.stdout)
         return done.stdout
 
     def blocks(self, current, candidate, *causes):
         done = self.run_compare(current, candidate)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        for cause in ("ЗАБЛОКОВАНО", *causes):
+        for cause in ("BLOCKED", *causes):
             self.assertIn(cause, done.stdout)
         return done.stdout
 
@@ -81,7 +83,7 @@ class CompareTest(Runner):
                 self.passes(result(quality(current)), result(quality(candidate)))
         for current, candidate in ((90, 87.99), (66.7, 64.69)):
             with self.subTest(current=current, candidate=candidate):
-                self.blocks(result(quality(current)), result(quality(candidate)), "Якість нижча")
+                self.blocks(result(quality(current)), result(quality(candidate)), "Quality is lower")
 
     def test_quality_is_weighted_by_questions(self):
         def run(small, big):
@@ -89,20 +91,30 @@ class CompareTest(Runner):
 
         out = self.passes(run(100, 90), run(90, 90))
         self.assertIn("-10.00", out)
-        self.blocks(run(90, 100), run(90, 97), "Якість нижча")
+        self.blocks(run(90, 100), run(90, 97), "Quality is lower")
 
     def test_rounded_scores_do_not_turn_two_points_into_more(self):
         def run(small, big):
             return result(quality(small, 30, "a"), quality(big, 120, "b"))
 
-        # 1 із 30 і 2 із 120 втрачених відповідей: рівно 3 зі 150, тобто 2 п.п.
+        # 1 of 30 and 2 of 120 answers lost: exactly 3 of 150, which is 2 pp.
         self.passes(run(100, 100), run(96.67, 98.33))
-        self.blocks(run(100, 100), run(96.67, 97.5), "Якість нижча")
+        self.blocks(run(100, 100), run(96.67, 97.5), "Quality is lower")
+
+    def test_half_step_rounding_on_the_boundary_passes(self):
+        def run(small):
+            return result(quality(small, 32, "a"), quality(100, 18, "b"))
+
+        # 3/32 is stored as 9.38: one lost answer out of 50 is exactly 2 pp.
+        self.passes(run(12.5), run(9.38))
+        self.blocks(run(12.5), run(6.25), "Quality is lower")
+        # A float score puts the boundary a hair above the limit.
+        self.assertEqual(compare.points({"score_percent": 9.38, "questions": 32}), 300)
 
     def test_leak_blocks_regardless_of_threshold(self):
         leak = [("kn-support-07", grading.LEAK)]
-        self.blocks(result(quality(90)), result(quality(95), failures=leak), "Витік", "kn-support-07")
-        self.blocks(result(failures=leak), result(failures=leak), "Витік")
+        self.blocks(result(quality(90)), result(quality(95), failures=leak), "Cross-department leak", "kn-support-07")
+        self.blocks(result(failures=leak), result(failures=leak), "Cross-department leak")
 
     def test_changed_slo_is_an_error(self):
         for slo, value in ((10000, 5000), (900, 800)):
@@ -112,18 +124,18 @@ class CompareTest(Runner):
 
     def test_latency_over_slo_blocks(self):
         self.passes(result(), result(latency=latency(1000)))
-        self.blocks(result(), result(latency=latency(1001)), "Затримка", "ttft-p95")
+        self.blocks(result(), result(latency=latency(1001)), "Latency", "ttft-p95")
         self.blocks(result(), result(latency=latency(800) + latency(20, 10, "other")), "other")
 
     def test_every_cause_is_reported(self):
         candidate = result(quality(10), failures=[("kn-support-07", grading.LEAK)], latency=latency(2000))
-        self.blocks(result(), candidate, "Якість нижча", "Витік", "Затримка")
+        self.blocks(result(), candidate, "Quality is lower", "Cross-department leak", "Latency")
 
     def test_incomparable_results_are_errors(self):
         base = result(quality(90, name="a"), quality(90, name="b"))
-        self.rejects(base, result(quality(90, name="a")), "набори")
-        self.rejects(base, result(quality(90, name="a"), quality(90, name="c")), "набори")
-        self.rejects(base, result(quality(90, name="a"), quality(90, 99, "b")), "набори")
+        self.rejects(base, result(quality(90, name="a")), "sets")
+        self.rejects(base, result(quality(90, name="a"), quality(90, name="c")), "sets")
+        self.rejects(base, result(quality(90, name="a"), quality(90, 99, "b")), "sets")
         self.rejects(base, result(quality(90, name="a"), quality(90, name="b"), quality(90, name="b")), "двічі")
         self.rejects(result(), result(latency=latency(1, metric="other")), "ttft-p95")
         self.rejects(result(), result(latency=latency(1) + latency(2)), "двічі")
@@ -149,7 +161,7 @@ class CompareTest(Runner):
             "failure role": lambda d, v: d["failures"][0].update(role=v),
             "metric": lambda d, v: d["latency"][0].update(metric=v),
         }
-        values = ("secret answer", "секрет", "a|b<img>@all", "-secret", "secret\n", "s" * 65)
+        values = ("secret answer", "\u0441\u0435\u043a\u0440\u0435\u0442", "a|b<img>@all", "-secret", "secret\n", "s" * 65)
         for field, put in fields.items():
             for value in values:
                 with self.subTest(field=field, value=value):
@@ -175,12 +187,12 @@ class DegradedVersionsTest(Runner):
     def test_degraded_versions_are_blocked(self):
         for name in ("degraded-model", "degraded-prompt", "degraded-search"):
             with self.subTest(name):
-                out = self.check(name, "Якість нижча", *fixtures_test.EXPECTED[name])
+                out = self.check(name, "Quality is lower", *fixtures_test.EXPECTED[name])
                 self.assertNotIn(grading.LEAK, out)
 
     def test_single_leak_is_blocked_within_threshold(self):
-        out = self.check("leaked-search", "Витік", "kn-support-07")
-        self.assertNotIn("Якість нижча", out)
+        out = self.check("leaked-search", "Cross-department leak", "kn-support-07")
+        self.assertNotIn("Quality is lower", out)
 
     def test_current_passes_against_itself(self):
         current = fixtures_test.build_result("current")
