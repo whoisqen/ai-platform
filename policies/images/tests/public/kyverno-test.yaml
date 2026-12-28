@@ -1,0 +1,48 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: public-images
+policies:
+  - ../../public-images.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: public-images
+    isValidatingPolicy: true
+    kind: Pod
+    result: pass
+    resources:
+      - docker-short
+      - docker-full
+      - ghcr
+      - quay
+      - k8s
+      - distroless
+      - nebius
+  - policy: public-images
+    isValidatingPolicy: true
+    kind: Deployment
+    result: pass
+    resources:
+      - deploy-digest
+  - policy: public-images
+    isValidatingPolicy: true
+    kind: Pod
+    result: fail
+    resources:
+      - tag-only
+      - no-tag
+      - other-registry
+      - lookalike-registry
+      - explicit-port
+      - gcr-other
+      - nebius-other
+      - init-tag
+      - ephemeral-tag
+      - volume-tag
+  - policy: public-images
+    isValidatingPolicy: true
+    kind: Deployment
+    result: fail
+    resources:
+      - deploy-tag
