@@ -1,0 +1,21 @@
+# Вік копії (004 T024, US3.2). Тимчасово за успіхом CronJob: це не доводить, що обʼєкт є в S3.
+groups:
+  - name: backup
+    interval: 1m
+    rules:
+      - alert: backup.job_last_success
+        # припущення: лише шестигодинні CronJob мають backup у назві без daily і weekly (T020, T021)
+        expr: |
+          (
+            time() - max by (namespace, cronjob) (
+              kube_cronjob_status_last_successful_time{cronjob=~".*backup.*", cronjob!~".*(daily|weekly).*"}
+            ) > 43200
+          )
+          or absent(kube_cronjob_status_last_successful_time{cronjob=~".*backup.*", cronjob!~".*(daily|weekly).*"})
+        for: 5m
+        labels:
+          service: backup
+        annotations:
+          summary: "Немає успішної копії понад 12 годин"
+          description: "Назви CronJob копій не підтв.; успіх завдання не доводить, що обʼєкт є у сховищі."
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/backup-stale.md
