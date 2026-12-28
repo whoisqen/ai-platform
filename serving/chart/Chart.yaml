@@ -1,0 +1,5 @@
+apiVersion: v2
+name: model-server
+description: Один сервер моделі за записом каталогу (vLLM, llama.cpp або симулятор).
+type: application
+version: 0.1.0
