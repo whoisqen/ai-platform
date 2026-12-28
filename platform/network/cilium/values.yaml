@@ -17,6 +17,9 @@ cilium:
   # Hubble and the separate Envoy daemonset are off to save memory and keep reruns unchanged
   hubble:
     enabled: false
+  # CRD із files/gateway-api.sha256 мають стояти раніше, інакше оператор вимикає контролер.
+  gatewayAPI:
+    enabled: true
   envoy:
     enabled: false
   operator:

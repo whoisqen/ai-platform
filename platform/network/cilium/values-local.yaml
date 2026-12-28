@@ -1,0 +1,5 @@
+cilium:
+  gatewayAPI:
+    # Балансувальника в local немає: Envoy слухає порт шлюзу на всіх вузлах.
+    hostNetwork:
+      enabled: true
