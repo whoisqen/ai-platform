@@ -169,7 +169,12 @@ ai-platform-config/
 │   │   ├── cluster.yaml                   # 001
 │   │   └── registry-mirrors.yaml          # 001
 │   └── prod/                              # 001
-│       └── gpu-schematic.yaml             # 001
+│       ├── README.md                          # 001
+│       ├── all-nodes.yaml                     # 001
+│       ├── controlplane.yaml                  # 001
+│       ├── generate.sh                        # 001
+│       ├── gpu-schematic.yaml                 # 001
+│       └── gpu-worker.yaml                    # 001
 ├── clusters/                              # що й якої версії стоїть у кожному профілі
 │   ├── ci/                                # 002
 │   ├── local/                             # 002
@@ -354,12 +359,16 @@ ai-platform-config/
 │   │   └── restore-check.sh               # 004
 │   ├── checks/                            # 001 · перевірки репозиторію
 │   │   ├── gpu-budget.py                  # 005
+│   │   ├── infra_policy.py                # 001
+│   │   ├── infra_policy.rego              # 001
+│   │   ├── infra_policy_test.py           # 001
 │   │   ├── runbooks.py                    # 004
 │   │   ├── structure.py                   # 001
 │   │   └── structure_test.py              # 001
 │   ├── ci/                                # 001 · лише для GitHub Actions
 │   │   ├── changed-images.py              # 001
 │   │   ├── changed_images_test.py         # 001
+│   │   ├── image_publish_test.py          # 001
 │   │   ├── deploy.sh                      # 002
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері

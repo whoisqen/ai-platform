@@ -77,8 +77,9 @@ func testConfig(t *testing.T) *provider.Config {
 	return &provider.Config{
 		Cluster: "test", GPULabel: "ai-platform/gpu-type", GPUResourceName: "nvidia.com/gpu",
 		ProvisionTimeout: 15 * time.Minute,
-		Nebius:           provider.NebiusConfig{ParentID: "project-example", SubnetID: "subnet-example", ImageID: "image-example", SecurityGroupIDs: []string{"sg-nodes-example", "sg-extra-example"}},
-		Pools:            []provider.PoolConfig{pool, other},
+		Nebius: provider.NebiusConfig{ParentID: "project-example", SubnetID: "subnet-example", ImageID: "image-example", SecurityGroupIDs: []string{"sg-nodes-example", "sg-extra-example"},
+			Filesystems: []provider.FilesystemConfig{{MountTag: "weights", ID: "computefilesystem-weights"}, {MountTag: "extra", ID: "computefilesystem-extra"}}},
+		Pools: []provider.PoolConfig{pool, other},
 	}
 }
 
@@ -439,6 +440,28 @@ func TestCreateUsesSecurityGroups(t *testing.T) {
 	check("після Update")
 }
 
+func TestCreateAttachesFilesystems(t *testing.T) {
+	e := newEnv(t)
+	e.mustIncrease("gpu-shared", 1)
+	e.mustIncrease("gpu-large", 1)
+	check := func(when string) {
+		servers := e.fake.all()
+		wantEqual(t, len(servers), 2, "серверів")
+		for _, instance := range servers {
+			var got []string
+			for _, fs := range instance.GetSpec().GetFilesystems() {
+				got = append(got, fmt.Sprintf("%s=%s:%s", fs.GetMountTag(), fs.GetExistingFilesystem().GetId(), fs.GetAttachMode()))
+			}
+			wantEqual(t, strings.Join(got, ","), "weights=computefilesystem-weights:READ_WRITE,extra=computefilesystem-extra:READ_WRITE",
+				"файлові системи "+instance.GetMetadata().GetName()+" "+when)
+		}
+	}
+	check("у Create")
+	e.refresh()
+	wantEqual(t, e.fake.count("Update"), 2, "оновлень")
+	check("після Update")
+}
+
 func TestNameTakenByForeignServerIsSkipped(t *testing.T) {
 	e := newEnv(t)
 	foreign := e.fake.add("test-gpu-shared-0", nil, computepb.InstanceStatus_RUNNING)
@@ -675,6 +698,7 @@ nebius:
   subnetID: subnet-example
   imageID: image-example
   securityGroupIDs: [vpcsecuritygroup-example]
+  filesystems: [{mountTag: weights, id: computefilesystem-example}]
 pools:
   - name: gpu-shared
     minSize: 0
@@ -708,19 +732,26 @@ func TestLoadConfig(t *testing.T) {
 	wantEqual(t, cfg.GPUResourceName, "nvidia.com/gpu", "ресурс GPU")
 	wantEqual(t, cfg.Pools[0].Template.Pods, 110, "поди")
 
+	const filesystems = "[{mountTag: weights, id: computefilesystem-example}]"
 	invalid := map[string]string{
-		"невідоме поле":        validConfig + "extra: 1\n",
-		"мінімум понад межу":   strings.Replace(validConfig, "minSize: 0", "minSize: 3", 1),
-		"без пулів":            strings.Split(validConfig, "pools:")[0],
-		"повтор назви":         validConfig + strings.Split(validConfig, "pools:\n")[1],
-		"погана назва":         strings.Replace(validConfig, "name: gpu-shared", "name: GPU_1", 1),
-		"погана кількість":     strings.Replace(validConfig, "memory: 200Gi", "memory: багато", 1),
-		"немає файлу вузла":    strings.Replace(validConfig, "MACHINE", "/nonexistent", 1),
-		"без проєкту":          strings.Replace(validConfig, "parentID: project-example", "parentID: \"\"", 1),
-		"без груп доступу":     strings.Replace(validConfig, "  securityGroupIDs: [vpcsecuritygroup-example]\n", "", 1),
-		"порожній список груп": strings.Replace(validConfig, "[vpcsecuritygroup-example]", "[]", 1),
-		"порожня група":        strings.Replace(validConfig, "[vpcsecuritygroup-example]", `[""]`, 1),
-		"без часток":           strings.Replace(validConfig, "gpuShares: 4", "gpuShares: 0", 1),
+		"невідоме поле":          validConfig + "extra: 1\n",
+		"мінімум понад межу":     strings.Replace(validConfig, "minSize: 0", "minSize: 3", 1),
+		"без пулів":              strings.Split(validConfig, "pools:")[0],
+		"повтор назви":           validConfig + strings.Split(validConfig, "pools:\n")[1],
+		"погана назва":           strings.Replace(validConfig, "name: gpu-shared", "name: GPU_1", 1),
+		"погана кількість":       strings.Replace(validConfig, "memory: 200Gi", "memory: багато", 1),
+		"немає файлу вузла":      strings.Replace(validConfig, "MACHINE", "/nonexistent", 1),
+		"без проєкту":            strings.Replace(validConfig, "parentID: project-example", "parentID: \"\"", 1),
+		"без груп доступу":       strings.Replace(validConfig, "  securityGroupIDs: [vpcsecuritygroup-example]\n", "", 1),
+		"порожній список груп":   strings.Replace(validConfig, "[vpcsecuritygroup-example]", "[]", 1),
+		"порожня група":          strings.Replace(validConfig, "[vpcsecuritygroup-example]", `[""]`, 1),
+		"без файлових систем":    strings.Replace(validConfig, "  filesystems: "+filesystems+"\n", "", 1),
+		"порожній список дисків": strings.Replace(validConfig, filesystems, "[]", 1),
+		"порожній id диска":      strings.Replace(validConfig, "computefilesystem-example", `""`, 1),
+		"порожній mountTag":      strings.Replace(validConfig, "mountTag: weights", `mountTag: ""`, 1),
+		"повтор mountTag":        strings.Replace(validConfig, filesystems, "[{mountTag: weights, id: a}, {mountTag: weights, id: b}]", 1),
+		"невідоме поле диска":    strings.Replace(validConfig, "mountTag: weights", "mountTag: weights, mode: ro", 1),
+		"без часток":             strings.Replace(validConfig, "gpuShares: 4", "gpuShares: 0", 1),
 	}
 	for name, content := range invalid {
 		if _, err := load(content); err == nil {

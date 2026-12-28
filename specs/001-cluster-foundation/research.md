@@ -59,3 +59,19 @@
 **Rationale**: Без сторонньої дії в пайплайні з правом публікації; поведінку для нульової бази, видаленого каталогу й merge-base перевіряє тест.
 
 **Alternatives considered**: Фільтр `paths` у GitHub Actions не дає списку образів для matrix; сторонні дії додають залежність у ланцюжку постачання.
+
+## Prod у Nebius: висновки з T029–T032
+
+- Для власного кластера доступний лише CSI `csi-mounted-fs-path` (RWX на спільній файловій системі, розмір PVC не обмежується). Блоковий `compute.csi.nebius.com` є тільки в керованому Kubernetes, тому T029 виконана частково, а SC-008 не закрито.
+- Власні образи приймаються лише в режимі BIOS у форматах qcow2, raw, vmdk або vhd.
+- Для GPU обрано відкриті модулі NVIDIA гілки production із Fabric Manager; файлова система ваг монтується через Talos `ExternalVolumeConfig` (virtiofs).
+- До T041 вирішити: вихід вузлів дозволено лише на TCP 443 і UDP 123, а Talos за замовчуванням звертається до публічних DNS на 53 і до `discovery.talos.dev`.
+- До T041: образи Kubernetes у конфігурації Talos закріплені за тегами, а не за digest (FR-004).
+
+## Політики OpenTofu: Trivy з власною перевіркою Rego
+
+**Decision**: Trivy перевіряє власною Rego-перевіркою обчислений стан із `tofu test -json -verbose`.
+
+**Rationale**: Нового інструмента не треба. Звичайне сканування Terraform у Trivy не розгортає `for_each`, тому `ingress` і `egress` лишаються невідомими.
+
+**Alternatives considered**: Conftest потребував би того самого JSON і додав би ще один інструмент.

@@ -387,6 +387,7 @@ func (s *state) createNamed(ctx context.Context, pool *PoolConfig, name string) 
 					},
 				}},
 			},
+			Filesystems: s.filesystems(),
 		},
 	}
 	key := conn.WithIdempotencyKey(uuid.NewString())
@@ -421,6 +422,20 @@ func (s *state) securityGroups() []*computepb.SecurityGroup {
 		groups = append(groups, &computepb.SecurityGroup{Id: id})
 	}
 	return groups
+}
+
+func (s *state) filesystems() []*computepb.AttachedFilesystemSpec {
+	result := make([]*computepb.AttachedFilesystemSpec, 0, len(s.cfg.Nebius.Filesystems))
+	for _, fs := range s.cfg.Nebius.Filesystems {
+		result = append(result, &computepb.AttachedFilesystemSpec{
+			AttachMode: computepb.AttachedFilesystemSpec_READ_WRITE,
+			MountTag:   fs.MountTag,
+			Type: &computepb.AttachedFilesystemSpec_ExistingFilesystem{
+				ExistingFilesystem: &computepb.ExistingFilesystem{Id: fs.ID},
+			},
+		})
+	}
+	return result
 }
 
 // adopt приймає сервер із тією самою назвою, лише якщо він належить цьому пулу.
