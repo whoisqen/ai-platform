@@ -26,7 +26,7 @@
 - [x] T006 [US1] Завантажувати ваги окремим завданням, звіряти суми файлів і ставити позначку версії, яку перевіряє под, у `serving/weights/`
 - [ ] T007 [US1] Задати формат KV-кешу, вікно, резерв, ліміти зображень, відео й аудіо та спекулятивну генерацію в `serving/catalog/` і `serving/chart/`; винесення в RAM вимкнене
 - [ ] T008 [US1] Додати записи моделей у `serving/catalog/prod/` і `serving/catalog/local/`, зокрема симулятора, і набори `clusters/{local,local-lite,ci}/`
-- [ ] T009 [P] [US1] Перевіряти ліцензію та схему в `.github/workflows/models.yml`
+- [x] T009 [P] [US1] Перевіряти ліцензію та схему в `.github/workflows/models.yml`
 
 ## Phase 4: User Story 2 - Один шлюз до всіх моделей (P1)
 
@@ -49,7 +49,7 @@
 - [ ] T015 [US3] Написати тест розміщення на fake-gpu-operator у `tests/serving/gpu_sharing_test.sh`
 - [ ] T016 [US3] Описати NVIDIA GPU Operator із драйверами від Talos і time-slicing загального пулу в `platform/gpu/gpu-operator/`
 - [ ] T017 [US3] Заборонити дві репліки Qwen на одній картці в `serving/chart/templates/deployment.yaml`
-- [ ] T018 [US3] Перевіряти суму пам'яті моделей у `scripts/checks/gpu-budget.py`
+- [x] T018 [US3] Перевіряти суму пам'яті моделей у `scripts/checks/gpu-budget.py`
 
 ## Phase 6: User Story 4 - Запасна модель і кеш розмов (P2)
 

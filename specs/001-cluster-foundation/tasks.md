@@ -55,7 +55,7 @@
 **Independent Test**: Запустити `make infra-test`: усі модулі проходять перевірку з імітацією провайдера.
 
 - [x] T023 [US3] Написати тести модулів з імітацією провайдера в `infra/modules/*/tests/*.tftest.hcl` і додати ціль `make infra-test`
-- [ ] T024 [US3] Описати два стани `cluster` і `services`: шифрування, блокування, версії 90 днів, копія в іншому регіоні, у `infra/envs/README.md`
+- [x] T024 [US3] Описати два стани `cluster` і `services`: шифрування, блокування, версії 90 днів, копія в іншому регіоні, у `infra/envs/README.md`
 - [x] T025 [P] [US3] Створити модуль мережі та правил доступу в `infra/modules/network/`
 - [x] T026 [P] [US3] Створити модуль системного пулу й сервера VPN у `infra/modules/nodes/`
 - [x] T027 [P] [US3] Створити модуль сховищ: S3, спільна файлова система для ваг, сховище копій баз в іншому регіоні, у `infra/modules/storage/`
@@ -80,8 +80,8 @@
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T039 Додати нічний запуск на чистій машині в `.github/workflows/nightly.yml`: до етапу 003 `local`, далі `local-lite` на більшому запускачі
-- [ ] T040 [P] Описати усунення типових помилок запуску в `docs/runbooks/local.md`
+- [x] T039 Додати нічний запуск на чистій машині в `.github/workflows/nightly.yml`: до етапу 003 `local`, далі `local-lite` на більшому запускачі
+- [x] T040 [P] Описати усунення типових помилок запуску в `docs/runbooks/local.md`
 
 ## Phase 8: Перевірка на Nebius
 

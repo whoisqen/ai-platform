@@ -14,7 +14,7 @@
 
 - [ ] T002 Встановити KEDA в `platform/gpu/keda/`
 - [x] T003 Додати ціни пулів у `serving/prices.yaml`
-- [ ] T004 Перевірити, що метрики симулятора й vLLM мають однакові назви: `tests/scaling/metrics_test.py`
+- [x] T004 Перевірити, що метрики симулятора й vLLM мають однакові назви: `tests/scaling/metrics_test.py`
 - [ ] T005 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/scaling_test.sh`
 
 ## Phase 3: User Story 1 - Модель готова до початку дня (P1)
