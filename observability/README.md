@@ -56,7 +56,7 @@ vLLM: мітки `model_name` і `engine`. Лічильники в коді на
 
 Симулятор заявляє лише частину метрик vLLM ([sim-doc]) і в коді додає тільки мітку `model_name`, без `engine`. Запити не повинні залежати від `engine`. Збіг назв перевіряє 006 T004.
 
-llama.cpp у `local` віддає `/metrics` лише з прапорцем `--metrics`, якого в `images/local-model/Dockerfile` немає.
+llama.cpp у `local` віддає `/metrics`: образ `local-model` вмикає його змінною `LLAMA_ARG_ENDPOINT_METRICS=1`.
 
 | Показник | Метрика llama.cpp 1.2.0 | Статус |
 | --- | --- | --- |
