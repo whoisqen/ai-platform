@@ -179,7 +179,7 @@ ai-platform-config/
 ├── clusters/                              # що й якої версії стоїть у кожному профілі
 │   ├── ci/                                # 002
 │   ├── local/                             # 002
-│   │   └── users.yaml                     # 003
+│   │   ├── users.yaml                     # 003
 │   │   └── users_test.py                  # 003
 │   ├── local-lite/                        # 002
 │   ├── prod/                              # 002
