@@ -53,14 +53,14 @@ vLLM: мітки `model_name` і `engine`. Лічильники в коді на
 | `model.waiting` | `vllm:num_requests_waiting` | так | 004 US1.1, 006 US2 | підтв. [vllm], [sim] |
 | `model.slot_usage` | `vllm:num_requests_running` / `max-num-seqs` із конфігурації | чисельник | 006 US2.1 (70%) | підтв. чисельник; метрики максимуму не знайдено |
 | `model.kv_cache_usage` | `vllm:kv_cache_usage_perc`, від 0 до 1 | так | 006 T012 | підтв. [vllm], [sim] |
-| `model.cache_hit_ratio` | `vllm:prefix_cache_hits_total` / `vllm:prefix_cache_queries_total`, у токенах | так | 005 T024 (агент 80%, чат 40%) | підтв. [vllm], [sim]; поділ агента й чату за `model_name` є припущенням |
+| `model.cache_hit_ratio` | `vllm:prefix_cache_hits_total` / `vllm:prefix_cache_queries_total`, у токенах | так, лише з `--enable-kvcache` | 005 T024 (агент 80%, чат 40%) | підтв. [vllm], [sim]; поділ агента й чату за `model_name` є припущенням |
 | `model.first_token` | `vllm:time_to_first_token_seconds` | так | 005 SC-010 | підтв. [vllm], [sim] |
 | `model.inter_token` | `vllm:inter_token_latency_seconds` | так | 004 US1.1 | підтв. [vllm], [sim] |
 | `model.latency` | `vllm:e2e_request_latency_seconds` | так | 004 US1.1 | підтв. [vllm], [sim] |
 | `model.finished` | `vllm:request_success_total{finished_reason}` | так | 004 US1.1 | підтв. [vllm], [sim] |
 | `model.http_errors` | `http_requests_total{handler,method,status}`, `status="5xx"` | немає в переліку | 004 US1.1 | підтв. назву [vllm-http], [vllm-instr]; групування статусів узято з [pfi], версію бібліотеки в образі не перевірено |
 
-Симулятор заявляє лише частину метрик vLLM ([sim-doc]) і в коді додає тільки мітку `model_name`, без `engine`. Запити не повинні залежати від `engine`. Збіг назв перевіряє 006 T004.
+Симулятор заявляє лише частину метрик vLLM ([sim-doc]) і в коді додає тільки мітку `model_name`, без `engine`. Запити не повинні залежати від `engine`. Метрики `vllm:prefix_cache_*` симулятор віддає лише з `--enable-kvcache` і `POD_IP`: чарт задає `POD_IP`, а прапорець вмикає запис каталогу через `extraArgs` (`serving/README.md`). Збіг назв перевіряє 006 T004.
 
 llama.cpp у `local` віддає `/metrics`: образ `local-model` вмикає його змінною `LLAMA_ARG_ENDPOINT_METRICS=1`.
 

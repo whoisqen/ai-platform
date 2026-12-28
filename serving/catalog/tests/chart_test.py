@@ -187,6 +187,20 @@ class OtherEnginesTest(unittest.TestCase):
             },
         )
 
+    def test_simulator_gets_the_pod_address(self):
+        env = server(render(simulator()))["env"]
+        self.assertIn({"name": "POD_IP", "valueFrom": {"fieldRef": {"fieldPath": "status.podIP"}}}, env)
+        for record in (CHAT, EMBED):
+            with self.subTest(engine=record["engine"]):
+                self.assertNotIn("POD_IP", [v["name"] for v in server(render(record))["env"]])
+
+    def test_simulator_kv_cache_is_opt_in(self):
+        # типові 1024 блоки по 16 токенів відхиляють довший запит, тому прапорець задає запис
+        self.assertNotIn("--enable-kvcache", server(render(simulator()))["args"])
+        extra = ["--enable-kvcache", "--kv-cache-size", "16000"]
+        args = server(render(simulator(), {"extraArgs": extra}))["args"]
+        self.assertEqual(args[-3:], extra)
+
     def test_simulator_has_no_weights(self):
         names = [v["name"] for v in pod(render(simulator()))["volumes"]]
         self.assertNotIn("weights", names)
