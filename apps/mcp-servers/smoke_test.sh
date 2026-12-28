@@ -44,7 +44,9 @@ for server in search graph actions calc infra; do
   done
   [ "$status" = 401 ] || die "$server: запит без токена дав $status замість 401"
   [ "$(cat "$work/body")" = '{"error":"unauthenticated"}' ] || die "$server: відповідь $(cat "$work/body")"
-  docker logs "$container" 2>&1 | grep -q "INFO listening server=$server " || die "$server: у журналі інша програма"
+  # не конвеєр: grep -q під pipefail міг би обірвати docker logs
+  docker logs "$container" >"$work/log" 2>&1
+  grep -q "INFO listening server=$server " "$work/log" || die "$server: у журналі інша програма"
   docker rm -f "$container" >/dev/null
   echo "OK $server"
 done
