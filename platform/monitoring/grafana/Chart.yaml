@@ -1,0 +1,8 @@
+apiVersion: v2
+name: grafana
+description: Dashboards for the platform with Keycloak sign-in.
+version: 0.1.0
+dependencies:
+  - name: grafana
+    version: 15.7.1
+    repository: https://grafana-community.github.io/helm-charts

@@ -1,0 +1,119 @@
+# Усі значення належать залежності grafana.
+grafana:
+  fullnameOverride: grafana
+  # Digest багатоархітектурного індексу образу 13.4.1-distroless.
+  image:
+    tag: 13.4.1-distroless
+    sha: f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c
+  testFramework:
+    enabled: false
+  rbac:
+    create: false
+  serviceAccount:
+    automountServiceAccountToken: false
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 472
+    runAsGroup: 472
+    fsGroup: 472
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  # Сховища немає: усе задано з Git, база sqlite тримає лише сесії.
+  extraEmptyDirMounts:
+    - name: tmp
+      mountPath: /tmp
+  # Межі не вимірювались, їх треба перевірити на живому кластері.
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+
+  env:
+    # Локального admin немає, тож пароля немає ні в Git, ні в кластері.
+    GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+  # Secret grafana-oidc створюється поза Git; без нього под не запуститься.
+  envValueFrom:
+    GF_SECURITY_SECRET_KEY:
+      secretKeyRef: {name: grafana-oidc, key: secret-key}
+    GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+      secretKeyRef: {name: grafana-oidc, key: client-secret}
+    GF_SERVER_ROOT_URL:
+      secretKeyRef: {name: grafana-oidc, key: root-url}
+    GF_AUTH_GENERIC_OAUTH_AUTH_URL:
+      secretKeyRef: {name: grafana-oidc, key: auth-url}
+    GF_AUTH_GENERIC_OAUTH_TOKEN_URL:
+      secretKeyRef: {name: grafana-oidc, key: token-url}
+    GF_AUTH_GENERIC_OAUTH_API_URL:
+      secretKeyRef: {name: grafana-oidc, key: api-url}
+    GF_AUTH_GENERIC_OAUTH_JWK_SET_URL:
+      secretKeyRef: {name: grafana-oidc, key: jwks-url}
+
+  grafana.ini:
+    auth:
+      disable_login_form: true
+      # Вимкнений у Keycloak користувач має втратити доступ за 15 хвилин (003 US2.3).
+      login_maximum_inactive_lifetime_duration: 15m
+      login_maximum_lifetime_duration: 12h
+    auth.basic:
+      enabled: false
+    auth.anonymous:
+      enabled: false
+    auth.generic_oauth:
+      enabled: true
+      name: Keycloak
+      client_id: grafana
+      scopes: openid profile email offline_access
+      allow_sign_up: true
+      use_pkce: true
+      use_refresh_token: true
+      validate_id_token: true
+      groups_attribute_path: groups
+      # Панелі задані кодом, тому досить перегляду; інші групи входу не мають.
+      role_attribute_path: contains(groups[*], 'platform-admins') && 'Viewer'
+      role_attribute_strict: true
+    users:
+      allow_sign_up: false
+    security:
+      cookie_secure: true
+      disable_gravatar: true
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+      check_for_plugin_updates: false
+    snapshots:
+      external_enabled: false
+    news:
+      news_feed_enabled: false
+    plugins:
+      preinstall_disabled: true
+    # Алерти рахує Prometheus.
+    unified_alerting:
+      enabled: false
+
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          url: http://prometheus.monitoring.svc:9090
+          isDefault: true
+          editable: false
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: platform
+          type: file
+          allowUiUpdates: false
+          options:
+            path: /var/lib/grafana/dashboards/platform
+  dashboardsConfigMaps:
+    platform: grafana-dashboards-platform
