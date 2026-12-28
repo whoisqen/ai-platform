@@ -23,7 +23,23 @@ mise exec -- kubectl get pods -A -o json | mise exec -- jq -r '.items[] | select
 mise exec -- kubectl get deployments -A -l app.kubernetes.io/name=model-server
 ```
 
-Для знайденої моделі (`NS`, `NAME` з виводу):
+## Що працює на вузлі з алерту
+
+Відповідність `instance` вузлу не підтверджена. Відкинути порт і порівняти адресу з адресами вузлів або подів (так знаходиться под експортера та його вузол):
+
+```bash
+ADDRESS=<адреса з instance без порту>
+mise exec -- kubectl get nodes -o wide
+mise exec -- kubectl get pods -A -o wide --field-selector status.podIP="$ADDRESS"
+NODE=<вузол>
+mise exec -- kubectl get pods -A -o wide --field-selector spec.nodeName="$NODE"
+```
+
+Якщо на вузлі немає подів із GPU, модель уже зупинена, а платний вузол лишився: проблема в зменшенні пулу. Autoscaler ще не розгорнутий, порядок ручного видалення вузла не описаний: передати власнику інфраструктури.
+
+## Якщо на вузлі є модель
+
+`NS` і `NAME` взяти з виводу:
 
 ```bash
 NS=<namespace>
