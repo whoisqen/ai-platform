@@ -158,6 +158,7 @@ class CompareTest(Runner):
                     done = self.run_compare(result(), candidate)
                     self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
                     self.assertEqual(done.stdout, "")
+                    self.assertIn("(pattern)", done.stderr)
                     self.assertNotIn(value.strip(), done.stderr)
                     self.assertNotIn("Traceback", done.stderr)
 
