@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "weights.name" . }}
+  labels:
+    {{- include "weights.labels" . | nindent 4 }}
+data:
+  fetch.sh: |
+    {{- .Files.Get "fetch.sh" | nindent 4 }}
+# binaryData зберігає список побайтно, інакше сума не збіжиться
+binaryData:
+  SHA256SUMS: {{ .Values.sums | b64enc }}
