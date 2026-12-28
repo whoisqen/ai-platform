@@ -20,6 +20,7 @@ data:
     metadata:
       name: helper-pod
     spec:
+      automountServiceAccountToken: false
       tolerations:
         - {key: node.kubernetes.io/disk-pressure, operator: Exists, effect: NoSchedule}
       containers:
@@ -45,7 +46,7 @@ spec:
       annotations:
         checksum/path: {{ .Values.path | sha256sum }}
     spec:
-      serviceAccountName: local-path-provisioner
+      serviceAccountName: local-path-provisioner-service-account
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
