@@ -1,0 +1,58 @@
+# Тестові користувачі local: дані вигадані, у prod не застосовуються.
+# Паролів тут немає: їх має генерувати scripts/local/bootstrap-secrets.sh у OpenBao (003/T009).
+users:
+  - username: test-developers
+    email: test-developers@example.test
+    firstName: Test
+    lastName: Developers
+    groups: [developers]
+  - username: test-product
+    email: test-product@example.test
+    firstName: Test
+    lastName: Product
+    groups: [product]
+  - username: test-support
+    email: test-support@example.test
+    firstName: Test
+    lastName: Support
+    groups: [support]
+  - username: test-sales
+    email: test-sales@example.test
+    firstName: Test
+    lastName: Sales
+    groups: [sales]
+  - username: test-marketing
+    email: test-marketing@example.test
+    firstName: Test
+    lastName: Marketing
+    groups: [marketing]
+  - username: test-hr
+    email: test-hr@example.test
+    firstName: Test
+    lastName: Hr
+    groups: [hr]
+  - username: test-accounting
+    email: test-accounting@example.test
+    firstName: Test
+    lastName: Accounting
+    groups: [accounting]
+  - username: test-management
+    email: test-management@example.test
+    firstName: Test
+    lastName: Management
+    groups: [management]
+  - username: test-gpu-operators
+    email: test-gpu-operators@example.test
+    firstName: Test
+    lastName: Gpu-Operators
+    groups: [gpu-operators]
+  - username: test-platform-admins
+    email: test-platform-admins@example.test
+    firstName: Test
+    lastName: Platform-Admins
+    groups: [platform-admins]
+  - username: test-nogroup
+    email: test-nogroup@example.test
+    firstName: Test
+    lastName: No-Group
+    groups: []
