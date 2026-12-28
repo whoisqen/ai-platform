@@ -1,6 +1,6 @@
 name: image
 
-# Один образ: збірка й сканування кожної архітектури, потім публікація, підпис і SBOM.
+# Один образ: збірка, сканування кожної архітектури й smoke-тест amd64, потім публікація, підпис і SBOM.
 on:
   workflow_call:
     inputs:
@@ -60,18 +60,37 @@ jobs:
       - name: Build image
         env:
           ARCH: ${{ matrix.arch }}
+          NAME: ${{ inputs.name }}
           CONTEXT: ${{ inputs.context }}
         run: |
           docker buildx create --use --driver docker-container \
             --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
-          docker buildx build \
-            --platform "linux/$ARCH" \
-            --provenance=false \
-            --sbom=false \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --output "type=oci,tar=false,dest=$RUNNER_TEMP/image/layout" \
-            "$CONTEXT"
+          outputs=(--output "type=oci,tar=false,dest=$RUNNER_TEMP/image/layout")
+          # для smoke-тесту той самий результат збірки потрапляє ще й у Docker
+          if [ "$ARCH" = amd64 ] && [ -f "$CONTEXT/smoke_test.sh" ]; then
+            outputs+=(--output "type=docker,name=$NAME:smoke")
+          fi
+          # великі завантаження в Dockerfile обриваються; кеш builder зберігає вже завершені кроки
+          for attempt in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/image/layout"
+            status=0
+            docker buildx build \
+              --platform "linux/$ARCH" \
+              --provenance=false \
+              --sbom=false \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              "${outputs[@]}" \
+              "$CONTEXT" || status=$?
+            [ "$status" -ne 0 ] || break
+            [ "$attempt" -lt 3 ] || exit "$status"
+            echo "Збірка не вдалася (спроба $attempt з 3), повтор через 30 с" >&2
+            sleep 30
+          done
+          # кеш builder більше не потрібен, а диск запускача малий
+          docker buildx rm
+          df -h "$RUNNER_TEMP"
+          free -h
 
       - name: Scan image
         run: |
@@ -88,6 +107,19 @@ jobs:
             --format spdx-json \
             --output "$RUNNER_TEMP/image/sbom.spdx.json" \
             --timeout 30m
+
+      - name: Smoke test
+        if: matrix.arch == 'amd64'
+        timeout-minutes: 20
+        env:
+          NAME: ${{ inputs.name }}
+          CONTEXT: ${{ inputs.context }}
+        run: |
+          if [ -f "$CONTEXT/smoke_test.sh" ]; then
+            "$CONTEXT/smoke_test.sh" "$NAME:smoke"
+          else
+            echo "У $CONTEXT немає smoke_test.sh"
+          fi
 
       - name: Upload scanned image
         if: inputs.publish

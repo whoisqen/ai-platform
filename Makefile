@@ -1,15 +1,17 @@
 # Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
-# Виняток: test-images перевіряє опубліковані образи і запускається лише окремо.
+# Виняток: тести образів (IMAGE_TESTS) потребують Docker і готових образів, їх запускають окремо.
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test checks-test infra-test $(TEST_TARGETS)
+.PHONY: test checks-test infra-test doctor $(TEST_TARGETS)
+
+IMAGE_TESTS := test-images test-local-model test-demo-data
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
 
-test: $(filter-out test-images,$(TEST_TARGETS))
+test: $(filter-out $(IMAGE_TESTS),$(TEST_TARGETS))
 
-checks-test: $(filter-out test-images $(INFRA_TESTS),$(TEST_TARGETS))
+checks-test: $(filter-out $(IMAGE_TESTS) $(INFRA_TESTS),$(TEST_TARGETS))
 
 test-structure:
 	python3 scripts/checks/structure_test.py
@@ -23,6 +25,25 @@ test-image-publish:
 
 test-images:
 	tests/images/verify_test.sh
+
+test-doctor:
+	bash tests/cluster/doctor_test.sh
+
+PROFILE ?= local
+
+doctor:
+	@command -v mise >/dev/null || { echo "make doctor: mise is not installed or not on PATH" >&2; exit 1; }
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/doctor.sh
+
+# Smoke-тести вже зібраних образів; типові назви такі самі, як у README образів.
+LOCAL_MODEL_IMAGE ?= local-model:dev
+DEMO_DATA_IMAGE ?= demo-data:dev
+
+test-local-model:
+	images/local-model/smoke_test.sh "$(LOCAL_MODEL_IMAGE)"
+
+test-demo-data:
+	images/demo-data/smoke_test.sh "$(DEMO_DATA_IMAGE)"
 
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
