@@ -1,4 +1,4 @@
-"""Виконує крок публікації з image.yml із заглушками docker, crane, cosign і git."""
+"""Виконує кроки збірки, smoke-тесту та публікації з image.yml із заглушками."""
 
 import os
 import pathlib
@@ -32,24 +32,136 @@ if [ "$1" = digest ]; then echo sha256:other; fi
 }
 
 
-def step_script():
-    match = re.search(
-        r"- name: Publish, sign and attest\n.*?\n        run: \|\n((?:          .*\n|\n)+)",
-        PUBLISH,
-        re.DOTALL,
+BUILD = WORKFLOW[WORKFLOW.index("\n  build:\n") : WORKFLOW.index("\n  publish:\n")]
+
+# docker buildx build падає задану кількість разів, далі проходить
+BUILD_STUBS = {
+    "docker": """
+echo "docker $*" >>"$LOG"
+if [ "$2" = build ]; then
+  echo . >>"$LOG.builds"
+  [ "$(wc -l <"$LOG.builds")" -gt "$FAILURES" ] || exit 1
+fi
+""",
+    "sleep": "",
+    "df": "",
+    "free": "",
+}
+
+
+def step(name, job=None):
+    match = re.search(rf"      - name: {name}\n(?:        .*\n|\n)*", job or BUILD)
+    return match.group(0) if match else ""
+
+
+def step_script(name="Publish, sign and attest", job=PUBLISH):
+    _, _, body = step(name, job).partition("\n        run: |\n")
+    return textwrap.dedent(body)
+
+
+def write_stubs(work, stubs):
+    for name, body in stubs.items():
+        stub = work / "bin" / name
+        stub.parent.mkdir(exist_ok=True)
+        stub.write_text(f"#!/usr/bin/env bash\n{body}", encoding="utf-8")
+        stub.chmod(0o755)
+
+
+def run_step(script, work, env):
+    env = {
+        **os.environ,
+        "PATH": f"{work / 'bin'}{os.pathsep}{os.environ['PATH']}",
+        "LOG": str(work / "log"),
+        "RUNNER_TEMP": str(work),
+        "GITHUB_SERVER_URL": "https://example.invalid",
+        "GITHUB_REPOSITORY": "Owner/Repo",
+        "GITHUB_SHA": "0" * 40,
+        **env,
+    }
+    # ті самі прапорці, що й у кроці GitHub Actions без shell
+    return subprocess.run(
+        ["bash", "-e", "-c", script], cwd=work, env=env, capture_output=True, text=True, check=False
     )
-    return textwrap.dedent(match.group(1))
+
+
+class BuildTest(unittest.TestCase):
+    def build(self, failures=0, arch="amd64", smoke=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = pathlib.Path(tmp)
+            write_stubs(work, BUILD_STUBS)
+            (work / "context").mkdir()
+            if smoke:
+                (work / "context" / "smoke_test.sh").touch()
+            env = {"ARCH": arch, "NAME": "demo", "CONTEXT": "context", "FAILURES": str(failures)}
+            result = run_step(step_script("Build image", BUILD), work, env)
+            lines = (work / "log").read_text(encoding="utf-8").splitlines()
+            return result, lines
+
+    @staticmethod
+    def calls(lines, command):
+        return [line for line in lines if line.startswith(f"docker buildx {command} ")]
+
+    def test_failed_build_is_retried_with_the_same_builder(self):
+        result, lines = self.build(failures=2)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.calls(lines, "build")), 3)
+        self.assertEqual(len(self.calls(lines, "create")), 1)
+
+    def test_build_that_always_fails_fails_the_step(self):
+        result, lines = self.build(failures=99)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.calls(lines, "build")), 3)
+
+    def test_amd64_image_with_smoke_test_is_also_loaded_into_docker(self):
+        _, lines = self.build()
+        (build,) = self.calls(lines, "build")
+        self.assertIn("--output type=oci,tar=false,", build)
+        self.assertIn("--output type=docker,name=demo:smoke", build)
+
+    def test_other_builds_are_not_loaded_into_docker(self):
+        for arch, smoke in (("arm64", True), ("amd64", False)):
+            _, lines = self.build(arch=arch, smoke=smoke)
+            (build,) = self.calls(lines, "build")
+            self.assertNotIn("type=docker", build, (arch, smoke))
+
+
+class SmokeTest(unittest.TestCase):
+    def smoke(self, script):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = pathlib.Path(tmp)
+            write_stubs(work, BUILD_STUBS)
+            (work / "context").mkdir()
+            if script:
+                test = work / "context" / "smoke_test.sh"
+                test.write_text(f"#!/usr/bin/env bash\n{script}\n", encoding="utf-8")
+                test.chmod(0o755)
+            env = {"NAME": "demo", "CONTEXT": "context"}
+            return run_step(step_script("Smoke test", BUILD), work, env)
+
+    def test_script_gets_the_loaded_image(self):
+        result = self.smoke('echo "image=$1"')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("image=demo:smoke", result.stdout)
+
+    def test_failing_script_fails_the_step(self):
+        self.assertNotEqual(self.smoke("exit 1").returncode, 0)
+
+    def test_image_without_script_passes(self):
+        result = self.smoke(None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_runs_on_amd64_before_the_image_can_be_published(self):
+        self.assertIn("if: matrix.arch == 'amd64'\n", step("Smoke test"))
+        self.assertLess(BUILD.index("name: Build image"), BUILD.index("name: Smoke test"))
+        self.assertLess(BUILD.index("name: Smoke test"), BUILD.index("name: Upload scanned image"))
+        self.assertIn("needs: build", PUBLISH)
 
 
 class PublishTest(unittest.TestCase):
     def publish(self, diff_status):
         with tempfile.TemporaryDirectory() as tmp:
             work = pathlib.Path(tmp)
-            for name, body in STUBS.items():
-                stub = work / "bin" / name
-                stub.parent.mkdir(exist_ok=True)
-                stub.write_text(f"#!/usr/bin/env bash\n{body}", encoding="utf-8")
-                stub.chmod(0o755)
+            write_stubs(work, STUBS)
             for arch in ("amd64", "arm64"):
                 layout = work / arch / "layout"
                 layout.mkdir(parents=True)
@@ -57,27 +169,13 @@ class PublishTest(unittest.TestCase):
                     f'{{"manifests":[{{"digest":"sha256:{arch}"}}]}}', encoding="utf-8"
                 )
             env = {
-                **os.environ,
-                "PATH": f"{work / 'bin'}{os.pathsep}{os.environ['PATH']}",
-                "LOG": str(work / "log"),
                 "INDEX": INDEX,
                 "DIFF_STATUS": str(diff_status),
-                "RUNNER_TEMP": tmp,
-                "GITHUB_REPOSITORY": "Owner/Repo",
-                "GITHUB_SHA": "0" * 40,
                 "GITHUB_STEP_SUMMARY": str(work / "summary"),
                 "NAME": "demo",
                 "CONTEXT": "images/demo",
             }
-            # ті самі прапорці, що й у кроці GitHub Actions без shell
-            result = subprocess.run(
-                ["bash", "-e", "-c", step_script()],
-                cwd=work,
-                env=env,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            result = run_step(step_script(), work, env)
             return result, (work / "log").read_text(encoding="utf-8")
 
     def test_signs_digest_from_imagetools_metadata(self):
