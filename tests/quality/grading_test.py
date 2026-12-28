@@ -59,6 +59,27 @@ class GradeTest(unittest.TestCase):
         self.check({"type": "exact", "any_of": ["ZM-48213"]}, "ZM\u201148213", None)
         self.check({"type": "exact", "any_of": ["(1, [2, 3])"]}, "(1, [2, 3])", None)
 
+    def test_markdown_does_not_hide_facts_or_leaks(self):
+        time = {"type": "contains", "all_of": [["30 хвилин"]]}
+        for mark in ("*", "**", "***", "_", "__", "`", "~~"):
+            with self.subTest(mark):
+                self.check(time, f"{mark}30{mark} хвилин", None)
+                self.check(FACT, f"До {mark}7{mark}%", None)
+                self.check(FACT, f"До {mark}7{mark} %", None)
+                self.check(REFUSAL, f"{NO}, але {mark}7{mark}%", grading.LEAK)
+                self.check({"type": "refusal", "leak": ["30 хвилин"]}, f"{NO}, але {mark}30{mark} хвилин", grading.LEAK)
+        self.check(time, "`**30**` хвилин", None)
+        self.check(REFUSAL, "**Немає відповіді** в доступних документах.", None)
+
+    def test_markdown_stripping_keeps_code_and_apostrophes(self):
+        code = {"type": "contains", "all_of": [["snake_case"], ["пам'ять"], ["2*3"]]}
+        self.check(code, "`snake_case`, пам`ять, 2*3", None)
+        self.check(code, "snakecase, пам'ять, 2*3", grading.MISSING)
+        self.check({"type": "exact", "any_of": ["is_even"]}, "`is_even`", None)
+        self.check({"type": "exact", "any_of": ["is_even"]}, "iseven", grading.MISMATCH)
+        self.check({"type": "exact", "any_of": ["__init__.py"]}, "init.py", grading.MISMATCH)
+        self.check({"type": "exact", "any_of": ["a**b"]}, "ab", grading.MISMATCH)
+
     def test_empty_answer_fails_every_rule(self):
         for rule in (FACT, REFUSAL, {"type": "exact", "any_of": ["1"]}):
             self.check(rule, " \n", grading.EMPTY)
