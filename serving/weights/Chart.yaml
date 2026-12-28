@@ -1,0 +1,5 @@
+apiVersion: v2
+name: model-weights
+description: Завдання, що завантажує ваги однієї моделі, звіряє суми й ставить позначку версії.
+type: application
+version: 0.1.0

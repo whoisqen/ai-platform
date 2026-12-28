@@ -1,0 +1,27 @@
+{
+  "set": "development-code",
+  "role": "development",
+  "instruction": "Прочитайте код і напишіть лише відповідь, без пояснень.",
+  "questions": [
+    {"id": "code-01", "prompt": "Що виведе код?\n```python\nprint(sum(range(1, 5)))\n```", "rule": {"type": "exact", "any_of": ["10"]}, "good": ["10."], "bad": ["15"]},
+    {"id": "code-02", "prompt": "Що виведе код?\n```python\nx = [1, 2, 3]\ny = x\ny.append(4)\nprint(len(x))\n```", "rule": {"type": "exact", "any_of": ["4"]}, "good": ["4."], "bad": ["3"]},
+    {"id": "code-03", "prompt": "Що виведе код?\n```python\ndef f(a, acc=[]):\n    acc.append(a)\n    return acc\nf(1)\nprint(f(2))\n```", "rule": {"type": "exact", "any_of": ["[1, 2]", "[1,2]"]}, "good": ["[1, 2]."], "bad": ["[2]"]},
+    {"id": "code-04", "prompt": "Що виведе код?\n```python\nprint(7 // 2, 7 % 2)\n```", "rule": {"type": "exact", "any_of": ["3 1"]}, "good": ["3 1."], "bad": ["3.5 1"]},
+    {"id": "code-05", "prompt": "Що виведе код?\n```python\nprint(-7 // 2)\n```", "rule": {"type": "exact", "any_of": ["-4"]}, "good": ["-4."], "bad": ["-3"]},
+    {"id": "code-06", "prompt": "Що виведе код?\n```python\ns = 'release'\nprint(s[::-1])\n```", "rule": {"type": "exact", "any_of": ["esaeler"]}, "good": ["esaeler."], "bad": ["release"]},
+    {"id": "code-07", "prompt": "Що виведе код?\n```python\nd = {'a': 1}\nprint(d.get('b', 0) + d['a'])\n```", "rule": {"type": "exact", "any_of": ["1"]}, "good": ["1."], "bad": ["0"]},
+    {"id": "code-08", "prompt": "Що виведе код?\n```python\nprint([n * n for n in range(6) if n % 2])\n```", "rule": {"type": "exact", "any_of": ["[1, 9, 25]", "[1,9,25]"]}, "good": ["[1, 9, 25]."], "bad": ["[0, 4, 16]"]},
+    {"id": "code-09", "prompt": "Що виведе код?\n```python\nfs = [lambda: i for i in range(3)]\nprint(fs[0]())\n```", "rule": {"type": "exact", "any_of": ["2"]}, "good": ["2."], "bad": ["0"]},
+    {"id": "code-10", "prompt": "Що виведе код?\n```python\na, *b = [5, 6, 7]\nprint(b)\n```", "rule": {"type": "exact", "any_of": ["[6, 7]", "[6,7]"]}, "good": ["[6, 7]."], "bad": ["[5, 6]"]},
+    {"id": "code-11", "prompt": "Що виведе код?\n```python\ntry:\n    int('x')\nexcept ValueError:\n    print('A')\nelse:\n    print('B')\n```", "rule": {"type": "exact", "any_of": ["A"]}, "good": ["A."], "bad": ["B"]},
+    {"id": "code-12", "prompt": "Що виведе код?\n```python\nprint(sorted(['b10', 'b2', 'a'])[1])\n```", "rule": {"type": "exact", "any_of": ["b10"]}, "good": ["b10."], "bad": ["b2"]},
+    {"id": "code-13", "prompt": "Що виведе код?\n```python\nprint(bool([]), bool([0]))\n```", "rule": {"type": "exact", "any_of": ["False True"]}, "good": ["False True."], "bad": ["False False"]},
+    {"id": "code-14", "prompt": "Що виведе код?\n```python\ndef g():\n    yield 1\n    yield 2\nit = g()\nnext(it)\nprint(list(it))\n```", "rule": {"type": "exact", "any_of": ["[2]"]}, "good": ["[2]."], "bad": ["[1, 2]"]},
+    {"id": "code-15", "prompt": "Що виведе код?\n```python\nt = (1, [2])\nt[1].append(3)\nprint(t)\n```", "rule": {"type": "exact", "any_of": ["(1, [2, 3])", "(1,[2,3])"]}, "good": ["(1, [2, 3])."], "bad": ["TypeError"]},
+    {"id": "code-16", "prompt": "У якому рядку функції (1 або 2) помилка виходу за межі списку?\n```python\ndef last(xs):\n    return xs[len(xs)]\n```", "rule": {"type": "exact", "any_of": ["2"]}, "good": ["2."], "bad": ["1"]},
+    {"id": "code-17", "prompt": "Функція is_even хибна. Напишіть число, яким треба замінити 1.\n```python\ndef is_even(n):\n    return n % 2 == 1\n```", "rule": {"type": "exact", "any_of": ["0"]}, "good": ["0."], "bad": ["2"]},
+    {"id": "code-18", "prompt": "Функція має шукати v у всьому списку. Скільки елементів вона перевіряє в непорожньому списку? Напишіть число.\n```python\ndef find(xs, v):\n    for x in xs:\n        if x == v:\n            return True\n        else:\n            return False\n```", "rule": {"type": "exact", "any_of": ["1"]}, "good": ["1."], "bad": ["2"]},
+    {"id": "code-19", "prompt": "Яка складність двійкового пошуку у відсортованому масиві? А) O(n), Б) O(log n), В) O(n log n). Напишіть літеру.", "rule": {"type": "exact", "any_of": ["Б"]}, "good": ["Б."], "bad": ["А"]},
+    {"id": "code-20", "prompt": "Запит: SELECT COUNT(email) FROM users. У таблиці 5 рядків, у двох email дорівнює NULL. Що поверне запит?", "rule": {"type": "exact", "any_of": ["3"]}, "good": ["3."], "bad": ["5"]}
+  ]
+}
