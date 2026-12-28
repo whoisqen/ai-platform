@@ -1,0 +1,87 @@
+# Усі значення належать залежності argo-cd.
+argo-cd:
+  global:
+    # Digest багатоархітектурного індексу образу v3.6.7.
+    image:
+      tag: v3.6.7@sha256:a7a33ec4006a976e962585ba7333777e5c065ba92e7860b4d5f8a91f6e826910
+    # Власні мережеві політики лежать у network-policy.yaml.
+    networkPolicy:
+      create: false
+
+  # Один кореневий Application замість ApplicationSet; SSO з'явиться на етапі 003.
+  dex:
+    enabled: false
+  notifications:
+    enabled: false
+  applicationSet:
+    replicas: 0
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 100m, memory: 128Mi}
+
+  configs:
+    cm:
+      # Без локального admin: пароля немає ні в Git, ні в кластері.
+      admin.enabled: false
+      exec.enabled: false
+
+  # Межі не вимірювались, їх треба перевірити на живому кластері.
+  controller:
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 1Gi}
+
+  server:
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+    # Замість delete/get/patch на все: лише читання, без секретів інших просторів.
+    clusterRoleRules:
+      enabled: true
+      rules:
+        - apiGroups: [""]
+          resources:
+            - configmaps
+            - endpoints
+            - events
+            - limitranges
+            - namespaces
+            - nodes
+            - persistentvolumeclaims
+            - persistentvolumes
+            - pods
+            - pods/log
+            - resourcequotas
+            - serviceaccounts
+            - services
+          verbs: [get]
+        - apiGroups: [apps, autoscaling, batch, discovery.k8s.io, networking.k8s.io, policy, rbac.authorization.k8s.io]
+          resources: ["*"]
+          verbs: [get]
+        - apiGroups: [""]
+          resources: [events]
+          verbs: [list]
+
+  repoServer:
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: "1", memory: 768Mi}
+    # Для init-контейнера copyutil.
+    copyutil:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 200m, memory: 128Mi}
+
+  redis:
+    # Docker Hub замість ECR Public: лише дозволені реєстри; 8.6.10 з виправленнями безпеки.
+    image:
+      repository: docker.io/library/redis
+      tag: 8.6.10-alpine@sha256:5624857f9a20b7d187dcf8d14b2aa7a5e4bf853ffb8658ceb83b6dfa74d6ab22
+    resources:
+      requests: {cpu: 20m, memory: 32Mi}
+      limits: {cpu: 200m, memory: 128Mi}
+
+  redisSecretInit:
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 200m, memory: 128Mi}
