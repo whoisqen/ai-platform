@@ -1,6 +1,6 @@
 # Prometheus
 
-Зберігає метрики 24 години для панелей, алертів і KEDA (004, T005; FR-001). Простір імен і реліз: `monitoring`. Адреса: `http://prometheus.monitoring.svc:9090`.
+Зберігає метрики 24 години для панелей, алертів і KEDA (004, T005; FR-001). Простір імен `monitoring`, реліз `prometheus`. Адреса: `http://prometheus.monitoring.svc:9090`.
 
 Чарт `prometheus-community/prometheus` 31.3.4: Prometheus v3.17.0 і kube-state-metrics v2.21.0, образи за digest, по одній репліці. Alertmanager (004 T014), Pushgateway, node-exporter і config-reloader вимкнено.
 
@@ -40,6 +40,6 @@
 
 ## Перевірка
 
-Без кластера (потрібні `helm`, `kubeconform`, `promtool`, `kyverno`, PyYAML і доступ до репозиторію чарта): `tests/observability/prometheus_test.sh`.
+Без кластера (потрібні `helm`, `kubeconform`, `promtool`, `kyverno`, PyYAML і доступ до репозиторію чарта): `PATH="$(dirname "$(mise which helm)"):$PATH" tests/observability/prometheus_test.sh`. Так береться Helm 4.3.3 з `mise.toml`, а `python3` лишається з PyYAML.
 
 Запуск подів, збір метрик, перезавантаження правил і мережеві напрямки на живому кластері не перевірено.

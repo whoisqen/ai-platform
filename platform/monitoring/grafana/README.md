@@ -1,6 +1,6 @@
 # Grafana
 
-Показує панель «Стан платформи» (004, T005; US1). Простір імен і реліз: `monitoring`.
+Показує панель «Стан платформи» (004, T005; US1). Простір імен `monitoring`, реліз `grafana`.
 
 Чарт `grafana-community/grafana` 15.7.1 (Grafana 13.4.1, distroless), образ за digest, одна репліка, без сховища. Старий репозиторій `grafana/helm-charts` зупинився на 10.x.
 
@@ -28,7 +28,7 @@ Secret `grafana-oidc` у просторі `monitoring` створюється п
 
 Ще потрібно:
 
-- клієнт `grafana` у `infra/modules/keycloak/` з redirect `<root-url>/login/generic_oauth`, полем `groups` і токеном доступу на 15 хвилин (другий фактор задає Keycloak);
+- клієнт `grafana` у `infra/modules/keycloak/` з redirect `<root-url>/login/generic_oauth`, полем `groups`, scope `offline_access` і токеном доступу на 15 хвилин (другий фактор задає Keycloak);
 - джерело Secret: External Secrets з OpenBao (003);
 - egress до Keycloak і вхід зі шлюзу в `network-policy.yaml`;
 - профіль без HTTPS: `cookie_secure` у `values-<профіль>.yaml`.
@@ -39,10 +39,18 @@ Secret `grafana-oidc` у просторі `monitoring` створюється п
 
 ## Вразливості
 
-Перевірено 2026-12-28: 13.4.1 є останнім випуском; в GitHub advisory database записів для 13.4 не знайдено. Бюлетені на grafana.com по версіях не звірялись.
+Перевірено 2026-12-28 за [бюлетенями Grafana](https://grafana.com/security/security-advisories/) і примітками до випусків. 13.4.1 є останнім випуском; примітки 13.4.0 і 13.4.1 називають виправленими CVE-2026-88965, -110329, -111006, -119063, -130388, -130389, -130404 і -142621.
+
+Для трьох записів виправлення в 13.4 не підтверджено. Поточна конфігурація їх не зачіпає:
+
+| CVE | Умова | Тут |
+| --- | --- | --- |
+| [2026-89048](https://grafana.com/security/security-advisories/cve-2026-89048/) | джерело даних Jaeger; виправленого плагіна немає | Jaeger не підключати |
+| [2026-111019](https://grafana.com/security/security-advisories/cve-2026-111019/) | джерело даних Loki, роль Viewer | перевірити перед підключенням Loki (004 T006) |
+| [2026-111023](https://grafana.com/security/security-advisories/cve-2026-111023/) | роль Org Admin у file provisioning | адміністраторів немає |
 
 ## Перевірка
 
-Без кластера (потрібні `helm`, `kubeconform`, `kyverno`, PyYAML і доступ до репозиторію чарта): `tests/observability/grafana_test.sh`.
+Без кластера (потрібні `helm`, `kubeconform`, `kyverno`, PyYAML і доступ до репозиторію чарта): `PATH="$(dirname "$(mise which helm)"):$PATH" tests/observability/grafana_test.sh`. Так береться Helm 4.3.3 з `mise.toml`, а `python3` лишається з PyYAML.
 
 Запуск пода з кореневою файловою системою лише для читання, вхід через Keycloak, відкликання доступу за 15 хвилин і показ панелей не перевірено. Kubernetes 1.37 перевірено лише схемами.
