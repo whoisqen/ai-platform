@@ -171,7 +171,9 @@ kubeconform -strict -summary -kubernetes-version "$kube" -schema-location "$work
 kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version "$kube" "$work"/out/*.yaml || fail "схеми рендеру"
 
 # Усі поди демо проходять політику образів.
-kyverno apply policies/images/public-images.yaml $(printf -- '--resource %s ' "$work"/out/*.yaml) >"$work/policy.log" 2>&1 ||
+resources=()
+for file in "$work"/out/*.yaml; do resources+=(--resource "$file"); done
+kyverno apply policies/images/public-images.yaml "${resources[@]}" >"$work/policy.log" 2>&1 ||
   fail "образ відхилено: $(cat "$work/policy.log")"
 grep -Eq 'pass: [1-9][0-9]*, fail: 0, warn: 0, error: 0' "$work/policy.log" || fail "політика образів: $(cat "$work/policy.log")"
 

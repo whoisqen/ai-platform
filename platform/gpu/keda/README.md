@@ -7,8 +7,8 @@
 ## Залежить від
 
 - API-сервера Kubernetes і DNS кластера.
-- Prometheus (ще не встановлений): джерело метрик і споживач метрик оператора на порту 8080. Політика припускає простір `monitoring`, мітку `app.kubernetes.io/name: prometheus` і порт 9090.
-- Argo CD: `clusters/<профіль>/apps/keda.yaml` ще не додано.
+- Prometheus: джерело метрик і споживач метрик оператора на порту 8080. Політика припускає простір `monitoring`, мітку `app.kubernetes.io/name: prometheus` і порт 9090.
+- Argo CD: у `local` це `clusters/local/apps/keda.yaml`.
 
 KEDA 2.21 тестується на Kubernetes 1.34–1.36. Іншу версію кластера треба перевірити.
 

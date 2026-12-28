@@ -6,13 +6,13 @@
 
 Кластери профілів `local`, `local-lite` і `ci` створює `make local` (параметр `PROFILE`) за конфігурацією з `talos/local/` та `talos/ci/`.
 
-Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються), його тест `local/users_test.py` і `local/apps/example.yaml` ([приклад застосунку](../platform/delivery/example/README.md), ще ніде не застосовується).
+Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються), його тест `local/users_test.py` а також застосунки Argo CD: `local/root.yaml` і `local/apps/` (`prometheus`, `keda`, `demo-chat` із симулятором vLLM, [приклад](../platform/delivery/example/README.md), `ingress`). Порядок описано у [waves.md](../platform/delivery/argocd/waves.md). Keycloak, OpenBao, Loki та Kyverno в цей демонстраційний набір не входять. `make local` Argo CD ще не встановлює, на живому кластері набір не запускався.
 
 | Що | Стан |
 | --- | --- |
 | Кластери `local` і `ci` в `talos/local/` та `talos/ci/` | є, етап 001 |
 | `make local`, `make local-down`, `make local-purge` | є, етап 001 |
-| Набори застосунків у `clusters/<профіль>/` | заплановано, етап 002, T009 |
+| Набори застосунків у `clusters/<профіль>/` | є лише демонстраційний набір `local`, етап 002, T009 |
 | `prod` у хмарі | кластер не створювався |
 
 ## Профілі
