@@ -157,6 +157,17 @@ class OtherEnginesTest(unittest.TestCase):
         self.assertEqual(found["--port"], "8000")
         self.assertIn("--offline", found)
 
+    def test_llamacpp_host_memory_and_threads_are_bounded(self):
+        found = options(server(render(EMBED))["args"])
+        self.assertEqual(found["--cache-ram"], "0")
+        self.assertEqual(found["--ctx-checkpoints"], "4")
+        self.assertEqual(found["--threads"], "4")
+        for flag in ("--cache-ram", "-cram", "--ctx-checkpoints", "-ctxcp", "--swa-checkpoints", "--threads", "-t"):
+            with self.subTest(flag=flag):
+                result = helm(EMBED, {"extraArgs": [flag, "8"]})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("extraArgs", result.stderr)
+
     def test_llamacpp_can_use_weights_baked_into_the_image(self):
         objects = render(
             EMBED,

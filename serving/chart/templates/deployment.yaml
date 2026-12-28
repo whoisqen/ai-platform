@@ -10,7 +10,7 @@
 {{- /* прапорці, якими чарт гарантує межі каталогу й приватність */}}
 {{- $managed := dict
   "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config")
-  "llamacpp" (list "--model" "-m" "--alias" "-a" "--ctx-size" "-c" "--parallel" "-np" "--host" "--port" "--verbose" "--log-verbose" "-v" "--verbosity" "--log-verbosity" "-lv" "--log-prompts-dir")
+  "llamacpp" (list "--model" "-m" "--alias" "-a" "--ctx-size" "-c" "--parallel" "-np" "--host" "--port" "--verbose" "--log-verbose" "-v" "--verbosity" "--log-verbosity" "-lv" "--log-prompts-dir" "--cache-ram" "-cram" "--ctx-checkpoints" "-ctxcp" "--swa-checkpoints" "--threads" "-t")
   "simulator" (list "--model" "--served-model-name" "--port" "--max-model-len" "--config" "--log-http")
 }}
 {{- range $arg := .Values.extraArgs }}
@@ -61,6 +61,9 @@
   "--port" "8000"
   "--ctx-size" (toString (mul $window $parallel))
   "--parallel" (toString $parallel)
+  "--threads" (toString (int64 .Values.llamacpp.threads))
+  "--cache-ram" "0"
+  "--ctx-checkpoints" "4"
   "--metrics"
   "--no-ui"
   "--offline"
