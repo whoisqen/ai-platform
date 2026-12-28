@@ -21,7 +21,7 @@
   ],
   "failures": [
     {
-      "question_id": "Текст запиту замість ідентифікатора",
+      "question_id": "free text instead of an identifier",
       "role": "support",
       "reason": "Відповідь не відповідає очікуваному результату"
     }
