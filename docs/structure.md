@@ -404,6 +404,7 @@ ai-platform-config/
 │   │   ├── git.sh                         # 002
 │   │   ├── keys.sh                        # 003
 │   │   ├── purge.sh                       # 001
+│   │   ├── local_services_test.sh         # 002
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
 │   │   └── up.sh                          # 001
