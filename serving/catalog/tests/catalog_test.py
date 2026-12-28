@@ -4,6 +4,7 @@
 import copy
 import json
 import pathlib
+import tempfile
 import unittest
 
 import jsonschema
@@ -70,6 +71,10 @@ def check(records, licenses):
 
 
 def read_profile(directory):
+    # файл з іншим розширенням інакше обійшов би всі перевірки
+    other = [path.name for path in directory.glob("*") if path.suffix != ".yaml"]
+    if other:
+        raise ValueError(f"{directory}: очікуються лише .yaml, знайдено {other}")
     return {path.stem: load(path) for path in sorted(directory.glob("*.yaml"))}
 
 
@@ -138,6 +143,15 @@ class CrossRuleTest(unittest.TestCase):
     def test_duplicate_yaml_key_is_rejected(self):
         with self.assertRaises(yaml.YAMLError):
             yaml.load("license: a\nlicense: b\n", Loader=UniqueKeyLoader)
+
+
+class ProfileFilesTest(unittest.TestCase):
+    def test_file_without_yaml_suffix_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            profile = pathlib.Path(directory)
+            (profile / "example.yml").write_text("{}", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read_profile(profile)
 
 
 class CatalogTest(unittest.TestCase):
