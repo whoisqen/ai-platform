@@ -15,6 +15,12 @@ ROOT = HERE.parent.parent
 POLICY = HERE / "infra_policy.rego"
 RULE_TYPE = "nebius_vpc_v1_security_rule"
 DECLARATION = re.compile(rf'^\s*resource\s+"{RULE_TYPE}"\s+"([^"]+)"', re.MULTILINE)
+# Тести бачать лише типові значення, тому нові змінні в правилах заборонені.
+ALLOWED_VARIABLES = {"vpn_public_ports"}
+RULE_BLOCK = re.compile(rf'^[ \t]*(?:locals|resource\s+"{RULE_TYPE}"\s+"[^"]+")\s*\{{.*$', re.M)
+OUTSIDE = re.compile(
+    r"(?<![.\w-])(?:var\.[\w-]+|(?:module|data|terraform)\.[\w-]+|[a-z0-9]+_\w+(?=\.[a-z]))"
+)
 
 
 class CheckError(Exception):
@@ -69,6 +75,27 @@ def declared_rules(directory):
         for path in [*directory.glob("*.tf"), *directory.glob("*.tofu")]
         for name in DECLARATION.findall(path.read_text(encoding="utf-8"))
     }
+
+
+def rule_blocks(text):
+    for header in RULE_BLOCK.finditer(text):
+        if header.group().rstrip().endswith("}"):
+            yield header.group()
+            continue
+        end = re.compile(r"^\}", re.M).search(text, header.end())
+        yield text[header.start() : end.end() if end else len(text)]
+
+
+def outside_references(directory):
+    """Посилання з правил доступу на те, що тести з типовими значеннями не перебирають."""
+    allowed = {f"var.{name}" for name in ALLOWED_VARIABLES}
+    allowed.add("nebius_vpc_v1_security_group")
+    return {
+        reference
+        for path in [*directory.glob("*.tf"), *directory.glob("*.tofu")]
+        for block in rule_blocks(path.read_text(encoding="utf-8"))
+        for reference in OUTSIDE.findall(block)
+    } - allowed
 
 
 def test_directories(infra):
@@ -150,12 +177,13 @@ def check(infra):
     for directory in sorted(
         {p.parent for p in infra.rglob("*") if p.suffix in (".tf", ".tofu")}
     ):
-        if ".terraform" in directory.parts or directory in directories:
+        if ".terraform" in directory.parts or not declared_rules(directory):
             continue
-        if declared_rules(directory):
-            problems.append(
-                f"{directory.relative_to(infra)}: правила доступу без тестів OpenTofu"
-            )
+        label = directory.relative_to(infra)
+        for reference in sorted(outside_references(directory)):
+            problems.append(f"{label}: правила доступу залежать від {reference}")
+        if directory not in directories:
+            problems.append(f"{label}: правила доступу без тестів OpenTofu")
     for directory in directories:
         label = str(directory.relative_to(infra))
         found, errors = applied_rules(directory, label)

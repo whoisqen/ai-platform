@@ -1,0 +1,23 @@
+# Кожен приклад змінює одне поле valid/example-chat.yaml: set замінює, drop видаляє
+- {case: no-name, drop: name, expect: "$ required"}
+- {case: no-revision, drop: revision, expect: "$ required"}
+- {case: no-sha256, drop: sha256, expect: "$ required"}
+- {case: no-license, drop: license, expect: "$ required"}
+- {case: unknown-field, set: {quantization: int8}, expect: "$ additionalProperties"}
+- {case: name-uppercase, set: {name: Example_Chat}, expect: "$.name pattern"}
+- {case: branch-as-revision, set: {revision: main}, expect: "$.revision pattern"}
+- {case: short-commit, set: {revision: "0000001"}, expect: "$.revision pattern"}
+- {case: short-sha256, set: {sha256: "abc123"}, expect: "$.sha256 pattern"}
+- {case: license-with-spaces, set: {license: "free to use"}, expect: "$.license pattern"}
+- {case: unknown-engine, set: {engine: ollama}, expect: "$.engine enum"}
+- {case: unknown-pool, set: {pool: public}, expect: "$.pool enum"}
+- {case: unknown-group, set: {groups: [finance]}, expect: "$.groups[0] enum"}
+- {case: no-groups, set: {groups: []}, expect: "$.groups minItems"}
+- {case: unknown-input, set: {inputs: [pdf]}, expect: "$.inputs[0] enum"}
+- {case: zero-max-replicas, set: {replicas: {min: 0, max: 0}}, expect: "$.replicas.max minimum"}
+- {case: no-window, set: {context: {output: 100}}, expect: "$.context required"}
+- {case: offload-not-boolean, set: {cache: {format: nvfp4, offload: "no"}}, expect: "$.cache.offload type"}
+- {case: unknown-limit, set: {limits: {pages: 1}}, expect: "$.limits additionalProperties"}
+- {case: too-much-memory, set: {gpu: {count: 1, memoryGiB: 91}}, expect: "$.gpu.memoryGiB maximum"}
+- {case: vllm-without-gpu, drop: gpu, expect: "$ required"}
+- {case: vllm-without-cache, drop: cache, expect: "$ required"}
