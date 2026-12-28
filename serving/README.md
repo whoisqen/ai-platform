@@ -30,10 +30,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 ## Перевірка
 
 ```sh
-python3 -m venv .local/catalog-venv
-.local/catalog-venv/bin/pip install --require-hashes -r serving/catalog/tests/requirements.txt
-.local/catalog-venv/bin/python serving/catalog/tests/catalog_test.py
-.local/catalog-venv/bin/python serving/catalog/tests/chart_test.py
+mise exec -- make test-models
 ```
 
-`chart_test.py` потребує `helm` у `PATH` (`mise exec --`).
+Ціль запускає `catalog_test.py` і `chart_test.py`; другому потрібен `helm` у `PATH`.
