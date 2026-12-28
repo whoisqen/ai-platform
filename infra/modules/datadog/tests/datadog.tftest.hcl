@@ -80,6 +80,14 @@ run "safe_monitors" {
     error_message = "Про відсутність даних сповіщає лише монітор копій."
   }
 
+  # як у Prometheus: зниклий ряд закриває алерт
+  assert {
+    condition = alltrue([
+      for m in datadog_monitor.this : m.on_missing_data == "resolve" if m.name != "backup.job_last_success"
+    ])
+    error_message = "Зникла група сервісу чи GPU має закривати алерт."
+  }
+
   assert {
     condition = alltrue([
       for name in flatten([for m in datadog_monitor.this : regexall("\\{\\{\\s*([^}]*?)\\s*\\}\\}", m.message)]) :

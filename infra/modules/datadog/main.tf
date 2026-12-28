@@ -64,7 +64,7 @@ resource "datadog_monitor" "this" {
 
   require_full_window = true
   # зникнення метрики копій дає сповіщення, як absent() у Prometheus
-  on_missing_data = each.value.signal == "cronjob" ? "show_and_notify_no_data" : "default"
+  on_missing_data = each.value.signal == "cronjob" ? "show_and_notify_no_data" : "resolve"
 
   tags = concat(
     ["managed_by:opentofu", "alert:${each.value.name}", "signal:${each.value.signal}"],
