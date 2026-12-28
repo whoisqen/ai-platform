@@ -285,6 +285,7 @@ ai-platform-config/
 │   │   │   │   └── main.go                # 007
 │   │   │   └── search/                    # 007
 │   │   │       └── main.go                # 007
+│   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── actions/                   # 007
 │   │       ├── auth/                      # 007
