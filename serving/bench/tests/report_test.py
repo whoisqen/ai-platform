@@ -251,6 +251,15 @@ class NotebookTest(unittest.TestCase):
                      "userdata", "drive.mount", "HF_TOKEN", "getpass", "ssh "):
             self.assertNotIn(word.lower(), self.code.lower())
 
+    def test_failed_command_stops_the_run(self):
+        for cell in self.cells:
+            if cell["cell_type"] != "code":
+                continue
+            source = "".join(cell["source"])
+            self.assertNotRegex(source, r"(?m)^\s*!")
+            if source.startswith("%%bash"):
+                self.assertEqual(source.splitlines()[1], "set -euo pipefail")
+
     def test_runs_matrix_and_report(self):
         for text in ("serving/bench/run.py", "serving/bench/report.py", "--hour-price",
                      "--require-hashes", "serving/bench/requirements.txt", "HOUR_PRICE = None"):
