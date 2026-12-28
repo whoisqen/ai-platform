@@ -15,8 +15,8 @@
 
 - [ ] T003 Доповнити правила назв, міток і хвиль запуску в `docs/conventions.md`
 - [ ] T004 Налаштувати вхідний шлюз Cilium Gateway API і сертифікати, для local адреси `*.localhost` з однаковою адресою Keycloak для браузера й подів, у `platform/network/ingress/`
-- [ ] T005 Запустити локальне Git-сховище поза кластером, звідки Argo CD читає коміти тестів і `make dev`, у `scripts/local/git.sh`
-- [ ] T006 Запустити локальний реєстр образів поза кластером у `scripts/local/registry.sh`
+- [x] T005 Запустити локальне Git-сховище поза кластером, звідки Argo CD читає коміти тестів і `make dev`, у `scripts/local/git.sh`
+- [x] T006 Запустити локальний реєстр образів поза кластером у `scripts/local/registry.sh`
 
 ## Phase 3: User Story 1 - Стан кластера збігається з Git (P1)
 
