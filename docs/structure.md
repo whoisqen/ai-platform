@@ -322,6 +322,8 @@ ai-platform-config/
 │   │   ├── values.yaml                    # 005
 │   │   └── templates/                     # 005
 │   │       ├── deployment.yaml            # 005
+│   │       ├── network-policy.yaml        # 005
+│   │       ├── service.yaml               # 005
 │   │       └── scaledobject.yaml          # 006
 │   ├── warmup/                            # 006
 │   ├── weights/                           # 005
