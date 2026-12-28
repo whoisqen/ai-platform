@@ -16,10 +16,15 @@ cache_dir=$repo/.local/cache/$cache
 export KUBECONFIG=$dir/kubeconfig TALOSCONFIG=$dir/talosconfig
 export HELM_CACHE_HOME=$cache_dir/helm/cache HELM_CONFIG_HOME=$cache_dir/helm/config HELM_DATA_HOME=$cache_dir/helm/data
 
-talos_image=ghcr.io/siderolabs/talos:v1.14.8@sha256:3d5d3cc018e576651eeaa7e8175bce485baa96d522d17676510d3ec17b8d87b5
+talos_image=ghcr.io/siderolabs/talos:v1.14.9@sha256:bc3380400bdb09415e2b652ec3ccd95bedad49bad7e36baca8df09c315e5f4ad
 registry_image=docker.io/library/registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
 probe_image=docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
 kubernetes_version=1.37.1
+# index digests of the images Talos would otherwise pull by tag; update them together with kubernetes_version
+kubelet_image=ghcr.io/siderolabs/kubelet:v1.37.1@sha256:3777bdaaa352e1f425dff9d8868a970923c66d0629bad16f935c41018a83d9d8
+apiserver_image=registry.k8s.io/kube-apiserver:v1.37.1@sha256:e190f914a6cc21cab9268485d1ae7282fdeab1315ac64b668aa42d732fd1061d
+controller_manager_image=registry.k8s.io/kube-controller-manager:v1.37.1@sha256:d470c1b85aebb466e971c06239cc6a31a4ac337a78600cef80375a79a1be1641
+scheduler_image=registry.k8s.io/kube-scheduler:v1.37.1@sha256:b6e2474a6c20309f0df1e7337364281fda95c6a0722259ba7f032a1e177d3f29
 subnet=10.5.0.0/24
 controlplane_ip=10.5.0.2
 
@@ -44,6 +49,26 @@ resolver_patch() {
   printf 'apiVersion: v1alpha1\nkind: ResolverConfig\nnameservers:\n'
   printf '  - address: %s\n' "${working[@]}"
 }
+
+image_document() { # kind image
+  printf -- '---\napiVersion: v1alpha1\nkind: %s\nimage: %s\n' "$1" "$2"
+}
+image_patch() { # all (every node) or controlplane
+  case $1 in
+    all) image_document KubeletConfig "$kubelet_image" ;;
+    controlplane)
+      image_document KubeAPIServerConfig "$apiserver_image"
+      image_document KubeControllerManagerConfig "$controller_manager_image"
+      image_document KubeSchedulerConfig "$scheduler_image"
+      ;;
+    *) die "unknown image patch: $1 (all, controlplane)" ;;
+  esac
+}
+# prints a patch and exits, used by tests/images/cluster_images_test.sh
+if [[ ${1:-} == image-patch ]]; then
+  image_patch "${2:-}"
+  exit
+fi
 
 [[ $cluster == ai-platform* ]] || die "cluster name must start with ai-platform"
 [[ $dir == */.local/* ]] || die "state directory must be inside a .local directory: $dir"
@@ -104,11 +129,14 @@ else
   rm -rf "${dir:?}/state"
   rm -f "$TALOSCONFIG" "$KUBECONFIG"
   resolver_patch >"$dir/resolver.yaml"
+  image_patch all >"$dir/images.yaml"
+  image_patch controlplane >"$dir/images-controlplane.yaml"
   talosctl cluster create docker --name "$cluster" --state "$dir/state" --talosconfig-destination "$TALOSCONFIG" \
     --host-ip 127.0.0.1 --subnet "$subnet" --image "$talos_image" --kubernetes-version "$kubernetes_version" \
     --workers "$workers" --cpus-controlplanes "$(param cpus)" --cpus-workers "$(param cpus)" \
     --memory-controlplanes "$(param memory)" --memory-workers "$(param memory)" \
-    --config-patch-controlplanes "@$talos_dir/cluster.yaml" --config-patch "@$dir/resolver.yaml" "${mirror_args[@]}" >"$dir/create.log" 2>&1 &
+    --config-patch-controlplanes "@$talos_dir/cluster.yaml" --config-patch "@$dir/resolver.yaml" \
+    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" >"$dir/create.log" 2>&1 &
   create_pid=$!
 fi
 
