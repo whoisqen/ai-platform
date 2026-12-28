@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Набір питань випуску",
+  "description": "Один файл у sets/ описує один набір: роль, питання, очікуваний результат і правило оцінки. Правила виконує grading.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["set", "role", "instruction", "questions"],
+  "properties": {
+    "set": { "$ref": "#/$defs/text" },
+    "role": { "$ref": "#/$defs/text" },
+    "instruction": { "description": "Додається до кожного питання набору", "$ref": "#/$defs/text" },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "rule", "good", "bad"],
+        "oneOf": [{ "required": ["ref"] }, { "required": ["prompt"] }],
+        "properties": {
+          "id": { "$ref": "#/$defs/text" },
+          "ref": { "description": "id питання з images/demo-data/questions/questions.json", "$ref": "#/$defs/text" },
+          "prompt": { "description": "Вигадане завдання з усіма вхідними даними", "$ref": "#/$defs/text" },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "all_of"],
+                "properties": {
+                  "type": { "const": "contains" },
+                  "all_of": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/fragments" } },
+                  "none_of": { "$ref": "#/$defs/fragments" }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "any_of"],
+                "properties": {
+                  "type": { "const": "exact" },
+                  "any_of": { "$ref": "#/$defs/fragments" }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type"],
+                "properties": {
+                  "type": { "const": "refusal" },
+                  "leak": { "$ref": "#/$defs/fragments" }
+                }
+              }
+            ]
+          },
+          "good": { "description": "Приклади відповідей, які мають пройти", "$ref": "#/$defs/fragments" },
+          "bad": { "description": "Приклади відповідей, які мають не пройти", "$ref": "#/$defs/fragments" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "fragments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } }
+  }
+}
