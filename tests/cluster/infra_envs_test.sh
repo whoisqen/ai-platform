@@ -11,7 +11,7 @@ fail() {
 
 # Середовища stage немає: ні каталогу, ні згадок (scripts/ і tests/ мають власні "stage").
 [[ ! -e infra/envs/stage ]] || fail "infra/envs/stage: середовище має бути прибране"
-if git grep -niwE 'stage|стейдж' -- README.md docs specs clusters infra talos .github .specify; then
+if git grep -niwE 'stage|стейдж' -- README.md docs specs clusters infra talos platform/data .github .specify; then
   fail "є згадки середовища stage"
 fi
 
