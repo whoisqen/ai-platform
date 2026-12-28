@@ -1,0 +1,13 @@
+{{- $name := required "name: обов'язкове поле запису каталогу" .Values.name }}
+{{- $selector := dict "app.kubernetes.io/name" "model-server" "app.kubernetes.io/instance" $name }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+spec:
+  selector:
+    {{- toYaml $selector | nindent 4 }}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

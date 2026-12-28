@@ -245,6 +245,17 @@ class WorkloadTest(unittest.TestCase):
         labels = objects["Deployment"]["spec"]["template"]["metadata"]["labels"]
         self.assertLessEqual(objects["Service"]["spec"]["selector"].items(), labels.items())
 
+    def test_each_kind_has_its_own_template(self):
+        output = helm(CHAT).stdout
+        sources = dict(
+            (kind, source)
+            for source, kind in re.findall(r"# Source: model-server/templates/(\S+)\n(?:.*\n)*?kind: (\w+)", output)
+        )
+        self.assertEqual(
+            sources,
+            {"Deployment": "deployment.yaml", "Service": "service.yaml", "NetworkPolicy": "network-policy.yaml"},
+        )
+
     def test_network_is_closed_until_allowed(self):
         spec = render(CHAT)["NetworkPolicy"]["spec"]
         self.assertEqual(spec["policyTypes"], ["Ingress", "Egress"])
