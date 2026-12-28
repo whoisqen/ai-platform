@@ -73,7 +73,7 @@ docker system df
 AIP_DNS="<адреса> <адреса>" make local
 ```
 
-### `cannot create network` або `exists with other settings`
+### `cannot create network`
 
 Підмережу `10.5.0.0/24` уже займає інша мережа Docker. Найчастіше це кластер іншого профілю, бо всі профілі беруть одну підмережу. Видалити його своїм профілем:
 
@@ -89,6 +89,21 @@ AIP_CLUSTER=ai-platform-test make local-down
 ```
 
 Мережу, яка не належить проєкту, не видаляти без згоди її власника (`docker network ls`).
+
+### `exists with other settings`
+
+Мережа з назвою кластера вже є, але з іншою підмережею або міткою. Перевірити її:
+
+```bash
+docker network inspect ai-platform-local
+```
+
+Якщо вона належить проєкту, видалити її разом із кластером тим самим `PROFILE` і повторити `make local`:
+
+```bash
+make local-down
+make local
+```
 
 ### `is unreachable`
 
@@ -143,9 +158,9 @@ docker network inspect ai-platform-local
 
 ### `a cache volume is still in use`
 
-Том кешу тримає контейнер. Для профілю `ci` чи тестового кластера спершу видалити відповідний кластер, потім повторити `make local-purge`:
+Том кешу ще тримає контейнер. Так буває, коли `make local-purge PROFILE=ci` запущено під час роботи кластера `local`: кеші реєстрів мають лише `local` і `local-lite`, а томи спільні. Спершу видалити кластер `local`, потім повторити очищення:
 
 ```bash
-make local-down PROFILE=ci
+make local-down
 make local-purge
 ```
