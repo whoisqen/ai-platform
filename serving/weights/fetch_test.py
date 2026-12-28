@@ -6,6 +6,7 @@ import http.server
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -64,6 +65,9 @@ class Source(http.server.BaseHTTPRequestHandler):
 class FetchTest(unittest.TestCase):
     shell = ["sh"]
 
+    def path(self):
+        return os.environ["PATH"]
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -84,7 +88,7 @@ class FetchTest(unittest.TestCase):
         listing = self.root / "SHA256SUMS"
         listing.write_text(self.sums, encoding="utf-8")
         env = {
-            "PATH": os.environ["PATH"],
+            "PATH": self.path(),
             "SUMS_FILE": str(listing),
             "SUMS_SHA256": expected or digest(self.sums.encode()),
             "SOURCE_URL": f"http://127.0.0.1:{self.server.server_port}",
@@ -203,9 +207,19 @@ class FetchTest(unittest.TestCase):
 
 @unittest.skipUnless(os.path.exists("/usr/bin/busybox"), "немає busybox")
 class BusyboxFetchTest(FetchTest):
-    """Той самий набір у busybox ash, як в образі curl."""
+    """Той самий набір з ash і утилітами busybox, curl із хоста."""
 
     shell = ["/usr/bin/busybox", "sh"]
+
+    def path(self):
+        tools = self.root / "bin"
+        tools.mkdir(exist_ok=True)
+        for name in ("dirname", "find", "grep", "mkdir", "mv", "rm", "sed", "sha256sum", "sleep", "sort", "uniq"):
+            if not (tools / name).exists():
+                (tools / name).symlink_to("/usr/bin/busybox")
+        if not (tools / "curl").exists():
+            (tools / "curl").symlink_to(shutil.which("curl"))
+        return str(tools)
 
 
 if __name__ == "__main__":

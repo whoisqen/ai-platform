@@ -103,8 +103,14 @@ class JobTest(unittest.TestCase):
         sums = SUMS.replace("a" * 64, "c" * 64)
         other = render({"sha256": hashlib.sha256(sums.encode()).hexdigest()}, sums=sums)
         self.assertNotEqual(name, other["Job"]["metadata"]["name"])
+        resources = render({"resources": {"limits": {"memory": "1Gi"}}})
+        self.assertNotEqual(name, resources["Job"]["metadata"]["name"])
         long = render({"name": "a" * 63})["Job"]["metadata"]["name"]
         self.assertLessEqual(len(long), 63)
+
+    def test_numeric_model_name_stays_a_string_label(self):
+        labels = render({"name": "123"})["Job"]["metadata"]["labels"]
+        self.assertEqual(labels["app.kubernetes.io/instance"], "123")
 
     def test_invalid_input_is_rejected(self):
         for override, message in (
