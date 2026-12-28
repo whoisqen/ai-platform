@@ -31,7 +31,7 @@
 - [ ] T011 [US1] Описати Cilium у `platform/network/cilium/` і встановлювати його до решти компонентів у `scripts/local/up.sh`; видалення описати в `scripts/local/down.sh` і `scripts/local/purge.sh`
 - [ ] T012 [US1] Встановити local-path-provisioner як StorageClass для local у `platform/data/storage/local/`
 - [ ] T013 [P] [US1] Додати кеш реєстрів для docker.io, ghcr.io, quay.io і registry.k8s.io у `talos/local/registry-mirrors.yaml`
-- [ ] T014 [P] [US1] Написати перевірку вільної пам'яті, диска, портів і версій інструментів у `scripts/local/doctor.sh`
+- [x] T014 [P] [US1] Написати перевірку вільної пам'яті, диска, портів і версій інструментів у `scripts/local/doctor.sh`
 - [ ] T015 [US1] Додати цілі `doctor`, `local` з параметром `PROFILE`, `local-down`, `local-purge` у `Makefile`
 - [ ] T016 [US1] Виміряти пам'ять і диск Talos та Cilium, записати в `docs/local-resources.md`; наступні етапи доповнюють таблицю
 
@@ -43,8 +43,8 @@
 
 - [x] T017 [US2] Написати перевірку підпису, SBOM і двох архітектур для опублікованого образу в `tests/images/verify_test.sh`
 - [ ] T018 [US2] Створити спільний пайплайн збірки, сканування Trivy, SBOM і підпису Cosign у `.github/workflows/image.yml`
-- [ ] T019 [P] [US2] Додати образ `local-model`: llama.cpp, мала Qwen із зображеннями й викликом інструментів, Qwen3-Embedding-0.6B, у `images/local-model/Dockerfile`; записати розмір і пам'ять
-- [ ] T020 [P] [US2] Додати образ `demo-data` із синтетичними документами в `images/demo-data/Dockerfile`
+- [x] T019 [P] [US2] Додати образ `local-model`: llama.cpp, мала Qwen із зображеннями й викликом інструментів, Qwen3-Embedding-0.6B, у `images/local-model/Dockerfile`; записати розмір і пам'ять
+- [x] T020 [P] [US2] Додати образ `demo-data` із синтетичними документами в `images/demo-data/Dockerfile`
 - [ ] T021 [US2] Запускати збірку лише для змінених образів через `.github/workflows/images-changed.yml`
 - [x] T022 [US2] Описати одноразове перемикання пакетів на публічний доступ у `docs/runbooks/packages.md`
 
