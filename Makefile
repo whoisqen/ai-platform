@@ -2,10 +2,10 @@
 # Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, DOCKER_TESTS лише Docker, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, схеми Kubernetes, репозиторії чартів).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
+.PHONY: test checks-test infra-test doctor local local-down local-purge demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster
+CLUSTER_TESTS := test-cluster test-demo
 DOCKER_TESTS := test-local-services
 NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-loki test-prometheus test-grafana test-external-secrets test-ingress
 
@@ -86,6 +86,12 @@ local-purge:
 # Піднімає й видаляє живий кластер, тому не входить у test і checks-test.
 test-cluster:
 	mise exec -- bash tests/cluster/local_test.sh
+
+# Brings the local cluster up and runs the end-to-end demo check on it.
+demo: local test-demo
+
+test-demo:
+	mise exec -- tests/e2e/demo_test.sh
 
 # Локальні Git-сховище та реєстр; кластер не потрібен.
 test-local-services:

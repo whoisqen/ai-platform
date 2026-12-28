@@ -437,6 +437,8 @@ ai-platform-config/
 │   │   └── no_block_test.py               # 009
 │   ├── disaster/                          # 009
 │   │   └── full_test.sh                   # 009
+│   ├── e2e/                               # 002
+│   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
 │   │   ├── fallback_test.py               # 005
 │   │   └── routing_test.py                # 005
