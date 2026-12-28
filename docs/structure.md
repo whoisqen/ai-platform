@@ -302,6 +302,8 @@ ai-platform-config/
 ├── images/                                # образи без власного коду
 │   ├── demo-data/                         # 001
 │   │   ├── documents/                     # 001 · вигадані документи
+│   │   ├── questions/                     # 007 · питання й очікувані відповіді
+│   │   ├── questions_test.py              # 007
 │   │   ├── Dockerfile                     # 001
 │   │   ├── README.md                      # 001
 │   │   └── smoke_test.sh                  # 001
