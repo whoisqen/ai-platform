@@ -14,13 +14,13 @@ FORBIDDEN = "Є заборонений фрагмент"
 MISMATCH = "Відповідь не відповідає очікуваному результату"
 REASONS = (EMPTY, LEAK, NOT_REFUSED, REFUSED, MISSING, FORBIDDEN, MISMATCH)
 
-_CHARS = str.maketrans({"’": "'", "ʼ": "'", "‘": "'", "`": "'", "«": '"', "»": '"', "“": '"', "”": '"'})
+_CHARS = str.maketrans({"’": "'", "ʼ": "'", "‘": "'", "`": "'", "«": '"', "»": '"', "“": '"', "”": '"', "\u2212": "-", "\u2010": "-", "\u2011": "-"})
 
 
 def normalize(text):
     """Зводить регістр, пробіли, апострофи й лапки до одного вигляду."""
     text = unicodedata.normalize("NFKC", text).translate(_CHARS).casefold()
-    return " ".join(text.split())
+    return re.sub(r"(?<=\d) (?=%)", "", " ".join(text.split()))
 
 
 def contains(text, fragment):
@@ -42,7 +42,8 @@ def contains(text, fragment):
 
 
 def _bare(text):
-    return normalize(text).strip(" .!*_'\"")
+    # Дужка в кінці відкидається, щоб «Б)» дорівнювало «Б»; діє на обидві сторони порівняння.
+    return normalize(text).strip(" .!*_'\"").rstrip(")").strip(" .!*_'\"")
 
 
 def grade(rule, answer):

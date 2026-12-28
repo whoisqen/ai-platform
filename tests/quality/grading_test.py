@@ -48,6 +48,17 @@ class GradeTest(unittest.TestCase):
         self.check(REFUSAL, f"{NO}, але зазвичай 7%", grading.LEAK)
         self.check(REFUSAL, "До 7%", grading.LEAK)
 
+    def test_space_before_percent(self):
+        self.check(FACT, "До 7 %", None)
+        self.check(FACT, "До 7\u00a0%", None)
+        self.check(REFUSAL, f"{NO}, але зазвичай 7 %", grading.LEAK)
+
+    def test_option_bracket_minus_and_hyphen(self):
+        self.check({"type": "exact", "any_of": ["Б"]}, "Б)", None)
+        self.check({"type": "exact", "any_of": ["-4"]}, "\u22124", None)
+        self.check({"type": "exact", "any_of": ["ZM-48213"]}, "ZM\u201148213", None)
+        self.check({"type": "exact", "any_of": ["(1, [2, 3])"]}, "(1, [2, 3])", None)
+
     def test_empty_answer_fails_every_rule(self):
         for rule in (FACT, REFUSAL, {"type": "exact", "any_of": ["1"]}):
             self.check(rule, " \n", grading.EMPTY)
