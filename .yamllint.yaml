@@ -14,4 +14,11 @@ rules:
   comments:
     min-spaces-from-content: 1
   indentation:
-    indent-sequences: consistent
+    indent-sequences: true
+  # 0755 без лапок різні парсери читають по-різному
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+  anchors:
+    forbid-duplicated-anchors: true
+    forbid-unused-anchors: true
