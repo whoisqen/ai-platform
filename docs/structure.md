@@ -300,9 +300,14 @@ ai-platform-config/
 │       └── Dockerfile                     # 001
 ├── images/                                # образи без власного коду
 │   ├── demo-data/                         # 001
-│   │   └── Dockerfile                     # 001
+│   │   ├── documents/                     # 001 · вигадані документи
+│   │   ├── Dockerfile                     # 001
+│   │   ├── README.md                      # 001
+│   │   └── smoke_test.sh                  # 001
 │   └── local-model/                       # 001
-│       └── Dockerfile                     # 001
+│       ├── Dockerfile                     # 001
+│       ├── README.md                      # 001
+│       └── smoke_test.sh                  # 001
 ├── serving/                               # моделі: каталог, чарт, ваги, розклад
 │   ├── catalog/                           # 005 · один файл на модель
 │   │   ├── local/                         # 005
