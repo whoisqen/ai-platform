@@ -4,7 +4,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 .PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
 
-IMAGE_TESTS := test-images test-local-model test-demo-data
+IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image
 CLUSTER_TESTS := test-cluster
 NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres
 
@@ -71,12 +71,16 @@ test-cluster:
 # Smoke-тести вже зібраних образів; типові назви такі самі, як у README образів.
 LOCAL_MODEL_IMAGE ?= local-model:dev
 DEMO_DATA_IMAGE ?= demo-data:dev
+MCP_SERVERS_IMAGE ?= mcp-servers:dev
 
 test-local-model:
 	images/local-model/smoke_test.sh "$(LOCAL_MODEL_IMAGE)"
 
 test-demo-data:
 	images/demo-data/smoke_test.sh "$(DEMO_DATA_IMAGE)"
+
+test-mcp-servers-image:
+	apps/mcp-servers/smoke_test.sh "$(MCP_SERVERS_IMAGE)"
 
 test-policies:
 	kyverno test policies/images/tests --require-tests
