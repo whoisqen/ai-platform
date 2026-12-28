@@ -1,0 +1,11 @@
+apiVersion: v2
+name: external-secrets
+description: Secrets from OpenBao and workload restarts on change.
+version: 0.1.0
+dependencies:
+  - name: external-secrets
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+  - name: reloader
+    version: 2.2.21
+    repository: https://stakater.github.io/stakater-charts
