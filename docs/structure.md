@@ -320,6 +320,9 @@ ai-platform-config/
 │   │   ├── licenses.yaml                  # 005
 │   │   ├── gpu-types.yaml                 # 009
 │   │   └── schema.json                    # 005
+│   ├── bench/                             # 005 · заміри швидкості й ціни
+│   │   ├── tests/                         # 005
+│   │   └── colab.ipynb                    # 005
 │   ├── chart/                             # 005
 │   │   ├── Chart.yaml                     # 005
 │   │   ├── values.yaml                    # 005
