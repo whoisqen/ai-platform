@@ -13,6 +13,7 @@
   "quality": [
     {
       "role": "support",
+      "set": "support-knowledge",
       "questions": 20,
       "score_percent": 90
     }

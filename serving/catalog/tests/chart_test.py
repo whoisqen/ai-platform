@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Рендерить serving/chart/ для записів каталогу й перевіряє параметри серверів моделей."""
+
+import copy
+import pathlib
+import re
+import subprocess
+import tempfile
+import unittest
+
+import yaml
+
+TESTS = pathlib.Path(__file__).resolve().parent
+CATALOG = TESTS.parent
+CHART = CATALOG.parent / "chart"
+CHAT = yaml.safe_load((TESTS / "valid" / "example-chat.yaml").read_text(encoding="utf-8"))
+EMBED = yaml.safe_load((TESTS / "valid" / "example-embed.yaml").read_text(encoding="utf-8"))
+
+# новий прапорець додається сюди лише після звірки з джерелами закріпленої версії
+VLLM_VERSION = "v0.36.0"
+VLLM_FLAGS = {
+    "--model",
+    "--served-model-name",
+    "--host",
+    "--port",
+    "--max-model-len",
+    "--gpu-memory-utilization",
+    "--tensor-parallel-size",
+    "--no-enable-log-requests",
+}
+
+
+def helm(*records):
+    """Повертає результат helm template; кожен словник стає окремим файлом значень."""
+    with tempfile.TemporaryDirectory() as directory:
+        args = ["helm", "template", "release", str(CHART), "--namespace", "models"]
+        for index, record in enumerate(records):
+            path = pathlib.Path(directory) / f"{index}.yaml"
+            path.write_text(yaml.safe_dump(record), encoding="utf-8")
+            args += ["--values", str(path)]
+        return subprocess.run(args, capture_output=True, encoding="utf-8", check=False)
+
+
+def render(*records):
+    result = helm(*records)
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return {d["kind"]: d for d in yaml.safe_load_all(result.stdout) if d}
+
+
+def pod(objects):
+    return objects["Deployment"]["spec"]["template"]["spec"]
+
+
+def server(objects):
+    (container,) = pod(objects)["containers"]
+    return container
+
+
+def options(args):
+    """Перетворює список аргументів на {прапорець: значення або None}."""
+    found, flag = {}, None
+    for arg in args:
+        if arg.startswith("-"):
+            flag = arg
+            assert flag not in found, f"повторний прапорець {flag}"
+            found[flag] = None
+        else:
+            found[flag] = arg
+    return found
+
+
+def simulator():
+    record = copy.deepcopy(CHAT)
+    record["engine"] = "simulator"
+    return record
+
+
+class VllmArgumentsTest(unittest.TestCase):
+    def test_arguments_follow_the_catalog_record(self):
+        self.assertEqual(
+            options(server(render(CHAT))["args"]),
+            {
+                "--model": "/models",
+                "--served-model-name": "example-chat",
+                "--host": "0.0.0.0",
+                "--port": "8000",
+                "--max-model-len": "256000",
+                "--gpu-memory-utilization": "0.72",
+                "--tensor-parallel-size": "1",
+                "--no-enable-log-requests": None,
+            },
+        )
+
+    def test_flags_are_known_for_the_pinned_version(self):
+        container = server(render(CHAT))
+        self.assertIn(f":{VLLM_VERSION}@sha256:", container["image"])
+        self.assertLessEqual(set(options(container["args"])), VLLM_FLAGS)
+
+    def test_memory_fraction_is_rounded_down_and_uses_the_card_size(self):
+        args = server(render(CHAT, {"cardMemoryGiB": 141}))["args"]
+        self.assertEqual(options(args)["--gpu-memory-utilization"], "0.49")
+        args = server(render(CHAT, {"gpu": {"count": 2, "memoryGiB": 90}}))["args"]
+        self.assertEqual(options(args)["--gpu-memory-utilization"], "0.93")
+        self.assertEqual(options(args)["--tensor-parallel-size"], "2")
+
+    def test_memory_above_the_card_is_rejected(self):
+        result = helm(CHAT, {"cardMemoryGiB": 48})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("gpu.memoryGiB", result.stderr)
+
+    def test_vllm_without_a_weights_volume_is_rejected(self):
+        result = helm(CHAT, {"weights": {"claimName": ""}})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("weights.claimName", result.stderr)
+
+    def test_extra_arguments_are_appended(self):
+        args = server(render(CHAT, {"extraArgs": ["--runner", "pooling"]}))["args"]
+        self.assertEqual(args[-2:], ["--runner", "pooling"])
+
+    def test_extra_arguments_cannot_override_managed_flags(self):
+        for flag in (
+            "--gpu-memory-utilization=0.99",
+            "--gpu_memory_utilization",
+            "--max-model",
+            "--enable-log-requests",
+            "--config",
+            "-tp",
+        ):
+            with self.subTest(flag=flag):
+                result = helm(CHAT, {"extraArgs": [flag]})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("extraArgs", result.stderr)
+
+    def test_missing_catalog_fields_fail_the_render(self):
+        for field in ("name", "engine", "replicas", "context", "gpu"):
+            with self.subTest(field=field):
+                record = {k: v for k, v in CHAT.items() if k != field}
+                result = helm(record)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(field, result.stderr)
+
+    def test_unknown_engine_fails_the_render(self):
+        result = helm(CHAT, {"engine": "ollama"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("engine", result.stderr)
+
+
+class OtherEnginesTest(unittest.TestCase):
+    def test_llamacpp_context_is_given_to_every_slot(self):
+        args = server(render(EMBED, {"llamacpp": {"parallel": 4}}))["args"]
+        found = options(args)
+        self.assertEqual(found["--model"], "/models/model.gguf")
+        self.assertEqual(found["--alias"], "example-embed")
+        self.assertEqual(found["--parallel"], "4")
+        self.assertEqual(found["--ctx-size"], "32000")
+        self.assertEqual(found["--port"], "8000")
+        self.assertIn("--offline", found)
+
+    def test_llamacpp_host_memory_and_threads_are_bounded(self):
+        found = options(server(render(EMBED))["args"])
+        self.assertEqual(found["--cache-ram"], "0")
+        self.assertEqual(found["--ctx-checkpoints"], "4")
+        self.assertEqual(found["--threads"], "4")
+        for flag in ("--cache-ram", "-cram", "--ctx-checkpoints", "-ctxcp", "--swa-checkpoints", "--threads", "-t"):
+            with self.subTest(flag=flag):
+                result = helm(EMBED, {"extraArgs": [flag, "8"]})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("extraArgs", result.stderr)
+
+    def test_llamacpp_can_use_weights_baked_into_the_image(self):
+        objects = render(
+            EMBED,
+            {"weights": {"claimName": ""}, "llamacpp": {"modelPath": "/models/chat.gguf"}},
+        )
+        self.assertEqual(options(server(objects)["args"])["--model"], "/models/chat.gguf")
+        self.assertNotIn("weights", [v["name"] for v in pod(objects)["volumes"]])
+
+    def test_simulator_arguments(self):
+        self.assertEqual(
+            options(server(render(simulator()))["args"]),
+            {
+                "--model": "Example-Chat-1B",
+                "--served-model-name": "example-chat",
+                "--port": "8000",
+                "--max-model-len": "256000",
+            },
+        )
+
+    def test_simulator_has_no_weights(self):
+        names = [v["name"] for v in pod(render(simulator()))["volumes"]]
+        self.assertNotIn("weights", names)
+
+
+class WeightsCheckTest(unittest.TestCase):
+    """Под стартує лише з позначкою перевірених ваг."""
+
+    def check(self, marker):
+        (init,) = pod(render(CHAT))["initContainers"]
+        *command, directory, expected = init["command"]
+        self.assertEqual(directory, f"/weights/example-chat/{CHAT['revision']}")
+        with tempfile.TemporaryDirectory() as temporary:
+            if marker is not None:
+                (pathlib.Path(temporary) / ".verified").write_text(marker)
+            return subprocess.run([*command, temporary, expected], capture_output=True).returncode
+
+    def test_marker_of_the_catalog_sum_passes(self):
+        self.assertEqual(self.check(CHAT["sha256"] + "\n"), 0)
+
+    def test_missing_or_foreign_marker_blocks_the_pod(self):
+        for marker in (None, "", "0" * 64 + "\n", CHAT["sha256"][:-1]):
+            with self.subTest(marker=marker):
+                self.assertNotEqual(self.check(marker), 0)
+
+    def test_check_is_read_only_and_restricted(self):
+        (init,) = pod(render(CHAT))["initContainers"]
+        self.assertEqual(
+            init["volumeMounts"], [{"name": "weights", "mountPath": "/weights", "readOnly": True}]
+        )
+        self.assertRegex(init["image"], r"@sha256:[0-9a-f]{64}$")
+        self.assertIs(init["securityContext"]["readOnlyRootFilesystem"], True)
+        self.assertIs(init["securityContext"]["allowPrivilegeEscalation"], False)
+        self.assertEqual(init["securityContext"]["capabilities"], {"drop": ["ALL"]})
+        self.assertIn("limits", init["resources"])
+
+    def test_no_check_without_a_weights_volume(self):
+        baked = render(EMBED, {"weights": {"claimName": ""}})
+        for objects in (baked, render(simulator())):
+            self.assertNotIn("initContainers", pod(objects))
+
+
+class WorkloadTest(unittest.TestCase):
+    def records(self):
+        return {"vllm": CHAT, "llamacpp": EMBED, "simulator": simulator()}
+
+    def test_images_are_pinned_by_digest(self):
+        for engine, record in self.records().items():
+            with self.subTest(engine=engine):
+                self.assertRegex(
+                    server(render(record))["image"],
+                    r"^(docker\.io|ghcr\.io)/[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$",
+                )
+
+    def test_pod_is_unprivileged_and_bounded(self):
+        for engine, record in self.records().items():
+            with self.subTest(engine=engine):
+                objects = render(record)
+                spec, container = pod(objects), server(objects)
+                security = container["securityContext"]
+                self.assertIs(spec["securityContext"]["runAsNonRoot"], True)
+                self.assertGreater(spec["securityContext"]["runAsUser"], 0)
+                self.assertEqual(spec["securityContext"]["seccompProfile"], {"type": "RuntimeDefault"})
+                self.assertIs(spec["automountServiceAccountToken"], False)
+                self.assertIs(spec["enableServiceLinks"], False)
+                self.assertIs(security["allowPrivilegeEscalation"], False)
+                self.assertIs(security["readOnlyRootFilesystem"], True)
+                self.assertEqual(security["capabilities"], {"drop": ["ALL"]})
+                for kind in ("requests", "limits"):
+                    self.assertLessEqual({"cpu", "memory"}, set(container["resources"][kind]))
+                for probe in ("startupProbe", "readinessProbe", "livenessProbe"):
+                    self.assertEqual(container[probe]["httpGet"]["port"], "http")
+
+    def test_gpu_is_requested_only_when_the_record_has_it(self):
+        self.assertEqual(server(render(CHAT))["resources"]["limits"]["nvidia.com/gpu"], 1)
+        self.assertNotIn("nvidia.com/gpu", server(render(EMBED))["resources"]["limits"])
+
+    def test_weights_are_read_only_and_tied_to_the_revision(self):
+        objects = render(CHAT)
+        (mount,) = [m for m in server(objects)["volumeMounts"] if m["name"] == "weights"]
+        self.assertEqual(mount["mountPath"], "/models")
+        self.assertEqual(mount["subPath"], f"example-chat/{CHAT['revision']}")
+        self.assertIs(mount["readOnly"], True)
+
+    def test_replicas_follow_the_minimum_including_zero(self):
+        self.assertEqual(render(CHAT)["Deployment"]["spec"]["replicas"], 1)
+        objects = render(CHAT, {"replicas": {"min": 0, "max": 4}})
+        self.assertEqual(objects["Deployment"]["spec"]["replicas"], 0)
+
+    def test_service_targets_the_model_pods(self):
+        objects = render(CHAT)
+        self.assertEqual(objects["Service"]["metadata"]["name"], "example-chat")
+        labels = objects["Deployment"]["spec"]["template"]["metadata"]["labels"]
+        self.assertLessEqual(objects["Service"]["spec"]["selector"].items(), labels.items())
+
+    def test_each_kind_has_its_own_template(self):
+        output = helm(CHAT).stdout
+        sources = dict(
+            (kind, source)
+            for source, kind in re.findall(r"# Source: model-server/templates/(\S+)\n(?:.*\n)*?kind: (\w+)", output)
+        )
+        self.assertEqual(
+            sources,
+            {"Deployment": "deployment.yaml", "Service": "service.yaml", "NetworkPolicy": "network-policy.yaml"},
+        )
+
+    def test_network_is_closed_until_allowed(self):
+        spec = render(CHAT)["NetworkPolicy"]["spec"]
+        self.assertEqual(spec["policyTypes"], ["Ingress", "Egress"])
+        self.assertEqual(spec["ingress"], [])
+        self.assertEqual(spec["egress"], [])
+        peer = {"podSelector": {"matchLabels": {"app": "example-gateway"}}}
+        spec = render(CHAT, {"network": {"ingressFrom": [peer]}})["NetworkPolicy"]["spec"]
+        self.assertEqual(spec["ingress"], [{"from": [peer], "ports": [{"port": 8000, "protocol": "TCP"}]}])
+
+
+class CatalogRenderTest(unittest.TestCase):
+    def test_every_catalog_record_renders(self):
+        paths = sorted(CATALOG.glob("local/*.yaml")) + sorted(CATALOG.glob("prod/*.yaml"))
+        print(f"записів каталогу: {len(paths)}")
+        for path in paths:
+            with self.subTest(record=str(path.relative_to(CATALOG))):
+                record = yaml.safe_load(path.read_text(encoding="utf-8"))
+                container = server(render(record))
+                if record["engine"] == "vllm":
+                    flags = set(options(container["args"]))
+                    self.assertTrue(all(re.match(r"--[a-z]", f) for f in flags))
+                    self.assertLessEqual(flags, VLLM_FLAGS)
+
+
+if __name__ == "__main__":
+    unittest.main()

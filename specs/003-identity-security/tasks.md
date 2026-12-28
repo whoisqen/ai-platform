@@ -6,7 +6,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Додати по одному тестовому користувачу на кожну групу й одного без групи в `clusters/local/users.yaml`
+- [x] T001 Додати по одному тестовому користувачу на кожну групу й одного без групи в `clusters/local/users.yaml`
 
 ## Phase 2: Foundational
 

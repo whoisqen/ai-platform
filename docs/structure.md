@@ -179,7 +179,8 @@ ai-platform-config/
 ├── clusters/                              # що й якої версії стоїть у кожному профілі
 │   ├── ci/                                # 002
 │   ├── local/                             # 002
-│   │   └── users.yaml                     # 003
+│   │   ├── users.yaml                     # 003
+│   │   └── users_test.py                  # 003
 │   ├── local-lite/                        # 002
 │   ├── prod/                              # 002
 │   ├── stage/                             # 002
@@ -302,6 +303,8 @@ ai-platform-config/
 ├── images/                                # образи без власного коду
 │   ├── demo-data/                         # 001
 │   │   ├── documents/                     # 001 · вигадані документи
+│   │   ├── questions/                     # 007 · питання й очікувані відповіді
+│   │   ├── questions_test.py              # 007
 │   │   ├── Dockerfile                     # 001
 │   │   ├── README.md                      # 001
 │   │   └── smoke_test.sh                  # 001
@@ -322,6 +325,8 @@ ai-platform-config/
 │   │   ├── values.yaml                    # 005
 │   │   └── templates/                     # 005
 │   │       ├── deployment.yaml            # 005
+│   │       ├── network-policy.yaml        # 005
+│   │       ├── service.yaml               # 005
 │   │       └── scaledobject.yaml          # 006
 │   ├── warmup/                            # 006
 │   ├── weights/                           # 005
@@ -330,6 +335,7 @@ ai-platform-config/
 │   ├── prompt-order.md                    # 005
 │   └── schedule.yaml                      # 006
 ├── assistants/                            # один каталог на відділ
+│   ├── tests/                             # 007 · перевірка описів асистентів
 │   ├── accounting/
 │   ├── development/
 │   ├── hr/
@@ -446,6 +452,11 @@ ai-platform-config/
 │   │   ├── no_prompts_chat_test.py        # 007
 │   │   └── no_prompts_test.py             # 004
 │   ├── quality/                           # 008
+│   │   ├── sets/                              # 008 · набори питань
+│   │   ├── grading.py                         # 008
+│   │   ├── grading_test.py                    # 008
+│   │   ├── set.schema.json                    # 008
+│   │   ├── sets_test.py                       # 008
 │   │   └── result.schema.json             # 008
 │   ├── release/                           # 008
 │   │   ├── fixtures/                      # 008

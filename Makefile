@@ -82,6 +82,7 @@ test-models:
 	python3 -m venv $(MODELS_VENV)
 	$(MODELS_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/catalog_test.py
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/chart_test.py
 
 test-quality:
 	python3 -m venv $(QUALITY_VENV)
