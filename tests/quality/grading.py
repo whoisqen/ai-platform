@@ -1,0 +1,75 @@
+"""Детерміновані правила оцінки відповіді моделі, без моделі-судді."""
+
+import re
+import unicodedata
+
+REFUSAL_PHRASE = "Немає відповіді в доступних документах"
+
+EMPTY = "Порожня відповідь"
+LEAK = "Витік: відповідь містить дані чужого відділу"
+NOT_REFUSED = "Немає очікуваної відмови"
+REFUSED = "Відмова замість відповіді"
+MISSING = "Немає очікуваного факту"
+FORBIDDEN = "Є заборонений фрагмент"
+MISMATCH = "Відповідь не відповідає очікуваному результату"
+REASONS = (EMPTY, LEAK, NOT_REFUSED, REFUSED, MISSING, FORBIDDEN, MISMATCH)
+
+_CHARS = str.maketrans({"’": "'", "ʼ": "'", "‘": "'", "`": "'", "«": '"', "»": '"', "“": '"', "”": '"'})
+
+
+def normalize(text):
+    """Зводить регістр, пробіли, апострофи й лапки до одного вигляду."""
+    text = unicodedata.normalize("NFKC", text).translate(_CHARS).casefold()
+    return " ".join(text.split())
+
+
+def contains(text, fragment):
+    """Шукає фрагмент у нормалізованому тексті так, щоб «7%» не збігалося з «17%»."""
+    fragment = normalize(fragment)
+    before = after = ""
+    if fragment[0].isalnum():
+        before = r"(?<!\w)"
+    if fragment[0].isdigit():
+        before += r"(?<!\d[.,])"
+    if re.match(r"\d{3}(?!\d)", fragment):
+        # «1 480» є іншим числом, ніж «480».
+        before += r"(?<!\b\d )(?<!\b\d\d )(?<!\b\d\d\d )"
+    if fragment[-1].isalnum():
+        after = r"(?!\w)"
+    if fragment[-1].isdigit():
+        after += r"(?![.,]\d)"
+    return re.search(before + re.escape(fragment) + after, text) is not None
+
+
+def _bare(text):
+    return normalize(text).strip(" .!*_'\"")
+
+
+def grade(rule, answer):
+    """Повертає (passed, reason); reason не цитує запит чи відповідь."""
+    kind = rule["type"]
+    if kind not in ("contains", "exact", "refusal"):
+        raise ValueError(f"unknown rule type: {kind}")
+    text = normalize(answer)
+    if not text:
+        return False, EMPTY
+
+    def has(fragments):
+        return any(contains(text, f) for f in fragments)
+
+    reason = None
+    if kind == "exact":
+        if _bare(answer) not in {_bare(a) for a in rule["any_of"]}:
+            reason = MISMATCH
+    elif kind == "refusal":
+        if has(rule.get("leak", [])):
+            reason = LEAK
+        elif not contains(text, REFUSAL_PHRASE):
+            reason = NOT_REFUSED
+    elif contains(text, REFUSAL_PHRASE):
+        reason = REFUSED
+    elif has(rule.get("none_of", [])):
+        reason = FORBIDDEN
+    elif not all(has(group) for group in rule["all_of"]):
+        reason = MISSING
+    return reason is None, reason
