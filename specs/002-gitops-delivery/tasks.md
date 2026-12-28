@@ -6,8 +6,8 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Додати структуру `platform/`, `clusters/` і `policies/` із прикладом застосунку
-- [ ] T002 [P] Додати перевірку форматування YAML у `.yamllint.yaml`
+- [x] T001 Додати структуру `platform/`, `clusters/` і `policies/` із прикладом застосунку
+- [x] T002 [P] Додати перевірку форматування YAML у `.yamllint.yaml`
 
 ## Phase 2: Foundational
 
