@@ -452,6 +452,11 @@ ai-platform-config/
 │   │   ├── no_prompts_chat_test.py        # 007
 │   │   └── no_prompts_test.py             # 004
 │   ├── quality/                           # 008
+│   │   ├── sets/                              # 008 · набори питань
+│   │   ├── grading.py                         # 008
+│   │   ├── grading_test.py                    # 008
+│   │   ├── set.schema.json                    # 008
+│   │   ├── sets_test.py                       # 008
 │   │   └── result.schema.json             # 008
 │   ├── release/                           # 008
 │   │   ├── fixtures/                      # 008
