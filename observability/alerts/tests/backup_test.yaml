@@ -1,0 +1,56 @@
+rule_files:
+  - ../backup.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # US3.2: копія старша за 12 годин
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 11h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 12h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 12h10m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # свіжа копія
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
+        values: '0+300x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # успіху ще не було
+  - interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 4m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 5m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # чужі та рідші CronJob не рахуються
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
+        values: '0+300x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="report"}'
+        values: '0x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-weekly"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
