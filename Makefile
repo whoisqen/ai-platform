@@ -1,17 +1,18 @@
 # Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
-# Виняток: тести образів (IMAGE_TESTS) потребують Docker і готових образів, їх запускають окремо.
+# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, CLUSTER_TESTS піднімають живий кластер.
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test checks-test infra-test doctor $(TEST_TARGETS)
+.PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data
+CLUSTER_TESTS := test-cluster
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
 
-test: $(filter-out $(IMAGE_TESTS),$(TEST_TARGETS))
+test: $(filter-out $(IMAGE_TESTS) $(CLUSTER_TESTS),$(TEST_TARGETS))
 
-checks-test: $(filter-out $(IMAGE_TESTS) $(INFRA_TESTS),$(TEST_TARGETS))
+checks-test: $(filter-out $(IMAGE_TESTS) $(CLUSTER_TESTS) $(INFRA_TESTS),$(TEST_TARGETS))
 
 test-structure:
 	python3 scripts/checks/structure_test.py
@@ -34,6 +35,19 @@ PROFILE ?= local
 doctor:
 	@command -v mise >/dev/null || { echo "make doctor: mise is not installed or not on PATH" >&2; exit 1; }
 	PROFILE="$(PROFILE)" mise exec -- scripts/local/doctor.sh
+
+local: doctor
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/up.sh
+
+local-down:
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/down.sh
+
+local-purge:
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/purge.sh
+
+# Піднімає й видаляє живий кластер, тому не входить у test і checks-test.
+test-cluster:
+	mise exec -- bash tests/cluster/local_test.sh
 
 # Smoke-тести вже зібраних образів; типові назви такі самі, як у README образів.
 LOCAL_MODEL_IMAGE ?= local-model:dev
