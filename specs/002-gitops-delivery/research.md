@@ -27,3 +27,11 @@
 ## Неперевірене
 
 - Точний час перевірки pull request стане відомий після виконання T-завдань цього етапу.
+
+## Політики образів: типи Kyverno
+
+**Decision**: `ImageValidatingPolicy` для власних образів і `ValidatingPolicy` для публічних.
+
+**Rationale**: Kyverno 1.20 більше не виконує `ClusterPolicy`.
+
+**Alternatives considered**: Старіша версія Kyverno з `ClusterPolicy`.
