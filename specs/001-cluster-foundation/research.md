@@ -40,9 +40,18 @@
 
 **Alternatives considered**: Конфігурація стороннього лінтера, яку довелося б синхронізувати з документом вручну.
 
+## Cilium у Talos у Docker: перевірено в T009
+
+Cilium 1.20.6 працює в Talos 1.14.8 у Docker без kube-proxy, QEMU не потрібен. Після T015 образ Talos вирівняно з `talosctl` на 1.14.9, `make test-cluster` пройшов. KubePrism `localhost:7445`, `cgroup.autoMount` вимкнено (`hostRoot=/sys/fs/cgroup`), capabilities задані явно без `SYS_MODULE`, Hubble й окремий Envoy вимкнені.
+
+- `$patch: delete` для `KubeProxyConfig` не вимикає kube-proxy: потрібне `enabled: false`, і цей документ дозволений лише на control plane.
+- Docker віддає вузлам DNS-сервери хоста, мертвий сервер затримує відповідь довше за тайм-аут Talos, тому `up.sh` передає лише ті, що відповідають.
+- `talosctl cluster create` перевикористовує наявну мережу з мітками `talos.owned` і `talos.cluster.name`.
+- `talosctl cluster destroy` в експерименті впав із `strconv.Atoi`, тому `down.sh` видаляє ресурси через Docker.
+- Відхилення від правила `kubernetes.md`: агент Cilium і допоміжні поди local-path працюють від root.
+
 ## Неперевірене
 
-- Робота Cilium у Talos у Docker не описана в документації Talos.
 - CSI-драйвер Nebius описаний лише для керованого Kubernetes провайдера.
 - Запуск Talos на серверах Nebius.
 - Передача конфігурації Talos через дані користувача сервера Nebius.
