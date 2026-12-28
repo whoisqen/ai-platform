@@ -1,0 +1,28 @@
+# Поля name, engine, revision і sha256 передає запис каталогу другим файлом значень.
+
+# репозиторій моделі на джерелі у форматі <організація>/<назва>
+sourceRepo: ""
+# вміст SHA256SUMS, передається через --set-file sums=<файл>
+sums: ""
+endpoint: https://huggingface.co
+
+# curl 8.24.0, digest індексу
+image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+
+# спільний PVC усіх моделей, створюється поза релізом
+claimName: model-weights
+
+# межі є припущенням до вимірювань
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: "2", memory: 512Mi}
+
+backoffLimit: 6
+
+# хости джерела та його переадресацій; "*" не охоплює крапку
+egressFQDNs:
+  - matchName: huggingface.co
+  - matchPattern: "*.hf.co"
+  - matchPattern: "*.xethub.hf.co"
+  - matchPattern: "*.aws.cdn.hf.co"
+  - matchPattern: "*.gcp.cdn.hf.co"
