@@ -1,0 +1,193 @@
+# Приклади дозволених і заборонених ресурсів для політик образів.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: docker-short
+spec:
+  containers:
+    - name: app
+      image: busybox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: docker-full
+spec:
+  containers:
+    - name: app
+      image: docker.io/library/busybox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ghcr
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/ggml-org/llama.cpp:server-v1.2.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: quay
+spec:
+  containers:
+    - name: app
+      image: quay.io/cilium/cilium@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: k8s
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: distroless
+spec:
+  containers:
+    - name: app
+      image: gcr.io/distroless/static-debian13@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nebius
+spec:
+  containers:
+    - name: app
+      image: cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:0.1.10@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploy-digest
+spec:
+  selector:
+    matchLabels: {app: deploy-digest}
+  template:
+    metadata:
+      labels: {app: deploy-digest}
+    spec:
+      containers:
+        - name: app
+          image: registry.k8s.io/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tag-only
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause:3.10
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-tag
+spec:
+  containers:
+    - name: app
+      image: busybox
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-registry
+spec:
+  containers:
+    - name: app
+      image: public.ecr.aws/nginx/nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lookalike-registry
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io.evil.example/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-port
+spec:
+  containers:
+    - name: app
+      image: ghcr.io:443/whoisqen/ai-platform/demo-data@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gcr-other
+spec:
+  containers:
+    - name: app
+      image: gcr.io/google-containers/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nebius-other
+spec:
+  containers:
+    - name: app
+      image: cr.eu-north1.nebius.cloud/e00other/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-tag
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  initContainers:
+    - name: side
+      image: busybox:1.38.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ephemeral-tag
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  ephemeralContainers:
+    - name: side
+      image: busybox:1.38.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: volume-tag
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  volumes:
+    - name: data
+      image:
+        reference: quay.io/cilium/cilium:latest
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploy-tag
+spec:
+  selector:
+    matchLabels: {app: deploy-tag}
+  template:
+    metadata:
+      labels: {app: deploy-tag}
+    spec:
+      containers:
+        - name: app
+          image: busybox:1.38.0

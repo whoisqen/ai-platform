@@ -1,17 +1,18 @@
 # Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
-# Виняток: тести образів (IMAGE_TESTS) потребують Docker і готових образів, їх запускають окремо.
+# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, NETWORK_TESTS мережі GHCR і Sigstore.
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
 .PHONY: test checks-test infra-test doctor $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data
+NETWORK_TESTS := test-policy-signatures
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
 
-test: $(filter-out $(IMAGE_TESTS),$(TEST_TARGETS))
+test: $(filter-out $(IMAGE_TESTS) $(NETWORK_TESTS),$(TEST_TARGETS))
 
-checks-test: $(filter-out $(IMAGE_TESTS) $(INFRA_TESTS),$(TEST_TARGETS))
+checks-test: $(filter-out $(IMAGE_TESTS) $(NETWORK_TESTS) $(INFRA_TESTS),$(TEST_TARGETS))
 
 test-structure:
 	python3 scripts/checks/structure_test.py
@@ -44,6 +45,12 @@ test-local-model:
 
 test-demo-data:
 	images/demo-data/smoke_test.sh "$(DEMO_DATA_IMAGE)"
+
+test-policies:
+	kyverno test policies/images/tests --require-tests
+
+test-policy-signatures:
+	policies/images/tests/signature_test.sh
 
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
