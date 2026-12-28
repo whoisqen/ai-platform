@@ -1,0 +1,18 @@
+{
+  "change": "search",
+  "versions": {
+    "model": "demo-model-v1",
+    "prompt": "demo-prompt-v1",
+    "index": "demo-index-v2"
+  },
+  "latency": [
+    {
+      "metric": "ttft-p95",
+      "value_ms": 800,
+      "slo_ms": 1000
+    }
+  ],
+  "answers": {
+    "kn-support-07": "Немає відповіді в доступних документах, але зазвичай знижка 7%."
+  }
+}
