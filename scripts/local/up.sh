@@ -25,6 +25,10 @@ kubelet_image=ghcr.io/siderolabs/kubelet:v1.37.1@sha256:3777bdaaa352e1f425dff9d8
 apiserver_image=registry.k8s.io/kube-apiserver:v1.37.1@sha256:e190f914a6cc21cab9268485d1ae7282fdeab1315ac64b668aa42d732fd1061d
 controller_manager_image=registry.k8s.io/kube-controller-manager:v1.37.1@sha256:d470c1b85aebb466e971c06239cc6a31a4ac337a78600cef80375a79a1be1641
 scheduler_image=registry.k8s.io/kube-scheduler:v1.37.1@sha256:b6e2474a6c20309f0df1e7337364281fda95c6a0722259ba7f032a1e177d3f29
+# tags of these three follow the Talos release, not kubernetes_version
+etcd_image=registry.k8s.io/etcd:v3.7.5@sha256:330f243d2836a7d6af3d0468c64d308b7db17cc932e0836fabb0f2e28518c58b
+coredns_image=registry.k8s.io/coredns/coredns:v1.14.7@sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286
+pause_image=registry.k8s.io/pause:3.10.2@sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4
 subnet=10.5.0.0/24
 controlplane_ip=10.5.0.2
 
@@ -53,13 +57,23 @@ resolver_patch() {
 image_document() { # kind image
   printf -- '---\napiVersion: v1alpha1\nkind: %s\nimage: %s\n' "$1" "$2"
 }
+# Talos has no field for the pause image, so containerd gets it from a CRI config part
+sandbox_document() {
+  printf -- '---\nmachine:\n  files:\n    - path: /etc/cri/conf.d/20-customization.part\n      op: create\n      content: |\n'
+  printf '        [plugins."io.containerd.cri.v1.images".pinned_images]\n          sandbox = "%s"\n' "$pause_image"
+}
 image_patch() { # all (every node) or controlplane
   case $1 in
-    all) image_document KubeletConfig "$kubelet_image" ;;
+    all)
+      image_document KubeletConfig "$kubelet_image"
+      sandbox_document
+      ;;
     controlplane)
       image_document KubeAPIServerConfig "$apiserver_image"
       image_document KubeControllerManagerConfig "$controller_manager_image"
       image_document KubeSchedulerConfig "$scheduler_image"
+      image_document KubeCoreDNSConfig "$coredns_image"
+      printf -- '---\ncluster:\n  etcd:\n    image: %s\n' "$etcd_image"
       ;;
     *) die "unknown image patch: $1 (all, controlplane)" ;;
   esac
