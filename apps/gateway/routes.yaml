@@ -1,0 +1,6 @@
+# Routes by the model field: the name equals the catalog entry name and the serving/chart Service name.
+routes:
+  - model: local-chat
+    namespace: models
+  - model: local-simulator
+    namespace: models

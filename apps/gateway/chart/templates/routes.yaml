@@ -1,0 +1,44 @@
+{{- if not .Values.routes }}
+{{- fail "routes: at least one route is required (-f ../routes.yaml)" }}
+{{- end }}
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIGatewayRoute
+metadata:
+  name: models
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
+  rules:
+    {{- range .Values.routes }}
+    - matches:
+        - headers:
+            - {type: Exact, name: x-ai-eg-model, value: {{ .model | quote }}}
+      backendRefs:
+        - name: {{ .model }}
+      timeouts:
+        request: {{ $.Values.requestTimeout }}
+    {{- end }}
+{{- range .Values.routes }}
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIServiceBackend
+metadata:
+  name: {{ .model }}
+spec:
+  schema:
+    name: OpenAI
+  backendRef:
+    group: gateway.envoyproxy.io
+    kind: Backend
+    name: {{ .model }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: {{ .model }}
+spec:
+  endpoints:
+    - fqdn:
+        hostname: {{ .model }}.{{ .namespace }}.svc.cluster.local
+        port: 8000
+{{- end }}
