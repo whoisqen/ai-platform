@@ -11,6 +11,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"
 # Очікувана єдина помилка кожного невалідного прикладу: правило та місце.
 INVALID = {
+    "free-text-name": ("pattern", "$.failures[0].question_id"),
     "missing-index-version": ("required", "$.versions"),
     "missing-set": ("required", "$.quality[0]"),
     "missing-slo-limit": ("required", "$.latency[0]"),

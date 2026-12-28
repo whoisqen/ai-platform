@@ -91,10 +91,24 @@ class CompareTest(Runner):
         self.assertIn("-10.00", out)
         self.blocks(run(90, 100), run(90, 97), "Якість нижча")
 
+    def test_rounded_scores_do_not_turn_two_points_into_more(self):
+        def run(small, big):
+            return result(quality(small, 30, "a"), quality(big, 120, "b"))
+
+        # 1 із 30 і 2 із 120 втрачених відповідей: рівно 3 зі 150, тобто 2 п.п.
+        self.passes(run(100, 100), run(96.67, 98.33))
+        self.blocks(run(100, 100), run(96.67, 97.5), "Якість нижча")
+
     def test_leak_blocks_regardless_of_threshold(self):
         leak = [("kn-support-07", grading.LEAK)]
         self.blocks(result(quality(90)), result(quality(95), failures=leak), "Витік", "kn-support-07")
         self.blocks(result(failures=leak), result(failures=leak), "Витік")
+
+    def test_changed_slo_is_an_error(self):
+        for slo, value in ((10000, 5000), (900, 800)):
+            with self.subTest(slo=slo):
+                self.rejects(result(), result(latency=latency(value, slo)), "slo_ms")
+        self.passes(result(), result(latency=latency(800, 1000.0)))
 
     def test_latency_over_slo_blocks(self):
         self.passes(result(), result(latency=latency(1000)))
@@ -123,11 +137,33 @@ class CompareTest(Runner):
         self.rejects(result(), json.dumps(result()).replace('"score_percent": 90', '"score_percent": NaN'), "NaN")
         self.rejects(result(), result(failures=[("q", "Довільний текст відповіді")]), "причина")
 
-    def test_report_escapes_markup(self):
-        candidate = result(failures=[("a|b\n# c <img>", grading.MISSING)])
-        out = self.passes(result(), candidate)
-        self.assertNotIn("<img>", out)
-        self.assertNotIn("\n# c", out)
+    def test_free_text_in_names_is_an_error(self):
+        fields = {
+            "run_id": lambda d, v: d.update(run_id=v),
+            "model": lambda d, v: d["versions"].update(model=v),
+            "prompt": lambda d, v: d["versions"].update(prompt=v),
+            "index": lambda d, v: d["versions"].update(index=v),
+            "role": lambda d, v: d["quality"][0].update(role=v),
+            "set": lambda d, v: d["quality"][0].update(set=v),
+            "question_id": lambda d, v: d["failures"][0].update(question_id=v),
+            "failure role": lambda d, v: d["failures"][0].update(role=v),
+            "metric": lambda d, v: d["latency"][0].update(metric=v),
+        }
+        values = ("secret answer", "секрет", "a|b<img>@all", "-secret", "secret\n", "s" * 65)
+        for field, put in fields.items():
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    candidate = result(failures=[("q-1", grading.MISSING)])
+                    put(candidate, value)
+                    done = self.run_compare(result(), candidate)
+                    self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                    self.assertEqual(done.stdout, "")
+                    self.assertIn("(pattern)", done.stderr)
+                    self.assertNotIn(value.strip(), done.stderr)
+                    self.assertNotIn("Traceback", done.stderr)
+
+    def test_longest_allowed_name_passes(self):
+        self.passes(result(), result(run="A1._-" + "a" * 59))
 
 
 class DegradedVersionsTest(Runner):

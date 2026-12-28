@@ -48,6 +48,16 @@ def index(items, key, path):
     return found
 
 
+def points(item):
+    """Повертає відсоток, помножений на кількість питань, без похибки округлення оцінки."""
+    score, questions = item["score_percent"], item["questions"]
+    passed = round(score * questions / 100)
+    # Оцінка округлена до 0,01, тож у цих межах вона означає цілу кількість пройдених питань.
+    if abs(100 * passed - score * questions) * 200 <= questions:
+        return 100 * passed
+    return score * questions
+
+
 def compare(current, candidate, paths):
     """Повертає причини блокування та звіт."""
     old, new = (index(r["quality"], "set", p) for r, p in zip((current, candidate), paths))
@@ -58,9 +68,13 @@ def compare(current, candidate, paths):
     missing = sorted(set(old_latency) - set(new_latency))
     if missing:
         raise InputError(f"{paths[1]}: немає метрик затримки: {', '.join(missing)}")
+    # Кандидат не може сам змінити межу: вона має збігатися з тією, з якою прогнано поточну версію.
+    changed = sorted(m for m, item in old_latency.items() if item["slo_ms"] != new_latency[m]["slo_ms"])
+    if changed:
+        raise InputError(f"{paths[1]}: slo_ms відрізняється від поточної версії: {', '.join(changed)}")
 
     total = sum(s["questions"] for s in old.values())
-    before, after = (sum(s["score_percent"] * s["questions"] for s in sets.values()) for sets in (old, new))
+    before, after = (sum(map(points, sets.values())) for sets in (old, new))
     limit = candidate["thresholds"]["max_quality_drop_pp"]
     blocks = []
     # Без ділення, щоб рівно 2 п.п. не стали «більше 2» через округлення.
