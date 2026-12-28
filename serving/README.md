@@ -38,6 +38,16 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Контрольного запиту чарт ще не робить, тому под стає готовим лише за `/health`. Жоден із трьох образів із цим чартом у кластері не запускався.
 
+## Масштабування за чергою
+
+`autoscaling.enabled: true` (типово вимкнено) додає три речі:
+
+- `ScaledObject` KEDA з межами `replicas.min` і `replicas.max` запису. Тригер один: `vllm:num_requests_waiting` моделі з Prometheus, `autoscaling.waitingPerReplica` запитів на репліку. Розкладу ще немає.
+- headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
+- дозвіл входу від Prometheus у `NetworkPolicy`.
+
+Для `llamacpp` і для `replicas.min: 0` рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` має лише статичні цілі. На кластері масштабування не перевірено.
+
 ## Перевірка
 
 ```sh

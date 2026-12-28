@@ -1,0 +1,31 @@
+{{- if .Values.autoscaling.enabled }}
+{{- $name := required "name: required catalog field" .Values.name }}
+{{- if eq .Values.engine "llamacpp" }}
+{{- fail "autoscaling: llamacpp has no vllm queue metric" }}
+{{- end }}
+{{- /* a queue trigger cannot wake a model that has no pods to report the queue */}}
+{{- if lt (int .Values.replicas.min) 1 }}
+{{- fail "autoscaling: replicas.min must be at least 1" }}
+{{- end }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: model-server
+    app.kubernetes.io/instance: {{ $name }}
+spec:
+  scaleTargetRef:
+    name: {{ $name }}
+  minReplicaCount: {{ int .Values.replicas.min }}
+  maxReplicaCount: {{ int (required "replicas.max: required catalog field" .Values.replicas.max) }}
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.autoscaling.prometheusAddress }}
+        query: {{ printf "sum(vllm:num_requests_waiting{namespace=%q,model_name=%q})" .Release.Namespace $name | quote }}
+        threshold: {{ .Values.autoscaling.waitingPerReplica | quote }}
+        # a missing series is an error, so KEDA keeps the current replica count
+        ignoreNullValues: "false"
+{{- end }}

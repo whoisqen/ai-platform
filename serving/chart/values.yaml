@@ -42,6 +42,13 @@ runtimeClassName: ""
 nodeSelector: {}
 tolerations: []
 
+# KEDA ScaledObject on the request queue; needs KEDA, Prometheus and replicas.min >= 1
+autoscaling:
+  enabled: false
+  prometheusAddress: http://prometheus.monitoring.svc:9090
+  # waiting requests per replica that the queue is allowed to hold
+  waitingPerReplica: 2
+
 # порожній список забороняє весь вхідний трафік
 network:
   ingressFrom: []
