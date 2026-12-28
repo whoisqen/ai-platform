@@ -107,10 +107,13 @@ else
     die "cannot create network $cluster with subnet $subnet (is another cluster running?)"
 fi
 
-# Argo CD and make dev use it; the ci profile gets its own temporary registry (T015)
+# Argo CD and make dev use these; the ci profile gets its own temporary registry (T015)
+local_args=()
 if [[ $profile != ci ]]; then
-  stage local Git storage
+  stage local Git storage and registry
   "$repo/scripts/local/git.sh" start
+  "$repo/scripts/local/registry.sh" start
+  local_args=(--config-patch "@$dir/local-registry.yaml")
 fi
 
 mirror_args=()
@@ -152,12 +155,13 @@ else
   resolver_patch >"$dir/resolver.yaml"
   image_patch all >"$dir/images.yaml"
   image_patch controlplane >"$dir/images-controlplane.yaml"
+  [[ $profile == ci ]] || "$repo/scripts/local/registry.sh" mirror-patch >"$dir/local-registry.yaml"
   talosctl cluster create docker --name "$cluster" --state "$dir/state" --talosconfig-destination "$TALOSCONFIG" \
     --host-ip 127.0.0.1 --subnet "$subnet" --image "$talos_image" --kubernetes-version "$kubernetes_version" \
     --workers "$workers" --cpus-controlplanes "$(param cpus)" --cpus-workers "$(param cpus)" \
     --memory-controlplanes "$(param memory)" --memory-workers "$(param memory)" \
     --config-patch-controlplanes "@$talos_dir/cluster.yaml" --config-patch "@$dir/resolver.yaml" \
-    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" >"$dir/create.log" 2>&1 &
+    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" "${local_args[@]}" >"$dir/create.log" 2>&1 &
   create_pid=$!
 fi
 
