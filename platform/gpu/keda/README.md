@@ -1,0 +1,29 @@
+# KEDA
+
+Масштабує репліки моделей за розкладом і метриками Prometheus, зокрема до нуля (006, T002). Правила `ScaledObject` лежать у `serving/`.
+
+Чарт `kedacore/keda` 2.21.2, образи за digest, по одній репліці. Простір імен: `keda`.
+
+## Залежить від
+
+- API-сервера Kubernetes і DNS кластера.
+- Prometheus (ще не встановлений): джерело метрик і споживач метрик оператора на порту 8080. Політика припускає простір `monitoring`, мітку `app.kubernetes.io/name: prometheus` і порт 9090.
+- Argo CD: `clusters/<профіль>/apps/keda.yaml` ще не додано.
+
+KEDA 2.21 тестується на Kubernetes 1.34–1.36. Іншу версію кластера треба перевірити.
+
+## Права
+
+- `ClusterRole` не читає секрети й не видає токени; довільні `*/scale` вимкнено. Інші scale-ресурси, крім Deployment і StatefulSet, потребують зміни `rbac`.
+- У просторі `keda` оператор читає й пише секрети (власні сертифікати). `TriggerAuthentication` поза `keda` не може посилатися на Secret: потрібен `ClusterTriggerAuthentication`.
+- Чарт не дозволяє прибрати: читання configmaps, pods, services у всьому кластері, керування HPA й Jobs, зміну `validatingwebhookconfigurations` і `apiservices`, `system:auth-delegator` для сервера метрик.
+
+## Мережа
+
+Дозволено лише напрямки з `network-policy.yaml`. Правила для портів 6443 і 9443 не обмежують адресу.
+
+## Перевірка
+
+Без кластера (потрібен доступ до репозиторію чарта): `mise exec -- tests/gitops/keda_test.sh`.
+
+Встановлення, видачу сертифікатів і мережеві напрямки на живому кластері не перевірено.

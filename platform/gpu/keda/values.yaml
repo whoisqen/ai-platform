@@ -1,0 +1,52 @@
+# Усі значення належать залежності keda.
+keda:
+  # Digest багатоархітектурного індексу образу 2.21.2.
+  image:
+    keda:
+      tag: 2.21.2@sha256:23a924c8e5af169e337d6dd2615428b568e7512aeafb09cf292805ddd623a9f0
+    metricsApiServer:
+      tag: 2.21.2@sha256:312450410c89ef0e0aa0d3f93457f6ffa474d34931da2050d45e4ff63fe7c3ca
+    webhooks:
+      tag: 2.21.2@sha256:6cdf87de6a64d0822bc575d6a630d77256ebc5ec64a8e4de3b3d021192ab8804
+    pullPolicy: IfNotPresent
+  enableServiceLinks: false
+  # Vault не використовується: без окремого токена для нього.
+  hashiCorpVault:
+    kubernetesAuth:
+      audience: ""
+  asciiArt: false
+
+  # Без довільних scale-ресурсів: лишаються Deployment і StatefulSet із самого чарта.
+  rbac:
+    aggregateToDefaultRoles: false
+    enabledCustomScaledRefKinds: false
+
+  # Секрети читаються лише з простору keda, а не з усього кластера.
+  permissions:
+    operator:
+      restrict:
+        secret: true
+    metricServer:
+      restrict:
+        secret: true
+
+  # Метрики keda_scaler_* потрібні спостереженню; ServiceMonitor вимкнено, бо немає його CRD.
+  prometheus:
+    operator:
+      enabled: true
+
+  # Власна мережева політика лежить у network-policy.yaml.
+  networkPolicy:
+    enabled: false
+
+  # Межі не вимірювались, їх треба перевірити на живому кластері.
+  resources:
+    operator:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+    metricServer:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+    webhooks:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {cpu: 200m, memory: 128Mi}
