@@ -1,0 +1,213 @@
+{{- $name := required "name: обов'язкове поле запису каталогу" .Values.name }}
+{{- $engine := required "engine: обов'язкове поле запису каталогу" .Values.engine }}
+{{- if not (has $engine (list "vllm" "llamacpp" "simulator")) }}
+{{- fail (printf "engine: невідомий сервер %q" $engine) }}
+{{- end }}
+{{- $replicas := required "replicas: обов'язкове поле запису каталогу" .Values.replicas }}
+{{- $context := required "context: обов'язкове поле запису каталогу" .Values.context }}
+{{- $window := int64 (required "context.window: обов'язкове поле" $context.window) }}
+
+{{- /* прапорці, якими чарт гарантує межі каталогу й приватність */}}
+{{- $managed := dict
+  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config")
+  "llamacpp" (list "--model" "-m" "--alias" "-a" "--ctx-size" "-c" "--parallel" "-np" "--host" "--port" "--verbose" "--log-verbose" "-v" "--verbosity" "--log-verbosity" "-lv" "--log-prompts-dir" "--cache-ram" "-cram" "--ctx-checkpoints" "-ctxcp" "--swa-checkpoints" "--threads" "-t")
+  "simulator" (list "--model" "--served-model-name" "--port" "--max-model-len" "--config" "--log-http")
+}}
+{{- range $arg := .Values.extraArgs }}
+{{- $flag := first (splitList "=" (toString $arg)) }}
+{{- if hasPrefix "-" $flag }}
+{{- $flag = replace "_" "-" $flag }}
+{{- range $reserved := get $managed $engine }}
+{{- /* argparse приймає скорочення довгих прапорців */}}
+{{- if or (eq $flag $reserved) (and (hasPrefix "--" $flag) (hasPrefix $flag $reserved)) }}
+{{- fail (printf "extraArgs: прапорець %s задає чарт" $reserved) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- $args := list }}
+{{- $uid := 65534 }}
+{{- $health := "/health" }}
+{{- if eq $engine "vllm" }}
+{{- $gpu := required "gpu: обов'язкове поле для vllm" .Values.gpu }}
+{{- if not .Values.weights.claimName }}
+{{- fail "weights.claimName: vllm читає ваги лише з тому" }}
+{{- end }}
+{{- $memory := float64 (required "gpu.memoryGiB: обов'язкове поле" $gpu.memoryGiB) }}
+{{- $card := float64 .Values.cardMemoryGiB }}
+{{- if gt $memory $card }}
+{{- fail (printf "gpu.memoryGiB: %v ГіБ не вміщується в картку %v ГіБ" $gpu.memoryGiB .Values.cardMemoryGiB) }}
+{{- end }}
+{{- /* вниз до сотих, щоб не перевищити межу каталогу */}}
+{{- $fraction := divf (floor (divf (mulf $memory 100) $card)) 100 }}
+{{- $args = list
+  "--model" "/models"
+  "--served-model-name" $name
+  "--host" "0.0.0.0"
+  "--port" "8000"
+  "--max-model-len" (toString $window)
+  "--gpu-memory-utilization" (toString $fraction)
+  "--tensor-parallel-size" (toString (int $gpu.count))
+  "--no-enable-log-requests"
+}}
+{{- else if eq $engine "llamacpp" }}
+{{- $parallel := int64 .Values.llamacpp.parallel }}
+{{- /* --ctx-size ділиться між слотами */}}
+{{- $args = list
+  "--model" .Values.llamacpp.modelPath
+  "--alias" $name
+  "--host" "0.0.0.0"
+  "--port" "8000"
+  "--ctx-size" (toString (mul $window $parallel))
+  "--parallel" (toString $parallel)
+  "--threads" (toString (int64 .Values.llamacpp.threads))
+  "--cache-ram" "0"
+  "--ctx-checkpoints" "4"
+  "--metrics"
+  "--no-ui"
+  "--offline"
+}}
+{{- else }}
+{{- $uid = 65532 }}
+{{- $health = "/health/ready" }}
+{{- $args = list
+  "--model" (required "model: обов'язкове поле запису каталогу" .Values.model)
+  "--served-model-name" $name
+  "--port" "8000"
+  "--max-model-len" (toString $window)
+}}
+{{- end }}
+{{- $args = concat $args .Values.extraArgs }}
+
+{{- $weights := and (ne $engine "simulator") .Values.weights.claimName }}
+{{- $resources := deepCopy (get .Values.resources $engine) }}
+{{- if .Values.gpu }}
+{{- $_ := set $resources.limits "nvidia.com/gpu" (int .Values.gpu.count) }}
+{{- end }}
+{{- $selector := dict "app.kubernetes.io/name" "model-server" "app.kubernetes.io/instance" $name }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+spec:
+  replicas: {{ int (required "replicas.min: обов'язкове поле" $replicas.min) }}
+  selector:
+    matchLabels:
+      {{- toYaml $selector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- toYaml $selector | nindent 8 }}
+        ai-platform/engine: {{ $engine }}
+        ai-platform/pool: {{ required "pool: обов'язкове поле запису каталогу" .Values.pool }}
+    spec:
+      automountServiceAccountToken: false
+      # змінні Service збігаються з VLLM_* і LLAMA_*
+      enableServiceLinks: false
+      {{- with .Values.runtimeClassName }}
+      runtimeClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $uid }}
+        runAsGroup: {{ $uid }}
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if $weights }}
+      # трафік лише після позначки завдання ваг; корінь тому, щоб kubelet не створив каталог моделі
+      initContainers:
+        - name: check-weights
+          image: {{ .Values.images.weightsCheck }}
+          command:
+            - sh
+            - -c
+            - 'test "$(cat "$1/.verified")" = "$2" || { echo "weights are not verified: $1" >&2; exit 1; }'
+            - check-weights
+            - {{ printf "/weights/%s/%s" $name .Values.revision | quote }}
+            - {{ required "sha256: обов'язкове поле запису каталогу" .Values.sha256 | quote }}
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 32Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: weights, mountPath: /weights, readOnly: true}
+      {{- end }}
+      containers:
+        - name: server
+          image: {{ get .Values.images $engine }}
+          args:
+            {{- range $args }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            - {name: HOME, value: /tmp}
+            {{- if eq $engine "vllm" }}
+            - {name: HF_HOME, value: /tmp/huggingface}
+            - {name: HF_HUB_OFFLINE, value: "1"}
+            - {name: TRANSFORMERS_OFFLINE, value: "1"}
+            - {name: VLLM_NO_USAGE_STATS, value: "1"}
+            - {name: DO_NOT_TRACK, value: "1"}
+            {{- end }}
+            {{- if eq $engine "simulator" }}
+            # без POD_IP симулятор не стартує з --enable-kvcache
+            - {name: POD_IP, valueFrom: {fieldRef: {fieldPath: status.podIP}}}
+            {{- end }}
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: {{ $health }}, port: http}
+            periodSeconds: 10
+            failureThreshold: {{ int .Values.startupFailureThreshold }}
+          readinessProbe:
+            httpGet: {path: {{ $health }}, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if eq $engine "vllm" }}
+            - {name: shm, mountPath: /dev/shm}
+            {{- end }}
+            {{- if $weights }}
+            - name: weights
+              mountPath: /models
+              subPath: {{ printf "%s/%s" $name (required "revision: обов'язкове поле запису каталогу" .Values.revision) }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 2Gi}
+        {{- if eq $engine "vllm" }}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: {{ .Values.shmSizeLimit }}}
+        {{- end }}
+        {{- if $weights }}
+        - name: weights
+          persistentVolumeClaim:
+            claimName: {{ .Values.weights.claimName }}
+            readOnly: true
+        {{- end }}

@@ -6,6 +6,6 @@
 | --- | --- |
 | `make doctor` | Усі перевірки пройдено |
 | `make local` | Три вузли Ready |
-| `make local PROFILE=lite` | Полегшений кластер працює |
+| `make local PROFILE=local-lite` | Полегшений кластер працює |
 | `make infra-test` | Тести модулів пройдено |
 | `make local-down` | Контейнерів кластера немає |

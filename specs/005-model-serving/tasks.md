@@ -21,12 +21,12 @@
 
 **Independent Test**: Додати запис із неправильною контрольною сумою й отримати відмову.
 
-- [ ] T004 [US1] Створити схему за `contracts/model-catalog.md`, приклади помилок і перевірку параметрів vLLM на рендері чарту в `serving/catalog/schema.json` і `serving/catalog/tests/`
-- [ ] T005 [US1] Створити чарт для vLLM, llama.cpp і симулятора в `serving/chart/`
-- [ ] T006 [US1] Завантажувати ваги окремим завданням, звіряти суми файлів і ставити позначку версії, яку перевіряє под, у `serving/weights/`
+- [x] T004 [US1] Створити схему за `contracts/model-catalog.md`, приклади помилок і перевірку параметрів vLLM на рендері чарту в `serving/catalog/schema.json` і `serving/catalog/tests/`
+- [x] T005 [US1] Створити чарт для vLLM, llama.cpp і симулятора в `serving/chart/`
+- [x] T006 [US1] Завантажувати ваги окремим завданням, звіряти суми файлів і ставити позначку версії, яку перевіряє под, у `serving/weights/`
 - [ ] T007 [US1] Задати формат KV-кешу, вікно, резерв, ліміти зображень, відео й аудіо та спекулятивну генерацію в `serving/catalog/` і `serving/chart/`; винесення в RAM вимкнене
 - [ ] T008 [US1] Додати записи моделей у `serving/catalog/prod/` і `serving/catalog/local/`, зокрема симулятора, і набори `clusters/{local,local-lite,ci}/`
-- [ ] T009 [P] [US1] Перевіряти ліцензію та схему в `.github/workflows/models.yml`
+- [x] T009 [P] [US1] Перевіряти ліцензію та схему в `.github/workflows/models.yml`
 
 ## Phase 4: User Story 2 - Один шлюз до всіх моделей (P1)
 
@@ -49,7 +49,7 @@
 - [ ] T015 [US3] Написати тест розміщення на fake-gpu-operator у `tests/serving/gpu_sharing_test.sh`
 - [ ] T016 [US3] Описати NVIDIA GPU Operator із драйверами від Talos і time-slicing загального пулу в `platform/gpu/gpu-operator/`
 - [ ] T017 [US3] Заборонити дві репліки Qwen на одній картці в `serving/chart/templates/deployment.yaml`
-- [ ] T018 [US3] Перевіряти суму пам'яті моделей у `scripts/checks/gpu-budget.py`
+- [x] T018 [US3] Перевіряти суму пам'яті моделей у `scripts/checks/gpu-budget.py`
 
 ## Phase 6: User Story 4 - Запасна модель і кеш розмов (P2)
 
@@ -79,6 +79,15 @@
 - [ ] T030 Перевірити якість на 100 задачах: `docs/verification/model-quality.md`
 - [ ] T031 Перевірити навантаження й довгий контекст: `docs/verification/model-performance.md`
 - [ ] T032 Перевірити пам'ять чотирьох моделей на реальній картці: `docs/verification/gpu-sharing.md`
+
+## Phase 9: Заміри продуктивності на безкоштовному GPU
+
+Залежить від T005. Запуск у Colab (T4, 16 ГБ) робить людина зі свого облікового запису, без тунелів і зовнішнього доступу.
+
+- [ ] T033 Написати перевірку формату результатів і розрахунку ціни мільйона токенів у `serving/bench/tests/report_test.py`
+- [ ] T034 Описати матрицю замірів (пакетна обробка, кеш префікса, довжина контексту, квантизація) і звіт поверх готового `vllm bench serve` у `serving/bench/`
+- [ ] T035 Підготувати ноутбук запуску матриці з малою Qwen у `serving/bench/colab.ipynb`
+- [ ] T036 Записати виміряні TTFT, токени за секунду, пам'ять GPU, ціну й висновки в `docs/verification/performance-colab.md`
 
 ## Dependencies & Execution Order
 

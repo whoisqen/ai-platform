@@ -6,7 +6,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Описати перелік показників і їхні назви в `observability/README.md`
+- [x] T001 Описати перелік показників і їхні назви в `observability/README.md`
 
 ## Phase 2: Foundational
 
@@ -24,7 +24,7 @@
 - [ ] T004 [US1] Написати тест, що контрольна фраза, надіслана тестовому сервісу, не потрапляє в журнали й метрики, у `tests/observability/no_prompts_test.py`
 - [ ] T005 [US1] Розгорнути Prometheus і Grafana з входом через Keycloak у `platform/monitoring/prometheus/` та `platform/monitoring/grafana/`
 - [ ] T006 [US1] Розгорнути Loki для журналів local у `platform/monitoring/loki/`
-- [ ] T007 [US1] Описати панелі як код у `observability/dashboards/`
+- [x] T007 [US1] Описати панелі як код у `observability/dashboards/`
 - [ ] T008 [US1] Описати агент Datadog і вимкнути збір текстів у `platform/monitoring/datadog/`
 - [ ] T009 [P] [US1] Розгорнути Langfuse з ClickHouse, Valkey і S3 у `platform/monitoring/langfuse/`; строк 30 днів задати через TTL ClickHouse і правило S3
 - [ ] T010 [US1] Зберігати журнал доступу без текстів 12 місяців у S3: `platform/monitoring/access-log/`
@@ -35,12 +35,12 @@
 
 **Independent Test**: Зупинити сервіс і перевірити, що надійшов один алерт із посиланням.
 
-- [ ] T011 [US2] Написати тести правил алертів у `observability/alerts/tests/`
+- [x] T011 [US2] Написати тести правил алертів у `observability/alerts/tests/`
 - [ ] T012 [US2] Описати цілі доступності 99% у робочий час і затримок у `observability/slo/`
-- [ ] T013 [US2] Описати правила алертів Prometheus у `observability/alerts/platform.yaml`
+- [x] T013 [US2] Описати правила алертів Prometheus у `observability/alerts/platform.yaml`
 - [ ] T014 [US2] Налаштувати Alertmanager: у робочий час черговому, уночі лише GPU без потреби, решта задачею в Jira, групування за сервісом, тестовий отримувач у local, у `platform/monitoring/alertmanager/`
 - [ ] T015 [US2] Описати ті самі алерти для Datadog у `infra/modules/datadog/`
-- [ ] T016 [US2] Написати інструкцію для кожного алерту в `docs/runbooks/`
+- [x] T016 [US2] Написати інструкцію для кожного алерту в `docs/runbooks/`
 - [ ] T017 [P] [US2] Перевіряти в CI, що кожен алерт має чинне посилання: `scripts/checks/runbooks.py`
 
 ## Phase 5: User Story 3 - Дані відновлюються з копії (P1)

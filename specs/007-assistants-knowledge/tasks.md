@@ -6,13 +6,13 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Підготувати синтетичні документи й питання двох відділів у `images/demo-data/`
+- [x] T001 Підготувати синтетичні документи й питання двох відділів у `images/demo-data/`
 
 ## Phase 2: Foundational
 
 Блокує всі сценарії нижче.
 
-- [ ] T002 Реалізувати спільну перевірку токена у `apps/mcp-servers/internal/auth/` й окрему програму для кожного сервера у `apps/mcp-servers/cmd/{search,graph,actions,calc,infra}/main.go`
+- [x] T002 Реалізувати спільну перевірку токена у `apps/mcp-servers/internal/auth/` й окрему програму для кожного сервера у `apps/mcp-servers/cmd/{search,graph,actions,calc,infra}/main.go`
 - [ ] T003 Додати образи `indexer` і `mcp-servers` у пайплайн збірки
 - [ ] T004 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/assistants_test.sh`
 
@@ -24,7 +24,7 @@
 
 - [ ] T005 [US1] Написати тести входу, асистента відділу, назви моделі у відповіді та кожного рядка `contracts/file-limits.md` у `tests/chat/chat_test.py`
 - [ ] T006 [US1] Розгорнути LibreChat і MongoDB: токен на 15 хвилин оновлюється через Keycloak, вимкненому працівнику оновлення відмовлено; копії за розкладом етапу 004 з тестом `tests/backup/restore_mongo_test.sh`; у `apps/librechat/`
-- [ ] T007 [US1] Описати асистентів відділів для local у `assistants/`
+- [x] T007 [US1] Описати асистентів відділів для local у `assistants/`
 - [ ] T008 [US1] Налаштувати ліміти за `contracts/file-limits.md`, ліміт тексту 200 000 токенів і стиснення історії в `apps/librechat/config.yaml`
 - [ ] T009 [US1] Перевіряти на шлюзі ліміти, яких не підтримує LibreChat, у `apps/gateway/file-limits/`
 - [ ] T010 [P] [US1] Підключити розшифрування аудіо зі згодою учасників і видаленням запису, у local на записаній відповіді, у `apps/librechat/audio.yaml`

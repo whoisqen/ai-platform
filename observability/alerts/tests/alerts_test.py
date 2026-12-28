@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Перевіряє правила алертів за переліком observability/README.md і запускає promtool."""
+
+import pathlib
+import re
+import subprocess
+import sys
+import unittest
+from urllib.parse import unquote, urldefrag
+
+import yaml
+
+HERE = pathlib.Path(__file__).resolve().parent
+ALERTS = HERE.parent
+sys.path.insert(0, str(ALERTS.parent / "dashboards"))
+sys.dont_write_bytecode = True
+
+from dashboards_test import (  # noqa: E402
+    README,
+    SAFE_LABELS,
+    query_labels,
+    query_metrics,
+    readme_indicators,
+)
+
+REPO = "https://github.com/whoisqen/ai-platform/blob/main/"
+RUNBOOKS = REPO + "docs/runbooks/"
+ROOT = ALERTS.parent.parent
+# Мітки для фільтрів і групування, яких немає на панелях.
+QUERY_LABELS = SAFE_LABELS | {"service", "cronjob", "pool", "statefulset", "pod"}
+QUERY_LABELS |= {"condition", "owner_kind", "owner_name", "poddisruptionbudget"}
+SHOWN_LABELS = {"namespace", "service", "instance", "gpu"}
+
+
+def anchors(text):
+    """Якорі заголовків так, як їх будує GitHub (без повторів і HTML)."""
+    body = re.sub(r"^```.*?^```", "", text, flags=re.MULTILINE | re.DOTALL)
+    headings = re.findall(r"^#{1,6} +(.+?) *$", body, re.MULTILINE)
+    return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+
+
+def broken_link(url):
+    """Причина, з якої посилання на файл репозиторію не веде нікуди, або None."""
+    page, fragment = urldefrag(url)
+    path = ROOT / page.removeprefix(REPO)
+    if not path.is_file():
+        return f"немає файла {page.removeprefix(REPO)}"
+    if fragment and unquote(fragment) not in anchors(path.read_text(encoding="utf-8")):
+        return f"немає якоря #{fragment}"
+    return None
+
+
+class AlertsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files = sorted(ALERTS.glob("*.yaml"))
+        rules = [
+            rule
+            for path in cls.files
+            for group in yaml.safe_load(path.read_text(encoding="utf-8"))["groups"]
+            for rule in group["rules"]
+        ]
+        cls.alerts = [r for r in rules if "alert" in r]
+        cls.records = {r["record"] for r in rules if "record" in r}
+        cls.exprs = [r["expr"] for r in rules]
+        cls.indicators = readme_indicators(README.read_text(encoding="utf-8"))
+
+    def test_rules_exist(self):
+        self.assertLessEqual({"backup.yaml", "platform.yaml"}, {p.name for p in self.files})
+
+    def test_alerts_are_named_by_indicator(self):
+        for rule in self.alerts:
+            self.assertIn(rule["alert"], self.indicators)
+
+    def test_only_listed_metrics_and_labels(self):
+        known = set().union(*(i["metrics"] for i in self.indicators.values()))
+        for expr in self.exprs:
+            self.assertEqual(query_metrics(expr) - known - self.records, set(), expr)
+            self.assertEqual(query_labels(expr) - QUERY_LABELS, set(), expr)
+
+    def test_runbook_and_safe_annotations(self):
+        for rule in self.alerts:
+            name = rule["alert"]
+            annotations = rule["annotations"]
+            self.assertTrue(annotations["runbook_url"].startswith(RUNBOOKS), name)
+            self.assertTrue(urldefrag(annotations["runbook_url"]).url.endswith(".md"), name)
+            # мітку service для групування задає або правило, або його вираз
+            grouped = "service" in rule.get("labels", {}) or "(namespace, service)" in rule["expr"]
+            self.assertTrue(grouped, name)
+            text = " ".join([*annotations.values(), *rule.get("labels", {}).values()])
+            for template in re.findall(r"\{\{(.*?)\}\}", text):
+                self.assertIn(
+                    template.strip(),
+                    {f"$labels.{label}" for label in SHOWN_LABELS},
+                    name,
+                )
+
+    def test_runbooks_exist(self):
+        for rule in self.alerts:
+            with self.subTest(rule["alert"]):
+                self.assertIsNone(broken_link(rule["annotations"]["runbook_url"]))
+
+    def test_broken_link_is_detected(self):
+        page = REPO + "docs/ownership.md"
+        self.assertIsNone(broken_link(page + "#спільні-файли"))
+        self.assertIsNotNone(broken_link(page + "#немає-такого"))
+        self.assertIsNotNone(broken_link(REPO + "docs/runbooks/no-such.md"))
+
+    def test_unconfirmed_parts_are_marked(self):
+        for rule in self.alerts:
+            unconfirmed = 'pool!="' in rule["expr"] or "cronjob=~" in rule["expr"]
+            unconfirmed |= "gpu:utilization:ratio" in rule["expr"]
+            if unconfirmed:
+                self.assertIn("не підтв.", rule["annotations"]["description"])
+
+    def test_only_gpu_pages_at_night(self):
+        paged = {r["alert"] for r in self.alerts if r.get("labels", {}).get("night_page")}
+        self.assertEqual(paged, {"gpu.idle_at_night"})
+
+    def test_promtool(self):
+        rules = [str(p) for p in self.files]
+        tests = [str(p) for p in sorted(HERE.glob("*_test.yaml"))]
+        self.assertTrue(rules and tests)
+        for command in (["check", "rules", *rules], ["test", "rules", *tests]):
+            done = subprocess.run(["promtool", *command], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

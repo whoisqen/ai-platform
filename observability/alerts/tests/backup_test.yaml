@@ -1,0 +1,137 @@
+rule_files:
+  - ../backup.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # US3.2: копія старша за 12 годин
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 11h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 12h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 12h10m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # свіжа копія
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
+        values: '0+300x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # успіху ще не було
+  - interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 4m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 5m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # чужі та рідші CronJob не рахуються
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
+        values: '0+300x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="report"}'
+        values: '0x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-weekly"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # одна база без жодного успіху, інша має свіжі копії
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-6h"}'
+        values: '0x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="a-backup-6h"}'
+        values: '0+300x200'
+      - series: 'kube_cronjob_created{namespace="data", cronjob="b-backup-6h"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 12h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 12h10m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count by (cronjob) (ALERTS{alertname="backup.job_last_success",alertstate="firing"})'
+        eval_time: 12h10m
+        exp_samples: [{labels: '{cronjob="b-backup-6h"}', value: 1}]
+
+  # новий CronJob ще без успіху
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-6h"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 11h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # старий CronJob зі свіжим успіхом
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-6h"}'
+        values: '0x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="a-backup-6h"}'
+        values: '0+300x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # daily із застарілим успіхом не рахується
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="a-backup-6h"}'
+        values: '0+300x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="a-backup-daily"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # daily без жодного успіху не рахується
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="a-backup-6h"}'
+        values: '0+300x200'
+      - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-daily"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # лише daily: шестигодинних копій немає
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-daily"}'
+        values: '0+300x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="a-backup-daily"}'
+        values: '0+300x200'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 1}]

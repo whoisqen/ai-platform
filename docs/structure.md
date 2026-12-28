@@ -7,7 +7,7 @@
 ```text
 ├── .github/        # GitHub Actions і шаблон pull request
 ├── .specify/       # принципи й шаблони Spec Kit
-├── .claude/        # навички Spec Kit для агента
+├── .claude/        # навички, ролі й правила агентів
 ├── specs/          # вимоги, плани й задачі етапів 001–009
 ├── infra/          # OpenTofu: усе, що створюється в хмарі
 ├── talos/          # конфігурація вузлів
@@ -24,7 +24,7 @@
 └── docs/           # документація
 ```
 
-Новий каталог верхнього рівня додається лише разом зі зміною цього файлу.
+Новий каталог верхнього рівня додається лише разом зі зміною цього файлу. Кожен каталог верхнього рівня, крім прихованих, має короткий `README.md`.
 
 ## Куди класти
 
@@ -40,6 +40,8 @@
 | Увімкнення сервісу в профілі | `clusters/<профіль>/apps/<назва>.yaml` | `clusters/local/apps/postgres.yaml` |
 | Правило кластера | `policies/<тема>/` | `policies/pods/` |
 | Панель, ціль або алерт | `observability/<вид>/` | `observability/alerts/cost.yaml` |
+| Роль агента | `.claude/agents/<роль>.md` і рядок у `docs/ownership.md` | `.claude/agents/code-reviewer.md` |
+| Правило для агентів | `.claude/rules/<тема>.md` | `.claude/rules/go.md` |
 | Команда | ціль у `Makefile` і файл у `scripts/<група>/` | `scripts/local/doctor.sh` |
 | Перевірка сервісу | `tests/<тема>/` | `tests/gateway/routing_test.py` |
 | Інструкція для чергового | `docs/runbooks/<дія>.md` | `docs/runbooks/rollback.md` |
@@ -56,9 +58,11 @@
 ```text
 platform/<група>/<назва>/
 ├── Chart.yaml            # версія стороннього чарта
+├── Chart.lock            # якщо чарт має залежності
 ├── values.yaml           # спільні значення
 ├── values-<профіль>.yaml # лише відмінності профілю
 ├── templates/            # власні маніфести, якщо потрібні
+├── files/                # посилання на файли з observability/ для ConfigMap
 ├── network-policy.yaml   # дозволені напрямки
 └── README.md             # навіщо сервіс, від чого залежить, як перевірити
 ```
@@ -70,6 +74,8 @@ apps/<назва>/
 ├── cmd/                  # точки входу
 ├── internal/             # код і модульні тести
 ├── chart/                # чарт сервісу
+├── go.mod                # лише сервіси на Go
+├── go.sum                # лише сервіси на Go
 ├── Dockerfile
 └── README.md
 ```
@@ -95,7 +101,8 @@ clusters/<профіль>/
 ## Чого тут немає
 
 - `.local/`: ключі, стан і кеш локального запуску. Каталог створюється автоматично й не потрапляє в Git.
-- Секрети, реальні документи й значення prod. Вони лежать у приватному репозиторії конфігурації:
+- Секрети: їх немає в жодному репозиторії, перелік і місця зберігання описує [secrets.md](secrets.md).
+- Реальні документи й значення prod. Вони лежать у приватному репозиторії конфігурації:
 
 ```text
 ai-platform-config/
@@ -121,11 +128,15 @@ ai-platform-config/
 │   │   ├── manifests.yml                  # 002
 │   │   ├── models.yml                     # 005
 │   │   ├── nightly.yml                    # 001
-│   │   ├── restore-check.yml              # 004
-│   │   └── stage.yml                      # 002
+│   │   └── restore-check.yml              # 004
+│   ├── CODEOWNERS                         # 001
 │   └── pull_request_template.md
 ├── .specify/                              # принципи й шаблони Spec Kit
-├── .claude/                               # навички Spec Kit для агента
+├── .claude/                               # навички, ролі й правила агентів
+│   ├── agents/                            # 001 · ролі агентів
+│   ├── rules/                             # 001 · правила для агентів
+│   ├── skills/                            # навички Spec Kit
+│   └── settings.json                      # 001
 ├── specs/                                 # вимоги, плани й задачі етапів 001–009
 ├── infra/                                 # OpenTofu: усе, що створюється в хмарі
 │   ├── envs/                              # 001 · по два стани на середовище: cluster і services
@@ -136,9 +147,6 @@ ai-platform-config/
 │   │   │   ├── services/
 │   │   │   └── tests/                     # 009
 │   │   │       └── relocation.tftest.hcl  # 009
-│   │   ├── stage/
-│   │   │   ├── cluster/
-│   │   │   └── services/
 │   │   └── README.md                      # 001
 │   └── modules/                           # 001 · багаторазові модулі, без значень середовища
 │       ├── datadog/                       # 004
@@ -159,14 +167,21 @@ ai-platform-config/
 │   │   ├── cluster.yaml                   # 001
 │   │   └── registry-mirrors.yaml          # 001
 │   └── prod/                              # 001
-│       └── gpu-schematic.yaml             # 001
+│       ├── README.md                          # 001
+│       ├── all-nodes.yaml                     # 001
+│       ├── controlplane.yaml                  # 001
+│       ├── generate.sh                        # 001
+│       ├── gpu-schematic.yaml                 # 001
+│       └── gpu-worker.yaml                    # 001
 ├── clusters/                              # що й якої версії стоїть у кожному профілі
 │   ├── ci/                                # 002
 │   ├── local/                             # 002
-│   │   └── users.yaml                     # 003
+│   │   ├── apps/                          # 002
+│   │   │   └── example.yaml               # 002
+│   │   ├── users.yaml                     # 003
+│   │   └── users_test.py                  # 003
 │   ├── local-lite/                        # 002
 │   ├── prod/                              # 002
-│   ├── stage/                             # 002
 │   └── README.md                          # 001
 ├── platform/                              # сторонні сервіси кластера
 │   ├── automation/                        # 006 · форми й фонові процеси
@@ -189,6 +204,7 @@ ai-platform-config/
 │   │       ├── local/                     # 001
 │   │       └── prod/                      # 001
 │   ├── delivery/                          # 002 · розгортання
+│   │   ├── example/                       # 002 · приклад застосунку
 │   │   └── argocd/                        # 002
 │   │       └── waves.md                   # 002
 │   ├── gpu/                               # 005 · картки й масштабування
@@ -265,6 +281,7 @@ ai-platform-config/
 │   │   │   │   └── main.go                # 007
 │   │   │   └── search/                    # 007
 │   │   │       └── main.go                # 007
+│   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── actions/                   # 007
 │   │       ├── auth/                      # 007
@@ -285,19 +302,34 @@ ai-platform-config/
 │       └── Dockerfile                     # 001
 ├── images/                                # образи без власного коду
 │   ├── demo-data/                         # 001
-│   │   └── Dockerfile                     # 001
+│   │   ├── documents/                     # 001 · вигадані документи
+│   │   ├── questions/                     # 007 · питання й очікувані відповіді
+│   │   ├── questions_test.py              # 007
+│   │   ├── Dockerfile                     # 001
+│   │   ├── README.md                      # 001
+│   │   └── smoke_test.sh                  # 001
 │   └── local-model/                       # 001
-│       └── Dockerfile                     # 001
+│       ├── Dockerfile                     # 001
+│       ├── README.md                      # 001
+│       └── smoke_test.sh                  # 001
 ├── serving/                               # моделі: каталог, чарт, ваги, розклад
 │   ├── catalog/                           # 005 · один файл на модель
 │   │   ├── local/                         # 005
 │   │   ├── prod/                          # 005
 │   │   ├── tests/                         # 005
+│   │   ├── licenses.yaml                  # 005
 │   │   ├── gpu-types.yaml                 # 009
 │   │   └── schema.json                    # 005
+│   ├── bench/                             # 005 · заміри швидкості й ціни
+│   │   ├── tests/                         # 005
+│   │   └── colab.ipynb                    # 005
 │   ├── chart/                             # 005
+│   │   ├── Chart.yaml                     # 005
+│   │   ├── values.yaml                    # 005
 │   │   └── templates/                     # 005
 │   │       ├── deployment.yaml            # 005
+│   │       ├── network-policy.yaml        # 005
+│   │       ├── service.yaml               # 005
 │   │       └── scaledobject.yaml          # 006
 │   ├── warmup/                            # 006
 │   ├── weights/                           # 005
@@ -306,6 +338,7 @@ ai-platform-config/
 │   ├── prompt-order.md                    # 005
 │   └── schedule.yaml                      # 006
 ├── assistants/                            # один каталог на відділ
+│   ├── tests/                             # 007 · перевірка описів асистентів
 │   ├── accounting/
 │   ├── development/
 │   ├── hr/
@@ -327,6 +360,10 @@ ai-platform-config/
 ├── observability/                         # вміст моніторингу: панелі, цілі, правила
 │   ├── alerts/                            # 004
 │   │   ├── tests/                         # 004
+│   │   │   ├── alerts_test.py                 # 004
+│   │   │   ├── backup_test.yaml               # 004
+│   │   │   ├── platform_test.yaml             # 004
+│   │   │   ├── requirements.txt               # 004
 │   │   │   └── cost_test.yaml             # 009
 │   │   ├── backup.yaml                    # 004
 │   │   ├── cache.yaml                     # 005
@@ -342,9 +379,18 @@ ai-platform-config/
 │   │   └── restore-check.sh               # 004
 │   ├── checks/                            # 001 · перевірки репозиторію
 │   │   ├── gpu-budget.py                  # 005
+│   │   ├── infra_policy.py                # 001
+│   │   ├── infra_policy.rego              # 001
+│   │   ├── infra_policy_test.py           # 001
 │   │   ├── runbooks.py                    # 004
-│   │   └── structure.py                   # 001
-│   ├── ci/                                # 002 · лише для GitHub Actions
+│   │   ├── structure.py                   # 001
+│   │   ├── local_runbook_test.py          # 001
+│   │   └── structure_test.py              # 001
+│   ├── ci/                                # 001 · лише для GitHub Actions
+│   │   ├── changed-images.py              # 001
+│   │   ├── changed_images_test.py         # 001
+│   │   ├── image_publish_test.py          # 001
+│   │   ├── nightly_test.py                # 001
 │   │   ├── deploy.sh                      # 002
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері
@@ -356,11 +402,13 @@ ai-platform-config/
 │   │   ├── git.sh                         # 002
 │   │   ├── keys.sh                        # 003
 │   │   ├── purge.sh                       # 001
+│   │   ├── local_services_test.sh         # 002
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
 │   │   └── up.sh                          # 001
 │   ├── models/                            # 008 · випуск моделей
 │   │   ├── compare.py                     # 008
+│   │   ├── compare_test.py                # 008
 │   │   └── promote.sh                     # 008
 │   └── reports/                           # 002 · звіти
 │       ├── cost.py                        # 009
@@ -393,8 +441,15 @@ ai-platform-config/
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
+│   │   ├── example_app_test.sh            # 002
+│   │   ├── keda_test.sh                   # 006
+│   │   ├── argocd_test.sh                 # 002
+│   │   ├── postgres_test.sh               # 003
+│   │   ├── external_secrets_test.sh       # 003
+│   │   ├── loki_test.sh                   # 004
 │   │   └── rollback_test.sh               # 002
 │   ├── images/                            # 001
+│   │   ├── cluster_images_test.sh         # 001
 │   │   └── verify_test.sh                 # 001
 │   ├── knowledge/                         # 007
 │   │   ├── graph_test.py                  # 007
@@ -412,13 +467,21 @@ ai-platform-config/
 │   │   ├── scaling_test.sh                # 006
 │   │   └── serving_test.sh                # 005
 │   ├── observability/                     # 004
+│   │   ├── grafana_test.sh                # 004
+│   │   ├── prometheus_test.sh             # 004
 │   │   ├── no_prompts_chat_test.py        # 007
 │   │   └── no_prompts_test.py             # 004
 │   ├── quality/                           # 008
+│   │   ├── sets/                              # 008 · набори питань
+│   │   ├── grading.py                         # 008
+│   │   ├── grading_test.py                    # 008
+│   │   ├── set.schema.json                    # 008
+│   │   ├── sets_test.py                       # 008
 │   │   └── result.schema.json             # 008
 │   ├── release/                           # 008
 │   │   ├── fixtures/                      # 008
 │   │   ├── canary_test.py                 # 008
+│   │   ├── fixtures_test.py               # 008
 │   │   ├── rollback_test.py               # 008
 │   │   └── trace_test.py                  # 008
 │   ├── scaling/                           # 006
@@ -437,13 +500,16 @@ ai-platform-config/
 │   │   ├── add-assistant.md               # 007
 │   │   ├── add-model.md                   # 005
 │   │   ├── admin-access.md                # 003
+│   │   ├── backup-stale.md                # 004
 │   │   ├── disaster-recovery.md           # 009
+│   │   ├── gpu-idle.md                    # 004
 │   │   ├── gpu-pools.md                   # 006
 │   │   ├── local.md                       # 001
 │   │   ├── model-rollback.md              # 008
 │   │   ├── packages.md                    # 001
 │   │   ├── quality-feedback.md            # 008
 │   │   ├── rollback.md                    # 002
+│   │   ├── service-unavailable.md         # 004
 │   │   └── upgrade.md                     # 002
 │   ├── verification/                      # 001 · результати перевірок на Nebius
 │   │   ├── comparison.md                  # 009
@@ -464,6 +530,7 @@ ai-platform-config/
 │   │   ├── summary.md                     # 009
 │   │   └── warmup-log.md                  # 006
 │   ├── conventions.md                     # 001
+│   ├── ownership.md                       # 001
 │   ├── delivery.md                        # 002
 │   ├── load-report.md                     # 009
 │   ├── local-resources.md                 # 001
@@ -479,6 +546,7 @@ ai-platform-config/
 ├── CLAUDE.md                              # правила для агента
 ├── Makefile                               # єдина точка запуску команд
 ├── README.md                              # опис і запуск
+├── mise.lock                              # 001 · контрольні суми інструментів
 ├── mise.toml                              # версії інструментів
 └── renovate.json                          # оновлення версій
 ```

@@ -1,0 +1,6 @@
+# busybox 1.38.0-musl: той самий закріплений образ, що й у serving/chart
+image: docker.io/library/busybox:1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c
+replicas: 1
+resources:
+  requests: {cpu: 10m, memory: 8Mi}
+  limits: {cpu: 100m, memory: 32Mi}

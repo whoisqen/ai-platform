@@ -1,0 +1,88 @@
+# Приклади дозволених і заборонених ресурсів для політик образів.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-tag-only
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/whoisqen/ai-platform/demo-data:main
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-nested-tag-only
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/whoisqen/ai-platform/group/demo:main
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-init-tag-only
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  initContainers:
+    - name: side
+      image: ghcr.io/whoisqen/ai-platform/demo-data:main
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-ephemeral-tag-only
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  ephemeralContainers:
+    - name: side
+      image: ghcr.io/whoisqen/ai-platform/demo-data:main
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-volume-tag-only
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  volumes:
+    - name: data
+      image:
+        reference: ghcr.io/whoisqen/ai-platform/demo-data:main
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: own-deploy-tag-only
+spec:
+  selector:
+    matchLabels: {app: own-deploy-tag-only}
+  template:
+    metadata:
+      labels: {app: own-deploy-tag-only}
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/whoisqen/ai-platform/demo-data:main
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: foreign
+spec:
+  containers:
+    - name: app
+      image: busybox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-lookalike
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/whoisqen/ai-platform-evil/demo:main

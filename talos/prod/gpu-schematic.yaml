@@ -1,0 +1,6 @@
+customization:
+    systemExtensions:
+        officialExtensions:
+            - siderolabs/nvidia-container-toolkit-production
+            - siderolabs/nvidia-fabricmanager-production
+            - siderolabs/nvidia-open-gpu-kernel-modules-production

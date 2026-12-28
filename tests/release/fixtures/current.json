@@ -1,0 +1,16 @@
+{
+  "change": "model",
+  "versions": {
+    "model": "demo-model-v1",
+    "prompt": "demo-prompt-v1",
+    "index": "demo-index-v1"
+  },
+  "latency": [
+    {
+      "metric": "ttft-p95",
+      "value_ms": 800,
+      "slo_ms": 1000
+    }
+  ],
+  "answers": {}
+}

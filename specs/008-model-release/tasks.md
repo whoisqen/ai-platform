@@ -12,7 +12,7 @@
 
 Блокує всі сценарії нижче.
 
-- [ ] T002 Описати єдиний формат результату тестів у `tests/quality/result.schema.json`
+- [x] T002 Описати єдиний формат результату тестів у `tests/quality/result.schema.json`
 - [ ] T003 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/release_test.sh`
 
 ## Phase 3: User Story 1 - Погіршення не проходить (P1)
@@ -21,10 +21,10 @@
 
 **Independent Test**: Запропонувати навмисно погіршену версію й отримати відмову.
 
-- [ ] T004 [US1] Додати погіршені версії моделі, промпту й пошуку із заданими відповідями в `tests/release/fixtures/`
+- [x] T004 [US1] Додати погіршені версії моделі, промпту й пошуку із заданими відповідями в `tests/release/fixtures/`
 - [ ] T005 [US1] Описати набори питань і правила оцінки в `tests/quality/`
 - [ ] T006 [US1] Створити завдання якості й швидкості в `platform/automation/model-tests/workflow.yaml`
-- [ ] T007 [US1] Порівнювати результат із поточною версією в `scripts/models/compare.py`
+- [x] T007 [US1] Порівнювати результат із поточною версією в `scripts/models/compare.py`
 - [ ] T008 [US1] Додавати звіт у pull request через `.github/workflows/models.yml`
 
 ## Phase 4: User Story 2 - Canary і повний перехід (P1)
@@ -35,7 +35,7 @@
 
 - [ ] T009 [US2] Написати тест розподілу й закріплення розмови в `tests/release/canary_test.py`
 - [ ] T010 [US2] Обирати версію випуску за хешем ідентифікатора розмови; те саме правило використовують шлюз для моделі, LibreChat для промпту й MCP-сервер для індексу: `apps/gateway/canary.yaml`, `apps/mcp-servers/internal/release/`
-- [ ] T011 [US2] Створити процес canary з перевіркою метрик у `platform/automation/model-release/workflow.yaml`
+- [ ] T011 [US2] Створити процес canary: спершу набір перевірок на новій версії з часткою 0, далі перевірка метрик, у `platform/automation/model-release/workflow.yaml`
 - [ ] T012 [US2] Збільшувати частку через pull request в окремому застосунку Argo CD `model-canary`: `scripts/models/promote.sh`
 
 ## Phase 5: User Story 3 - Швидкий відкат (P1)

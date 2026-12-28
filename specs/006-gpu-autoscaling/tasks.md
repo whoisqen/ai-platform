@@ -6,15 +6,15 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Додати сценарії навантаження в `tests/scaling/README.md`
+- [x] T001 Додати сценарії навантаження в `tests/scaling/README.md`
 
 ## Phase 2: Foundational
 
 Блокує всі сценарії нижче.
 
 - [ ] T002 Встановити KEDA в `platform/gpu/keda/`
-- [ ] T003 Додати ціни пулів у `serving/prices.yaml`
-- [ ] T004 Перевірити, що метрики симулятора й vLLM мають однакові назви: `tests/scaling/metrics_test.py`
+- [x] T003 Додати ціни пулів у `serving/prices.yaml`
+- [x] T004 Перевірити, що метрики симулятора й vLLM мають однакові назви: `tests/scaling/metrics_test.py`
 - [ ] T005 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/scaling_test.sh`
 
 ## Phase 3: User Story 1 - Модель готова до початку дня (P1)
@@ -24,7 +24,7 @@
 **Independent Test**: Прискорити годинник розкладу й перевірити, що трафік іде після прогріву.
 
 - [ ] T006 [US1] Написати тести розкладу, свят, літнього часу й заборони трафіку до прогріву в `tests/scaling/schedule_test.py`
-- [ ] T007 [US1] Описати робочі години й свята в `serving/schedule.yaml`
+- [x] T007 [US1] Описати робочі години й свята в `serving/schedule.yaml`
 - [ ] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`
 - [ ] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
 - [ ] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`

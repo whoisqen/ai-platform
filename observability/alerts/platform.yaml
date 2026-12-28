@@ -1,0 +1,85 @@
+# Алерти платформи (004 T013); час і маршрут сповіщень задає Alertmanager (004 T014).
+groups:
+  - name: availability
+    interval: 30s
+    rules:
+      - alert: service.up
+        # припущення: job цілі збігається з назвою Deployment, StatefulSet чи бази, інакше буде два алерти
+        expr: |
+          max by (namespace, service) (
+            label_replace(
+              (max by (namespace, deployment) (kube_deployment_status_replicas_available) == 0)
+                and on (namespace, deployment)
+              (max by (namespace, deployment) (kube_deployment_spec_replicas) > 0),
+              "service", "$1", "deployment", "(.+)"
+            )
+              or
+            label_replace(
+              (max by (namespace, statefulset) (kube_statefulset_status_replicas_available) == 0)
+                and on (namespace, statefulset)
+              (max by (namespace, statefulset) (kube_statefulset_replicas) > 0),
+              "service", "$1", "statefulset", "(.+)"
+            )
+              or
+            label_replace(
+              max by (namespace, owner_name) (
+                max by (namespace, pod) (kube_pod_status_ready{condition="true"})
+                  * on (namespace, pod) group_left (owner_name)
+                max by (namespace, pod, owner_name) (kube_pod_owner{owner_kind="Cluster"})
+              ) == 0,
+              "service", "$1", "owner_name", "(.+)"
+            )
+              or
+            label_replace(
+              max by (namespace, poddisruptionbudget) (
+                kube_poddisruptionbudget_status_current_healthy{poddisruptionbudget=~".+-primary"}
+              ) == 0,
+              "service", "$1", "poddisruptionbudget", "(.+)-primary"
+            )
+              or
+            label_replace(max by (namespace, job) (up) == 0, "service", "$1", "job", "(.+)")
+          )
+        for: 10m
+        keep_firing_for: 5m
+        annotations:
+          summary: "Сервіс {{ $labels.service }} недоступний понад 10 хвилин"
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/service-unavailable.md
+  - name: gpu
+    interval: 1m
+    rules:
+      # hour() рахує в UTC: зсув Europe/Kyiv 2 години, від останньої неділі березня до останньої неділі жовтня 3
+      - record: kyiv:timestamp_seconds
+        expr: |
+          (
+            vector(time() + 10800)
+              and on ()
+            (
+              (month() > 3 and month() < 10)
+              or (month() == 3 and (day_of_month() - day_of_week()) >= 25)
+              or (month() == 10 and (day_of_month() - day_of_week()) < 25)
+            )
+          )
+          or vector(time() + 7200)
+      # старі назви dcgm-exporter і fake-gpu-operator дають відсотки, нові дають частку
+      - record: gpu:utilization:ratio
+        expr: DCGM_FI_DEV_GPU_UTIL{pool!="shared"} / 100 or DCGM_FI_DEV_GPU_UTIL_RATIO{pool!="shared"}
+      - alert: gpu.idle_at_night
+        # припущення: 07:00, 19:00 і вихідні взято з serving/schedule.yaml; свят правило не знає
+        expr: |
+          max by (instance, gpu) (gpu:utilization:ratio) == 0
+            and on ()
+          (
+            (hour(kyiv:timestamp_seconds) < 7)
+            or (hour(kyiv:timestamp_seconds) >= 19)
+            or (day_of_week(kyiv:timestamp_seconds) == 0)
+            or (day_of_week(kyiv:timestamp_seconds) == 6)
+          )
+        # припущення: поріг 0 і 30 хвилин, специфікація їх не задає
+        for: 30m
+        labels:
+          service: gpu
+          night_page: "true"
+        annotations:
+          summary: "GPU {{ $labels.gpu }} на {{ $labels.instance }} працює без навантаження поза розкладом"
+          description: "Мітка pool для винятку загального пулу не підтв.: без relabel правило бачить і його."
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/gpu-idle.md

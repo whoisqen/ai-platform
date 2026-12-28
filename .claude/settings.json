@@ -1,0 +1,9 @@
+{
+  "worktree": {
+    "baseRef": "head"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  }
+}

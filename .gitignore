@@ -1,11 +1,16 @@
 .env
 *.tfstate*
 *.tfplan
+*.tfvars
+*.tfbackend
+backend_override.tf
 .terraform/
 .local/
 kubeconfig
 talosconfig
+secrets.yaml
 *.key
 .DS_Store
 node_modules/
 __pycache__/
+.claude/worktrees/

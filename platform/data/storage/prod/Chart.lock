@@ -1,0 +1,6 @@
+dependencies:
+- name: csi-mounted-fs-path
+  repository: oci://cr.eu-north1.nebius.cloud/mk8s/helm
+  version: 0.1.10
+digest: sha256:5d44a81faf035a686a36daea13e3a492dd4b8256a6186f95cf695d78fc8262b1
+generated: "2026-12-28T01:37:10.403908769+02:00"

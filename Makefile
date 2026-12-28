@@ -1,0 +1,226 @@
+# Єдина точка запуску команд: кожна ціль test-<назва> автоматично входить до make test.
+# Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, DOCKER_TESTS лише Docker, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, схеми Kubernetes, репозиторії чартів).
+TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
+
+.PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
+
+IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
+CLUSTER_TESTS := test-cluster
+DOCKER_TESTS := test-local-services
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-loki test-prometheus test-grafana test-external-secrets
+
+# Цілі test-infra* виконує infra.yml, решту checks.yml.
+INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
+
+test: $(filter-out $(IMAGE_TESTS) $(CLUSTER_TESTS) $(DOCKER_TESTS) $(NETWORK_TESTS),$(TEST_TARGETS))
+
+checks-test: $(filter-out $(IMAGE_TESTS) $(CLUSTER_TESTS) $(DOCKER_TESTS) $(NETWORK_TESTS) $(INFRA_TESTS),$(TEST_TARGETS))
+
+test-structure:
+	python3 scripts/checks/structure_test.py
+	python3 scripts/checks/structure.py
+
+test-changed-images:
+	python3 scripts/ci/changed_images_test.py
+
+test-image-publish:
+	python3 scripts/ci/image_publish_test.py
+
+test-images:
+	tests/images/verify_test.sh
+
+test-doctor:
+	bash tests/cluster/doctor_test.sh
+
+test-local-pins:
+	bash tests/images/cluster_images_test.sh
+
+test-demo-questions:
+	python3 images/demo-data/questions_test.py
+
+test-assistants:
+	python3 -B assistants/tests/assistants_test.py
+
+test-users:
+	python3 clusters/local/users_test.py
+
+test-dashboards:
+	python3 -B observability/dashboards/dashboards_test.py
+
+test-example-app:
+	tests/gitops/example_app_test.sh
+
+test-nightly:
+	python3 -B scripts/ci/nightly_test.py
+
+test-local-runbook:
+	python3 -B scripts/checks/local_runbook_test.py
+
+# Порожній SIMULATOR_LIVE, щоб успадковане значення не запустило Docker.
+test-metric-names:
+	SIMULATOR_LIVE= python3 -B tests/scaling/metrics_test.py
+
+# Той самий файл разом із живим симулятором: потрібні Docker і образ із чарту.
+test-simulator-metrics:
+	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
+
+PROFILE ?= local
+
+doctor:
+	@command -v mise >/dev/null || { echo "make doctor: mise is not installed or not on PATH" >&2; exit 1; }
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/doctor.sh
+
+local: doctor
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/up.sh
+
+local-down:
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/down.sh
+
+local-purge:
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/purge.sh
+
+# Піднімає й видаляє живий кластер, тому не входить у test і checks-test.
+test-cluster:
+	mise exec -- bash tests/cluster/local_test.sh
+
+# Локальні Git-сховище та реєстр; кластер не потрібен.
+test-local-services:
+	mise exec -- bash scripts/local/local_services_test.sh
+
+# Smoke-тести вже зібраних образів; типові назви такі самі, як у README образів.
+LOCAL_MODEL_IMAGE ?= local-model:dev
+DEMO_DATA_IMAGE ?= demo-data:dev
+MCP_SERVERS_IMAGE ?= mcp-servers:dev
+
+test-local-model:
+	images/local-model/smoke_test.sh "$(LOCAL_MODEL_IMAGE)"
+
+test-demo-data:
+	images/demo-data/smoke_test.sh "$(DEMO_DATA_IMAGE)"
+
+test-mcp-servers-image:
+	apps/mcp-servers/smoke_test.sh "$(MCP_SERVERS_IMAGE)"
+
+test-policies:
+	kyverno test policies/images/tests --require-tests
+
+test-policy-signatures:
+	policies/images/tests/signature_test.sh
+
+# Качає чарт із kedacore.github.io, тому серед мережевих.
+test-keda:
+	tests/gitops/keda_test.sh
+
+# Качає чарт з argoproj.github.io, тому серед мережевих.
+test-argocd:
+	tests/gitops/argocd_test.sh
+
+# Качає чарт із cloudnative-pg.github.io, тому серед мережевих.
+test-postgres:
+	tests/gitops/postgres_test.sh
+
+# Качає чарт із grafana-community.github.io, тому серед мережевих.
+test-loki:
+	tests/gitops/loki_test.sh
+
+# Качає чарти з github.com і stakater.github.io, тому серед мережевих.
+test-external-secrets:
+	tests/gitops/external_secrets_test.sh
+
+# Скрипти викликають python3 з PATH і потребують PyYAML, тому попереду стоїть venv.
+MONITORING_VENV := .local/venv-monitoring
+
+# Качають чарти та схеми Kubernetes, тому серед мережевих.
+test-prometheus:
+	python3 -m venv $(MONITORING_VENV)
+	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/observability/prometheus_test.sh
+
+test-grafana:
+	python3 -m venv $(MONITORING_VENV)
+	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/observability/grafana_test.sh
+
+test-autoscaler:
+	go -C apps/nebius-autoscaler vet ./...
+	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
+	go -C apps/nebius-autoscaler test -race ./...
+
+MODELS_VENV := .local/venv-models
+QUALITY_VENV := .local/venv-quality
+SCHEDULE_VENV := .local/venv-schedule
+ALERTS_VENV := .local/venv-alerts
+RELEASE_VENV := .local/venv-release
+
+# Залежності ставляться з PyPI лише за хешами.
+test-models:
+	python3 -m venv $(MODELS_VENV)
+	$(MODELS_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/catalog_test.py
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/chart_test.py
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/prices_test.py
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/gpu_budget_test.py
+	$(MODELS_VENV)/bin/python -B scripts/checks/gpu-budget.py
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/workflow_test.py
+	$(MODELS_VENV)/bin/python -B serving/weights/fetch_test.py
+	$(MODELS_VENV)/bin/python -B serving/weights/job_test.py
+
+test-quality:
+	python3 -m venv $(QUALITY_VENV)
+	$(QUALITY_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+	$(QUALITY_VENV)/bin/python -B tests/quality/result_schema_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/grading_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
+
+test-release:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+	$(RELEASE_VENV)/bin/python -B tests/release/fixtures_test.py
+	$(RELEASE_VENV)/bin/python -B scripts/models/compare_test.py
+
+test-schedule:
+	python3 -m venv $(SCHEDULE_VENV)
+	$(SCHEDULE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(SCHEDULE_VENV)/bin/python -B tests/scaling/schedule_test.py
+
+# promtool бере з PATH.
+test-alerts:
+	python3 -m venv $(ALERTS_VENV)
+	$(ALERTS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ALERTS_VENV)/bin/python -B observability/alerts/tests/alerts_test.py
+
+test-mcp-servers:
+	go -C apps/mcp-servers vet ./...
+	out="$$(gofmt -l apps/mcp-servers)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
+	go -C apps/mcp-servers test -race ./...
+
+# Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
+TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
+
+test-infra: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra:
+	mkdir -p "$$TF_PLUGIN_CACHE_DIR"
+	tofu fmt -check -recursive infra
+	set -eu; for module in infra/modules/*/; do \
+		ls "$$module"tests/*.tftest.hcl >/dev/null; \
+		tofu -chdir="$$module" init -backend=false -input=false -lockfile=readonly -no-color; \
+		tofu -chdir="$$module" validate -no-color; \
+		tofu -chdir="$$module" test -no-color; \
+	done
+
+test-infra-policy: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-policy:
+	python3 scripts/checks/infra_policy_test.py
+	python3 scripts/checks/infra_policy.py
+
+test-infra-envs: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-envs:
+	./tests/cluster/infra_envs_test.sh
+
+test-talos-prod:
+	./tests/cluster/talos_prod_test.sh
+
+test-storage-prod:
+	./tests/cluster/storage_prod_test.sh
+
+infra-test: $(INFRA_TESTS)

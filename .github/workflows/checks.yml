@@ -1,0 +1,171 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # лише інструменти з install_args, решта mise.toml не довстановлюється
+      MISE_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
+      MISE_NOT_FOUND_AUTO_INSTALL: "false"
+      # лише URL і контрольні суми з mise.lock
+      MISE_LOCKED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform
+
+      - name: Run pre-commit
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Scan history for secrets
+        run: gitleaks git --redact --no-banner --verbose .
+
+      - name: Check repository structure
+        run: python3 scripts/checks/structure.py
+
+      # тести OpenTofu (test-infra*) запускає infra.yml
+      - name: Run tests
+        run: make checks-test
+
+      # мережа GHCR і Sigstore, тому лише коли змінено політики або версію kyverno
+      - name: Verify policy signatures
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- policies mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "policies/ і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-policy-signatures ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із kedacore.github.io, тому лише коли змінено KEDA, її тест, політику образів або версії інструментів
+      - name: Verify KEDA chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/gpu/keda tests/gitops/keda_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "KEDA, політику образів і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-keda ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із argoproj.github.io, тому лише коли змінено Argo CD, його тест, політику образів, версію Kubernetes або інструментів
+      - name: Verify Argo CD chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/delivery/argocd tests/gitops/argocd_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Argo CD, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-argocd ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із cloudnative-pg.github.io, тому лише коли змінено PostgreSQL, його тест, політику образів, версію Kubernetes або інструментів
+      - name: Verify PostgreSQL operator chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/data/postgres tests/gitops/postgres_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "PostgreSQL, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-postgres ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із grafana-community.github.io, тому лише коли змінено Loki, його тест, політику образів, версію Kubernetes або інструментів
+      - name: Verify Loki chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/loki tests/gitops/loki_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Loki, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-loki ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із prometheus-community.github.io і схеми Kubernetes, тому лише коли змінено Prometheus, observability/, тест, політику образів або версії інструментів
+      - name: Verify Prometheus chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/prometheus observability tests/observability/prometheus_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Prometheus, observability/, політику образів і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-prometheus ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарт із grafana-community.github.io і схеми Kubernetes, тому лише коли змінено Grafana, observability/, тест, політику образів або версії інструментів
+      - name: Verify Grafana chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/grafana observability tests/observability/grafana_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Grafana, observability/, політику образів і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-grafana ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # чарти з github.com і stakater.github.io, тому лише коли змінено External Secrets, його тест, політику образів, версію Kubernetes або інструментів
+      - name: Verify External Secrets charts
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/security/external-secrets tests/gitops/external_secrets_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "External Secrets, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            1) make test-external-secrets ;;
+            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
