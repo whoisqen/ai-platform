@@ -1,0 +1,4 @@
+apiVersion: v2
+name: gateway
+description: Model gateway resources, one route per catalog model.
+version: 0.1.0

@@ -1,0 +1,69 @@
+# Gateway API CRDs belong to Cilium (platform/network/cilium); only the gateway's own CRDs here.
+gateway-crds-helm:
+  crds:
+    gatewayAPI:
+      enabled: false
+    envoyGateway:
+      enabled: true
+
+gateway-helm:
+  # The chart carries its own copy of all CRDs including Gateway API, so it is off.
+  crds:
+    enabled: false
+  topologyInjector:
+    enabled: false
+  global:
+    images:
+      envoyGateway:
+        image: docker.io/envoyproxy/gateway:v1.10.1@sha256:2a44052a88f02ae07e693543b19f88a8b800e6487433b9ec63d3eefff05cf9fd
+      ratelimit:
+        image: docker.io/envoyproxy/ratelimit:a7a61514@sha256:0277b070ac7c1856d7bf430cecc413d84d7cb2023443e8560aaa12d30aba6e55
+  # Limits are not measured yet; verify on a live cluster.
+  deployment:
+    envoyGateway:
+      resources:
+        requests: {cpu: 50m, memory: 128Mi}
+        limits: {cpu: 500m, memory: 512Mi}
+  certgen:
+    job:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 200m, memory: 128Mi}
+  # From manifests/envoy-gateway-values.yaml of theagentrouter/agent-router v1.3.0.
+  config:
+    envoyGateway:
+      extensionApis:
+        enableBackend: true
+      extensionManager:
+        hooks:
+          xdsTranslator:
+            translation:
+              listener: {includeAll: true}
+              route: {includeAll: true}
+              cluster: {includeAll: true}
+              secret: {includeAll: true}
+            post: [Translation, Cluster, Route]
+        service:
+          fqdn:
+            hostname: ai-gateway-controller.envoy-gateway-system.svc.cluster.local
+            port: 1063
+
+ai-gateway-helm:
+  extProc:
+    image:
+      tag: v1.3.0@sha256:6df5c4eb99ede8a6e6f774bb2af543bf18dd7f557c222c1c0001f2d3cf30d8fe
+  controller:
+    image:
+      tag: v1.3.0@sha256:10849676ab2b9015d456a30ec4c56e3b974f601116714adf63a5a45fe80564a0
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+    # Without cert-manager and existing Secrets the chart creates new keys on every render.
+    mutatingWebhook:
+      certManager:
+        enable: true
+    mcp:
+      sessionEncryption:
+        existingSecret: ai-gateway-mcp-seed
+    fileIDEncryption:
+      existingSecret: ai-gateway-file-id-seed
