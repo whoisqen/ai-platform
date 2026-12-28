@@ -1,0 +1,8 @@
+apiVersion: v2
+name: keda
+description: Event-driven autoscaling of model replicas.
+version: 0.1.0
+dependencies:
+  - name: keda
+    version: 2.21.2
+    repository: https://kedacore.github.io/charts
