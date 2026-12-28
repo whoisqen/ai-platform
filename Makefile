@@ -34,6 +34,21 @@ test-doctor:
 test-local-pins:
 	bash tests/images/cluster_images_test.sh
 
+test-demo-questions:
+	python3 images/demo-data/questions_test.py
+
+test-assistants:
+	python3 -B assistants/tests/assistants_test.py
+
+test-users:
+	python3 clusters/local/users_test.py
+
+test-dashboards:
+	python3 -B observability/dashboards/dashboards_test.py
+
+test-example-app:
+	tests/gitops/example_app_test.sh
+
 PROFILE ?= local
 
 doctor:
@@ -76,6 +91,7 @@ test-autoscaler:
 
 MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
+SCHEDULE_VENV := .local/venv-schedule
 
 # Залежності ставляться з PyPI лише за хешами.
 test-models:
@@ -83,11 +99,21 @@ test-models:
 	$(MODELS_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/catalog_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/chart_test.py
+	$(MODELS_VENV)/bin/python -B serving/catalog/tests/prices_test.py
+	$(MODELS_VENV)/bin/python -B serving/weights/fetch_test.py
+	$(MODELS_VENV)/bin/python -B serving/weights/job_test.py
 
 test-quality:
 	python3 -m venv $(QUALITY_VENV)
 	$(QUALITY_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
 	$(QUALITY_VENV)/bin/python -B tests/quality/result_schema_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/grading_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
+
+test-schedule:
+	python3 -m venv $(SCHEDULE_VENV)
+	$(SCHEDULE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(SCHEDULE_VENV)/bin/python -B tests/scaling/schedule_test.py
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
