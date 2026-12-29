@@ -59,15 +59,21 @@ def parse(reply):
     return {c: verdicts[c] == "yes" for c in CRITERIA}
 
 
+def verdicts(ask, question, reference, passages, answer):
+    """Returns {criterion: bool}: the majority of RUNS judge replies, without the rules."""
+    runs = [parse(ask(messages(question, reference, passages, answer))) for _ in range(RUNS)]
+    return {c: 2 * sum(run[c] for run in runs) > RUNS for c in CRITERIA}
+
+
 def assess(rule, answer, ask, question, reference, passages):
     """Returns (passed, reason); passages is None for sets without search, ask maps messages to reply text."""
     passed, reason = grading.grade(rule, answer)
     # Rules are a hard gate; refusals and sets without search are decided by rules alone.
     if not passed or rule["type"] == "refusal" or passages is None:
         return passed, reason
-    runs = [parse(ask(messages(question, reference, passages, answer))) for _ in range(RUNS)]
+    verdict = verdicts(ask, question, reference, passages, answer)
     for criterion, code in zip(CRITERIA, REASONS, strict=True):
-        if 2 * sum(run[criterion] for run in runs) < RUNS:
+        if not verdict[criterion]:
             return False, code
     return True, None
 
