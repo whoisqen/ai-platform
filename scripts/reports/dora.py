@@ -62,13 +62,23 @@ def metrics(data, since, until, branch="main"):
         p["number"]: p for p in data["pulls"]
         if p.get("merged_at") and p["base"]["ref"] == branch
     }
-    reverts = {}
+    # A pull request reference stays a revert even if the target is not in the data.
+    reverts, dangling = {}, set()
     for number, pull in merged.items():
         numbers, shas = revert_references(repository, pull, commits.get(str(number), []))
+        if numbers - merged.keys():
+            dangling.add(number)
         numbers |= {find_by_sha(sha, merged.values(), commits) for sha in shas}
-        targets = {n for n in numbers if n in merged and n != number}
-        if targets:
-            reverts[number] = targets
+        reverts[number] = {n for n in numbers if n in merged and n != number}
+    depths = {}
+
+    def depth(number):
+        """0 for a change, 1 for its revert, 2 for the re-apply, and so on."""
+        if number not in depths:
+            depths[number] = 0  # stops a reference cycle
+            below = [depth(target) for target in reverts[number]]
+            depths[number] = 1 + max(below) if below else int(number in dangling)
+        return depths[number]
 
     def inside(number):
         return since <= when(merged[number]["merged_at"]) < until
@@ -79,11 +89,8 @@ def metrics(data, since, until, branch="main"):
         dates = [when(c["commit"]["author"]["date"]) for c in commits.get(str(number), [])]
         if dates:
             lead_times.append(hours(min(dates), when(merged[number]["merged_at"])))
-    # Reverting a revert re-applies a change, so it is neither a failure nor a restore.
-    restores = {
-        number: {t for t in targets if t not in reverts}
-        for number, targets in reverts.items()
-    }
+    # Reverting an odd depth re-applies a change, so it is neither a failure nor a restore.
+    restores = {number: {t for t in targets if depth(t) % 2 == 0} for number, targets in reverts.items()}
     failed = {t for targets in restores.values() for t in targets if t in deployed}
     restore_times = [
         hours(when(merged[target]["merged_at"]), when(merged[number]["merged_at"]))
@@ -150,23 +157,37 @@ def fetch(repository, branch, since, get):
         if when(pull["updated_at"]) < since:
             break
         pulls[pull["number"]] = pull
-    commits = {}
+    commits, queue = {}, []
+
+    def follow(number):
+        """Loads the commits of a merged pull request once and queues its own references."""
+        pull = pulls[number]
+        if str(number) not in commits and pull.get("merged_at") and pull["base"]["ref"] == branch:
+            commits[str(number)] = pull_commits(get, base, number)
+            queue.append(number)
+
     for number, pull in list(pulls.items()):
         if pull.get("merged_at") and when(pull["merged_at"]) >= since:
-            commits[str(number)] = pull_commits(get, base, number)
-    # Reverted pull requests can be older than the window.
-    for number in list(commits):
-        numbers, shas = revert_references(repository, pulls[int(number)], commits[number])
-        for target in numbers - pulls.keys():
-            for found in lookup(get, f"{base}/pulls/{target}"):
-                pulls[target] = found
+            follow(number)
+    # Revert chains can leave the window, so the references of referenced pull requests count too.
+    while queue:
+        number = queue.pop()
+        numbers, shas = revert_references(repository, pulls[number], commits[str(number)])
+        for target in numbers:
+            if target not in pulls:
+                for found in lookup(get, f"{base}/pulls/{target}"):
+                    pulls[target] = found
+            if target in pulls:
+                follow(target)
         for sha in shas:
-            if find_by_sha(sha, pulls.values(), commits) is None:
-                for found in lookup(get, f"{base}/commits/{sha}/pulls"):
-                    pulls.setdefault(found["number"], found)
-                    # The commit may be an inner one, so the match needs the commit list.
-                    if str(found["number"]) not in commits:
-                        commits[str(found["number"])] = pull_commits(get, base, found["number"])
+            match = find_by_sha(sha, pulls.values(), commits)
+            if match is not None:
+                follow(match)
+                continue
+            for found in lookup(get, f"{base}/commits/{sha}/pulls"):
+                pulls.setdefault(found["number"], found)
+                # The commit may be an inner one, so the match needs the commit list.
+                follow(found["number"])
     return {"repository": repository, "pulls": list(pulls.values()), "commits": commits}
 
 

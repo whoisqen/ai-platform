@@ -4,8 +4,10 @@
 import contextlib
 import io
 import json
+import os
 import pathlib
 import unittest
+import unittest.mock
 import urllib.error
 from datetime import datetime, timezone
 
@@ -53,6 +55,20 @@ class MetricsTest(unittest.TestCase):
         self.assertEqual(result["deployment_frequency_per_day"], 0)
         for name in ("lead_time_hours_median", "change_failure_rate", "time_to_restore_hours_median"):
             self.assertIsNone(result[name], name)
+
+    def test_reverting_a_reapply_is_a_restore_again(self):
+        data = events()
+        data["pulls"].append({
+            "number": 9, "merged_at": "2026-03-05T03:00:00Z", "updated_at": "2026-03-05T03:00:00Z",
+            "merge_commit_sha": f"{9:040x}", "base": {"ref": "main"}, "body": "Reverts owner/repo#4",
+        })
+        # Restores: 3 after 2 (6 hours) and 9 after the re-apply 4 (3 hours).
+        self.assertEqual(dora.metrics(data, at(1), at(11))["time_to_restore_hours_median"], 4.5)
+
+    def test_reverting_its_own_commit_does_not_make_a_pull_request_a_revert(self):
+        data = events()
+        data["commits"]["2"][0]["commit"]["message"] = f"This reverts commit {data['commits']['2'][0]['sha']}."
+        self.assertEqual(dora.metrics(data, at(1), at(11))["change_failure_rate"], 0.4)
 
     def test_title_like_reference_to_another_repository_is_ignored(self):
         data = events()
@@ -131,6 +147,23 @@ class FetchTest(unittest.TestCase):
         fetched = dora.fetch("owner/repo", "main", at(11), get)
         self.assertIsNone(dora.metrics(fetched, at(11), at(13))["time_to_restore_hours_median"])
 
+    def chain(self, message_only):
+        """Pull request 1 is reverted by 2 before the window, and 3 reverts that revert inside it."""
+        data = events()
+        data["pulls"] = data["pulls"][:3]
+        data["pulls"][0]["updated_at"] = data["pulls"][0]["merged_at"]
+        older = data["pulls"][1]
+        older["body"] = "" if message_only else "Reverts owner/repo#1"
+        if message_only:
+            data["commits"]["2"][0]["commit"]["message"] = f"This reverts commit {1:040x}."
+        return data
+
+    def test_reapply_of_an_older_revert_is_not_a_restore(self):
+        for message_only in (False, True):
+            with self.subTest(message_only=message_only):
+                fetched = dora.fetch("owner/repo", "main", at(4, 3), self.fake(self.chain(message_only), []))
+                self.assertIsNone(dora.metrics(fetched, at(4, 3), at(4, 12))["time_to_restore_hours_median"])
+
 
 class CommandTest(unittest.TestCase):
     def test_reads_a_recorded_file(self):
@@ -146,16 +179,19 @@ class CommandTest(unittest.TestCase):
         self.assertIn("/nonexistent/events.json", err)
 
     def test_api_error_is_reported_without_the_token(self):
-        def get(url):
-            raise urllib.error.HTTPError(url, 403, "rate limit exceeded", {}, None)
+        token, sent = "sentinel-token-value", []
 
-        original, dora.github_get = dora.github_get, lambda token: get
-        try:
-            code, _, err = run("--repo", "owner/repo")
-        finally:
-            dora.github_get = original
+        def urlopen(request, timeout):
+            sent.append(request.get_header("Authorization"))
+            raise urllib.error.HTTPError(request.full_url, 403, "rate limit exceeded", {}, None)
+
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_TOKEN": token}), \
+                unittest.mock.patch("urllib.request.urlopen", urlopen):
+            code, out, err = run("--repo", "owner/repo")
         self.assertEqual(code, 1)
+        self.assertEqual(sent, [f"Bearer {token}"])
         self.assertIn("403", err)
+        self.assertNotIn(token, out + err)
 
     def test_rejects_a_bad_repository_name(self):
         code, _, err = run("--repo", "not-a-repository")
