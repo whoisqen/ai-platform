@@ -108,6 +108,19 @@ bootstrap:
         }
       }
     }
+    initialize "backup" {
+      request "policy" {
+        operation = "update"
+        path = "sys/policies/acl/openbao-backup"
+        data = {
+          policy = <<EOT
+    path "sys/storage/raft/snapshot" {
+      capabilities = ["read"]
+    }
+    EOT
+        }
+      }
+    }
     initialize "admin" {
       request "policy" {
         operation = "update"
@@ -174,6 +187,18 @@ bootstrap:
           bound_service_account_namespaces = ["openbao"]
           audience = "openbao"
           token_policies = ["secrets-writer"]
+          token_ttl = "10m"
+          token_max_ttl = "10m"
+        }
+      }
+      request "backup" {
+        operation = "update"
+        path = "auth/kubernetes/role/openbao-backup"
+        data = {
+          bound_service_account_names = ["openbao-backup"]
+          bound_service_account_namespaces = ["backup"]
+          audience = "openbao"
+          token_policies = ["openbao-backup"]
           token_ttl = "10m"
           token_max_ttl = "10m"
         }

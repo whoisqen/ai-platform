@@ -1,10 +1,9 @@
 # All values belong to the grafana dependency.
 grafana:
   fullnameOverride: grafana
-  # Digest of the multi-arch index of image 13.4.1-distroless.
+  # Pinned by the digest of the multi-arch index.
   image:
-    tag: 13.4.1-distroless
-    sha: f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c
+    tag: 13.4.1-distroless@sha256:f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c
   testFramework:
     enabled: false
   rbac:

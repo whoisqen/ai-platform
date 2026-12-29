@@ -19,6 +19,16 @@ spec:
               app.kubernetes.io/name: external-secrets
       ports:
         - {protocol: TCP, port: 8200}
+    # Raft snapshots of the backup CronJob (platform/data/backup).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: backup
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openbao-backup
+      ports:
+        - {protocol: TCP, port: 8200}
   egress:
     - to:
         - namespaceSelector:

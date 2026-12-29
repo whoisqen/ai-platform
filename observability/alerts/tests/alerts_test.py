@@ -113,6 +113,12 @@ class AlertsTest(unittest.TestCase):
             if unconfirmed:
                 self.assertIn("unverified", rule["annotations"]["description"])
 
+    def test_holidays_follow_the_schedule(self):
+        schedule = yaml.safe_load((ROOT / "serving" / "schedule.yaml").read_text(encoding="utf-8"))["schedule"]
+        expected = {int(day.replace("-", "")) for day in schedule["calendar"]["holidays"]}
+        expr = next(r["expr"] for r in self.alerts if r["alert"] == "scale.model_not_ready")
+        self.assertEqual({int(day) for day in re.findall(r"!= (20\d{6})", expr)}, expected)
+
     def test_only_gpu_pages_at_night(self):
         paged = {r["alert"] for r in self.alerts if r.get("labels", {}).get("night_page")}
         self.assertEqual(paged, {"gpu.idle_at_night"})

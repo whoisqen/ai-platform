@@ -40,6 +40,16 @@
 
 **Alternatives considered**: Kafka виправдана для великих потоків і багатьох незалежних отримувачів. Тут вона додала б сервіс, пам'ять і чергування без користі.
 
+## Власний індексатор
+
+**Decision**: Індексатор пишеться на Go; Qdrant, модель ембедингів і PostgreSQL беруться готовими.
+
+**Rationale**: Потрібні права доступу за групами Keycloak на кожен фрагмент (FR-002, FR-003). За сторонніми оглядами, синхронізація прав в Onyx доступна лише в комерційній Enterprise Edition, а в MIT Community Edition конектор може бути тільки відкритим або закритим для всіх.
+
+**Alternatives considered**: Onyx (права лише платно). LlamaIndex, Haystack і RAG API з LibreChat не перевірялися; RAGFlow і SWIRL пошук не охопив. Знайдені відкриті проєкти з правами доступу виглядають ранніми.
+
+**Перевірено**: 2026-12-29, лише пошук за сторонніми джерелами ([wz-it](https://wz-it.com/en/blog/onyx-self-hosted-installation/), [eurokommerz](https://eurokommerz.at/blog/onyx-self-hosted-ai-search-sharepoint-confluence/)); офіційну документацію й код Onyx не читано.
+
 ## Неперевірене
 
 - Сумісність `opencode-worktrees` із поточною версією OpenCode.
