@@ -192,7 +192,7 @@ grep -Eq 'pass: [1-9][0-9]*, fail: 0, warn: 0, error: 0' "$work/policy.log" || f
 echo "PASS: static delivery checks"
 
 if [[ ${AIP_LIVE:-} != 1 ]]; then
-  echo "NOT CHECKED: Synced state, drift revert and HPA need AIP_LIVE=1 and a cluster"
+  echo "NOT CHECKED: Synced state, drift revert need AIP_LIVE=1 and a cluster"
   exit 0
 fi
 
