@@ -11,7 +11,7 @@ import yaml
 
 import render as gateway
 
-SHARED = ["developers", "product", "support", "sales", "marketing"]
+SHARED = ["developers", "product", "support", "sales", "marketing", "platform-admins"]
 CLOSED = ["hr", "accounting", "management"]
 ACCESS = {"code": ["developers"], "reasoning": ["developers"], "general": SHARED, "qwen-closed": CLOSED}
 
@@ -53,6 +53,18 @@ class AuthTest(unittest.TestCase):
                 got = gateway.allowed(self.docs, {gateway.MODEL_HEADER: model}, [group])
                 self.assertEqual(got, group in groups, (model, group))
             self.assertFalse(gateway.allowed(self.docs, {gateway.MODEL_HEADER: model}, []), model)
+
+    def test_only_chat_completions_is_open(self):
+        headers = {gateway.MODEL_HEADER: "code"}
+        for path, method in [("/v1/completions", "POST"), ("/v1/responses", "POST"), ("/v1/messages", "POST"),
+                             ("/tokenize", "POST"), (gateway.CHAT, "GET")]:
+            self.assertFalse(gateway.allowed(self.docs, headers, ["developers"], path, method), (path, method))
+
+    def test_closed_departments_get_no_union_of_rights(self):
+        for groups in [["hr", "support"], ["management", "developers"], ["accounting", "platform-admins"]]:
+            for model in ACCESS:
+                got = gateway.allowed(self.docs, {gateway.MODEL_HEADER: model}, groups)
+                self.assertEqual(got, model == "qwen-closed", (model, groups))
 
     def test_only_developers_reach_deepseek(self):
         for rule in gateway.rules(self.docs):

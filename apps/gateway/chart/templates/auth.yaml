@@ -1,7 +1,7 @@
 {{- if .Values.auth.enabled }}
 {{- $auth := .Files.Get "auth.yaml" | fromYaml }}
-{{- if not $auth.models }}
-{{- fail "auth.yaml: missing or has no models" }}
+{{- if or (not $auth.models) (not $auth.closed) }}
+{{- fail "auth.yaml: missing or has no models and closed departments" }}
 {{- end }}
 {{- range .Values.departments.models }}
 {{- if not (index $auth.models .name) }}
@@ -27,9 +27,29 @@ spec:
   authorization:
     defaultAction: Deny
     rules:
+      # First match wins: no union of rights for closed departments.
+      {{- $open := list }}
+      {{- range $model, $groups := $auth.models }}
+      {{- if not (has $model $auth.closed.models) }}
+      {{- $open = append $open $model }}
+      {{- end }}
+      {{- end }}
+      - name: closed-departments
+        action: Deny
+        principal:
+          headers:
+            - {name: x-ai-eg-model, values: {{ toJson $open }}}
+          jwt:
+            provider: keycloak
+            claims:
+              - {name: groups, valueType: StringArray, values: {{ toJson $auth.closed.groups }}}
       {{- range $model, $groups := $auth.models }}
       - name: {{ $model }}
         action: Allow
+        # The mode is enforced on chat completions only, so no other endpoint is open.
+        operation:
+          methods: [POST]
+          path: {type: Exact, value: /v1/chat/completions}
         principal:
           headers:
             - {name: x-ai-eg-model, values: [{{ $model | quote }}]}

@@ -48,11 +48,19 @@ def route(docs, headers):
     return best
 
 
-def allowed(docs, headers, groups):
-    """Envoy Gateway authorization: first matching rule, principals are ANDed."""
+CHAT = "/v1/chat/completions"
+
+
+def allowed(docs, headers, groups, path=CHAT, method="POST"):
+    """Envoy Gateway authorization: first matching rule, operation and principals are ANDed."""
     (policy,) = kind(docs, "SecurityPolicy")
     authorization = policy["spec"]["authorization"]
     for rule in authorization["rules"]:
+        operation = rule.get("operation", {})
+        if method not in operation.get("methods", [method]):
+            continue
+        if "path" in operation and (operation["path"]["type"], operation["path"]["value"]) != ("Exact", path):
+            continue
         principal = rule["principal"]
         if not all(headers.get(h["name"]) in h["values"] for h in principal.get("headers", [])):
             continue

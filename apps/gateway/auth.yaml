@@ -8,5 +8,9 @@ jwt:
 models:
   code: [developers]
   reasoning: [developers]
-  general: [developers, product, support, sales, marketing]
+  general: [developers, product, support, sales, marketing, platform-admins]
   qwen-closed: [hr, accounting, management]
+# Members of these departments get only their closed model, whatever other groups they have.
+closed:
+  groups: [hr, accounting, management]
+  models: [qwen-closed]

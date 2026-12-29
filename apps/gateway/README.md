@@ -31,8 +31,10 @@ network:
 | --- | --- | --- | --- |
 | `code` | `deepseek` | `developers` | thinking on, effort `high`; header `x-reasoning-effort: low` or `xhigh` |
 | `reasoning` | `deepseek` | `developers` | thinking on, effort `max` |
-| `general` | `qwen-shared` | `developers`, `product`, `support`, `sales`, `marketing` | thinking off; header `x-reasoning: on` |
+| `general` | `qwen-shared` | `developers`, `product`, `support`, `sales`, `marketing`, `platform-admins` | thinking off; header `x-reasoning: on` |
 | `qwen-closed` | `qwen-closed` | `hr`, `accounting`, `management` | as `general` |
+
+Only `POST /v1/chat/completions` is open. A member of `hr`, `accounting` or `management` gets only `qwen-closed`, whatever other groups they have.
 
 The gateway overwrites `chat_template_kwargs` and removes `reasoning_effort` and `chat_template` from the request body. The mode is selected only by headers, never by the body.
 
@@ -41,8 +43,7 @@ In `local` the check is off (there is no token flow yet): only the models of `ro
 Limitations:
 
 - `general` cannot pick the closed pool by group: `claimToHeaders` of Envoy Gateway does not support the array claim `groups`. Closed departments call `qwen-closed`.
-- A user of a closed department who is also in another group gets the rights of both.
-- Repeated JSON keys in a request body are not verified against the body rewrite.
+- Known bypass: Agent Router v1.3.0 rewrites only the first of repeated JSON keys, so a client who sends `chat_template_kwargs` or `reasoning_effort` twice can override the mode (not the server or the access check). It has no declarative fix.
 - Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
 
 ## Check
