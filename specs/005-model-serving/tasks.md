@@ -69,7 +69,7 @@
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T028 Описати додавання моделі в `docs/runbooks/add-model.md`
+- [x] T028 Описати додавання моделі в `docs/runbooks/add-model.md`
 - [ ] T029 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 8: Перевірка на Nebius

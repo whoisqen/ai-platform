@@ -1,0 +1,45 @@
+# Model alerts (006); notifications need Alertmanager (004 T014).
+groups:
+  - name: model-readiness
+    interval: 1m
+    rules:
+      - alert: scale.model_not_ready
+        # 006 T010, US1.3: the alert fires at 07:50 Kyiv time on a working day; kyiv:timestamp_seconds is recorded in platform.yaml
+        # assumption: Deployment names equal the model names of the 005 catalog contract, and all four run until dayEnd of serving/schedule.yaml
+        # a missing Deployment counts only while at least one of the four exists; the holiday list must match serving/schedule.yaml
+        expr: |
+          max by (namespace, service) (
+            label_replace(
+              max by (namespace, deployment) (kube_deployment_status_replicas_ready{deployment=~"deepseek|qwen-shared|qwen-closed|qwen-code"}) == 0
+                or (
+                  (
+                    absent(kube_deployment_status_replicas_ready{deployment="deepseek"})
+                    or absent(kube_deployment_status_replicas_ready{deployment="qwen-shared"})
+                    or absent(kube_deployment_status_replicas_ready{deployment="qwen-closed"})
+                    or absent(kube_deployment_status_replicas_ready{deployment="qwen-code"})
+                  )
+                    and on ()
+                  count(kube_deployment_status_replicas_ready{deployment=~"deepseek|qwen-shared|qwen-closed|qwen-code"})
+                ),
+              "service", "$1", "deployment", "(.+)"
+            )
+          )
+            and on ()
+          (hour(kyiv:timestamp_seconds) * 60 + minute(kyiv:timestamp_seconds) >= 465)
+            and on ()
+          (hour(kyiv:timestamp_seconds) < 19)
+            and on ()
+          (day_of_week(kyiv:timestamp_seconds) >= 1)
+            and on ()
+          (day_of_week(kyiv:timestamp_seconds) <= 5)
+            and on ()
+          (
+            (year(kyiv:timestamp_seconds) * 10000 + month(kyiv:timestamp_seconds) * 100 + day_of_month(kyiv:timestamp_seconds))
+              != 20270101 != 20270308 != 20270501 != 20270502 != 20270508 != 20270620
+              != 20270628 != 20270715 != 20270824 != 20271001 != 20271225
+          )
+        for: 5m
+        annotations:
+          summary: "Model {{ $labels.service }} is not ready for the working day"
+          description: "Model Deployment names and readiness after warm-up are unverified: warm-up (006 T009) is not built."
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/model-not-ready.md
