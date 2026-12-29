@@ -24,6 +24,8 @@ POLICY = REPO / "policies" / "images" / "public-images.yaml"
 WORKLOADS = {"Pod", "Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob"}
 # No JSON schema is published for the CRD kind itself.
 SKIPPED_KINDS = ("CustomResourceDefinition",)
+# Without an Application and own values these profiles of a chart use values-local.yaml.
+FOLLOWS_LOCAL = {"platform/security/openbao": ("local-lite", "ci")}
 SCHEMAS = (
     "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936/"
     "{{ .NormalizedKubernetesVersion }}-standalone{{ .StrictSuffix }}/{{ .ResourceKind }}{{ .KindSuffix }}.json",
@@ -191,6 +193,8 @@ class Checker:
                     continue
                 base = []
                 override = self.root / chart / f"values-{profile}.yaml"
+                if not override.is_file() and profile in FOLLOWS_LOCAL.get(chart, ()):
+                    override = self.root / chart / "values-local.yaml"
                 if override.is_file():
                     base.append(("--values", override.read_text(encoding="utf-8")))
                 for shared in sorted(self.shared.get(chart, {()})):

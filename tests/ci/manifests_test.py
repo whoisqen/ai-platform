@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Runs the manifest checker on bad samples; needs helm, kubeconform, kyverno and the network."""
 
+import importlib.util
 import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 TESTS = pathlib.Path(__file__).resolve().parent
-CHECKER = TESTS.parents[1] / "scripts" / "ci" / "manifests.py"
+REPO = TESTS.parents[1]
+CHECKER = REPO / "scripts" / "ci" / "manifests.py"
 FIXTURES = TESTS / "fixtures"
 
 
@@ -84,6 +88,89 @@ class RepositoryTest(unittest.TestCase):
         lines = self.lines("leaky")
         self.assertEqual(len(lines), 1, self.output)
         self.assertIn("[local-lite,ci,prod]: policy public-images", lines[0])
+
+OPENBAO = "platform/security/openbao"
+NO_SEAL = "seal.config is required"
+NO_TLS = "tls.enabled is required"
+PROD_APPLICATION = f"""apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: openbao
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openbao
+  source:
+    repoURL: https://example.org/repo.git
+    path: {OPENBAO}
+    helm:
+      valueFiles: [values-prod.yaml]
+"""
+
+
+class OpenBaoTest(unittest.TestCase):
+    """Checks a copy of the real chart, so each case can break it."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="openbao-")
+        self.addCleanup(temporary.cleanup)
+        self.root = pathlib.Path(temporary.name)
+        shutil.copytree(REPO / OPENBAO, self.root / OPENBAO, ignore=shutil.ignore_patterns("charts"))
+
+    def edit(self, name, old, new):
+        path = self.root / OPENBAO / name
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        path.write_text(text.replace(old, new), encoding="utf-8")
+
+    def check(self):
+        return run("--root", self.root)
+
+    def failed(self, output, profile, reason):
+        lines = [line for line in output.splitlines() if line.startswith("FAIL") and f"[{profile}]" in line]
+        return any(reason in line for line in lines)
+
+    def test_every_profile_is_rendered(self):
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.assertIn(f"Rendered {OPENBAO}: local,local-lite,ci,prod", output)
+        self.assertNotIn("Check-only values", output)
+
+    def test_tls_choice_is_still_required(self):
+        self.edit("values-local.yaml", "tls:\n  enabled: false\n", "")
+        self.edit("values-prod.yaml", "tls:\n  enabled: true\n", "")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        for profile in ("local", "local-lite", "ci", "prod"):
+            self.assertTrue(self.failed(output, profile, NO_TLS), output)
+
+    def test_prod_application_renders_with_its_own_seal(self):
+        apps = self.root / "clusters" / "prod" / "apps"
+        apps.mkdir(parents=True)
+        (apps / "openbao.yaml").write_text(PROD_APPLICATION, encoding="utf-8")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def test_prod_without_a_seal_is_refused(self):
+        self.edit("values-prod.yaml", "seal:\n  config: |\n", 'seal:\n  config: ""\n  unused: |\n')
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertTrue(self.failed(output, "prod", NO_SEAL), output)
+
+
+class ProfileValuesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("manifests", CHECKER)
+        cls.checker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.checker)
+
+    def test_lists_are_explicit(self):
+        self.assertEqual(self.checker.FOLLOWS_LOCAL, {OPENBAO: ("local-lite", "ci")})
+        # No chart may pass the check with values that are never deployed.
+        self.assertFalse(hasattr(self.checker, "CHECK_ONLY"))
 
 
 if __name__ == "__main__":

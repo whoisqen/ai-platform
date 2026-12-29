@@ -26,8 +26,8 @@
 - [ ] T006 [US1] Створити завдання якості й швидкості, що проганяє набори знань через пошук і викликає суддю, в `platform/automation/model-tests/workflow.yaml`
 - [x] T007 [US1] Порівнювати результат із поточною версією в `scripts/models/compare.py`
 - [ ] T008 [US1] Додавати звіт у pull request через `.github/workflows/models.yml`
-- [ ] T023 [US1] Додати межу 5 пунктів на набір, оцінку пошуку й версії судді та його промпту в `tests/quality/result.schema.json` і `scripts/models/compare.py`; результати різних суддів не порівнюються
-- [ ] T024 [US1] Написати промпт і рубрику судді, імітованого суддю й тести в `tests/quality/judge.py`
+- [x] T023 [US1] Додати межу 5 пунктів на набір, оцінку пошуку й версії судді та його промпту в `tests/quality/result.schema.json` і `scripts/models/compare.py`; результати різних суддів не порівнюються
+- [x] T024 [US1] Написати промпт і рубрику судді, імітованого суддю й тести в `tests/quality/judge.py`
 - [ ] T025 [US1] Перевіряти, чи знайдено очікуваний документ (`source` з `images/demo-data/questions/questions.json`), у `tests/quality/retrieval.py`
 - [ ] T026 [US1] Перевірити обрану модель судді (Gemma 4 31B) калібруванням на 50 відповідях і записати результат у `docs/verification/judge-calibration.md`
 - [ ] T027 [US1] Написати тест перевірки до злиття (без схвалення, новий коміт, форк, немає GPU) у `tests/release/premerge_test.py`
