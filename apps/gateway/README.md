@@ -25,11 +25,29 @@ network:
 
 ## Access
 
-There are no tokens or groups yet (T012). In `local`, `https://chat.localhost:8443/v1` answers anyone who can reach the port on `127.0.0.1`. Without `values-local.yaml` there is no external route.
+`auth.enabled` (default `true`) checks the Keycloak token on the whole Gateway: issuer, audience `chat` or `agent-api`, and the `groups` claim. `auth.yaml` lists which groups may call each model name; everything else is refused.
+
+| Model name | Server | Groups | Mode |
+| --- | --- | --- | --- |
+| `code` | `deepseek` | `developers` | thinking on, effort `high`; header `x-reasoning-effort: low` or `xhigh` |
+| `reasoning` | `deepseek` | `developers` | thinking on, effort `max` |
+| `general` | `qwen-shared` | `developers`, `product`, `support`, `sales`, `marketing` | thinking off; header `x-reasoning: on` |
+| `qwen-closed` | `qwen-closed` | `hr`, `accounting`, `management` | as `general` |
+
+The gateway overwrites `chat_template_kwargs` and removes `reasoning_effort` and `chat_template` from the request body. The mode is selected only by headers, never by the body.
+
+In `local` the check is off (there is no token flow yet): only the models of `routes` are served, to anyone who can reach the port on `127.0.0.1`, and the department routes are not rendered.
+
+Limitations:
+
+- `general` cannot pick the closed pool by group: `claimToHeaders` of Envoy Gateway does not support the array claim `groups`. Closed departments call `qwen-closed`.
+- A user of a closed department who is also in another group gets the rights of both.
+- Repeated JSON keys in a request body are not verified against the body rewrite.
+- Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
 
 ## Check
 
-Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh`.
+Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh`, `python3 -B tests/gateway/routing_test.py` and `python3 -B tests/gateway/reasoning_mode_test.py` (PyYAML, helm, kubeconform).
 
 ```bash
 curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completions \
@@ -39,4 +57,4 @@ curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completion
 
 Verified live by the request from `tests/e2e/demo_test.sh` (host port 18443) for `local-chat` and `local-simulator`.
 
-Not there yet: two replicas, fair queueing, `cache_salt`, fallback models, department routes.
+Not there yet: two replicas, fair queueing, `cache_salt`, fallback models. The token check and the department routes are not verified on a live cluster.

@@ -1,10 +1,16 @@
 # Routes come from ../routes.yaml.
 routes: []
+departments: {backends: {}, models: []}
+
+# Token and group check (../auth.yaml) with the department routes; issuer overrides the one of auth.yaml.
+auth:
+  enabled: true
+  issuer: ""
 
 # The default 60 seconds is too short for a CPU answer.
 requestTimeout: 600s
 
-# External access has no token check yet (T012), so it is off outside local.
+# External access is configured only for local.
 external:
   enabled: false
   hostname: chat.localhost
