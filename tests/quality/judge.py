@@ -5,6 +5,9 @@ import json
 
 import grading
 
+# The configured judge (Apache-2.0) and its pinned repository revision; CI uses simulated() instead.
+MODEL = "google/gemma-4-31B-it"
+REVISION = "842da3794eaa0b77d5f08bae87a17459d91ff475"
 CRITERIA = ("grounded", "correct", "complete")
 UNSUPPORTED = "Judge: the answer is not supported by the retrieved passages"
 INCORRECT = "Judge: the answer is not correct"
@@ -34,7 +37,7 @@ class JudgeError(Exception):
     """The judge gave no usable verdict: neither a pass nor a failure of the released model."""
 
 
-def identity(model, version):
+def identity(model=MODEL, version=REVISION):
     """The judge block of result.schema.json."""
     return {"model": model, "version": version, "prompt_version": PROMPT_VERSION}
 

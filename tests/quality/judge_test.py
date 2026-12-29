@@ -3,8 +3,11 @@
 
 import hashlib
 import json
+import pathlib
 import re
 import unittest
+
+from jsonschema import Draft202012Validator
 
 import grading
 import judge
@@ -105,6 +108,14 @@ class PromptTest(unittest.TestCase):
     def test_version_follows_the_prompt_text(self):
         digest = hashlib.sha256(judge.SYSTEM_PROMPT.encode()).hexdigest()
         self.assertEqual(judge.PROMPT_VERSION, f"rubric-{digest[:12]}")
+
+    def test_configured_judge_is_pinned_and_fits_the_result_schema(self):
+        identity = judge.identity()
+        self.assertEqual(identity["model"], "google/gemma-4-31B-it")
+        self.assertRegex(identity["version"], re.compile(r"^[0-9a-f]{40}$"))
+        schema = json.loads((pathlib.Path(judge.__file__).parent / "result.schema.json").read_text(encoding="utf-8"))
+        block = {**schema["properties"]["judge"], "$defs": schema["$defs"]}
+        self.assertEqual(list(Draft202012Validator(block).iter_errors(identity)), [])
 
     def test_identity_fits_the_result_schema(self):
         identity = judge.identity("some-judge", "1")

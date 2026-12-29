@@ -124,6 +124,14 @@ class CompareTest(Runner):
         candidate["versions"]["model"] = "j"
         self.rejects(result(), candidate, "judge is the model under release")
 
+    def test_judge_from_the_same_repository_name_is_the_released_model(self):
+        current, candidate = result(), result()
+        for data in (current, candidate):
+            data["judge"]["model"] = "google/gemma-4-31B-it"
+        self.passes(current, candidate)
+        candidate["versions"]["model"] = "Gemma-4-31B-it"
+        self.rejects(current, candidate, "judge is the model under release")
+
     def test_retrieval_is_reported_and_does_not_block(self):
         old = result(retrieval=[("kn-1", True), ("kn-2", True)])
         new = result(retrieval=[("kn-2", False), ("kn-1", True)])

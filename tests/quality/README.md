@@ -22,7 +22,7 @@ This is less than the scope in `specs/008-model-release/plan.md`: there are no s
 
 ## Names in the result
 
-`run_id`, versions, the judge's model, version and prompt version, roles, sets, `question_id` and `metric` are 1 to 64 characters: Latin letters, digits, `.`, `_`, `-`; the first character is a letter or a digit. Values with `/` or `:` are rejected.
+`run_id`, versions, the judge's model, version and prompt version, roles, sets, `question_id` and `metric` are 1 to 64 characters: Latin letters, digits, `.`, `_`, `-`; the first character is a letter or a digit. Values with `/` or `:` are rejected; the only exception is `judge.model`, which may carry a repository owner (`owner/name`).
 
 ## Rules
 
@@ -41,6 +41,8 @@ The refusal phrase is an assumption: there are no assistants yet, so the runner 
 ## Judge
 
 `judge.assess` runs the rules first. A failed rule is final and the judge is not called. The judge only sees answers that passed a `contains` or `exact` rule in a set with search (`passages` is not `None`, an empty list included). Correct refusals and task or code sets are decided by the rules alone.
+
+The configured judge is `google/gemma-4-31B-it` (Apache-2.0), pinned to a repository revision in `judge.py`; weights are not stored here and CI uses the simulated judge. It has not been calibrated yet (T026).
 
 The judge decides `grounded`, `correct` and `complete` as "yes" or "no", three runs per answer, majority per criterion. The caller supplies `ask(messages) -> text`, pins the model and version and uses temperature 0; `judge.py` has no network code and no external API. `PROMPT_VERSION` is derived from the prompt text.
 

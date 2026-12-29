@@ -74,7 +74,9 @@ def compare(current, candidate, paths):
     """Return the blocking reasons and the report."""
     if current["judge"] != candidate["judge"]:
         raise InputError("the two results were produced by different judges, cannot compare")
-    if candidate["judge"]["model"] in (current["versions"]["model"], candidate["versions"]["model"]):
+    # Released versions carry no repository owner, so only the model name is compared.
+    judge_name = candidate["judge"]["model"].rsplit("/", 1)[-1].casefold()
+    if judge_name in (r["versions"]["model"].casefold() for r in (current, candidate)):
         raise InputError("the judge is the model under release")
     old_found, new_found = (retrieved(r, p) for r, p in zip((current, candidate), paths))
     if set(old_found) != set(new_found):

@@ -9,7 +9,7 @@
     "index": "example-index-v1"
   },
   "judge": {
-    "model": "example-judge",
+    "model": "example-org/example-judge",
     "version": "example-judge-v1",
     "prompt_version": "example-rubric-v1"
   },
