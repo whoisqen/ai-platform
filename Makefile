@@ -228,6 +228,14 @@ test-infra:
 		tofu -chdir="$$module" test -no-color; \
 	done
 
+# The local services root; the module itself is covered by test-infra.
+test-infra-keycloak: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-keycloak:
+	mkdir -p "$$TF_PLUGIN_CACHE_DIR"
+	tofu -chdir=infra/envs/local/services init -backend=false -input=false -lockfile=readonly -no-color
+	tofu -chdir=infra/envs/local/services validate -no-color
+	tofu -chdir=infra/envs/local/services test -no-color
+
 test-infra-policy: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
 test-infra-policy:
 	python3 scripts/checks/infra_policy_test.py
