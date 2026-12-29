@@ -1,0 +1,3 @@
+# Address of scripts/local/git.sh in the local cluster network.
+gitServer:
+  cidr: 10.5.0.231/32

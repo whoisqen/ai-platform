@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Checks that the simulator and vLLM name metrics identically (006 T004)."""
 
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -242,6 +243,68 @@ class LiveSimulatorTest(unittest.TestCase):
                 self.assertIn(base, SIMULATOR)
                 if SIMULATOR[base][1] is not None:
                     self.assertEqual(set(re.findall(r'(\w+)="', labels)) - {"le"}, set(SIMULATOR[base][1]))
+
+
+@unittest.skipUnless(os.environ.get("SIMULATOR_LIVE") == "1", "live simulator: SIMULATOR_LIVE=1, needs Docker")
+class OfflineSimulatorTest(unittest.TestCase):
+    """local-simulator starts without any egress and reports the queue that KEDA reads."""
+
+    @classmethod
+    def setUpClass(cls):
+        # plain regex: the make target runs without PyYAML
+        text = (ROOT / "serving" / "catalog" / "local" / "local-simulator.yaml").read_text(encoding="utf-8")
+        cls.name, model = (re.search(rf"^{key}: (\S+)$", text, re.M)[1] for key in ("name", "model"))
+        window = re.search(r"^context: \{window: (\d+)", text, re.M)[1]
+        suffix = uuid.uuid4().hex[:8]
+        network, cls.container = f"offline-net-{suffix}", f"offline-sim-{suffix}"
+        # cleanups run in reverse order: the container goes before the network
+        cls.addClassCleanup(subprocess.run, ["docker", "network", "rm", network], capture_output=True)
+        cls.addClassCleanup(subprocess.run, ["docker", "rm", "-f", cls.container], capture_output=True)
+        # no route out and an unreachable DNS server; silent packet drops of a cluster policy are not reproduced
+        subprocess.run(["docker", "network", "create", "--internal", network], check=True, capture_output=True)
+        subprocess.run(
+            ["docker", "run", "-d", "--name", cls.container, "--network", network, "--dns", "192.0.2.1",
+             "--memory", "512m", "--cpus", "1", "--read-only", "--cap-drop", "ALL",
+             "--security-opt", "no-new-privileges", "--user", "65532:65532", "--tmpfs", "/tmp",
+             "-e", "HOME=/tmp", "-e", "POD_IP=127.0.0.1", image("simulator")[0],
+             "--model", model, "--served-model-name", cls.name, "--port", "8000",
+             "--max-model-len", window,
+             # without a small limit and latency the queue never builds up
+             "--max-num-seqs", "2", "--time-to-first-token", "2s", "--inter-token-latency", "100ms"],
+            check=True, capture_output=True, timeout=300,
+        )
+        address = subprocess.run(
+            ["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", cls.container],
+            check=True, capture_output=True, text=True,
+        )
+        cls.url = f"http://{address.stdout.strip()}:8000"
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                urllib.request.urlopen(cls.url + "/health/ready", timeout=2).close()
+                break
+            except (urllib.error.URLError, ConnectionError, TimeoutError):
+                if time.monotonic() > deadline:
+                    logs = subprocess.run(["docker", "logs", "--tail", "20", cls.container], capture_output=True, text=True)
+                    raise AssertionError("simulator is not ready:\n" + logs.stdout + logs.stderr)
+                time.sleep(0.5)
+
+    def complete(self, _):
+        body = {"model": self.name, "max_tokens": 20, "ignore_eos": True, "messages": [{"role": "user", "content": "hi"}]}
+        request = urllib.request.Request(self.url + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.status
+
+    def test_queue_is_reported_under_the_served_name(self):
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            answers = pool.map(self.complete, range(8))
+            time.sleep(1.5)
+            with urllib.request.urlopen(self.url + "/metrics", timeout=10) as response:
+                exposition = response.read().decode()
+            self.assertEqual(list(answers), [200] * 8)
+        waiting = re.search(rf'^vllm:num_requests_waiting\{{model_name="{self.name}"\}} (\S+)$', exposition, re.M)
+        self.assertIsNotNone(waiting, "no queue series for the served model name")
+        self.assertGreater(float(waiting[1]), 0)
 
 
 if __name__ == "__main__":

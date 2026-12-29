@@ -66,6 +66,13 @@ CUSTOM_PINS = {
     ("scripts/local/local_services_test.sh", "quay.io/argoproj/argocd"),
     ("scripts/local/local_services_test.sh", "docker.io/library/busybox"),
     (".github/workflows/image.yml", "moby/buildkit"),
+    ("platform/network/agent-router/values.yaml", "docker.io/envoyproxy/ai-gateway-extproc"),
+    ("platform/network/agent-router/values.yaml", "docker.io/envoyproxy/ai-gateway-controller"),
+    ("apps/gateway/chart/values.yaml", "docker.io/envoyproxy/envoy"),
+    ("platform/network/ingress/values.yaml", "quay.io/jetstack/cert-manager-controller"),
+    ("platform/network/ingress/values.yaml", "quay.io/jetstack/cert-manager-acmesolver"),
+    ("platform/network/ingress/values.yaml", "quay.io/jetstack/cert-manager-webhook"),
+    ("platform/network/ingress/values.yaml", "quay.io/jetstack/cert-manager-cainjector"),
 }
 
 def tracked():
@@ -144,7 +151,7 @@ class RenovateConfigTest(unittest.TestCase):
 
     def test_every_image_digest_is_covered(self):
         covered = {(path, digest) for path, _, _, digest, _ in self.found}
-        scope = re.compile(r"^(platform|serving|clusters)/.*\.ya?ml$|^scripts/.*\.sh$|^\.github/workflows/")
+        scope = re.compile(r"^(apps|platform|serving|clusters)/.*\.ya?ml$|^scripts/.*\.sh$|^\.github/workflows/")
         for path in self.paths:
             if fixture(path) or not scope.search(path):
                 continue

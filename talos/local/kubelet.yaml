@@ -1,0 +1,9 @@
+# Docker nodes see the whole host disk, so the default 15% threshold evicts pods while tens of GB are still free
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  evictionHard:
+    memory.available: 100Mi
+    nodefs.available: 5Gi
+    imagefs.available: 5Gi
+    nodefs.inodesFree: 5%

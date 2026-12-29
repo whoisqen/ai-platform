@@ -332,6 +332,81 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(spec["ingress"], [{"from": [peer], "ports": [{"port": 8000, "protocol": "TCP"}]}])
 
 
+def autoscaled(*records):
+    """Render with autoscaling on; returns a list because there are two Services."""
+    result = helm(*records, {"autoscaling": {"enabled": True}})
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return [d for d in yaml.safe_load_all(result.stdout) if d]
+
+
+def of_kind(objects, kind):
+    return [d for d in objects if d["kind"] == kind]
+
+
+def local_record(name):
+    return yaml.safe_load((CATALOG / "local" / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+class QueueAutoscalingTest(unittest.TestCase):
+    def test_disabled_by_default(self):
+        self.assertNotIn("ScaledObject", render(local_record("local-simulator")))
+
+    def test_simulator_scales_from_one_to_three_on_the_queue_only(self):
+        (scaled,) = of_kind(autoscaled(local_record("local-simulator")), "ScaledObject")
+        spec = scaled["spec"]
+        self.assertEqual(scaled["apiVersion"], "keda.sh/v1alpha1")
+        self.assertEqual(spec["scaleTargetRef"], {"name": "local-simulator"})
+        self.assertEqual((spec["minReplicaCount"], spec["maxReplicaCount"]), (1, 3))
+        (trigger,) = spec["triggers"]
+        self.assertEqual(trigger["type"], "prometheus")
+        self.assertEqual(trigger["metricType"], "AverageValue")
+        self.assertEqual(
+            trigger["metadata"],
+            {
+                "serverAddress": "http://prometheus.monitoring.svc:9090",
+                "query": 'sum(vllm:num_requests_waiting{namespace="models",model_name="local-simulator"})',
+                "threshold": "2",
+                # a missing series must be an error, so KEDA keeps the current replica count
+                "ignoreNullValues": "false",
+            },
+        )
+
+    def test_headless_service_exposes_every_replica(self):
+        objects = autoscaled(local_record("local-simulator"))
+        services = {d["metadata"]["name"]: d for d in of_kind(objects, "Service")}
+        self.assertEqual(set(services), {"local-simulator", "local-simulator-metrics"})
+        headless = services["local-simulator-metrics"]["spec"]
+        self.assertEqual(headless["clusterIP"], "None")
+        self.assertEqual(headless["selector"], services["local-simulator"]["spec"]["selector"])
+
+    def test_prometheus_is_allowed_in_addition_to_the_listed_peers(self):
+        prometheus = {
+            "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "monitoring"}},
+            "podSelector": {"matchLabels": {"app.kubernetes.io/name": "prometheus"}},
+        }
+        gateway = {"podSelector": {"matchLabels": {"app": "example-gateway"}}}
+        for peers in ([], [gateway]):
+            with self.subTest(peers=peers):
+                objects = autoscaled(local_record("local-simulator"), {"network": {"ingressFrom": peers}})
+                (policy,) = of_kind(objects, "NetworkPolicy")
+                (rule,) = policy["spec"]["ingress"]
+                self.assertEqual(rule["from"], [*peers, prometheus])
+                self.assertEqual(policy["spec"]["egress"], [])
+
+    def test_unsupported_settings_fail_the_render(self):
+        simulator_record = local_record("local-simulator")
+        cases = {
+            "llamacpp": (EMBED, {}),
+            "replicas.min": (simulator_record, {"replicas": {"min": 0, "max": 3}}),
+        }
+        for message, (record, override) in cases.items():
+            with self.subTest(message=message):
+                result = helm(record, override, {"autoscaling": {"enabled": True}})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"autoscaling: {message}", result.stderr)
+
+
 class CatalogRenderTest(unittest.TestCase):
     def test_every_catalog_record_renders(self):
         paths = sorted(CATALOG.glob("local/*.yaml")) + sorted(CATALOG.glob("prod/*.yaml"))

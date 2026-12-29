@@ -170,6 +170,21 @@ jobs:
             *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
           esac
 
+      # needs chart repositories and GitHub, so it runs only when the gateway, Cilium, the test, the image policy, up.sh or tool versions change
+      - name: Verify ingress gateway
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/network/ingress platform/network/cilium tests/gitops/ingress_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "gateway, Cilium, image policy, up.sh and tool versions unchanged, check skipped" ;;
+            1) make test-ingress ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
       # chart from helm.ngc.nvidia.com, so only when the GPU Operator, its test, the image policy or tool versions change
       - name: Verify GPU Operator chart
         env:

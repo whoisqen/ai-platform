@@ -1,0 +1,67 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: ai-gateway
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: models
+spec:
+  concurrency: 2
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 1
+        container:
+          image: {{ .Values.images.envoy }}
+          resources:
+            {{- toYaml .Values.resources.envoy | nindent 12 }}
+      envoyService:
+        name: models
+        type: ClusterIP
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: GatewayConfig
+metadata:
+  name: models
+spec:
+  extProc:
+    kubernetes:
+      resources:
+        {{- toYaml .Values.resources.extProc | nindent 8 }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: models
+  annotations:
+    aigateway.envoyproxy.io/gateway-config: models
+spec:
+  gatewayClassName: ai-gateway
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: models
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: {{ .Values.port }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+# The default 32 KiB buffer is too small for model requests and responses.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: models
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
+  connection:
+    bufferLimit: 50Mi

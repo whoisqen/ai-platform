@@ -62,7 +62,7 @@ platform/<група>/<назва>/
 ├── values.yaml           # спільні значення
 ├── values-<профіль>.yaml # лише відмінності профілю
 ├── templates/            # власні маніфести, якщо потрібні
-├── files/                # посилання на файли з observability/ для ConfigMap
+├── files/                # файли для ConfigMap (посилання на observability/) і скриптів запуску
 ├── network-policy.yaml   # дозволені напрямки
 └── README.md             # навіщо сервіс, від чого залежить, як перевірити
 ```
@@ -167,6 +167,7 @@ ai-platform-config/
 │   │   └── cluster.yaml                   # 001
 │   ├── local/                             # 001
 │   │   ├── cluster.yaml                   # 001
+│   │   ├── kubelet.yaml                   # 002
 │   │   └── registry-mirrors.yaml          # 001
 │   └── prod/                              # 001
 │       ├── README.md                          # 001
@@ -369,6 +370,7 @@ ai-platform-config/
 │   │   │   ├── alerts_test.py                 # 004
 │   │   │   ├── backup_test.yaml               # 004
 │   │   │   ├── platform_test.yaml             # 004
+│   │   │   ├── models_test.yaml               # 006
 │   │   │   ├── requirements.txt               # 004
 │   │   │   ├── model_not_ready_test.yaml      # 006
 │   │   │   └── cost_test.yaml             # 009
@@ -415,7 +417,8 @@ ai-platform-config/
 │   │   ├── local_services_test.sh         # 002
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
-│   │   └── up.sh                          # 001
+│   │   ├── up.sh                          # 001
+│   │   └── up_test.sh                     # 002
 │   ├── models/                            # 008 · випуск моделей
 │   │   ├── compare.py                     # 008
 │   │   ├── compare_test.py                # 008
@@ -449,12 +452,15 @@ ai-platform-config/
 │   │   └── no_block_test.py               # 009
 │   ├── disaster/                          # 009
 │   │   └── full_test.sh                   # 009
+│   ├── e2e/                               # 002
+│   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
 │   │   ├── fallback_test.py               # 005
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
 │   │   ├── example_app_test.sh            # 002
+│   │   ├── ingress_test.sh                # 002
 │   │   ├── keda_test.sh                   # 006
 │   │   ├── argocd_test.sh                 # 002
 │   │   ├── postgres_test.sh               # 003
@@ -526,6 +532,7 @@ ai-platform-config/
 │   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001
 │   │   ├── model-not-ready.md             # 006
+│   │   ├── model-queue.md                 # 006
 │   │   ├── model-rollback.md              # 008
 │   │   ├── packages.md                    # 001
 │   │   ├── quality-feedback.md            # 008

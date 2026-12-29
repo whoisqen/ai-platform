@@ -14,6 +14,7 @@
 | `backup.job_last_success` | один | `kubernetes_state.cronjob.duration_since_last_successful` |
 | `gpu.idle_at_night` | один і щоденний простій 07:00–19:30 у робочі дні | `dcgm.gpu_utilization` |
 | `scale.model_not_ready` | one monitor and three downtimes outside 07:50-19:00 on working days | `kubernetes_state.deployment.replicas_ready` |
+| `model.waiting` | one | `vllm.num_requests.waiting` |
 
 ## Що відтворено не повністю
 
@@ -41,6 +42,11 @@
 - the monitor knows no holidays and will notify on a holiday;
 - a missing Deployment is not seen, unlike in the Prometheus rule;
 - whether Datadog accepts the `IN` filter and notifies after a downtime is not verified.
+
+`model.waiting`:
+
+- the window is 1 minute instead of 30 seconds, and `keep_firing_for` is not reproduced;
+- the agent does not scrape vLLM yet, so the metric and the `model_name` tag are unverified.
 
 Загалом:
 

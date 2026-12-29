@@ -1,0 +1,47 @@
+# vLLM simulator from the local catalog, scaled by KEDA on its queue (005 T008, 006 T012).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: local-simulator
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: serving/chart
+    helm:
+      valueFiles: [values.yaml, ../catalog/local/local-simulator.yaml]
+      valuesObject:
+        network:
+          ingressFrom:
+            # Envoy of apps/gateway
+            - namespaceSelector:
+                matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
+              podSelector:
+                matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
+        # slow enough for a short load to build a queue
+        extraArgs: ["--max-num-seqs", "2", "--time-to-first-token", "3s"]
+        # short windows so that the demo can watch both directions
+        autoscaling: {enabled: true, waitingPerReplica: 2, pollingSeconds: 10, scaleDownSeconds: 60}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: models
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+  # KEDA owns the replica count
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: local-simulator
+      jsonPointers: [/spec/replicas]

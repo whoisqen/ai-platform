@@ -11,3 +11,19 @@ spec:
     {{- toYaml $selector | nindent 4 }}
   ports:
     - {name: http, port: 8000, targetPort: http}
+{{- if .Values.autoscaling.enabled }}
+---
+# headless: Prometheus must scrape every replica, not one picked by the Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-metrics
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- toYaml $selector | nindent 4 }}
+  ports:
+    - {name: http, port: 8000, targetPort: http}
+{{- end }}

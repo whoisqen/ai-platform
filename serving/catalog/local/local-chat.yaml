@@ -1,0 +1,13 @@
+# Weights: ggml-org/Qwen3.5-0.8B-GGUF, baked into images/local-model as /models/chat.gguf.
+# sha256 is the sum of a one-line SHA256SUMS: "<chat.gguf checksum in the Dockerfile>  Qwen3.5-0.8B-Q8_0.gguf".
+name: local-chat
+model: Qwen3.5-0.8B
+revision: "1c0b5292de5ccd62235595d1557c0d70d46c3d9d"
+sha256: "4e0fbf7aefa076efc3c1419e320192561014522520b2a0fd977ea1b4b34d48a4"
+license: Apache-2.0
+engine: llamacpp
+pool: shared
+replicas: {min: 1, max: 1}
+context: {window: 8192, output: 2048}
+inputs: [text]
+groups: [support, sales, marketing, product]

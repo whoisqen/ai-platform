@@ -54,3 +54,13 @@
 **Обмеження**: Числа з T4 показують напрямок впливу параметрів, а не швидкість RTX PRO 6000. Доступність T4 у Colab не гарантована.
 
 **Alternatives considered**: Пробні кредити Google Cloud не дають GPU без платного акаунта; оренда Nebius потребує бюджету.
+
+## Встановлення шлюзу: перший зріз
+
+**Decision**: Agent Router v1.3.0 і Envoy Gateway v1.10.1 з чартів `oci://docker.io/envoyproxy`, контролери в `platform/network/agent-router/`, ресурси шлюзу в `apps/gateway/`, один простір `envoy-gateway-system`. Одна репліка, маршрут за полем `model` без токенів, запасних моделей і черги. Назовні лише в `local`: HTTPRoute на Cilium Gateway `platform`, `chat.localhost`, шлях `/v1`.
+
+**Rationale**: [нотатки v1.3.0](https://github.com/theagentrouter/agent-router/blob/v1.3.0/release-notes/v1.3.0.md) вимагають Envoy Gateway v1.10.0+. CRD Gateway API має одного власника, Cilium: копії з чартів Envoy Gateway вимкнені. Ключі вебхука видає cert-manager, ключі шифрування беруться з готових Secret, бо інакше рендер щоразу інший.
+
+**Alternatives considered**: `gateway-helm` з `crds.enabled` ставить і CRD Gateway API; самопідписаний сертифікат чарта дає дрейф в Argo CD.
+
+**Неперевірене**: робота на живому кластері; CRD Gateway API 1.6.3 (проєкт перевіряє 1.6.1). Черга за відділом і `cache_salt` (T011) не досліджені.

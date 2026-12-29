@@ -32,6 +32,8 @@ coredns_image=registry.k8s.io/coredns/coredns:v1.14.7@sha256:7efd3c635b03efd68c4
 pause_image=registry.k8s.io/pause:3.10.2@sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4
 subnet=10.5.0.0/24
 controlplane_ip=10.5.0.2
+# the gateway listens on 8443 in the nodes; another host port is only for a machine where 8443 is taken
+gateway_port=${AIP_GATEWAY_PORT:-8443}
 
 die() { echo "up.sh: $*" >&2; exit 1; }
 stage() { echo "==> $*"; }
@@ -85,9 +87,20 @@ if [[ ${1:-} == image-patch ]]; then
   exit
 fi
 
+# ci has no browser: it gets only the Gateway API CRDs, without host network, published port and DNS rewrite
+cluster_args() {
+  [[ $profile == ci ]] || printf -- '--exposed-ports\n%s:8443/tcp\n' "$gateway_port"
+}
+[[ $gateway_port =~ ^[0-9]{1,5}$ ]] || die "AIP_GATEWAY_PORT must be a port number: $gateway_port"
+# prints the profile arguments of the cluster and exits, used by up_test.sh
+if [[ ${1:-} == cluster-args ]]; then
+  cluster_args
+  exit
+fi
+
 [[ $cluster == ai-platform* ]] || die "cluster name must start with ai-platform"
 [[ $dir == */.local/* ]] || die "state directory must be inside a .local directory: $dir"
-for tool in docker talosctl kubectl helm; do
+for tool in docker talosctl kubectl helm curl sha256sum openssl git; do
   command -v "$tool" >/dev/null || die "$tool is not installed (run through mise exec)"
 done
 docker info >/dev/null 2>&1 || die "Docker is not running"
@@ -107,7 +120,7 @@ else
     die "cannot create network $cluster with subnet $subnet (is another cluster running?)"
 fi
 
-# Argo CD and make dev use these; the ci profile gets its own temporary registry (T015)
+# Argo CD and make dev use these; ci starts neither, it deploys the checked commit and gets a temporary registry (T015, T016)
 local_args=()
 if [[ $profile != ci ]]; then
   stage local Git storage and registry
@@ -141,6 +154,10 @@ fi
 
 stage nodes
 if [[ $(node_ids | wc -l) -eq $((workers + 1)) && -s $TALOSCONFIG ]]; then
+  if [[ $profile != ci ]]; then
+    ports=$(docker inspect "$cluster-controlplane-1" --format '{{range $port, $_ := .HostConfig.PortBindings}}{{$port}} {{end}}')
+    [[ " $ports " == *" 8443/tcp "* ]] || die "cluster $cluster has no gateway port, recreate it: make local-down, then make local"
+  fi
   echo "all nodes exist, keeping them"
   # shellcheck disable=SC2046
   docker start $(node_ids) >/dev/null
@@ -150,6 +167,13 @@ else
     # shellcheck disable=SC2046
     docker rm -f -v $(node_ids) >/dev/null
   fi
+  if [[ $profile != ci ]] && (exec 3<>"/dev/tcp/127.0.0.1/$gateway_port") 2>/dev/null; then
+    die "port $gateway_port is busy, free it or set AIP_GATEWAY_PORT"
+  fi
+  mapfile -t profile_args < <(cluster_args)
+  # kubelet settings of every node, only where the profile has them
+  kubelet_args=()
+  [[ ! -f $talos_dir/kubelet.yaml ]] || kubelet_args=(--config-patch "@$talos_dir/kubelet.yaml")
   rm -rf "${dir:?}/state"
   rm -f "$TALOSCONFIG" "$KUBECONFIG"
   resolver_patch >"$dir/resolver.yaml"
@@ -161,7 +185,7 @@ else
     --workers "$workers" --cpus-controlplanes "$(param cpus)" --cpus-workers "$(param cpus)" \
     --memory-controlplanes "$(param memory)" --memory-workers "$(param memory)" \
     --config-patch-controlplanes "@$talos_dir/cluster.yaml" --config-patch "@$dir/resolver.yaml" \
-    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" "${local_args[@]}" >"$dir/create.log" 2>&1 &
+    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" "${local_args[@]}" "${kubelet_args[@]}" "${profile_args[@]}" >"$dir/create.log" 2>&1 &
   create_pid=$!
 fi
 
@@ -185,8 +209,8 @@ until [[ -s $TALOSCONFIG ]] &&
   sleep 3
 done
 
-install_chart() { # release source-dir
-  local release=$1 source=$2 chart=$cache_dir/charts/$1
+install_chart() { # release source-dir helm-arguments...; CHART_NAMESPACE overrides kube-system
+  local release=$1 source=$2 chart=$cache_dir/charts/$1 namespace=${CHART_NAMESPACE:-kube-system}
   mkdir -p "$chart"
   # keep charts/ with the downloaded dependency, replace everything that comes from git
   rm -rf "${chart:?}/templates"
@@ -200,14 +224,43 @@ install_chart() { # release source-dir
     [[ $(helm dependency list "$chart") =~ [[:space:]]ok[[:space:]] ]] || helm dependency build "$chart" >/dev/null
   fi
   # an interrupted install leaves a pending release that blocks the next upgrade
-  if [[ -n $(helm list -n kube-system --pending -q --filter "^$release\$") ]]; then
-    helm uninstall "$release" -n kube-system --wait >/dev/null
+  if [[ -n $(helm list -n "$namespace" --pending -q --filter "^$release\$") ]]; then
+    helm uninstall "$release" -n "$namespace" --wait >/dev/null
   fi
-  helm upgrade --install "$release" "$chart" -n kube-system --wait --timeout 15m >/dev/null
+  helm upgrade --install "$release" "$chart" -n "$namespace" --create-namespace --wait --timeout 15m "${@:3}" >/dev/null
 }
 
+# downloaded once per cache; the checksum is verified on every run
+gateway_api_crds() {
+  local store=$cache_dir/gateway-api sum url file files=()
+  mkdir -p "$store"
+  while read -r sum url; do
+    file=$store/$sum.yaml
+    if ! echo "$sum  $file" | sha256sum --check --status 2>/dev/null; then
+      curl -fsSL --retry 3 "$url" -o "$file.part" || die "$url is unreachable"
+      echo "$sum  $file.part" | sha256sum --check --status || die "checksum mismatch: $url"
+      mv "$file.part" "$file"
+    fi
+    files+=(-f "$file")
+  done <"$repo/platform/network/cilium/files/gateway-api.sha256"
+  kubectl apply --server-side "${files[@]}" >/dev/null
+  kubectl wait --for=condition=Established "${files[@]}" --timeout=120s >/dev/null
+}
+
+# a running operator ignores CRDs that appeared after its start
+had_crds=$(kubectl get crd gatewayclasses.gateway.networking.k8s.io --ignore-not-found -o name)
+had_operator=$(kubectl -n kube-system get deployment cilium-operator --ignore-not-found -o name)
+stage gateway API
+gateway_api_crds
+
 stage cilium
-install_chart cilium "$repo/platform/network/cilium"
+cilium_args=()
+[[ $profile == ci ]] || cilium_args=(-f "$cache_dir/charts/cilium/values-local.yaml")
+install_chart cilium "$repo/platform/network/cilium" "${cilium_args[@]}"
+if [[ -z $had_crds && -n $had_operator ]]; then
+  kubectl -n kube-system rollout restart deployment/cilium-operator
+  kubectl -n kube-system rollout status deployment/cilium-operator --timeout=600s
+fi
 
 stage nodes ready
 if [[ -n $create_pid ]]; then
@@ -223,10 +276,90 @@ kubectl wait --for=condition=Ready nodes --all --timeout=600s
 # after a resume nothing else waits for DNS
 kubectl -n kube-system rollout status deployment/coredns --timeout=600s
 
+# pods resolve *.localhost to the gateway, so they use the same address as the browser
+if [[ $profile != ci ]]; then
+  stage cluster DNS
+  corefile() { kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'; }
+  before=$(corefile)
+  kubectl apply --server-side --force-conflicts -f "$repo/platform/network/ingress/files/coredns.yaml" >/dev/null
+  if [[ $(corefile) != "$before" ]]; then
+    kubectl -n kube-system rollout restart deployment/coredns
+    kubectl -n kube-system rollout status deployment/coredns --timeout=600s
+  fi
+fi
+
 stage storage
 install_chart local-path "$repo/platform/data/storage/local"
 kubectl apply -f "$repo/platform/data/storage/local/network-policy.yaml"
 kubectl -n local-path-storage rollout status deployment/local-path-provisioner --timeout=600s
+
+# the model image goes to the local registry; its tag is the hash of the only build input
+publish_model_image() {
+  local context=$repo/images/local-model tag reference push_address
+  tag=df-$(sha256sum "$context/Dockerfile" | cut -c1-12)
+  push_address=$("$repo/scripts/local/registry.sh" push-address)
+  if curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.index.v1+json' -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+    -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' "http://$push_address/v2/local-model/manifests/$tag" 2>/dev/null; then
+    echo "local-model:$tag is already in the registry"
+    return
+  fi
+  docker image inspect "local-model:$tag" >/dev/null 2>&1 || docker build -t "local-model:$tag" "$context"
+  reference=$push_address/local-model:$tag
+  docker tag "local-model:$tag" "$reference"
+  docker push --quiet "$reference" >/dev/null
+  docker rmi "$reference" >/dev/null
+}
+
+# random keys of Agent Router, created once and kept only in the cluster
+agent_router_seeds() {
+  local namespace=envoy-gateway-system name
+  kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  # the gateway accepts routes only from labelled namespaces
+  kubectl label namespace "$namespace" ai-platform/gateway-access=true --overwrite >/dev/null
+  for name in ai-gateway-mcp-seed ai-gateway-file-id-seed; do
+    kubectl -n "$namespace" get secret "$name" >/dev/null 2>&1 ||
+      openssl rand -hex 32 | tr -d '\n' | kubectl -n "$namespace" create secret generic "$name" --from-file=seed=/dev/stdin >/dev/null
+  done
+}
+
+# Secrets the applications need are created outside Git before Argo CD syncs them.
+platform_secrets() {
+  local keycloak=http://keycloak.invalid/realms/platform/protocol/openid-connect
+  PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/keys.sh" apply
+  kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  # placeholder values: Grafana starts, but nobody can log in until Keycloak exists
+  kubectl -n monitoring get secret grafana-oidc >/dev/null 2>&1 ||
+    kubectl -n monitoring create secret generic grafana-oidc \
+      --from-file=secret-key=<(openssl rand -hex 32 | tr -d '\n') \
+      --from-file=client-secret=<(openssl rand -hex 32 | tr -d '\n') \
+      --from-literal=root-url=http://localhost:3000 \
+      --from-literal=auth-url=$keycloak/auth \
+      --from-literal=token-url=$keycloak/token \
+      --from-literal=api-url=$keycloak/userinfo \
+      --from-literal=jwks-url=$keycloak/certs >/dev/null
+}
+
+if [[ $profile != ci ]]; then
+  stage model image
+  publish_model_image
+  stage Agent Router secrets
+  agent_router_seeds
+  stage platform secrets
+  platform_secrets
+
+  stage Argo CD
+  CHART_NAMESPACE=argocd install_chart argocd "$repo/platform/delivery/argocd" -f "$cache_dir/charts/argocd/values-local.yaml"
+  kubectl -n argocd apply -f "$repo/platform/delivery/argocd/network-policy.yaml" >/dev/null
+
+  stage applications
+  [[ -z $(git -C "$repo" status --porcelain) ]] || echo "uncommitted changes are not deployed: Argo CD reads the last commit" >&2
+  "$repo/scripts/local/git.sh" push HEAD main
+  # AIP_ROOT=0 leaves the applications to be applied by hand, one at a time
+  if [[ ${AIP_ROOT:-1} == 1 ]]; then
+    kubectl apply -f "$repo/clusters/local/root.yaml" >/dev/null
+    kubectl -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null
+  fi
+fi
 
 stage finished
 echo "KUBECONFIG=$KUBECONFIG"
