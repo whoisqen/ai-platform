@@ -52,3 +52,32 @@ mise exec -- pre-commit install
 ```
 
 Хуки `shellcheck`, `actionlint` і `gitleaks` беруть програми з `PATH`, тому під час `git commit` інструменти mise мають бути активовані (`mise activate`), або коміт робиться через `mise exec -- git commit`. Усі файли перевіряє `mise exec -- pre-commit run --all-files`.
+
+## Names in the cluster
+
+- An application has one name everywhere: the directory in `platform/<group>/<name>/` or `apps/<name>/`, the file `clusters/<profile>/apps/<name>.yaml` and `metadata.name` of its `Application`.
+- The Helm release name equals the application name unless `spec.source.helm.releaseName` says otherwise.
+- A model has one name: the catalog entry, its release and Service, and the `model` field of the gateway route.
+- Namespaces are lowercase with hyphens and are set in `spec.destination.namespace`.
+- A CronJob that makes a six-hourly backup has `backup` in its name. Other tiers add `-daily` or `-weekly`. The alert `backup.job_last_success` selects jobs by these names.
+
+## Labels
+
+| Label | On | Meaning |
+| --- | --- | --- |
+| `app.kubernetes.io/name` | workloads and pods | Component name; network policies select pods by it |
+| `app.kubernetes.io/instance` | workloads and pods | Release or database that owns the pod |
+| `app.kubernetes.io/component` | workloads and pods | Part of an application with several parts |
+| `ai-platform/pool` | GPU nodes | Node pool |
+| `ai-platform/gpu-type` | GPU nodes | Card type |
+| `ai-platform/gateway-access: "true"` | namespaces | The namespace may attach routes to the `platform` Gateway |
+| `ai-platform/engine` | model pods | Model server from the catalog entry |
+
+Labels never carry an employee name, an address or any request content.
+
+## Sync waves
+
+- Every `Application` has the annotation `argocd.argoproj.io/sync-wave`, and the value matches the table in [waves.md](../platform/delivery/argocd/waves.md). `make test-drift` compares them.
+- A new application gets a wave after everything it depends on. Add its row to `waves.md` in the same change.
+- A chart may order its own resources with the same annotation; these waves apply only inside that application.
+- Every `Application` enables `automated` with `prune` and `selfHeal`. `/spec/replicas` is ignored only where an autoscaler owns the replicas.
