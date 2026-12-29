@@ -7,7 +7,13 @@ metadata:
 spec:
   provider:
     vault:
-      server: http://openbao.openbao.svc:8200
+      server: {{ ternary "https" "http" .Values.tls.enabled }}://openbao.openbao.svc:8200
+      {{- if .Values.tls.enabled }}
+      caProvider:
+        type: Secret
+        name: {{ .Values.tls.caSecretName }}
+        key: ca.crt
+      {{- end }}
       path: secret
       version: v2
       auth:

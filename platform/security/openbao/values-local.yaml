@@ -1,8 +1,14 @@
 # Profiles local, local-lite and ci: the unseal key is a file from scripts/local/keys.sh.
 openbao:
+  # Local only: plain HTTP inside the cluster.
+  global:
+    tlsDisable: true
   server:
     dataStorage:
       size: 1Gi
+
+tls:
+  enabled: false
 
 seal:
   config: |

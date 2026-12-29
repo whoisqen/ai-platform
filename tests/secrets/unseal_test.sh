@@ -120,7 +120,7 @@ for flag in openbao.global.tlsDisable=true global.tlsDisable=true tls.enabled=fa
   rejected 'must be the opposite' "${prod[@]}" --set "$flag"
 done
 rejected 'tls.enabled is required' "${prod[@]}" --set-string tls.enabled=false
-rejected 'must be the opposite' "${prod[@]}" --set-string openbao.global.tlsDisable=false
+rejected 'want boolean' "${prod[@]}" --set-string openbao.global.tlsDisable=false
 [[ $(grep -lE 'tlsDisable: true|enabled: false$' "$chart"/values-*.yaml) == "$chart/values-local.yaml" ]] ||
   fail "only the local profile may turn TLS off"
 grep -qE 'tls_disable *=|^ *listener ' "$chart/values.yaml" && fail "shared values must not configure the listener"
@@ -415,7 +415,7 @@ HCL
   as "$admin_token" read auth/kubernetes/role/external-secrets-postgres >/dev/null || fail "the admin cannot read a role"
   denied "$admin_token" "reading a value by the admin" read secret/data/postgres/example
   denied "$admin_token" "listing secrets by the admin" list secret/metadata/postgres
-  denied "$admin_token" "writing a value by the admin" write secret/data/postgres/example data=x
+  denied "$admin_token" "writing a value by the admin" write secret/data/postgres/example - <<<'{"data":{"a":"b"}}'
   denied "$admin_token" "mounting by the admin" secrets enable -path=other kv
   denied "$admin_token" "enabling auth by the admin" auth enable approle
   denied "$admin_token" "disabling audit by the admin" delete sys/audit/stdout

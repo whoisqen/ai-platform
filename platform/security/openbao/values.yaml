@@ -1,6 +1,9 @@
 # The openbao key belongs to the chart dependency, the other keys to templates/ of this chart.
 openbao:
   fullnameOverride: openbao
+  # The chart turns TLS off by default; only the local profile may do that.
+  global:
+    tlsDisable: false
   injector:
     enabled: false
   server:
@@ -39,18 +42,20 @@ openbao:
       - {name: unseal, mountPath: /openbao/unseal, readOnly: true}
       - {name: tmp, mountPath: /tmp}
     standalone:
-      # TLS is off, see README.md.
+      # The listener is in templates/config.yaml and follows tls below.
       config: |
         ui = false
-        listener "tcp" {
-          tls_disable = 1
-          address = "[::]:8200"
-          cluster_address = "[::]:8201"
-        }
         storage "raft" {
           path = "/openbao/data"
           node_id = "openbao-0"
         }
+
+# The profile must choose: enabled is the opposite of openbao.global.tlsDisable.
+tls:
+  enabled:
+  # Referenced Secrets, never created by the chart: tls.crt and tls.key here, ca.crt in namespace postgres.
+  secretName: openbao-tls
+  caSecretName: openbao-ca
 
 # The seal is set by the profile: without auto-unseal the chart does not render.
 seal:
@@ -103,6 +108,37 @@ bootstrap:
         }
       }
     }
+    initialize "admin" {
+      request "policy" {
+        operation = "update"
+        path = "sys/policies/acl/openbao-admin"
+        data = {
+          policy = <<EOT
+    path "sys/policies/acl" {
+      capabilities = ["list"]
+    }
+    path "sys/policies/acl/*" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+    path "sys/policies/acl/openbao-admin" {
+      capabilities = ["read"]
+    }
+    path "sys/policies/acl/default" {
+      capabilities = ["read"]
+    }
+    path "auth/kubernetes/role" {
+      capabilities = ["list"]
+    }
+    path "auth/kubernetes/role/*" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+    path "auth/kubernetes/role/openbao-admin" {
+      capabilities = ["read"]
+    }
+    EOT
+        }
+      }
+    }
     initialize "kubernetes" {
       request "enable" {
         operation = "update"
@@ -138,6 +174,18 @@ bootstrap:
           bound_service_account_namespaces = ["openbao"]
           audience = "openbao"
           token_policies = ["secrets-writer"]
+          token_ttl = "10m"
+          token_max_ttl = "10m"
+        }
+      }
+      request "admin" {
+        operation = "update"
+        path = "auth/kubernetes/role/openbao-admin"
+        data = {
+          bound_service_account_names = ["openbao-admin"]
+          bound_service_account_namespaces = ["openbao"]
+          audience = "openbao"
+          token_policies = ["openbao-admin"]
           token_ttl = "10m"
           token_max_ttl = "10m"
         }

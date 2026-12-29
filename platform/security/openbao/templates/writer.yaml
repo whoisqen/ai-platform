@@ -4,3 +4,10 @@ kind: ServiceAccount
 metadata:
   name: openbao-writer
 automountServiceAccountToken: false
+---
+# Login identity of the administrator of policies and auth roles.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-admin
+automountServiceAccountToken: false

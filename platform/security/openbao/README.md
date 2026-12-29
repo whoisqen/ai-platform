@@ -1,58 +1,81 @@
 # OpenBao
 
-Сховище секретів платформи з автоматичним розпечатуванням (003, T006). Чарт `openbao` 0.30.9, OpenBao 2.7.4, образ за digest, один сервер із raft. Реліз і простір імен: `openbao`.
+The secret store of the platform with automatic unseal (003, T006). Chart `openbao` 0.30.9, OpenBao 2.7.4, image pinned by digest, one server with raft storage. Release and namespace: `openbao`.
 
-## Залежить від
+## Depends on
 
-- Secret `openbao-unseal` із ключем розпечатування: його створює `scripts/local/keys.sh apply`, чарт його не містить.
-- StorageClass для диска, API-сервера Kubernetes і DNS кластера.
-- Для прикладу: CRD External Secrets і простір `postgres` ([external-secrets](../external-secrets/README.md)).
+- Secret `openbao-unseal` with the unseal key: created by `scripts/local/keys.sh apply`, the chart does not contain it.
+- A StorageClass for the volume, the Kubernetes API server and cluster DNS.
+- For the example: the External Secrets CRDs and namespace `postgres` ([external-secrets](../external-secrets/README.md)).
 
-`make local` OpenBao не встановлює, а `clusters/<профіль>/apps/openbao.yaml` ще не додано.
+`make local` does not install OpenBao, and `clusters/<profile>/apps/openbao.yaml` is not added yet.
 
-## Встановлення в local
+## Install in local
 
 ```bash
 mise exec -- scripts/local/keys.sh apply
 export KUBECONFIG=.local/ai-platform-local/kubeconfig
+mise exec -- helm repo add openbao https://openbao.github.io/openbao-helm
 mise exec -- helm dependency build platform/security/openbao
 mise exec -- helm upgrade --install openbao platform/security/openbao \
   --namespace openbao -f platform/security/openbao/values-local.yaml
 ```
 
-Приклад `SecretStore` і `ExternalSecret` для `secret/postgres/example` вмикається `--set example.enabled=true` після встановлення External Secrets.
+The example `SecretStore` and `ExternalSecret` for `secret/postgres/example` is enabled with `--set example.enabled=true` after External Secrets is installed.
 
-## Розпечатування
+## TLS
 
-`local`, `local-lite` і `ci`: `seal "static"`, ключ у файлі `.local/openbao/unseal.key` (поза Git) і в Secret `openbao-unseal`. Після перезапуску пода людина не потрібна. Без `seal.config` чарт не рендериться. KMS для prod описує 003/T007: `values-prod.yaml` ще немає.
+Every profile must choose: `tls.enabled` and the opposite value in `openbao.global.tlsDisable`. Without both the chart does not render.
 
-Втрата ключа робить дані нечитними. `keys.sh` не замінює наявний ключ ні у файлі, ні в кластері.
+- `local`, `local-lite`, `ci` (`values-local.yaml`): TLS off, tokens and values travel in plain HTTP inside the cluster.
+- `prod` (`values-prod.yaml`): TLS on. The platform has no certificate issuer, so the chart only references Secrets created outside Git:
+  - `openbao/openbao-tls` with `tls.crt`, `tls.key`, `ca.crt`; the certificate needs the names `openbao.openbao.svc`, `openbao-0.openbao-internal` and the address `127.0.0.1`;
+  - `postgres/openbao-ca` with `ca.crt`, used by the `SecretStore`.
 
-## Початкове налаштування
+OpenBao does not notice a renewed certificate by itself: restart the pod. `values-prod.yaml` has no seal yet (KMS is 003/T007), so prod does not render on its own. Nothing was applied to prod.
 
-Self-init (`initialize` у `values.yaml`) виконується один раз, на порожньому сховищі: KV v2 у `secret/`, аудит, політики й ролі. Root-токен відкликається самим OpenBao, recovery-ключів немає.
+## Unseal
 
-Наслідки:
+`local`, `local-lite` and `ci`: `seal "static"`, the key is in `.local/openbao/unseal.key` (outside Git) and in Secret `openbao-unseal`. No person is needed after a pod restart. Without `seal.config` the chart does not render.
 
-- Зміна ролей чи політик у Git на наявному сховищі **не застосовується**, і токена для ручної зміни немає. У local сховище створюють заново.
-- Якщо self-init не вдався, OpenBao відмовляється розпечатуватися. Треба видалити StatefulSet і PVC `data-openbao-0` (усі дані) та встановити знову.
+Losing the key makes the data unreadable. `keys.sh` never replaces an existing key, neither in the file nor in the cluster, and does not create a new one while the Secret exists.
 
-## Хто читає й пише секрети
+## Initial configuration
 
-| Роль | Хто входить | Політика | Права | Строк токена |
+Self-init (`initialize` in `values.yaml`) runs once, on empty storage: KV v2 at `secret/`, audit, policies and roles. OpenBao revokes the root token itself, there are no recovery keys.
+
+- Changes of roles or policies in Git are **not applied** to existing storage. Apply them with the admin login below, or recreate the storage in local.
+- If self-init fails, OpenBao refuses to unseal. Delete the StatefulSet and the PVC `data-openbao-0` (all data) and install again.
+
+## Who reads, writes and administers
+
+| Role | Who logs in | Policy | Permissions | Token lifetime |
 | --- | --- | --- | --- | --- |
-| `external-secrets-postgres` | ServiceAccount `external-secrets-openbao` у `postgres` (токен видає External Secrets) | `external-secrets-postgres` | `read` на `secret/data/postgres/*` | 10 хв, найбільше 1 год |
-| `secrets-writer` | ServiceAccount `openbao-writer` у `openbao` | `secrets-writer` | `create`, `update` на `secret/data/postgres/*`; `read`, `list` на `secret/metadata/postgres/*`; значень не читає | 10 хв |
+| `external-secrets-postgres` | ServiceAccount `external-secrets-openbao` in `postgres` (External Secrets issues the token) | `external-secrets-postgres` | `read` on `secret/data/postgres/*` | 10 min, at most 1 h |
+| `secrets-writer` | ServiceAccount `openbao-writer` in `openbao` | `secrets-writer` | `create`, `update` on `secret/data/postgres/*`; `read`, `list` on `secret/metadata/postgres/*`; reads no values | 10 min |
+| `openbao-admin` | ServiceAccount `openbao-admin` in `openbao` | `openbao-admin` | manages ACL policies and Kubernetes auth roles; no secrets, mounts, auth methods, audit or token creation | 10 min |
 
-Обидві ролі приймають лише токени з `aud: openbao`. Типова політика `default` дає токену тільки дії над собою. Політик на `sys/`, `auth/` і видалення секретів немає.
+All roles accept only tokens with `aud: openbao`. The `default` policy lets a token act on itself only.
 
-Поза OpenBao доступ визначають права Kubernetes, і аудит OpenBao їх не бачить:
+**The admin restriction is not a barrier against a malicious administrator.** Whoever writes policies and roles can write a policy that reads secrets and a role that uses it. The admin cannot change its own policy and role or `default`, and cannot read secrets directly, so such an escalation takes visible steps in the audit log. It can also remove or widen the reader and writer roles. Root tokens cannot be issued by an auth method.
 
-- хто читає `Secret` у `postgres`, бачить доставлені значення;
-- хто може видати токен `openbao-writer` або `external-secrets-openbao` (`serviceaccounts/token`), отримує права відповідної ролі;
-- хто читає `Secret` `openbao-unseal` разом із диском, може розшифрувати все сховище. Це адміністратори кластера.
+Outside OpenBao the access is defined by Kubernetes permissions, and the OpenBao audit does not see it:
 
-Записати значення (воно не потрапляє в аргументи команд):
+- whoever reads a `Secret` in `postgres` sees the delivered values;
+- whoever can issue a token of `openbao-admin`, `openbao-writer` or `external-secrets-openbao` (`serviceaccounts/token`) gets the permissions of that role;
+- whoever reads Secret `openbao-unseal` and the disk can decrypt the whole store. These are cluster administrators.
+
+Log in as administrator (in prod the CLI in the pod trusts `ca.crt` through `BAO_CACERT`):
+
+```bash
+token=$(kubectl -n openbao create token openbao-admin --audience openbao --duration 10m |
+  kubectl -n openbao exec -i openbao-0 -- bao write -field=token auth/kubernetes/login role=openbao-admin jwt=-)
+printf '%s\n' "$token" | kubectl -n openbao exec -i openbao-0 -- \
+  sh -c 'read -r BAO_TOKEN; export BAO_TOKEN; bao policy list'
+unset token
+```
+
+Write a value (it does not appear in command arguments):
 
 ```bash
 token=$(kubectl -n openbao create token openbao-writer --audience openbao --duration 10m |
@@ -63,25 +86,24 @@ printf '%s\n%s' "$token" "$value" | kubectl -n openbao exec -i openbao-0 -- \
 unset token value
 ```
 
-Новий споживач потребує своєї політики й ролі в `values.yaml`, а для наявного сховища також його повторного створення.
+A new consumer needs its own policy and role in `values.yaml`; on existing storage the administrator adds them too. A new auth method or mount (for example for Keycloak) still needs new storage: the admin cannot enable it.
 
-## Аудит
+## Audit
 
-Пристрій `audit "file" "stdout"` пише в stdout пода: кожен запит і відповідь, значення й токени як HMAC. Дивитися: `kubectl -n openbao logs openbao-0`. Ці журнали зникають разом із подом і ротацією; чи збирає їх Loki, не перевірено. Якщо аудит неможливо записати, OpenBao відхиляє запити.
+The device `audit "file" "stdout"` writes to the pod's stdout: every request and response, values and tokens as HMAC. Read it with `kubectl -n openbao logs openbao-0`. These logs disappear with the pod and with rotation; whether Loki collects them is not verified. If the audit cannot be written, OpenBao rejects requests.
 
-## Мережа та безпека
+## Network and security
 
-- Вхід на 8200 лише з подів External Secrets; вихід лише DNS і API-сервер. Запис секретів іде через `kubectl exec`.
-- **TLS вимкнено:** токени й значення між External Secrets і OpenBao передаються відкрито. Для prod потрібен сертифікат (не визначено, хто його видає).
-- `ClusterRoleBinding` на `system:auth-delegator` потрібен для перевірки токенів через TokenReview.
-- Injector, UI та інші компоненти чарта вимкнені.
+- Ingress on 8200 only from External Secrets pods; egress only to DNS and the API server. Writing and administration go through `kubectl exec`.
+- The `ClusterRoleBinding` to `system:auth-delegator` is needed to check tokens with TokenReview.
+- The injector, the UI and other chart components are disabled.
 
-## Перевірка
+## Check
 
 ```bash
-mise exec -- make test-secrets                  # без кластера: чарт із github.com і схеми Kubernetes
-AIP_CONTAINER=1 mise exec -- make test-secrets  # ще й окремий контейнер Docker
-AIP_LIVE=1 mise exec -- make test-secrets       # ще й живий кластер із OpenBao, External Secrets і прикладом
+mise exec -- make test-secrets                  # no cluster: chart from github.com and Kubernetes schemas
+AIP_CONTAINER=1 mise exec -- make test-secrets  # also throwaway Docker containers, as CI does
+AIP_LIVE=1 mise exec -- make test-secrets       # also a live cluster with OpenBao, External Secrets and the example
 ```
 
-Контейнерна перевірка входить тестовими `userpass`-користувачами з тими самими політиками, тому вхід через Kubernetes, доставку в `Secret`, строк 5 хвилин, мережеві правила й межі ресурсів вона не перевіряє. На живому кластері нічого з цього ще не запускали.
+The container check logs in with test `userpass` users that have the same policies, so it does not check the Kubernetes login, delivery into a `Secret`, the 5 minute target, network rules or resource limits. None of this was run on a live cluster.
