@@ -16,7 +16,7 @@ Alerts are grouped by `service`. Hours are Europe/Kyiv.
 
 - No specification defines on-call hours. Assumption: the day of [serving/schedule.yaml](../../../serving/schedule.yaml), from the first pool start to `dayEnd`, so that a model not ready at 07:50 reaches `on-call` (006 US1.3). Workdays and holidays come from the same file. `make test-alert-routing` fails when the calendars differ. The calendar ends with 2027.
 - An alert that is still firing when a period starts is sent to the receiver of that period, so a failure of the night reaches `on-call` in the morning.
-- A resolved notification is sent only while the route is active. A Jira task is not closed during working hours.
+- A resolved notification is sent only while the route is active. In prod `resolve_transition: Done` moves the Jira task to `Done` when the alert resolves outside working hours; after a resolution during working hours the task stays open.
 
 ## Profiles
 
@@ -28,7 +28,7 @@ One routing tree for all profiles; only the receivers differ.
 ## Not built yet
 
 - The on-call channel is not chosen (docs/secrets.md S14); `on-call` is a generic webhook.
-- The Jira address `https://jira.example.invalid` and project `OPS` are placeholders.
+- The Jira address `https://jira.example.invalid`, project `OPS` and transition `Done` are placeholders.
 - Nothing creates the Secret `alertmanager-receivers`; without it the prod pod does not start.
 - No Argo CD application installs the chart in any profile.
 - In prod the alerts are planned to come from Datadog (`infra/modules/datadog`); running both would notify twice.

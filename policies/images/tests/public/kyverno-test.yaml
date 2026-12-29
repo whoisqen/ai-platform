@@ -20,6 +20,9 @@ results:
       - distroless
       - nebius
       - nvidia
+      - nvidia-operator
+      - nvidia-dcgm
+      - nvidia-driver-manager
   - policy: public-images
     isValidatingPolicy: true
     kind: Deployment
@@ -39,6 +42,9 @@ results:
       - gcr-other
       - nebius-other
       - nvcr-other-org
+      - nvcr-other-repository
+      - nvcr-lookalike
+      - nvcr-nested
       - init-tag
       - ephemeral-tag
       - volume-tag

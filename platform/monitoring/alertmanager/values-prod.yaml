@@ -17,6 +17,8 @@ alertmanager:
           - api_url: https://jira.example.invalid/rest/api/2
             project: OPS
             issue_type: Task
+            # Transition used when the alert resolves; the name depends on the Jira workflow.
+            resolve_transition: Done
             send_resolved: true
             http_config:
               basic_auth:

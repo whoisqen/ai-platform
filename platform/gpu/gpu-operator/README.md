@@ -2,7 +2,7 @@
 
 Makes GPUs of Talos nodes schedulable and slices the card of the shared pool into four (005 T016, US3). Namespace and release: `gpu-operator`.
 
-Chart `nvidia/gpu-operator` v26.7.3 with Node Feature Discovery v0.20.1. Images are pinned by digest. NVIDIA images come from `nvcr.io/nvidia/`, which `policies/images/public-images.yaml` allows for this service; Node Feature Discovery comes from `registry.k8s.io`.
+Chart `nvidia/gpu-operator` v26.7.3 with Node Feature Discovery v0.20.1. Images are pinned by digest. NVIDIA images come from `nvcr.io/nvidia/`, from which `policies/images/public-images.yaml` allows four repositories by exact name, for the whole cluster; Node Feature Discovery comes from `registry.k8s.io`.
 
 ## Talos
 
@@ -19,9 +19,10 @@ Slices do not isolate memory; each model sets its own limit (`serving/catalog/`)
 
 ## Not built yet
 
-- Nothing sets the `shared` label: `talos/prod/generate.sh` labels only `ai-platform/pool` and `ai-platform/gpu-type`. Until it is added, the shared pool is not sliced.
+- Nothing sets the label `nvidia.com/device-plugin.config` yet: `talos/prod/generate.sh` labels only `ai-platform/pool` and `ai-platform/gpu-type`. Until it is added, the shared pool is not sliced.
 - The autoscaler configuration of the shared pool (kept outside this repository) must set `template.gpus: 1`, `template.gpuShares: 4` and the same label.
 - There is no Argo CD application in `clusters/prod/`.
+- The pods are rejected by `policies/pods/` (privileges and `hostPath`, missing limits, no `runAsNonRoot`): prod needs an exception for this namespace in `clusters/prod/policies.yaml`, which does not exist.
 - Prometheus does not scrape `dcgm-exporter` yet; only its ingress is allowed here.
 - The `local` profiles use the simulated GPU of 005 T002, not this chart.
 
