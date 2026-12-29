@@ -1,0 +1,10 @@
+name: bad
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: [self-hosted, linux]
+    steps:
+      - run: echo ok

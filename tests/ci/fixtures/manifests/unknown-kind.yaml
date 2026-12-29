@@ -1,0 +1,4 @@
+apiVersion: example.invalid/v1
+kind: Unheard
+metadata:
+  name: unknown-kind

@@ -68,6 +68,11 @@ test-metric-names:
 test-simulator-metrics:
 	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
 
+test-fork-secrets:
+	python3 -m venv .local/venv-manifests
+	.local/venv-manifests/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	.local/venv-manifests/bin/python -B tests/ci/fork_secrets_test.py
+
 PROFILE ?= local
 
 doctor:
