@@ -1,0 +1,26 @@
+{{- /* The render stops when a values file turns on anything that could send text out of the cluster. */}}
+{{- $dd := .Values.datadog.datadog }}
+{{- $on := list }}
+{{- range $path, $value := dict
+  "remoteConfiguration" .Values.datadog.remoteConfiguration.enabled
+  "datadog.remoteConfiguration" $dd.remoteConfiguration.enabled
+  "datadog.logs.enabled" $dd.logs.enabled
+  "datadog.logs.containerCollectAll" $dd.logs.containerCollectAll
+  "datadog.apm.enabled" $dd.apm.enabled
+  "datadog.apm.portEnabled" $dd.apm.portEnabled
+  "datadog.apm.socketEnabled" $dd.apm.socketEnabled
+  "datadog.apm.instrumentation" $dd.apm.instrumentation.enabled
+  "datadog.otlp.grpc" $dd.otlp.receiver.protocols.grpc.enabled
+  "datadog.otlp.http" $dd.otlp.receiver.protocols.http.enabled
+  "datadog.processAgent.processCollection" $dd.processAgent.processCollection
+  "datadog.processAgent.containerCollection" $dd.processAgent.containerCollection
+  "datadog.orchestratorExplorer" $dd.orchestratorExplorer.enabled
+  "datadog.collectEvents" $dd.collectEvents
+  "datadog.discovery" $dd.discovery.enabled
+  "clusterAgent.admissionController" .Values.datadog.clusterAgent.admissionController.enabled
+}}
+{{- if $value }}{{ $on = append $on $path }}{{ end }}
+{{- end }}
+{{- if $on }}
+{{- fail (printf "text collection must stay off (004, FR-002): %s" (join ", " $on)) }}
+{{- end }}

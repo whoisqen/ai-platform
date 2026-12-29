@@ -1,0 +1,27 @@
+# Datadog
+
+The Datadog agent for `prod` (004, T008): chart `datadog` 3.293.1, agent and cluster agent 7.86.3, images pinned by digest from `docker.io/datadog`, EU site `datadoghq.eu`. Release and namespace: `datadog`. It feeds the monitors of [infra/modules/datadog](../../../infra/modules/datadog/README.md). Not installed anywhere: no `clusters/prod/apps/datadog.yaml` yet, and no live Datadog has seen it.
+
+## Only metrics leave the cluster
+
+Prompts and documents must not reach Datadog (004, FR-002), so these are off: container logs, APM (port, socket and auto-instrumentation), OTLP, process and container collection, orchestrator explorer, Kubernetes events, Remote Configuration, admission controller, discovery (system-probe) and agent telemetry. `templates/guard.yaml` stops the render if a values file turns one of them on. DogStatsD accepts events with text, so it listens only inside the agent pod. The guard does not inspect `env` or `confd`: review changes of them.
+
+## Depends on
+
+- Secret `datadog-api-key` (key `api-key`) and Secret `datadog-cluster-agent-token` (key `token`, at least 32 characters) in namespace `datadog`, created outside Git.
+- Cilium: egress is limited by DNS name to `datadoghq.eu`.
+- `gpu.idle_at_night` needs dcgm-exporter pods with the label `app: nvidia-dcgm-exporter` on port 9400 (stage 005).
+
+## Exceptions it needs
+
+The node agent runs as root and mounts `/proc`, `/sys/fs/cgroup` and release files of the node. `require-non-root` and `disallow-privileges` (hostPath) reject it, and Pod Security admission of Talos needs namespace `datadog` labelled `privileged`. The exception belongs to `clusters/prod/policies.yaml` (003, T028). Capabilities are all dropped; whether the agent works without them is not verified.
+
+Kubelet certificates are not verified (`tlsVerify: false`), because Talos serving certificates are self-signed here.
+
+## Check
+
+```bash
+mise exec -- bash tests/cluster/datadog_test.sh  # no cluster: charts from helm.datadoghq.com
+```
+
+Not verified on a live cluster: metric collection, the network rules, resource limits, `nodes/proxy` replaced by fine-grained kubelet authorization.
