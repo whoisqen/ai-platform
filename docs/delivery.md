@@ -19,6 +19,7 @@ Runners are hosted by GitHub; no runner lives inside a platform cluster. Pull re
 | `infra` | OpenTofu format, validation and mocked tests, infrastructure policies |
 | `models` | Model catalog and serving chart |
 | `images-changed` | Build of the images whose sources changed |
+| `nightly` | Scheduled run that brings up a real `local` cluster, outside pull requests |
 
 The branch ruleset that makes these checks mandatory is described in [infra/modules/github](../infra/modules/github/README.md). The module is not applied yet.
 
