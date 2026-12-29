@@ -1,0 +1,11 @@
+# TLS from Secret openbao-tls (tls.crt, tls.key, ca.crt), created outside Git.
+# The seal is not set yet (003/T007, KMS), so this profile does not render on its own.
+openbao:
+  server:
+    extraVolumes:
+      - {type: secret, name: openbao-tls, defaultMode: 288} # 0440 in octal
+    extraEnvironmentVars:
+      BAO_CACERT: /openbao/userconfig/openbao-tls/ca.crt
+
+tls:
+  enabled: true
