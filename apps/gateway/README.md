@@ -40,3 +40,13 @@ curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completion
 Verified live by the request from `tests/e2e/demo_test.sh` (host port 18443) for `local-chat` and `local-simulator`.
 
 Not there yet: two replicas, fair queueing, `cache_salt`, fallback models, department routes.
+
+## Layout
+
+The gateway has no own code: only configuration, a chart and this file.
+
+- `routes.yaml`: one route per model; `model` equals the catalog entry name in `serving/catalog/`.
+- `chart/`: GatewayClass, Gateway, routes and network policy.
+- `chart/values-local.yaml`: settings of the `local` profile.
+
+The model servers behind the routes are described in [serving/README.md](../../serving/README.md).
