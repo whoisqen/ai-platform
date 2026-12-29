@@ -1,6 +1,6 @@
 # Rollback and emergency manual changes
 
-Git defines the state of the platform, so a rollback is a revert commit. None of the commands below has been timed, and the emergency procedure has not been run on a cluster (002 T024).
+Git defines the state of the platform, so a rollback is a revert commit. Neither procedure below has been run on a cluster as written, and rollback time is not measured (002 T024). The delivery and kubeconfig commands are for `local`; there is no `prod` application set yet.
 
 ## Roll back a release
 
@@ -41,6 +41,7 @@ Git defines the state of the platform, so a rollback is a revert commit. None of
 Use it only when waiting for a pull request would extend an outage. The `root` application restores the settings of the other applications, so pause `root` first. While it is paused, no change to any `Application` manifest is delivered.
 
 ```bash
+export KUBECONFIG="$PWD/.local/ai-platform-local/kubeconfig"
 APP=<application>
 NOSYNC='{"spec":{"syncPolicy":{"automated":null}}}'
 mise exec -- kubectl -n argocd patch application root --type merge -p "$NOSYNC"
