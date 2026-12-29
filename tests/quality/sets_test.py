@@ -36,11 +36,11 @@ class SetsTest(unittest.TestCase):
                 self.assertEqual(data["set"], name)
                 self.assertTrue(name.startswith(data["role"] + "-"))
 
-    def test_task_sets_have_20_distinct_prompts(self):
-        for name in ("development-code", "sales-tasks", "support-tasks"):
+    def test_every_set_has_at_least_20_distinct_questions(self):
+        for name, data in self.sets.items():
             with self.subTest(name):
-                prompts = [q["prompt"] for q in self.sets[name]["questions"]]
-                self.assertEqual(len(set(prompts)), 20)
+                asked = {q.get("ref") or q.get("prompt") for q in data["questions"]}
+                self.assertGreaterEqual(len(asked), 20)
 
     def test_ids_are_unique_across_sets(self):
         ids = [q["id"] for _, q in self.questions]
