@@ -24,7 +24,7 @@ const (
 	sniffSize = 64 << 10
 	maxUnzip  = 1 << 30
 	// Larger sheets and shared strings are unpacked to disk.
-	maxInMemory = 1 << 20
+	maxInMemory = 64 << 10
 )
 
 // delimiter picks the most frequent separator outside quotes in the first non-empty line, or 0.
@@ -243,6 +243,10 @@ func readWorkbook(ctx context.Context, data io.Reader, plan query) (Table, error
 		display, err := shown.Columns()
 		if err != nil {
 			return Table{}, broken
+		}
+		// The first wide row stops the read, wherever the sheet is stored.
+		if max(len(values), len(display)) > maxColumns {
+			return Table{}, fmt.Errorf("%w: a row has a value beyond column %d", ErrTooLarge, maxColumns)
 		}
 		// Empty cells at the end of a row are dropped, separately in each form.
 		cells = cells[:0]

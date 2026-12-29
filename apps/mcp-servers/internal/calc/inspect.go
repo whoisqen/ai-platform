@@ -55,7 +55,8 @@ func inspect(ctx context.Context, data []byte) error {
 				return errWorkbookBounds
 			}
 		}
-		sheet := strings.HasPrefix(name, "xl/worksheets/") && strings.HasSuffix(name, ".xml")
+		// A relationship may point anywhere, so a sheet is also known by its root element.
+		sheet := strings.HasSuffix(name, ".xml") && (strings.HasPrefix(name, "xl/worksheets/") || !shared && rootName(part) == "worksheet")
 		if !large && !shared && !sheet {
 			continue
 		}
@@ -64,6 +65,25 @@ func inspect(ctx context.Context, data []byte) error {
 		}
 	}
 	return nil
+}
+
+// rootName is the local name of the first element, or empty if the part is not readable XML.
+func rootName(part *zip.File) string {
+	source, err := part.Open()
+	if err != nil {
+		return ""
+	}
+	defer source.Close()
+	decoder := xml.NewDecoder(source)
+	for {
+		token, err := decoder.RawToken()
+		if err != nil {
+			return ""
+		}
+		if element, ok := token.(xml.StartElement); ok {
+			return element.Name.Local
+		}
+	}
 }
 
 // boundedXML refuses long stretches without a tag, comments and, if limited, too many tags.
@@ -145,11 +165,15 @@ func scan(ctx context.Context, part *zip.File, sheet bool) error {
 				}
 			}
 		case xml.CharData:
+			structure.content(element)
 			if text += len(element); text > maxText && depth > 1 {
 				return errWorkbookBounds
 			}
 		case xml.EndElement:
 			depth--
+			if element.Name.Local == "v" {
+				structure.inValue = false
+			}
 			if sheet && element.Name.Local == "c" {
 				if err := structure.endCell(); err != nil {
 					return err
@@ -163,6 +187,14 @@ func scan(ctx context.Context, part *zip.File, sheet bool) error {
 type sheetRows struct {
 	row, column            int
 	inCell, formula, value bool
+	inValue, text          bool
+}
+
+// content notes a saved value; an empty <v> is how an uncomputed formula is often written.
+func (s *sheetRows) content(text xml.CharData) {
+	if s.inValue && len(bytes.TrimSpace(text)) > 0 {
+		s.value = true
+	}
 }
 
 var errRowOrder = fmt.Errorf("%w: rows or cells are out of order", ErrFormat)
@@ -196,10 +228,17 @@ func (s *sheetRows) start(element xml.StartElement) error {
 		if s.inCell || number <= s.column {
 			return errRowOrder
 		}
-		s.column, s.inCell, s.formula, s.value = number, true, false, false
+		s.column, s.inCell, s.formula = number, true, false
+		// A text formula may well result in an empty string.
+		s.value, s.text = false, attribute(element, "t") == "str"
 	case "f":
 		s.formula = true
-	case "v", "is":
+	case "v":
+		s.inValue = true
+		if s.text {
+			s.value = true
+		}
+	case "is":
 		s.value = true
 	}
 	return nil

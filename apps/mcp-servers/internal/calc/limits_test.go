@@ -122,7 +122,7 @@ func TestCellsBeyondColumnLimit(t *testing.T) {
 	for name, rows := range map[string]string{
 		"far reference": `<row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="XFD2"><v>1</v></c></row>`,
 		"no reference":  `<row>` + strings.Repeat(`<c><v>1</v></c>`, maxColumns+1) + `</row>`,
-		"formulas":      `<row>` + strings.Repeat(`<c><f>1</f><v/></c>`, maxColumns+1) + `</row>`,
+		"formulas":      `<row>` + strings.Repeat(`<c t="str"><f>""</f><v/></c>`, maxColumns+1) + `</row>`,
 	} {
 		if _, err := readBytes(t, "b.xlsx", rezip(t, base, sheetOf(rows)), ""); !errors.Is(err, ErrTooLarge) {
 			t.Errorf("%s: got %v, want ErrTooLarge", name, err)
@@ -284,5 +284,58 @@ func TestMalformedRowsAndLongStrings(t *testing.T) {
 		if _, err := readBytes(t, "b.xlsx", rezip(t, base, parts), ""); !errors.Is(err, ErrTooLarge) && !errors.Is(err, ErrFormat) {
 			t.Errorf("%s: got %v, want a rejection", name, err)
 		}
+	}
+}
+
+// openpyxl stores a formula it has not computed with an empty value.
+func TestEmptySavedValueIsUncached(t *testing.T) {
+	for _, empty := range []string{`<v></v>`, `<v/>`, `<v> </v>`} {
+		rows := `<row><c t="str"><v>v</v></c></row><row><c><v>1</v></c></row><row><c><f>1+1</f>` + empty + `</c></row>`
+		_, err := readBytes(t, "b.xlsx", rezip(t, workbook(t), sheetOf(rows)), "")
+		if !errors.Is(err, ErrFormat) || !strings.Contains(err.Error(), "formula") {
+			t.Errorf("%q: got %v", empty, err)
+		}
+	}
+}
+
+// moved rewrites the workbook so that the first sheet lives outside xl/worksheets.
+func moved(t *testing.T, root, rows string) []byte {
+	t.Helper()
+	base := workbook(t)
+	archive, err := zip.NewReader(bytes.NewReader(base), int64(len(base)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := archive.Open("xl/_rels/workbook.xml.rels")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rels bytes.Buffer
+	if _, err := rels.ReadFrom(file); err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(rels.String(), "worksheets/sheet1.xml", "other.xml", 1)
+	if changed == rels.String() {
+		t.Fatal("no relationship to replace")
+	}
+	sheet := `<` + root + ` xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>` + rows + `</sheetData></` + root + `>`
+	return rezip(t, base, map[string]string{"xl/_rels/workbook.xml.rels": changed, "xl/other.xml": sheet})
+}
+
+func TestSheetOutsideWorksheets(t *testing.T) {
+	plain := `<row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2"><v>5</v></c></row>`
+	if got, err := readBytes(t, "b.xlsx", moved(t, "worksheet", plain), ""); err != nil || got.Rows != 1 {
+		t.Fatalf("the moved sheet is not read: %+v, %v", got, err)
+	}
+	wide := `<row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="XFD2"><v>1</v></c></row>`
+	// The second root name hides the sheet from the check by content.
+	for _, root := range []string{"worksheet", "other"} {
+		if _, err := readBytes(t, "b.xlsx", moved(t, root, wide), ""); !errors.Is(err, ErrTooLarge) {
+			t.Errorf("%s: got %v, want ErrTooLarge", root, err)
+		}
+	}
+	uncached := `<row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2"><f>A1</f></c></row>`
+	if _, err := readBytes(t, "b.xlsx", moved(t, "worksheet", uncached), ""); !errors.Is(err, ErrFormat) {
+		t.Errorf("uncached: got %v, want ErrFormat", err)
 	}
 }

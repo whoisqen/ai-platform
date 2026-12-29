@@ -31,7 +31,8 @@ Code does the arithmetic, not the model. Fractions are exact; a result that does
 - CSV must be UTF-8, with `,`, `;` or tab as the delimiter. A file whose first line has no delimiter is one column.
 - Decimal commas: in a `;` file the comma is always decimal, and `1.234` is ambiguous (skipped). In tab and one-column files `2,5` is read and `1,234` is skipped. In a `,` file a comma is never decimal. In `.xlsx` only number cells are summed; a text cell such as `2,5` is skipped.
 - In `.xlsx` a number counts only when its displayed text agrees with the stored value, so dates, booleans and hidden or abbreviated values are `skipped`.
-- A workbook with a formula that has no saved value is rejected. `.xls` and password-protected workbooks are not read.
+- A workbook with a formula that has no saved value is rejected. Some writers save a placeholder `0` for a formula they have not computed; it cannot be told apart from a real zero.
+- `.xls` and password-protected workbooks are not read.
 
 ### Limits
 
@@ -52,14 +53,14 @@ Code does the arithmetic, not the model. Fractions are exact; a result that does
 
 `read_table` reads only `$MCP_CALC_FILES_DIR/<hex SHA-256 of sub>/<file>` (`calc.OwnerDir`). `sub` comes from the verified token. Another owner's file, a missing file, a link and a path all answer `not_found`. Whoever accepts an upload writes it there (not implemented yet). Without `MCP_CALC_FILES_DIR`, `calculate` works and `read_table` answers `not_found`.
 
-The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 1 GiB; without it `.xlsx` answers `unavailable`) and a 1.5 GiB memory limit. Measured peak memory and time on a busy developer machine:
+The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 GiB: up to 1 GiB of unpacked parts plus a copy of the shared strings; without it `.xlsx` answers `unavailable`) and a 1.5 GiB memory limit. Parts over 64 KiB are unpacked to `/tmp`. Measured peak memory and time on a busy developer machine, under a 1.5 GiB cgroup cap:
 
 | File | Peak memory | Time |
 | --- | --- | --- |
-| `.xlsx` 85 MB, a million rows, shared strings | 324 MB | 32 s |
-| `.xlsx` 94 MB, 900 sheets of 0.9 MB | 911 MB | 46 s |
+| `.xlsx` 75 MB, a million rows, shared strings, 4 MB of styles | 421 MB | 24 s |
+| `.xlsx` 67 MB, 1000 sheets of 0.9 MB, 4 MB of styles | 321 MB | 48 s |
+| `.xlsx` 1900 sheets under 64 KiB, 4 MB of styles | 592 MB | 4 s |
 | `.xlsx` with shared strings at the tag limit | 704 MB | 9 s |
-| `.xlsx` with 4 MB of styles | 343 MB | 1 s |
 | CSV 99 MB, 3.2 million rows | 24 MB | 12 s |
 
 ## Налаштування
