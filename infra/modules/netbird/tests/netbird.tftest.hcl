@@ -204,6 +204,22 @@ run "rejects_unknown_copy" {
   expect_failures = [var.restore]
 }
 
+# Before the first apply the policy is not in the state, so the read waits for it and the import is not blocked.
+run "allows_the_first_import" {
+  command = plan
+
+  module {
+    source = "./rules"
+  }
+
+  override_data {
+    target = data.netbird_policy.default
+    values = {
+      enabled = true
+    }
+  }
+}
+
 run "access_is_limited_to_the_cluster" {
   command = apply
 
