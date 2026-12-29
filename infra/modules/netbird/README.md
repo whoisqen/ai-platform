@@ -49,7 +49,7 @@ Apply the server with `restore` (a key that reads the copies) and the same `secr
 
 ```bash
 mise exec -- make test-infra                            # server and rules with a mocked provider
-mise exec -- bash tests/backup/netbird_backup_test.sh   # copy and restore against a directory
+mise exec -- make test-netbird-backup                   # copy and restore against a directory
 ```
 
 ## Not verified

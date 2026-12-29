@@ -211,6 +211,11 @@
       "separateMajorMinor": false
     },
     {
+      "matchFileNames": ["platform/monitoring/datadog/**"],
+      "groupName": "datadog",
+      "separateMajorMinor": false
+    },
+    {
       "matchFileNames": ["platform/monitoring/grafana/**"],
       "groupName": "grafana",
       "separateMajorMinor": false

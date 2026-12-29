@@ -21,7 +21,7 @@ Kubelet certificates are not verified (`tlsVerify: false`), because Talos servin
 ## Check
 
 ```bash
-mise exec -- bash tests/cluster/datadog_test.sh  # no cluster: charts from helm.datadoghq.com
+mise exec -- make test-datadog  # no cluster: charts from helm.datadoghq.com
 ```
 
 Not verified on a live cluster: metric collection, the network rules, resource limits, `nodes/proxy` replaced by fine-grained kubelet authorization.

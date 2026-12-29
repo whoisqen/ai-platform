@@ -16,6 +16,8 @@
 
 **Alternatives considered**: Ручне розпечатування зупиняло б платформу після кожного перезапуску.
 
+**Outcome (T007)**: KMS unavailable, static seal fallback used: OpenBao has no seal for Nebius KMS. The key is a file from Secret `openbao-unseal` on an encrypted system disk.
+
 ## Вхід без Keycloak
 
 **Decision**: Доступ з однієї адреси тимчасово відкривається через OpenTofu, вхід за сертифікатами.
