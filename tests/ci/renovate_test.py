@@ -27,7 +27,9 @@ CUSTOM_PINS = {
     ("platform/gpu/keda/values.yaml", "ghcr.io/kedacore/keda"),
     ("platform/gpu/keda/values.yaml", "ghcr.io/kedacore/keda-metrics-apiserver"),
     ("platform/gpu/keda/values.yaml", "ghcr.io/kedacore/keda-admission-webhooks"),
+    ("platform/monitoring/grafana/values.yaml", "docker.io/grafana/grafana"),
     ("platform/monitoring/loki/values.yaml", "docker.io/grafana/loki"),
+    ("platform/monitoring/prometheus/values.yaml", "registry.k8s.io/kube-state-metrics/kube-state-metrics"),
     ("platform/monitoring/prometheus/values.yaml", "quay.io/prometheus/prometheus"),
     ("platform/security/external-secrets/values.yaml", "ghcr.io/external-secrets/external-secrets"),
     ("platform/security/external-secrets/values.yaml", "ghcr.io/stakater/reloader"),
@@ -35,6 +37,7 @@ CUSTOM_PINS = {
     ("platform/security/kyverno/values.yaml", "ghcr.io/kyverno/kyverno"),
     ("platform/security/kyverno/values.yaml", "ghcr.io/kyverno/readiness-checker"),
     ("platform/delivery/example/values.yaml", "docker.io/library/busybox"),
+    ("platform/security/openbao/values.yaml", "quay.io/openbao/openbao"),
     ("serving/chart/values.yaml", "docker.io/vllm/vllm-openai"),
     ("serving/chart/values.yaml", "ghcr.io/ggml-org/llama.cpp"),
     ("serving/chart/values.yaml", "ghcr.io/llm-d/llm-d-inference-sim"),
@@ -57,14 +60,6 @@ CUSTOM_PINS = {
     ("scripts/local/local_services_test.sh", "docker.io/library/busybox"),
     (".github/workflows/image.yml", "moby/buildkit"),
 }
-
-# Renovate cannot rewrite a digest written without the "sha256:" prefix, so these stay manual.
-MANUAL_DIGESTS = {
-    "platform/monitoring/grafana/values.yaml": "docker.io/grafana/grafana",
-    "platform/monitoring/prometheus/values.yaml": "registry.k8s.io/kube-state-metrics/kube-state-metrics",
-}
-BARE_DIGEST = re.compile(r"\bsha: ([0-9a-f]{64})")
-
 
 def tracked():
     out = subprocess.run(
@@ -146,9 +141,7 @@ class RenovateConfigTest(unittest.TestCase):
         for path in self.paths:
             if fixture(path) or not scope.search(path):
                 continue
-            text = (ROOT / path).read_text(encoding="utf-8")
-            manual = BARE_DIGEST.findall(text) if path in MANUAL_DIGESTS else []
-            for digest in set(DIGEST.findall(text)) - set(manual):
+            for digest in DIGEST.findall((ROOT / path).read_text(encoding="utf-8")):
                 self.assertIn((path, digest), covered, f"{path}: unmanaged digest {digest[:12]}")
 
     def test_each_chart_with_dependencies_is_grouped_with_its_images(self):
@@ -173,12 +166,17 @@ class RenovateConfigTest(unittest.TestCase):
         self.assertEqual(rule[0]["registryUrls"], ["https://registry.opentofu.org"])
         self.assertFalse(self.rules(matchDepTypes=["required_version"])[0]["enabled"])
 
-    def test_manual_digests_are_announced_in_the_pull_request(self):
-        for path, image in MANUAL_DIGESTS.items():
+    def test_monitoring_images_are_pinned_as_tag_and_digest(self):
+        for path in ("platform/monitoring/grafana/values.yaml", "platform/monitoring/prometheus/values.yaml"):
             text = (ROOT / path).read_text(encoding="utf-8")
-            self.assertTrue(BARE_DIGEST.search(text), f"{path}: {image} is no longer a manual pin")
-            rule = self.rules(matchFileNames=[f"{path.rsplit('/', 1)[0]}/**"])[0]
-            self.assertIn("by hand", rule["prBodyNotes"][0])
+            self.assertIsNone(re.search(r"(?m)^\s+(sha|digest):", text), f"{path}: digest outside the tag")
+
+    def test_validator_runs_on_the_node_pinned_in_mise(self):
+        pinned = re.search(r'(?m)^node = "(\d+)\.(\d+)\.(\d+)"$', (ROOT / "mise.toml").read_text(encoding="utf-8"))
+        self.assertIsNotNone(pinned, "mise.toml does not pin node")
+        self.assertGreaterEqual(tuple(map(int, pinned.groups())), (24, 22, 3))
+        recipe = (ROOT / "Makefile").read_text(encoding="utf-8").split("\nrenovate-validate:", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("mise exec node -- npx", recipe)
 
     def test_talos_bundled_images_keep_their_versions(self):
         rule = self.rules(matchFileNames=["scripts/local/up.sh"], enabled=False)[0]

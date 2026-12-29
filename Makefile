@@ -247,11 +247,11 @@ infra-test: $(INFRA_TESTS)
 test-renovate:
 	python3 -B tests/ci/renovate_test.py
 
-# Needs the npm registry, so it is not part of make test.
+# Needs the npm registry, so it is not part of make test. Node comes from mise.toml.
 RENOVATE_VERSION := 45.57.0
 
 renovate-validate:
-	npm_config_cache="$(CURDIR)/.local/npm-cache" npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
+	npm_config_cache="$(CURDIR)/.local/npm-cache" mise exec node -- npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
 
 # Recorded GitHub responses, no network.
 test-dora:

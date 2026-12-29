@@ -131,12 +131,31 @@
     },
     {
       "customType": "regex",
-      "description": "Digest-only pin: the version lives in the comment above it",
+      "managerFilePatterns": ["/^platform/monitoring/grafana/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/grafana/grafana",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": ["/^platform/monitoring/prometheus/values\\.yaml$/"],
-      "matchStrings": ["of image (?<currentValue>v[0-9.]*[0-9])\\.\\n    image:\\n      digest: (?<currentDigest>sha256:[a-f0-9]{64})"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+automountServiceAccountToken:"],
       "depNameTemplate": "quay.io/prometheus/prometheus",
-      "datasourceTemplate": "docker",
-      "autoReplaceStringTemplate": "of image {{{newValue}}}.\n    image:\n      digest: {{{newDigest}}}"
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/prometheus/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+(?:#[^\\n]*\\s+)?collectors:"],
+      "depNameTemplate": "registry.k8s.io/kube-state-metrics/kube-state-metrics",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/openbao/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/openbao/openbao",
+      "datasourceTemplate": "docker"
     },
     {
       "customType": "regex",
@@ -194,8 +213,7 @@
     {
       "matchFileNames": ["platform/monitoring/grafana/**"],
       "groupName": "grafana",
-      "separateMajorMinor": false,
-      "prBodyNotes": ["Update the Grafana image digest in values.yaml by hand: Renovate cannot rewrite a digest without the sha256 prefix."]
+      "separateMajorMinor": false
     },
     {
       "matchFileNames": ["platform/monitoring/loki/**"],
@@ -205,12 +223,16 @@
     {
       "matchFileNames": ["platform/monitoring/prometheus/**"],
       "groupName": "prometheus",
-      "separateMajorMinor": false,
-      "prBodyNotes": ["Update the kube-state-metrics image digest in values.yaml by hand: Renovate cannot rewrite a digest without the sha256 prefix."]
+      "separateMajorMinor": false
     },
     {
       "matchFileNames": ["platform/network/cilium/**"],
       "groupName": "cilium",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/security/openbao/**"],
+      "groupName": "openbao",
       "separateMajorMinor": false
     },
     {
