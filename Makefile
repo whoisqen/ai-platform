@@ -192,6 +192,7 @@ test-quality:
 	$(QUALITY_VENV)/bin/python -B tests/quality/grading_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/judge_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/calibrate_test.py
 
 test-release:
 	python3 -m venv $(RELEASE_VENV)

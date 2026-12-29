@@ -76,6 +76,12 @@ class AssessTest(unittest.TestCase):
     def test_empty_search_result_is_still_judged(self):
         self.assertEqual(self.assess(replies(verdict(grounded="no")), passages=[]), (False, judge.UNSUPPORTED))
 
+    def test_verdicts_report_every_criterion(self):
+        no = verdict(grounded="no", complete="no")
+        ask = replies(no, no, verdict())
+        self.assertEqual(judge.verdicts(ask, answer=ANSWER, **CASE), {"grounded": False, "correct": True, "complete": False})
+        self.assertEqual(len(ask.calls), 3)
+
 
 class VerdictTest(unittest.TestCase):
     def test_rationale_is_dropped(self):
