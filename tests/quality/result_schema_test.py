@@ -19,6 +19,10 @@ INVALID = {
     "score-above-100": ("maximum", "$.quality[0].score_percent"),
     "unknown-change": ("enum", "$.change"),
     "wrong-quality-threshold": ("const", "$.thresholds.max_quality_drop_pp"),
+    "wrong-set-threshold": ("const", "$.thresholds.max_set_quality_drop_pp"),
+    "missing-judge-prompt": ("required", "$.judge"),
+    "judge-rationale": ("additionalProperties", "$.judge"),
+    "missing-retrieval-result": ("required", "$.retrieval[0]"),
 }
 
 
