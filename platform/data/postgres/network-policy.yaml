@@ -1,5 +1,5 @@
-# Порт API-сервера (6443) не обмежений за адресою: вузли не задаються ipBlock у Cilium.
-# Prometheus ще не встановлено: простір monitoring і мітка prometheus є припущенням.
+# The API server port (6443) is not restricted by address: Cilium cannot select nodes with ipBlock.
+# Prometheus is not installed yet: the monitoring namespace and the prometheus label are assumptions.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -11,7 +11,7 @@ spec:
       app.kubernetes.io/instance: postgres
   policyTypes: [Ingress, Egress]
   ingress:
-    # Виклики вебхука надсилає API-сервер.
+    # Webhook calls come from the API server.
     - ports:
         - {protocol: TCP, port: 9443}
     - from:
@@ -36,7 +36,7 @@ spec:
         - {protocol: TCP, port: 53}
     - ports:
         - {protocol: TCP, port: 6443}
-    # Стан і керування екземплярами баз у цьому ж просторі.
+    # Status and control of database instances in the same namespace.
     - to:
         - podSelector:
             matchLabels:

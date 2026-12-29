@@ -1,4 +1,4 @@
-# Зібрано: uv 0.12.24 pip compile з "vllm[bench]==0.36.0" --python-version 3.13 --python-platform x86_64-manylinux_2_39 --only-binary :all: --exclude-newer 2026-12-29 --generate-hashes --no-annotate --no-header
+# Compiled: uv 0.12.24 pip compile from "vllm[bench]==0.36.0" --python-version 3.13 --python-platform x86_64-manylinux_2_39 --only-binary :all: --exclude-newer 2026-12-29 --generate-hashes --no-annotate --no-header
 agent-detector==2.0.0 \
     --hash=sha256:19c8ae185dbdca23c24abdcd8ac2cf58b8e84dc284c6f6db536656601f9ffc3f \
     --hash=sha256:22c6a1c9c23894a12f55aea625f060b8d3330fba774de72d02d5442bb580417f

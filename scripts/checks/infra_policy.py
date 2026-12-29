@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє політикою Trivy правила доступу, які створюють тести OpenTofu з імітацією."""
+"""Checks with a Trivy policy the access rules created by mocked OpenTofu tests."""
 
 import json
 import os
@@ -15,7 +15,7 @@ ROOT = HERE.parent.parent
 POLICY = HERE / "infra_policy.rego"
 RULE_TYPE = "nebius_vpc_v1_security_rule"
 DECLARATION = re.compile(rf'^\s*resource\s+"{RULE_TYPE}"\s+"([^"]+)"', re.MULTILINE)
-# Тести бачать лише типові значення, тому нові змінні в правилах заборонені.
+# Tests see only default values, so new variables in rules are forbidden.
 ALLOWED_VARIABLES = {"vpn_public_ports"}
 RULE_BLOCK = re.compile(rf'^[ \t]*(?:locals|resource\s+"{RULE_TYPE}"\s+"[^"]+")\s*\{{.*$', re.M)
 OUTSIDE = re.compile(
@@ -32,14 +32,14 @@ def run(command, **kwargs):
 
 
 def evaluate(rules):
-    """Повертає повідомлення про порушення; помилка Trivy не вважається успіхом."""
+    """Returns violation messages; a Trivy error is not treated as success."""
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(tmp)
         (work / "input").mkdir()
         (work / "input" / "rules.json").write_text(
             json.dumps({"rules": rules}), encoding="utf-8"
         )
-        # cwd поза репозиторієм, щоб trivy.yaml чи .trivyignore не вимкнули перевірку.
+        # cwd outside the repository so that trivy.yaml or .trivyignore cannot disable the check.
         result = run(
             [
                 "trivy", "config",
@@ -56,11 +56,11 @@ def evaluate(rules):
             cwd=work,
         )  # fmt: skip
         if result.returncode != 0:
-            raise CheckError(f"trivy завершився з помилкою:\n{result.stderr.strip()}")
+            raise CheckError(f"trivy failed:\n{result.stderr.strip()}")
         results = json.loads(result.stdout).get("Results", [])
     summaries = [r.get("MisconfSummary", {}) for r in results]
     if not sum(s.get("Successes", 0) + s.get("Failures", 0) for s in summaries):
-        raise CheckError("trivy не застосував політику до жодного файлу")
+        raise CheckError("trivy did not apply the policy to any file")
     return sorted(
         item["Message"]
         for result in results
@@ -87,7 +87,7 @@ def rule_blocks(text):
 
 
 def outside_references(directory):
-    """Посилання з правил доступу на те, що тести з типовими значеннями не перебирають."""
+    """References from access rules to things that tests with default values do not iterate over."""
     allowed = {f"var.{name}" for name in ALLOWED_VARIABLES}
     allowed.add("nebius_vpc_v1_security_group")
     return {
@@ -118,7 +118,7 @@ def test_environment(data_dir):
     env["TF_DATA_DIR"] = str(data_dir)
     env.setdefault("TF_PLUGIN_CACHE_DIR", str(ROOT / ".local" / "tofu-plugins"))
     pathlib.Path(env["TF_PLUGIN_CACHE_DIR"]).mkdir(parents=True, exist_ok=True)
-    # Середовища вимагають шифрування стану: ключ одноразовий, справжній не береться.
+    # Environments require state encryption: a throwaway key, never the real one.
     env["TF_ENCRYPTION"] = (
         'key_provider "pbkdf2" "test" { '
         f'passphrase = "{secrets.token_hex(24)}" }}\n'
@@ -133,7 +133,7 @@ def test_environment(data_dir):
 
 
 def applied_rules(directory, label):
-    """Правила зі стану кожного run з command = apply; сам стан у журнал не потрапляє."""
+    """Rules from the state of every run with command = apply; the state itself is never logged."""
     with tempfile.TemporaryDirectory() as tmp:
         env = test_environment(pathlib.Path(tmp))
         tofu = ["tofu", f"-chdir={directory}"]
@@ -147,13 +147,13 @@ def applied_rules(directory, label):
     events = [json.loads(line) for line in result.stdout.splitlines()]
     errors = []
     if result.returncode != 0:
-        # Лише заголовки помилок: подробиці можуть містити значення плану.
+        # Error headers only: details may contain plan values.
         summaries = {
             e["diagnostic"]["summary"]
             for e in events
             if e.get("type") == "diagnostic" and e["diagnostic"]["severity"] == "error"
         }
-        errors.append(f"{label}: tofu test не пройшов: {'; '.join(sorted(summaries))}")
+        errors.append(f"{label}: tofu test failed: {'; '.join(sorted(summaries))}")
     found = {}
     for event in events:
         if event.get("type") != "test_state":
@@ -181,20 +181,20 @@ def check(infra):
             continue
         label = directory.relative_to(infra)
         for reference in sorted(outside_references(directory)):
-            problems.append(f"{label}: правила доступу залежать від {reference}")
+            problems.append(f"{label}: access rules depend on {reference}")
         if directory not in directories:
-            problems.append(f"{label}: правила доступу без тестів OpenTofu")
+            problems.append(f"{label}: access rules without OpenTofu tests")
     for directory in directories:
         label = str(directory.relative_to(infra))
         found, errors = applied_rules(directory, label)
         problems += errors
         for name in sorted(declared_rules(directory) - {r["name"] for r in found}):
             problems.append(
-                f"{label}: {RULE_TYPE}.{name} не створюється в жодному тесті з apply"
+                f"{label}: {RULE_TYPE}.{name} is not created in any test with apply"
             )
         rules += found
     if not rules and not problems:
-        raise CheckError(f"у {infra} не знайдено жодного правила доступу")
+        raise CheckError(f"no access rules found in {infra}")
     return problems + (evaluate(rules) if rules else []), len(rules)
 
 
@@ -203,14 +203,14 @@ def main():
     try:
         problems, count = check(infra)
     except (OSError, CheckError, json.JSONDecodeError) as error:
-        print(f"Перевірку політик не виконано: {error}")
+        print(f"Policy check did not run: {error}")
         return 1
     for problem in problems:
         print(problem)
     if problems:
-        print(f"Порушень: {len(problems)}")
+        print(f"Violations: {len(problems)}")
         return 1
-    print(f"Політики виконано: перевірено {count} станів правил доступу")
+    print(f"Policies passed: checked {count} access rule states")
     return 0
 
 

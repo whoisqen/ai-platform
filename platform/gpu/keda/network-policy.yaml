@@ -1,5 +1,5 @@
-# Порти API-сервера (6443) не обмежені за адресою: вузли не задаються ipBlock у Cilium.
-# Prometheus ще не встановлено: простір monitoring і мітка prometheus є припущенням.
+# API server ports (6443) are not restricted by address: Cilium cannot select nodes with ipBlock.
+# Prometheus is not installed yet: the monitoring namespace and the prometheus label are assumptions.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -58,7 +58,7 @@ spec:
       app: keda-operator-metrics-apiserver
   policyTypes: [Ingress, Egress]
   ingress:
-    # Агрегований API: звертається API-сервер.
+    # Aggregated API: called by the API server.
     - ports:
         - {protocol: TCP, port: 6443}
   egress:
@@ -91,7 +91,7 @@ spec:
       app: keda-admission-webhooks
   policyTypes: [Ingress, Egress]
   ingress:
-    # Виклики вебхука надсилає API-сервер.
+    # Webhook calls come from the API server.
     - ports:
         - {protocol: TCP, port: 9443}
   egress:

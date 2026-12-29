@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Виконує матрицю замірів: сервер vLLM на localhost, `vllm bench serve`, записи результатів."""
+"""Runs the benchmark matrix: vLLM server on localhost, `vllm bench serve`, result records."""
 
 import argparse
 import importlib.metadata
@@ -30,7 +30,7 @@ def parse_log(text):
     ):
         match = re.search(pattern, text)
         if not match:
-            raise report.ResultError(f"у журналі сервера немає {key}")
+            raise report.ResultError(f"server log has no {key}")
         found[key] = float(match.group(1))
     return found
 
@@ -53,7 +53,7 @@ def gpu_info():
 
 
 def fetch(port, path):
-    # без проксі з оточення: запит лишається на localhost
+    # no proxy from the environment: the request stays on localhost
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(f"http://{report.HOST}:{port}{path}", timeout=10) as response:
         return response.read().decode()
@@ -63,17 +63,17 @@ def wait_ready(server, port):
     deadline = time.monotonic() + START_TIMEOUT
     while time.monotonic() < deadline:
         if server.poll() is not None:
-            raise report.ResultError(f"сервер завершився з кодом {server.returncode}")
+            raise report.ResultError(f"server exited with code {server.returncode}")
         try:
             fetch(port, "/health")
             return
         except OSError:
             time.sleep(5)
-    raise report.ResultError("сервер не став готовим вчасно")
+    raise report.ResultError("server did not become ready in time")
 
 
 def stop(server):
-    # власна група процесів: сервер разом із робочими процесами
+    # own process group: the server together with its workers
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
             os.killpg(server.pid, sig)
@@ -91,7 +91,7 @@ def run_case(matrix, case, model_dir, results, vllm):
     port = matrix["server"]["port"]
     with socket.socket() as probe:
         if probe.connect_ex((report.HOST, port)) == 0:
-            raise report.ResultError(f"порт {port} уже зайнятий")
+            raise report.ResultError(f"port {port} is already in use")
     log_path = results / f"{case['id']}.server.log"
     env = {**os.environ, **ENV, "HF_HUB_OFFLINE": "1"}
     with log_path.open("w", encoding="utf-8") as log:
@@ -130,7 +130,7 @@ def main(argv=None):
     parser.add_argument("--results", required=True)
     args = parser.parse_args(argv)
     os.environ.update(ENV)
-    # є лише в середовищі з vLLM
+    # available only in an environment with vLLM
     from huggingface_hub import snapshot_download
 
     matrix = report.load_matrix()

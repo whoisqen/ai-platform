@@ -11,7 +11,7 @@ spec:
   policyTypes: [Ingress]
   ingress: []
 ---
-# вихідні напрямки задає Cilium, бо NetworkPolicy не вміє імен хостів
+# Cilium sets the egress destinations because NetworkPolicy cannot use host names
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє розміщення файлів репозиторію за docs/structure.md."""
+"""Checks repository file placement against docs/structure.md."""
 
 import pathlib
 import re
@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 SPEC_PATH = "docs/structure.md"
-# Вмістом цих каталогів керують GitHub, Spec Kit і агенти, тому він не перевіряється.
+# The contents of these directories are managed by GitHub, Spec Kit and agents, so they are not checked.
 FREE = {".github", ".specify", ".claude", "specs"}
 
 
@@ -20,7 +20,7 @@ def section(text, title):
         rf"^## {re.escape(title)}\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL
     )
     if not match:
-        raise SpecError(f"немає розділу «{title}»")
+        raise SpecError(f'missing section "{title}"')
     return match.group(1)
 
 
@@ -29,7 +29,7 @@ def tree(text, title):
         r"^```text\n(.*?)^```", section(text, title), re.MULTILINE | re.DOTALL
     )
     if not block:
-        raise SpecError(f"немає дерева в розділі «{title}»")
+        raise SpecError(f'no tree in section "{title}"')
     nodes, stack = {}, []
     for line in block.group(1).splitlines():
         item = re.match(r"^([│ ]*)[├└]── (\S+)", line)
@@ -39,7 +39,7 @@ def tree(text, title):
         stack[len(item.group(1)) // 4 :] = [name.rstrip("/")]
         nodes["/".join(stack)] = name.endswith("/")
     if not nodes:
-        raise SpecError(f"порожнє дерево в розділі «{title}»")
+        raise SpecError(f'empty tree in section "{title}"')
     return nodes
 
 
@@ -56,7 +56,7 @@ def templates(text):
         if len(cells) > 3:
             found += [t for t in re.findall(r"`([^`]+)`", cells[2]) if "<" in t]
     if not found:
-        raise SpecError("порожня таблиця «Куди класти»")
+        raise SpecError('empty table "Куди класти"')
     return found
 
 
@@ -116,7 +116,7 @@ class Rules:
         if len(rest) > 1:
             if kind == "clusters":
                 return any(t.fullmatch("/".join(parts)) for t in self.templates)
-            # Вміст каталогу зі складу сервісу або з дерева не деталізується.
+            # Contents of a directory from the service layout or the tree are not detailed.
             subdir = "/".join(parts[: depth + 1])
             return composition.get(rest[0]) is True or self.tree.get(subdir) is True
         profiles = "|".join(map(re.escape, sorted(self.profiles)))
@@ -131,7 +131,7 @@ class Rules:
 def check(text, paths):
     rules = Rules(text)
     return [
-        f"{path}: такого місця немає в {SPEC_PATH}"
+        f"{path}: no such place in {SPEC_PATH}"
         for path in paths
         if not rules.allows(path)
     ]
@@ -140,7 +140,7 @@ def check(text, paths):
 def missing_readmes(text, paths):
     present = set(paths)
     return [
-        f"{top}/README.md: каталог верхнього рівня без README.md"
+        f"{top}/README.md: top-level directory without README.md"
         for top in sorted(Rules(text).top_dirs())
         if not top.startswith(".") and f"{top}/README.md" not in present
     ]
@@ -162,14 +162,14 @@ def main():
         text = (root / SPEC_PATH).read_text(encoding="utf-8")
         violations = check(text, paths) + missing_readmes(text, paths)
     except (OSError, SpecError, subprocess.CalledProcessError) as error:
-        print(f"Перевірку структури не виконано: {error}")
+        print(f"Structure check did not run: {error}")
         return 1
     for violation in violations:
         print(violation)
     if violations:
-        print(f"Порушень: {len(violations)}")
+        print(f"Violations: {len(violations)}")
         return 1
-    print(f"Структура відповідає {SPEC_PATH}: {len(paths)} файлів")
+    print(f"Structure matches {SPEC_PATH}: {len(paths)} files")
     return 0
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє схему результату тестів на прикладах."""
+"""Checks the test result schema on examples."""
 
 import json
 import pathlib
@@ -9,7 +9,7 @@ from jsonschema import Draft202012Validator
 
 HERE = pathlib.Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"
-# Очікувана єдина помилка кожного невалідного прикладу: правило та місце.
+# The single expected error of each invalid example: rule and location.
 INVALID = {
     "free-text-name": ("pattern", "$.failures[0].question_id"),
     "missing-index-version": ("required", "$.versions"),

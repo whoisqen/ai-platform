@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє порівняння нової версії з поточною."""
+"""Checks the comparison of a new version with the current one."""
 
 import copy
 import json
@@ -136,9 +136,9 @@ class CompareTest(Runner):
         self.rejects(base, result(quality(90, name="a")), "sets")
         self.rejects(base, result(quality(90, name="a"), quality(90, name="c")), "sets")
         self.rejects(base, result(quality(90, name="a"), quality(90, 99, "b")), "sets")
-        self.rejects(base, result(quality(90, name="a"), quality(90, name="b"), quality(90, name="b")), "двічі")
+        self.rejects(base, result(quality(90, name="a"), quality(90, name="b"), quality(90, name="b")), "twice")
         self.rejects(result(), result(latency=latency(1, metric="other")), "ttft-p95")
-        self.rejects(result(), result(latency=latency(1) + latency(2)), "двічі")
+        self.rejects(result(), result(latency=latency(1) + latency(2)), "twice")
 
     def test_bad_input_is_an_error(self):
         self.rejects(None, result(), "current.json")
@@ -147,7 +147,7 @@ class CompareTest(Runner):
         del broken["quality"]
         self.rejects(result(), broken, "quality")
         self.rejects(result(), json.dumps(result()).replace('"score_percent": 90', '"score_percent": NaN'), "NaN")
-        self.rejects(result(), result(failures=[("q", "Довільний текст відповіді")]), "причина")
+        self.rejects(result(), result(failures=[("q", "Arbitrary answer text")]), "unknown failure reason")
 
     def test_free_text_in_names_is_an_error(self):
         fields = {
@@ -179,7 +179,7 @@ class CompareTest(Runner):
 
 
 class DegradedVersionsTest(Runner):
-    """Незалежна перевірка US1: погіршені версії з фікстур не проходять."""
+    """Independent US1 check: degraded versions from fixtures do not pass."""
 
     def check(self, name, *causes):
         return self.blocks(fixtures_test.build_result("current"), fixtures_test.build_result(name), *causes)

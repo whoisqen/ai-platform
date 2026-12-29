@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє serving/schedule.yaml: години, свята й літній час (006 T006, T007)."""
+"""Checks serving/schedule.yaml: hours, holidays and daylight saving time (006 T006, T007)."""
 
 import copy
 import datetime as dt
@@ -19,10 +19,10 @@ KYIV = zoneinfo.ZoneInfo("Europe/Kyiv")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
-# Очікування записані тут окремо від YAML, щоб перевірка не повторювала файл.
+# Expectations are written here separately from the YAML so that the check does not repeat the file.
 CALENDAR_FIRST = dt.date(2026, 12, 28)
 CALENDAR_LAST = dt.date(2027, 12, 31)
-# Припущення: святкові дні зі статті 73 КЗпП, неділі Пасхи й Трійці за православною пасхалією.
+# Assumption: holidays from article 73 of the Labour Code, Easter and Trinity Sundays by Orthodox reckoning.
 HOLIDAYS = {
     dt.date(2027, month, day)
     for month, day in (
@@ -38,43 +38,43 @@ def load_schedule():
 
 def parse_date(value):
     if not isinstance(value, str):
-        raise ValueError(f"дата має бути рядком у лапках: {value!r}")
+        raise ValueError(f"date must be a quoted string: {value!r}")
     return dt.date.fromisoformat(value)
 
 
 def parse_time(value):
     if not isinstance(value, str) or not TIME.fullmatch(value):
-        raise ValueError(f"час має бути рядком ГГ:ХХ у лапках: {value!r}")
+        raise ValueError(f"time must be a quoted HH:MM string: {value!r}")
     return dt.time.fromisoformat(value)
 
 
 def validate(schedule):
-    """Кидає ValueError, якщо розклад записано неправильно."""
+    """Raises ValueError if the schedule is written incorrectly."""
     pools = json.loads(CATALOG_SCHEMA.read_text(encoding="utf-8"))["properties"]["pool"]["enum"]
     if set(schedule["pools"]) != set(pools):
-        raise ValueError(f"пули мають збігатися з каталогом: {sorted(pools)}")
+        raise ValueError(f"pools must match the catalog: {sorted(pools)}")
     if not set(schedule["workdays"]) <= set(WEEKDAYS):
-        raise ValueError("невідомий день тижня")
+        raise ValueError("unknown weekday")
     end = parse_time(schedule["dayEnd"])
     for name, pool in schedule["pools"].items():
         times = [parse_time(step["at"]) for step in pool.get("starts", [])]
         if times != sorted(set(times)) or any(at >= end for at in times):
-            raise ValueError(f"{name}: запуски мають іти за зростанням і до кінця дня")
+            raise ValueError(f"{name}: starts must be ascending and before the end of the day")
     first = parse_date(schedule["calendar"]["from"])
     last = parse_date(schedule["calendar"]["to"])
     days = [parse_date(value) for value in schedule["calendar"]["holidays"]]
     if days != sorted(set(days)):
-        raise ValueError("свята мають іти за зростанням без повторів")
+        raise ValueError("holidays must be ascending without duplicates")
     if any(not first <= day <= last for day in days):
-        raise ValueError("свято поза межами календаря")
+        raise ValueError("holiday outside the calendar")
 
 
 def scheduled_replicas(schedule, pool, instant):
-    """Мінімум реплік пулу за розкладом у момент instant (з часовим поясом)."""
+    """Minimum pool replicas by schedule at instant (timezone aware)."""
     local = instant.astimezone(zoneinfo.ZoneInfo(schedule["timezone"]))
     calendar = schedule["calendar"]
     if not parse_date(calendar["from"]) <= local.date() <= parse_date(calendar["to"]):
-        raise ValueError(f"календар не покриває {local.date()}")
+        raise ValueError(f"calendar does not cover {local.date()}")
     entry = schedule["pools"][pool]
     replicas = entry.get("always", 0)
     working = (
@@ -124,7 +124,7 @@ class ScheduleTest(unittest.TestCase):
                 self.assert_replicas(kyiv("2027-02-02", clock), deepseek, others, others)
 
     def test_day_end(self):
-        # припущення: кінець дня о 19:00, у специфікації його немає
+        # assumption: the day ends at 19:00, the specification does not say
         self.assert_replicas(kyiv("2027-02-02", "18:59"), 2, 1, 1)
         self.assert_replicas(kyiv("2027-02-02", "19:00"), 0, 0, 0)
         self.assert_replicas(kyiv("2027-02-02", "23:30"), 0, 0, 0)
@@ -136,7 +136,7 @@ class ScheduleTest(unittest.TestCase):
                     self.assert_replicas(kyiv(date, clock), 0, 0, 0)
 
     def test_daylight_saving_keeps_local_start(self):
-        # переходи 2027 року припадають на неділі 28 березня й 31 жовтня
+        # the 2027 transitions fall on Sundays, 28 March and 31 October
         for before, at in (
             ("2027-03-26T04:59", "2027-03-26T05:00"),
             ("2027-03-29T03:59", "2027-03-29T04:00"),
@@ -182,9 +182,9 @@ class ScheduleTest(unittest.TestCase):
 
 
 class WarmupTrafficTest(unittest.TestCase):
-    @unittest.skip("не виконано: потрібні 006 T008, T009 і кластер")
+    @unittest.skip("not run: requires 006 T008, T009 and a cluster")
     def test_no_traffic_before_warmup(self):
-        self.fail("перевірку заборони трафіку до прогріву ще не написано")
+        self.fail("the check that blocks traffic before warm-up is not written yet")
 
 
 if __name__ == "__main__":

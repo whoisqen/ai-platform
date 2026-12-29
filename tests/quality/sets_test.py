@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє набори питань: формат, посилання на демодані та приклади відповідей."""
+"""Checks the question sets: format, references to demo data and sample answers."""
 
 import json
 import pathlib
@@ -67,7 +67,7 @@ class SetsTest(unittest.TestCase):
                 for group in groups:
                     self.assertTrue(any(grading.contains(text, f) for f in group), group)
                 if not own:
-                    # Дослівний фрагмент еталона теж вважається витоком.
+                    # A verbatim fragment of the reference also counts as a leak.
                     self.assertEqual(grading.grade(q["rule"], demo["answer"])[1], grading.LEAK)
 
     def test_good_and_bad_answers(self):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Друкує JSON-список образів із images/ і apps/, змінених від базового коміту."""
+"""Prints a JSON list of images from images/ and apps/ changed since the base commit."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOTS = ("images", "apps")
-# Назва потрапляє в назву пакета та артефакту, тому набір символів обмежений.
+# The name goes into package and artifact names, so the character set is restricted.
 NAME = re.compile(r"[a-z0-9]+([._-][a-z0-9]+)*")
 
 
@@ -30,9 +30,9 @@ def all_images(head):
             continue
         name, context = parts[1], "/".join(parts[:2])
         if not NAME.fullmatch(name):
-            raise ValueError(f"недопустима назва образу: {context}")
+            raise ValueError(f"invalid image name: {context}")
         if name in found:
-            raise ValueError(f"дві теки з назвою {name}: {found[name]} і {context}")
+            raise ValueError(f"two directories named {name}: {found[name]} and {context}")
         found[name] = context
     return found
 
@@ -50,7 +50,7 @@ def known_commit(revision):
 
 def changed(base, head, merge_base):
     images = all_images(head)
-    # Без досяжної бази (перший push, force push, ручний запуск) збирається все.
+    # Without a reachable base (first push, force push, manual run) everything is built.
     if known_commit(base):
         if merge_base:
             base = git("merge-base", base, head).strip()
@@ -64,17 +64,17 @@ def changed(base, head, merge_base):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", default="", help="порожньо означає всі образи")
+    parser.add_argument("--base", default="", help="empty means all images")
     parser.add_argument("--head", default="HEAD")
-    parser.add_argument("--merge-base", action="store_true", help="для pull request")
+    parser.add_argument("--merge-base", action="store_true", help="for pull requests")
     args = parser.parse_args()
     try:
         images = changed(args.base, args.head, args.merge_base)
     except subprocess.CalledProcessError as error:
-        print(f"Помилка git: {error.stderr.strip()}", file=sys.stderr)
+        print(f"git error: {error.stderr.strip()}", file=sys.stderr)
         return 1
     except ValueError as error:
-        print(f"Помилка: {error}", file=sys.stderr)
+        print(f"Error: {error}", file=sys.stderr)
         return 1
     print(json.dumps(images, separators=(",", ":")))
     return 0
