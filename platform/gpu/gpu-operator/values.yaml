@@ -1,0 +1,69 @@
+# All values belong to the gpu-operator dependency.
+gpu-operator:
+  # Talos ships the driver and the container toolkit as system extensions (talos/prod/gpu-schematic.yaml).
+  driver:
+    enabled: false
+    # Still passed to the operator as an environment variable, so it is pinned too.
+    manager:
+      version: v0.12.1@sha256:37e6bf0cf02b5888288a173353b858da8823cc9f9fb9c6e8d6d1e2cf5bfb16c8
+  toolkit:
+    enabled: false
+  hostPaths:
+    driverInstallDir: /usr/local
+  # The operator labels its namespace for the privileged Pod Security level.
+  psa:
+    enabled: true
+
+  # Multi-arch index digests of v26.7.3.
+  operator:
+    version: v26.7.3@sha256:18883be4960102f24997273572015fb380801d1c791bbe6f8a599cc67e180c29
+  validator:
+    version: v26.7.3@sha256:18883be4960102f24997273572015fb380801d1c791bbe6f8a599cc67e180c29
+
+  # Time-slicing only where the node label nvidia.com/device-plugin.config is "shared".
+  devicePlugin:
+    version: v0.20.2@sha256:7673383d44a84bece724d9ca8feeadf4eee69cd46475fdff614cbbca6732d463
+    config:
+      create: true
+      name: device-plugin-config
+      default: exclusive
+      data:
+        exclusive: |-
+          version: v1
+          flags:
+            migStrategy: none
+        shared: |-
+          version: v1
+          flags:
+            migStrategy: none
+          sharing:
+            timeSlicing:
+              renameByDefault: false
+              failRequestsGreaterThanOne: true
+              resources:
+                - name: nvidia.com/gpu
+                  replicas: 4
+  gfd:
+    version: v0.20.2@sha256:7673383d44a84bece724d9ca8feeadf4eee69cd46475fdff614cbbca6732d463
+  dcgmExporter:
+    version: 4.7.0-4.9.0-distroless@sha256:2490e1dfb5baaee6765ef2841813af7d978bb459a566c22c326a8fc27c64eea9
+    # The ServiceMonitor CRD is not installed.
+    serviceMonitor:
+      enabled: false
+
+  migManager:
+    enabled: false
+  vgpuDeviceManager:
+    enabled: false
+  vfioManager:
+    enabled: false
+  ccManager:
+    enabled: false
+  sandboxDevicePlugin:
+    enabled: false
+  kataSandboxDevicePlugin:
+    enabled: false
+
+  node-feature-discovery:
+    image:
+      tag: v0.20.1@sha256:6fc5c9af9176e1acb5ce57a4a1d0c0d3eb25cd34f5bdd0efefebf0efe45a8379

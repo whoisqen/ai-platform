@@ -19,6 +19,7 @@ results:
       - k8s
       - distroless
       - nebius
+      - nvidia
   - policy: public-images
     isValidatingPolicy: true
     kind: Deployment
@@ -37,6 +38,7 @@ results:
       - explicit-port
       - gcr-other
       - nebius-other
+      - nvcr-other-org
       - init-tag
       - ephemeral-tag
       - volume-tag

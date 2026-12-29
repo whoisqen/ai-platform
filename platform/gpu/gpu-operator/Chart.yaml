@@ -1,0 +1,8 @@
+apiVersion: v2
+name: gpu-operator
+description: NVIDIA GPU Operator for Talos nodes with time-slicing of the shared pool.
+version: 0.1.0
+dependencies:
+  - name: gpu-operator
+    version: v26.7.3
+    repository: https://helm.ngc.nvidia.com/nvidia

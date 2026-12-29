@@ -24,7 +24,7 @@ spec:
       expression: "['index.docker.io', 'ghcr.io', 'quay.io', 'registry.k8s.io']"
     # Only one namespace is allowed in these registries.
     - name: prefixes
-      expression: "['gcr.io/distroless/', 'cr.eu-north1.nebius.cloud/mk8s/']"
+      expression: "['gcr.io/distroless/', 'cr.eu-north1.nebius.cloud/mk8s/', 'nvcr.io/nvidia/']"
   validations:
     - expression: >-
         variables.images.all(i, image(i).containsDigest())
