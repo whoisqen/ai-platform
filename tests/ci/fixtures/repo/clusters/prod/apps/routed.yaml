@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: routed
+spec:
+  project: default
+  source:
+    repoURL: https://example.invalid/repo.git
+    targetRevision: main
+    path: platform/demo/routed
+    helm:
+      valueFiles: [values.yaml, ../routes.yaml]
+      valuesObject:
+        # prod must not use the local registry
+        image: 10.5.0.230:5000/demo:prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo

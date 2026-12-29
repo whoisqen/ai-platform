@@ -68,8 +68,21 @@ class RepositoryTest(unittest.TestCase):
     def test_application_with_a_missing_path(self):
         self.failures("clusters/local/apps/missing.yaml", "platform/demo/absent")
 
-    def test_application_values_and_local_registry_are_accepted(self):
-        self.assertNotIn("routed", self.output)
+    def lines(self, chart):
+        return [line for line in self.output.splitlines() if line.startswith(f"FAIL platform/demo/{chart}/")]
+
+    def test_shared_values_are_used_where_no_application_exists(self):
+        self.assertIn("Rendered platform/demo/routed: local,local-lite,ci,prod", self.output)
+
+    def test_local_registry_is_accepted_in_local_and_rejected_in_prod(self):
+        lines = self.lines("routed")
+        self.assertEqual(len(lines), 1, self.output)
+        self.assertIn("[prod]: policy public-images", lines[0])
+
+    def test_defaults_are_checked_where_no_application_overrides_them(self):
+        lines = self.lines("leaky")
+        self.assertEqual(len(lines), 1, self.output)
+        self.assertIn("[local-lite,ci,prod]: policy public-images", lines[0])
 
 
 if __name__ == "__main__":

@@ -68,6 +68,9 @@ class Checker:
         self.local_registry = cluster_setting("subnet").removesuffix(".0/24") + LOCAL_REGISTRY
         # chart path -> profiles in which an Application renders it
         self.deployed = {}
+        # chart path -> sets of value files that its Applications share between profiles
+        self.shared = {}
+        self.covered = {}
         self.failures = []
         # document text -> {file: set of profiles}
         self.documents = {}
@@ -128,6 +131,7 @@ class Checker:
         copy = self.prepare_chart(chart)
         if copy is None:
             return
+        self.covered.setdefault(chart, set()).add(profile)
         key = (chart, release, namespace, tuple(options))
         if key not in self.renders:
             args = ["helm", "template", release, str(copy), "--namespace", namespace]
@@ -183,16 +187,15 @@ class Checker:
             # A directory named after a profile is a variant for that profile only.
             deployed = self.deployed.get(chart, set())
             for profile in [name] if name in PROFILES else PROFILES:
+                if profile in deployed:
+                    continue
                 base = []
                 override = self.root / chart / f"values-{profile}.yaml"
-                # An Application knows the values of its profile; a deployed chart may not render without them.
-                per_model = chart.startswith("serving/")
-                if profile in deployed or (deployed and not override.is_file() and not per_model):
-                    continue
                 if override.is_file():
                     base.append(("--values", override.read_text(encoding="utf-8")))
-                for extra in self.release_values(chart, profile):
-                    self.render(chart, profile, name, name, base + extra)
+                for shared in sorted(self.shared.get(chart, {()})):
+                    for extra in self.release_values(chart, profile):
+                        self.render(chart, profile, name, name, [*shared, *base, *extra])
 
     def check_application(self, app, file, profile):
         spec = app.get("spec") or {}
@@ -225,6 +228,7 @@ class Checker:
             self.fail(f"{file} [{profile}]", "application", f"unsupported helm keys: {sorted(set(helm) - known)}")
             return
         options = []
+        shared = []
         for entry in helm.get("valueFiles", []):
             reference = re.fullmatch(r"\$([^/]+)/(.+)", entry)
             if reference and reference.group(1) in refs:
@@ -233,6 +237,9 @@ class Checker:
                 values = self.root / entry.lstrip("/") if entry.startswith("/") else self.root / path / entry
             if values.is_file():
                 options.append(("--values", values.read_text(encoding="utf-8")))
+                profile_own = values.stem.startswith("values-") or set(values.parts) & set(PROFILES)
+                if values != self.root / path / "values.yaml" and not profile_own:
+                    shared.append(options[-1])
             elif not helm.get("ignoreMissingValueFiles"):
                 self.fail(f"{file} [{profile}]", "application", f"values file does not exist: {entry}")
                 return
@@ -244,6 +251,7 @@ class Checker:
             flag = "--set-string" if parameter.get("forceString") else "--set"
             options.append((flag, f"{parameter['name']}={parameter.get('value', '')}"))
         self.deployed.setdefault(path, set()).add(profile)
+        self.shared.setdefault(path, set()).add(tuple(shared))
         self.render(path, profile, helm.get("releaseName", name), namespace, options, source=file)
 
     def check_clusters(self):
@@ -385,6 +393,8 @@ def main():
     if not checker.documents:
         print("FAIL: no manifests were found")
         return 1
+    for chart, profiles in sorted(checker.covered.items()):
+        print(f"Rendered {chart}: {','.join(p for p in PROFILES if p in profiles)}")
     charts = sum(1 for copy in checker.prepared.values() if copy)
     print(f"Charts: {charts}, renders: {len(checker.renders)}, unique documents: {len(checker.documents)}")
     if checker.failures:
