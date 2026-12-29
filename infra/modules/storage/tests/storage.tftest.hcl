@@ -130,3 +130,45 @@ run "state_is_copied_to_the_replica" {
     error_message = "Deletions are not replicated, and secrets are only in write-only fields."
   }
 }
+
+run "backup_copies_expire_by_prefix" {
+  command = apply
+
+  assert {
+    condition = { for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
+    rule.filter.prefix => rule.expiration.days if try(rule.expiration.days, null) != null } == { "6h/" = 3, "daily/" = 14, "weekly/" = 56, "openbao/" = 14 }
+    error_message = "Copies are kept for 3 days, 14 days, 8 weeks; OpenBao copies for 14 days."
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
+      rule.status == "ENABLED" && rule.noncurrent_version_expiration.noncurrent_days == 7
+      if try(rule.expiration.days, null) != null
+    ])
+    error_message = "A deleted or overwritten copy stays recoverable for 7 days and is then removed."
+  }
+
+  assert {
+    condition = anytrue([
+      for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
+      try(rule.expiration.expired_object_delete_marker, false) == true
+    ])
+    error_message = "Delete markers left behind are cleaned up."
+  }
+
+  assert {
+    condition     = output.backup_writer_role == "storage.uploader"
+    error_message = "The account that writes copies gets the upload-only role."
+  }
+}
+
+run "rejects_short_noncurrent_period" {
+  command = plan
+
+  variables {
+    backup_noncurrent_days = 1
+  }
+
+  expect_failures = [var.backup_noncurrent_days]
+}

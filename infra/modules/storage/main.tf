@@ -36,12 +36,13 @@ resource "nebius_storage_v1_bucket" "state_replica" {
   lifecycle_configuration = local.state_lifecycle
 }
 
-# Retention of database backups is set by stage 004 in retention.tf.
+# Retention of database backups is in retention.tf.
 resource "nebius_storage_v1_bucket" "backup" {
-  parent_id         = var.backup_project_id
-  region            = var.backup_region
-  name              = "${var.name}-backup"
-  versioning_policy = "ENABLED"
+  parent_id               = var.backup_project_id
+  region                  = var.backup_region
+  name                    = "${var.name}-backup"
+  versioning_policy       = "ENABLED"
+  lifecycle_configuration = local.backup_lifecycle
 }
 
 resource "nebius_compute_v1_filesystem" "weights" {
