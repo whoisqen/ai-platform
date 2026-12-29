@@ -60,9 +60,9 @@ locals {
 
   # windows outside 07:50-19:00 on working days; holidays are not known here
   model_off_hours = {
-    morning = { days = "MO,TU,WE,TH,FR", start = "00:00", duration = "470m" }
-    evening = { days = "MO,TU,WE,TH,FR", start = "19:00", duration = "300m" }
-    weekend = { days = "SA,SU", start = "00:00", duration = "1d" }
+    morning = { days = "MO,TU,WE,TH,FR", from = "2026-12-28", start = "00:00", duration = "470m" }
+    evening = { days = "MO,TU,WE,TH,FR", from = "2026-12-28", start = "19:00", duration = "300m" }
+    weekend = { days = "SA,SU", from = "2027-01-02", start = "00:00", duration = "1d" }
   }
 }
 
@@ -125,7 +125,7 @@ resource "datadog_downtime_schedule" "model_off_hours" {
 
     recurrence {
       rrule    = "FREQ=WEEKLY;BYDAY=${each.value.days}"
-      start    = "2026-12-28T${each.value.start}:00"
+      start    = "${each.value.from}T${each.value.start}:00"
       duration = each.value.duration
     }
   }
