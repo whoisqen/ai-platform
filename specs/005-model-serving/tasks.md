@@ -99,7 +99,7 @@
 - [ ] T038 [US5] Write tests of the three routes, the explicit mode on every DeepSeek request and both modes served by any replica, the `developers`-only rule, one-way fallback, reasoning limits and `code` priority in `tests/gateway/reasoning_mode_test.py`
 - [ ] T039 [US5] Set separate min/max replicas per model in `serving/catalog/`
 - [ ] T040 [US5] Verify `chat_template_kwargs` and `reasoning_effort` on vLLM 0.31.0 or later with `DeepSeek-V4.1-Flash-1214`, and request body rewriting in Agent Router; record in `research.md`
-- [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`code` on with effort `high`, `reasoning` on with effort `max`, `general` as requested; `code` thinking is never switched off) in `apps/gateway/routes.yaml`
+- [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`code` on: effort `high` by default, `low` for agent service steps, `xhigh` when the agent asks for it; `reasoning` on with effort `max`; `general` as requested; `code` thinking is never switched off) in `apps/gateway/routes.yaml`
 - [ ] T043 [US5] Reconcile the DeepSeek pool platform, region and price with 8 x H200 (`eu-north1` or `eu-west1`, as in `infra/envs`) in `serving/prices.yaml` and `research.md`
 - [ ] T050 [US5] Verify the thinking mode of Qwen4-35B-A3B on the pinned vLLM version and how a request switches it; record in `research.md`
 - [ ] T051 [US5] Allow DeepSeek only to the `developers` token group in `apps/gateway/auth.yaml`
