@@ -25,6 +25,7 @@ const (
 	lease        = 15 * time.Minute
 	eventTimeout = 14 * time.Minute
 	staleMonths  = 12
+	listTimeout  = 10 * time.Minute // long enough for a first clone
 )
 
 // Source is a connector with the access rules of its documents.
@@ -57,8 +58,11 @@ type Indexer struct {
 	Index                   index.Index
 	Model                   embed.Model
 	ModelName, ModelVersion string
-	Now                     func() time.Time
-	Log                     *slog.Logger
+	// Collection names the index the state describes.
+	Collection  string
+	ListTimeout time.Duration
+	Now         func() time.Time
+	Log         *slog.Logger
 }
 
 func (ix *Indexer) stale(modified time.Time) bool {
@@ -67,46 +71,61 @@ func (ix *Indexer) stale(modified time.Time) bool {
 
 // fingerprint covers everything that changes what the index must hold for a document.
 func (ix *Indexer) fingerprint(source Source, meta connectors.Meta, groups []string) string {
-	data, _ := json.Marshal([]any{meta.Version, groups, ix.stale(meta.ModifiedAt), source.Owner, ix.ModelName, ix.ModelVersion, chunk.Version})
+	data, _ := json.Marshal([]any{meta.Version, groups, ix.stale(meta.ModifiedAt), source.Owner, ix.ModelName, ix.ModelVersion, chunk.Version, ix.Collection})
 	return embed.Hash(string(data))
 }
 
 // Poll compares every source with the indexed state and queues the differences.
 func (ix *Indexer) Poll(ctx context.Context) error {
 	var failures []error
-	configured := map[string]bool{}
 	for _, source := range ix.Sources {
-		configured[source.Name] = true
-		if err := ix.pollSource(ctx, source); err != nil {
-			failures = append(failures, fmt.Errorf("source %s: %w", source.Name, err))
-		}
+		failures = append(failures, ix.PollSource(ctx, source))
 	}
+	return errors.Join(append(failures, ix.PurgeRemoved(ctx))...)
+}
+
+// PurgeRemoved queues the deletion of documents whose source is no longer configured.
+func (ix *Indexer) PurgeRemoved(ctx context.Context) error {
 	names, err := ix.Store.Sources(ctx)
 	if err != nil {
-		return errors.Join(append(failures, err)...)
+		return err
 	}
 	for _, name := range names {
-		if configured[name] {
+		if _, ok := ix.source(name); ok {
 			continue
 		}
 		known, err := ix.Store.Documents(ctx, name)
 		if err != nil {
-			return errors.Join(append(failures, err)...)
+			return err
 		}
 		var changes []queue.Change
 		for path := range known {
 			changes = append(changes, queue.Change{Source: name, Path: path, Target: gone, Priority: queue.Urgent})
 		}
 		if err := ix.Store.Enqueue(ctx, changes); err != nil {
-			failures = append(failures, err)
+			return err
 		}
 	}
-	return errors.Join(failures...)
+	return nil
+}
+
+// PollSource queues the differences of one source.
+func (ix *Indexer) PollSource(ctx context.Context, source Source) error {
+	if err := ix.pollSource(ctx, source); err != nil {
+		return fmt.Errorf("source %s: %w", source.Name, err)
+	}
+	return nil
 }
 
 func (ix *Indexer) pollSource(ctx context.Context, source Source) error {
 	// A failed listing returns here, so it is never read as deletion.
-	metas, err := source.Connector.List(ctx)
+	timeout := ix.ListTimeout
+	if timeout <= 0 {
+		timeout = listTimeout
+	}
+	listing, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	metas, err := source.Connector.List(listing)
 	if err != nil {
 		return err
 	}

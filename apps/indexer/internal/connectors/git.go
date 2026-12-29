@@ -38,8 +38,11 @@ func (g *Git) run(ctx context.Context, args ...string) ([]byte, error) {
 	return out, nil
 }
 
+// complete marks a finished clone; a killed one leaves a directory without it.
+const complete = "indexer-complete"
+
 func (g *Git) cloned() bool {
-	_, err := os.Stat(filepath.Join(g.Dir, "HEAD"))
+	_, err := os.Stat(filepath.Join(g.Dir, complete))
 	return err == nil
 }
 
@@ -107,8 +110,14 @@ func gitMeta(e entry, stamp int64) Meta {
 // List fetches the branch and lists its files.
 func (g *Git) List(ctx context.Context) ([]Meta, error) {
 	if !g.cloned() {
+		if err := os.RemoveAll(g.Dir); err != nil {
+			return nil, fmt.Errorf("clear unfinished mirror: %w", err)
+		}
 		if _, err := g.run(ctx, "clone", "--quiet", "--mirror", "--", g.URL, g.Dir); err != nil {
 			return nil, err
+		}
+		if err := os.WriteFile(filepath.Join(g.Dir, complete), nil, 0o600); err != nil {
+			return nil, fmt.Errorf("mark mirror: %w", err)
 		}
 	} else {
 		if _, err := g.run(ctx, "-C", g.Dir, "remote", "set-url", "origin", g.URL); err != nil {

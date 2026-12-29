@@ -92,6 +92,19 @@ func TestFilesMissingRootIsNotEmpty(t *testing.T) {
 	}
 }
 
+func TestGitRecoversFromAnInterruptedClone(t *testing.T) {
+	origin := t.TempDir()
+	git(t, origin, "2026-01-01T00:00:00Z", "init", "-q", "-b", "main")
+	write(t, origin, "a.md", "a")
+	git(t, origin, "2026-01-01T00:00:00Z", "add", "-A")
+	git(t, origin, "2026-01-01T00:00:00Z", "commit", "-qm", "one")
+	repo := &Git{URL: origin, Branch: "main", Dir: filepath.Join(t.TempDir(), "mirror")}
+	write(t, repo.Dir, "HEAD", "half written")
+	if got := paths(list(t, repo)); !slices.Equal(got, []string{"a.md"}) {
+		t.Fatalf("listed %v", got)
+	}
+}
+
 func git(t *testing.T, dir, date string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)

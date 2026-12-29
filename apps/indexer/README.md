@@ -12,11 +12,13 @@ Keeps the Qdrant search index in step with document sources (stage 007, T015 and
 4. A vector is cached by the hash of the chunk text, the model name and the model version. The cache holds only vectors.
 5. Old chunks are deleted and new access groups are applied before the model is called, so both work while the model is down. A changed paragraph is missing from the index until its vector is computed.
 
-A failed event is retried with a growing delay, up to 10 minutes, and is never dropped. A failed listing (missing directory, unreachable repository) deletes nothing.
+A failed event is retried with a growing delay, up to 10 minutes, and is never dropped. A failed listing (missing directory, unreachable repository) deletes nothing. A directory that exists but is empty, such as an unmounted volume, counts as all documents deleted; the embedding cache makes indexing them again cheap. Each source is polled on its own, with a 10 minute limit.
+
+After a crash the document in progress stays leased for up to 15 minutes.
 
 ## Access
 
-Groups come from the source configuration only, never from document content. A path without groups is not indexed. Group names must match `specs/003-identity-security/contracts/groups.md`. Symbolic links and hidden files are ignored.
+Groups come from the source configuration only, never from document content. The configuration is read at startup, so a change of access needs a restart. A `path_groups` key must end with `/`. A path without groups is not indexed. Group names must match `specs/003-identity-security/contracts/groups.md`. Symbolic links and hidden files are ignored.
 
 A document not modified for more than 12 months is marked `stale`. For files this is the modification time, for Git the date of the last commit that touched the path.
 

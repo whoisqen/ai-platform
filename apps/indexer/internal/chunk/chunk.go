@@ -92,7 +92,12 @@ func heading(line string) (int, string, bool) {
 	if level < 1 || level > 6 || len(line) == level || line[level] != ' ' {
 		return 0, "", false
 	}
-	return level, strings.TrimSpace(strings.TrimRight(line[level:], "# ")), true
+	title := strings.TrimSpace(line[level:])
+	// Closing hashes count only after a space, so "C#" keeps its sign.
+	if open := strings.TrimRight(title, "#"); open == "" || strings.HasSuffix(open, " ") {
+		title = strings.TrimSpace(open)
+	}
+	return level, title, true
 }
 
 // cut breaks a paragraph longer than maxRunes at the last whitespace that fits.

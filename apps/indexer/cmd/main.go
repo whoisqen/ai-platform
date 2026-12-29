@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -72,7 +73,11 @@ func loadSources(file, cacheDir string) ([]pipeline.Source, error) {
 		}
 		seen[c.Name] = true
 		all := slices.Clone(c.Groups)
-		for _, groups := range c.PathGroups {
+		for prefix, groups := range c.PathGroups {
+			// Without the slash "support" would also match "support-private/".
+			if !strings.HasSuffix(prefix, "/") {
+				return nil, fmt.Errorf("source %s: path_groups key %q must end with /", c.Name, prefix)
+			}
 			all = append(all, groups...)
 		}
 		for _, group := range all {
@@ -145,6 +150,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Model:     &embed.HTTP{BaseURL: embeddings, APIKey: os.Getenv("EMBEDDINGS_API_KEY"), ModelName: model},
 		ModelName: model, ModelVersion: version,
 		Now: time.Now, Log: log,
+		Collection: collection,
 	}
 
 	var workers sync.WaitGroup
@@ -165,19 +171,28 @@ func run(ctx context.Context, log *slog.Logger) error {
 			}
 		})
 	}
-	ticker := time.NewTicker(pollEvery)
-	defer ticker.Stop()
-	for {
-		if err := indexer.Poll(ctx); err != nil && ctx.Err() == nil {
-			log.Error("poll failed", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			workers.Wait()
-			return nil
-		case <-ticker.C:
-		}
+	every := func(name string, poll func(context.Context) error) {
+		workers.Go(func() {
+			ticker := time.NewTicker(pollEvery)
+			defer ticker.Stop()
+			for ctx.Err() == nil {
+				if err := poll(ctx); err != nil && ctx.Err() == nil {
+					log.Error("poll failed", "source", name, "error", err)
+				}
+				select {
+				case <-ctx.Done():
+				case <-ticker.C:
+				}
+			}
+		})
 	}
+	// Each source has its own loop, so a slow one delays only itself.
+	for _, source := range sources {
+		every(source.Name, func(ctx context.Context) error { return indexer.PollSource(ctx, source) })
+	}
+	every("removed sources", indexer.PurgeRemoved)
+	workers.Wait()
+	return nil
 }
 
 func main() {

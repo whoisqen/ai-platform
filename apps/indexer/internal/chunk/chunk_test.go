@@ -59,6 +59,12 @@ func TestSplitLongParagraph(t *testing.T) {
 	}
 }
 
+func TestSplitKeepsHashInTitle(t *testing.T) {
+	if got := inputs(Split("## C# ##\n\nText.\n", true, 100)); !slices.Equal(got, []string{"C#\n\nText."}) {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestSplitEmpty(t *testing.T) {
 	if got := Split(" \n\n", true, 100); len(got) != 0 {
 		t.Fatalf("got %v", got)

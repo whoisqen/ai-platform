@@ -337,3 +337,32 @@ func TestNewModelVersionIndexesAgain(t *testing.T) {
 		t.Fatalf("model calls %q", f.model.calls)
 	}
 }
+
+func TestNewCollectionIndexesAgain(t *testing.T) {
+	f := setup(t)
+	f.source.put("support/a.md", "Alpha.")
+	f.sync()
+	f.index.points = map[string]index.Point{}
+	f.ix.Collection = "other"
+	f.sync()
+	f.want("Alpha.")
+}
+
+type hungSource struct{ *fakeSource }
+
+func (h hungSource) List(ctx context.Context) ([]connectors.Meta, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestHungSourceDoesNotStopTheOthers(t *testing.T) {
+	f := setup(t)
+	f.source.put("support/a.md", "Alpha.")
+	f.ix.ListTimeout = 20 * time.Millisecond
+	f.ix.Sources = append([]Source{{Name: "hung", Connector: hungSource{newSource()}, Groups: []string{"hr"}}}, f.ix.Sources...)
+	if err := f.ix.Poll(context.Background()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("poll: %v", err)
+	}
+	f.drain()
+	f.want("Alpha.")
+}
