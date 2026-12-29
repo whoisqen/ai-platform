@@ -5,7 +5,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 script="$root/scripts/ci/infra.sh"
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+server=""
+trap '[[ -z "$server" ]] || kill "$server" 2>/dev/null || true; rm -rf "$tmp"' EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -38,7 +39,12 @@ done
 path() { case "$1" in s3://*) echo "$FAKE_DIR/s3/${1#s3://}" ;; *) echo "$1" ;; esac; }
 echo "aws: ${args[*]}"
 case "${args[1]}" in
-  cp) mkdir -p "$(dirname "$(path "${args[3]}")")"; cp "$(path "${args[2]}")" "$(path "${args[3]}")" ;;
+  cp)
+    if [[ "${args[3]}" == */errored/* && -f "$FAKE_DIR/s3-failures" ]]; then
+      left="$(cat "$FAKE_DIR/s3-failures")"
+      if ((left > 0)); then echo $((left - 1)) >"$FAKE_DIR/s3-failures"; exit 1; fi
+    fi
+    mkdir -p "$(dirname "$(path "${args[3]}")")"; cp "$(path "${args[2]}")" "$(path "${args[3]}")" ;;
   rm) [[ -z "${FAKE_RM_BROKEN:-}" ]] || exit 1; rm -f "$(path "${args[2]}")" ;;
   *) exit 2 ;;
 esac
@@ -266,6 +272,103 @@ if STACKS_DIR="$tmp/plain" TF_ENCRYPTION="$plain_encryption" PLAN_ID=105-1 run p
 grep -q 'not encrypted' "$tmp/out" || fail "unencrypted plan not named"
 if grep -q '^aws ' "$tmp/calls"; then fail "unencrypted plan reached S3"; fi
 
+echo "== a state that the backend rejects is saved encrypted for recovery"
+cat >"$tmp/server.py" <<'EOF'
+import http.server
+import pathlib
+import sys
+
+state, deny, port = (pathlib.Path(arg) for arg in sys.argv[1:4])
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, body=b""):
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if state.exists():
+            self.reply(200, state.read_bytes())
+        else:
+            self.reply(404)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        if deny.exists():
+            self.reply(403)
+            return
+        state.write_bytes(body)
+        self.reply(200)
+
+
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+port.write_text(str(server.server_port))
+server.serve_forever()
+EOF
+python3 -B "$tmp/server.py" "$tmp/remote.tfstate" "$tmp/deny" "$tmp/port" &
+server=$!
+for _ in {1..50}; do [[ -s "$tmp/port" ]] && break; sleep 0.1; done
+address="http://127.0.0.1:$(cat "$tmp/port")/state"
+mkdir -p "$tmp/http/cluster" "$tmp/config-http"
+sed 's/backend "local" {}/backend "http" {}/' "$tmp/stacks/cluster/main.tf" >"$tmp/http/cluster/main.tf"
+printf 'address = "%s"\nretry_max = 0\n' "$address" >"$tmp/config-http/cluster.tfbackend"
+export STACKS_DIR="$tmp/http" CONFIG_DIR="$tmp/config-http" STATE_SAVE_DELAY=0 GITHUB_RUN_ATTEMPT=1
+remote_tfvars() { echo "marker = \"$1\"" >"$CONFIG_DIR/cluster.tfvars"; }
+errored="$tmp/http/cluster/errored.tfstate"
+saved="$tmp/s3/$bucket/errored/cluster/100-1.tfstate"
+remote_tfvars "$marker-1"
+plan 200-1
+run apply cluster || fail "apply through the http backend failed"
+remote_tfvars "$marker-2"
+plan 201-1
+touch "$tmp/deny"
+echo 2 >"$tmp/s3-failures"
+if run apply cluster; then fail "lost state write ignored"; fi
+quiet
+if grep -qF "$address" "$tmp/out"; then fail "backend address in the public log"; fi
+grep -q 'recovery needed' "$tmp/out" || fail "no recovery message"
+grep -qF 'errored/cluster/100-1.tfstate' "$tmp/out" || fail "saved state is not named"
+[[ -f "$saved" ]] || fail "errored state was not saved after retries"
+grep -q '"encrypted_data"' "$saved" || fail "saved state is not encrypted"
+if grep -aqF "$marker" "$saved"; then fail "saved state contains plain values"; fi
+[[ ! -f "$tmp/s3/$bucket/$PLAN_KEY" ]] || fail "the plan can be applied again on the old state"
+
+echo "== the recovery steps from the runbook restore the state"
+rm "$tmp/deny" "$errored"
+mkdir "$tmp/decrypt"
+printf 'terraform {\n  encryption {\n    state {\n      enforced = true\n    }\n  }\n}\n' >"$tmp/decrypt/main.tf"
+cp "$saved" "$tmp/decrypt/terraform.tfstate"
+(
+  cd "$tmp/decrypt"
+  tofu init -input=false >/dev/null
+  tofu state pull >"$tmp/plain.tfstate"
+)
+TF_DATA_DIR="$tmp/recover-data" tofu -chdir="$tmp/http/cluster" init -input=false -backend-config="$CONFIG_DIR/cluster.tfbackend" >/dev/null
+TF_DATA_DIR="$tmp/recover-data" tofu -chdir="$tmp/http/cluster" state push "$tmp/plain.tfstate" >/dev/null
+rm "$tmp/plain.tfstate"
+grep -q '"encrypted_data"' "$tmp/remote.tfstate" || fail "pushed state is not encrypted"
+run drift cluster || fail "drift after recovery failed"
+grep -q '^drift: none$' "$tmp/out" || fail "recovery did not restore the applied state"
+
+echo "== a state that cannot be saved anywhere fails loudly"
+remote_tfvars "$marker-3"
+plan 202-1
+touch "$tmp/deny"
+echo 99 >"$tmp/s3-failures"
+rm "$saved"
+: >"$tmp/calls"
+if run apply cluster; then fail "unsaved state ignored"; fi
+quiet
+grep -q 'STATE NOT SAVED' "$tmp/out" || fail "loss of state is not reported"
+[[ "$(grep -c '^aws .*s3 cp .*errored/' "$tmp/calls")" == 5 ]] || fail "upload was not retried"
+rm "$tmp/deny" "$tmp/s3-failures" "$errored"
+export STACKS_DIR="$tmp/stacks" CONFIG_DIR="$tmp/config"
+
 echo "== workflows"
 python3 -B - "$root" <<'EOF'
 import pathlib
@@ -335,6 +438,14 @@ check("infra.sh drift" in drift and "infra.sh apply" not in drift, "drift only p
 check("stack: [cluster, services]" in drift, "drift must cover both states")
 check("environment: prod-plan\n" in drift, "drift has no approval gate")
 check("vars.INFRA_PIPELINES" in drift, "unconfigured schedule must be skipped")
+
+runbook = root / "docs/runbooks/infra-apply.md"
+check(runbook.is_file(), "docs/runbooks/infra-apply.md is missing")
+text = runbook.read_text(encoding="utf-8")
+for name in set(re.findall(r"secrets\.(\w+)", apply + drift)) | {"INFRA_PIPELINES"}:
+    check(f"`{name}`" in text, f"runbook does not list {name}")
+for step in ("sha256sum", "tofu show", "tofu state pull", "tofu state push"):
+    check(step in text, f"runbook misses {step}")
 EOF
 
 echo "infra pipelines: ok"
