@@ -106,7 +106,7 @@ test-mcp-servers-image:
 	apps/mcp-servers/smoke_test.sh "$(MCP_SERVERS_IMAGE)"
 
 test-policies:
-	kyverno test policies/images/tests --require-tests
+	kyverno test policies --require-tests
 
 test-policy-signatures:
 	policies/images/tests/signature_test.sh
