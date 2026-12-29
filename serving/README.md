@@ -37,7 +37,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 | `engine` | Образ | Аргументи з каталогу | Ваги |
 | --- | --- | --- | --- |
-| `vllm` | `vllm/vllm-openai:v0.36.0` | назва, `context.window`, `gpu.count`, частка пам'яті `gpu.memoryGiB / cardMemoryGiB` | том, `/models` |
+| `vllm` | `vllm/vllm-openai:v0.36.0` | назва, `context.window`, `gpu.count`, частка пам'яті `gpu.memoryGiB / cardMemoryGiB`, KV cache format, output cap, media limits, speculative decoding | том, `/models` |
 | `llamacpp` | `llama.cpp:server-v1.2.0` | назва, `context.window` на кожен слот | том, `llamacpp.modelPath`, або в образі |
 | `simulator` | `llm-d-inference-sim:v1.1.0` | назва, `model`, `context.window` | немає |
 

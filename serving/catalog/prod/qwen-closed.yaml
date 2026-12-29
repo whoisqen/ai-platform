@@ -15,4 +15,5 @@ limits: {images: 50, videos: 1, videoFrames: 128}
 speculative: {method: mtp, tokens: 3}
 gpu: {count: 1, memoryGiB: 70}
 inputs: [text, image, video]
+# hr is named by 006 US2.6; accounting and management are an assumption until the owner lists the closed departments
 groups: [hr, accounting, management]

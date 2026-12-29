@@ -1,5 +1,6 @@
 # Ціни пулів GPU (006 T003, звірка 009 T002); перевірка: serving/catalog/tests/prices_test.py.
 # Ціна сервера за годину: pools.<пул>.gpus * platforms.<platform>.onDemand; диски сюди не входять.
+# A pool with its own platform and region overrides the global ones, including on relocation (009).
 currency: USD
 unit: gpu-hour
 taxesIncluded: false
