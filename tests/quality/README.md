@@ -8,17 +8,19 @@ Question sets, grading rules, the judge and the test result format of stage 008.
 | `set.schema.json` | set format |
 | `grading.py` | deterministic grading rules |
 | `judge.py` | judge prompt and rubric, verdict parsing, simulated judge |
+| `calibration/answers.json` | 50 labelled answers to calibrate the judge |
+| `calibrate.py` | runs a judge over them and reports agreement per criterion |
 | `result.schema.json` | format of one run's result |
 
 ## Sets
 
 | Set | Questions | What it checks |
 | --- | --- | --- |
-| `support-knowledge`, `sales-knowledge` | 10 each | search in documents; `ref` points to `images/demo-data/questions/questions.json`, the question text is not copied |
+| `support-knowledge`, `sales-knowledge` | 20 each | search in documents; `ref` points to `images/demo-data/questions/questions.json`, the question text is not copied |
 | `support-tasks`, `sales-tasks` | 20 each | department tasks with all data in `prompt` |
 | `development-code` | 20 | code comprehension; generated code is not executed |
 
-This is less than the scope in `specs/008-model-release/plan.md`: there are no sets for the other six departments, and 100 code tasks and 150 questions are not reached. The spec (FR-002) requires at least 20 questions in every set; the two knowledge sets do not meet it yet.
+Every set has the 20 questions required by the spec (FR-002). This is still less than the scope in `specs/008-model-release/plan.md`: there are no sets for `product`, `marketing`, `hr`, `accounting` and `management`, `development` has only the code set, and 100 code tasks and 150 questions are not reached.
 
 ## Names in the result
 
@@ -50,6 +52,25 @@ Only enumerated reason codes (`judge.REASONS`) leave the judge. Anything else in
 
 `judge.simulated` is a scripted judge for local runs and tests. It checks the process, not quality. The accuracy of a real judge is not measured yet.
 
+## Judge calibration
+
+`calibration/answers.json` holds 50 answers to `contains` questions of the knowledge sets: good, subtly wrong, partial and hallucinated ones, each with the retrieved passages and a yes/no label per criterion. **The labels were written by Claude, not by a human** (`labeler` in the file). Agreement with them is not the agreement with human assessment that SC-007 asks for. A person has to review or replace the labels before the result counts.
+
+Labelling convention:
+
+- `grounded`: "no" if any statement is not in the passages of the entry, even when it is true elsewhere.
+- `correct`: "no" if the asked fact gets another value or condition. An added detail that was not asked about only affects `grounded`.
+- `complete`: "no" if part of the reference is missing or replaced.
+
+A few partial answers would already fail the rules and never reach the judge in a release run; they are kept to test `complete`.
+
+```sh
+python3 tests/quality/calibrate.py --simulated
+PYTHONPATH=<directory> python3 tests/quality/calibrate.py --judge <module>:<function>
+```
+
+`<function>` is `ask(messages) -> reply text` at temperature 0; the model client is not part of the repository. Without `--model` and `--version` the report names the configured judge. The report has counts and answer ids only. The simulated judge says "yes" to everything and measures nothing. No real judge has been run.
+
 ## Result and comparison
 
 The share of passed questions in percent goes to `quality[].score_percent`, the set name to `quality[].set`. `retrieval` holds one entry per question that has an expected document of its own department: whether that document was among the retrieved passages.
@@ -72,6 +93,7 @@ python3 tests/quality/result_schema_test.py
 python3 tests/quality/grading_test.py
 python3 tests/quality/judge_test.py
 python3 tests/quality/sets_test.py
+python3 tests/quality/calibrate_test.py
 ```
 
 A new question is added together with its `good` and `bad` examples.
