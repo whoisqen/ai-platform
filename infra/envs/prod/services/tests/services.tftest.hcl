@@ -9,6 +9,7 @@ variables {
     grafana     = ["https://grafana.example.test/login/generic_oauth"]
     night-shift = ["https://workflows.example.test/oauth2/callback"]
   }
+  adopt_realm    = false
   state_bucket   = "test-state"
   state_key      = "test/cluster.tfstate"
   state_region   = "eu-north1"
@@ -41,10 +42,8 @@ run "second_factor_is_mandatory" {
   command = apply
 
   assert {
-    condition = alltrue([for realm in ["platform", "master"] :
-      module.keycloak.browser_flows[realm] == "browser-second-factor" && module.keycloak.password_grant_flows[realm] == "no-password-grant"
-    ])
-    error_message = "prod requires the second factor in both realms and refuses password grants."
+    condition     = module.keycloak.browser_flow == "browser-second-factor" && module.keycloak.direct_grant_flow == "no-password-grant"
+    error_message = "prod requires the second factor and refuses password grants."
   }
 }
 

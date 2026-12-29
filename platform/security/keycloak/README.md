@@ -17,7 +17,7 @@ Keycloak publishes no Helm chart. The official operator brings cluster-wide CRDs
 | --- | --- | --- |
 | `keycloak-db` (type `kubernetes.io/basic-auth`) | `postgres` and `keycloak` | `username` (must be `keycloak`), `password` |
 | `keycloak-admin` | `keycloak` | `username`, `password` |
-| `keycloak-admin-client` (prod only) | `keycloak` | `client-secret` |
+| `keycloak-admin-client` (prod only, for the one-time bootstrap) | `keycloak` | `client-secret` |
 
   They are meant to come from OpenBao through External Secrets (003/T009). The current External Secrets instance serves `postgres` only, so `keycloak` needs its own instance or another agreed way.
 - Argo CD: `clusters/<profile>/apps/keycloak.yaml` is not added yet; release and namespace are `keycloak`.
@@ -36,7 +36,7 @@ kubectl -n keycloak port-forward svc/keycloak 8080:8080
 
 The root filesystem is read-only. `start` without a prebuilt image writes build output into `lib`, so an init container copies `lib` to a volume. Every start therefore takes longer than with an optimized own image.
 
-The bootstrap administrator is temporary by design: after installation create a permanent one and delete it. In prod `infra/modules/keycloak/` then requires a second factor in the `master` realm, and the profile adds the service account `opentofu` for OpenTofu (see the module README for what stays manual).
+The bootstrap administrator is temporary by design: after installation create a permanent one and delete it. In prod `infra/modules/keycloak/` then requires a second factor in the `master` realm, and the profile adds the temporary service account `bootstrap`. It applies `infra/envs/prod/keycloak-bootstrap` once and is then deleted; CI uses the narrow account `opentofu`, whose default scopes include `kc-admin-api` (without it Keycloak 26.8 answers 401). The steps are in the [module README](../../../infra/modules/keycloak/README.md).
 
 ## Network
 
@@ -54,6 +54,6 @@ Without a cluster: `make test-keycloak`. Login and access against a running Keyc
 AIP_LIVE=1 AIP_KEYCLOAK_ADMIN_USER=... AIP_KEYCLOAK_ADMIN_PASSWORD=... python3 tests/access/groups_test.py
 ```
 
-`AIP_KEYCLOAK_URL` defaults to `http://localhost:8080`, `AIP_SECOND_FACTOR=1` expects a one-time code at login, in the `master` realm too. There the test logs in to the admin API with `AIP_KEYCLOAK_ADMIN_CLIENT_ID` and `AIP_KEYCLOAK_ADMIN_CLIENT_SECRET`; the user variables then only serve the checks of the administrator.
+`AIP_KEYCLOAK_URL` defaults to `http://localhost:8080`, `AIP_SECOND_FACTOR=1` expects a one-time code at login, in the `master` realm too. There the test logs in to the admin API as the CI account with `AIP_KEYCLOAK_ADMIN_CLIENT_ID` and `AIP_KEYCLOAK_ADMIN_CLIENT_SECRET`; the user variables then only serve the checks of the administrator.
 
 Installation in a cluster, the operator creating the database, network policies and resource limits are not verified on a live cluster.

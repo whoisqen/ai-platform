@@ -15,7 +15,14 @@ data "terraform_remote_state" "cluster" {
   }
 }
 
-# The second factor stays at its default, required, in the platform and master realms.
+# The realm is created once by ../keycloak-bootstrap; from then on this state manages it.
+import {
+  for_each = var.adopt_realm ? toset(["platform"]) : toset([])
+  to       = module.keycloak.keycloak_realm.this
+  id       = each.key
+}
+
+# The second factor stays at its default, required.
 module "keycloak" {
   source = "../../../modules/keycloak"
 

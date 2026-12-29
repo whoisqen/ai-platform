@@ -2,7 +2,7 @@
 hostname: https://sso.example.test
 hostnameAdmin: https://sso-admin.example.test
 
-# The master realm refuses password grants, so OpenTofu gets its own service account at the first start.
+# Temporary service account for the one-time bootstrap apply (infra/envs/prod/keycloak-bootstrap).
 adminClient:
-  id: opentofu
+  id: bootstrap
   secret: keycloak-admin-client

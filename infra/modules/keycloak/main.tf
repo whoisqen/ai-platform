@@ -1,8 +1,6 @@
 # Realm of the platform: groups, clients, sessions and second factor of specs/003-identity-security/contracts/groups.md.
 locals {
   access = jsondecode(file("${path.module}/access.json"))
-  # Both realms get the same login flows; master holds the administrators of the whole server.
-  realms = { platform = keycloak_realm.this.id, master = "master" }
   # The coding agent runs on a workstation and cannot keep a client secret.
   public_clients = ["agent-api"]
 }
@@ -86,86 +84,9 @@ resource "keycloak_openid_audience_protocol_mapper" "audience" {
   included_client_audience = each.value.client_id
 }
 
-# The built-in browser flow asks for a code only from users who already set one up, so it cannot require it.
-# The flows always exist and only the bindings choose them: Keycloak cannot delete a flow while it is bound.
-resource "keycloak_authentication_flow" "browser" {
-  for_each = local.realms
+module "login_flows" {
+  source = "./login-flows"
 
-  realm_id = each.value
-  alias    = "browser-second-factor"
-}
-
-resource "keycloak_authentication_execution" "cookie" {
-  for_each = local.realms
-
-  realm_id          = each.value
-  parent_flow_alias = keycloak_authentication_flow.browser[each.key].alias
-  authenticator     = "auth-cookie"
-  requirement       = "ALTERNATIVE"
-  priority          = 10
-}
-
-resource "keycloak_authentication_subflow" "forms" {
-  for_each = local.realms
-
-  realm_id          = each.value
-  parent_flow_alias = keycloak_authentication_flow.browser[each.key].alias
-  alias             = "browser-second-factor-forms"
-  requirement       = "ALTERNATIVE"
-  priority          = 20
-
-  depends_on = [keycloak_authentication_execution.cookie]
-}
-
-resource "keycloak_authentication_execution" "credentials_form" {
-  for_each = local.realms
-
-  realm_id          = each.value
-  parent_flow_alias = keycloak_authentication_subflow.forms[each.key].alias
-  authenticator     = "auth-username-password-form"
-  requirement       = "REQUIRED"
-  priority          = 10
-}
-
-# A user without a code generator has to set one up before the login completes.
-resource "keycloak_authentication_execution" "otp" {
-  for_each = local.realms
-
-  realm_id          = each.value
-  parent_flow_alias = keycloak_authentication_subflow.forms[each.key].alias
-  authenticator     = "auth-otp-form"
-  requirement       = "REQUIRED"
-  priority          = 20
-
-  depends_on = [keycloak_authentication_execution.credentials_form]
-}
-
-# A password grant skips the second factor, so it is denied even for built-in clients such as admin-cli.
-resource "keycloak_authentication_flow" "no_password_grant" {
-  for_each = local.realms
-
-  realm_id = each.value
-  alias    = "no-password-grant"
-}
-
-resource "keycloak_authentication_execution" "deny" {
-  for_each = local.realms
-
-  realm_id          = each.value
-  parent_flow_alias = keycloak_authentication_flow.no_password_grant[each.key].alias
-  authenticator     = "deny-access-authenticator"
-  requirement       = "REQUIRED"
-}
-
-# Without the second factor the master realm keeps its built-in flows, so a local administrator logs in by password.
-resource "keycloak_authentication_bindings" "this" {
-  for_each = local.realms
-
-  realm_id     = each.value
-  browser_flow = var.require_second_factor ? keycloak_authentication_flow.browser[each.key].alias : "browser"
-  direct_grant_flow = (var.require_second_factor || each.key == "platform"
-    ? keycloak_authentication_flow.no_password_grant[each.key].alias
-  : "direct grant")
-
-  depends_on = [keycloak_authentication_execution.otp, keycloak_authentication_execution.deny]
+  realm_id              = keycloak_realm.this.id
+  require_second_factor = var.require_second_factor
 }

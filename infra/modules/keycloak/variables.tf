@@ -4,7 +4,7 @@ variable "realm_name" {
 }
 
 variable "require_second_factor" {
-  description = "Require a one-time code at every login, in the master realm too (FR-001); only local turns it off."
+  description = "Require a one-time code at every login, (FR-001); only local turns it off."
   type        = bool
   default     = true
 }

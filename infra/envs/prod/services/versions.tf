@@ -29,7 +29,7 @@ terraform {
   }
 }
 
-# A service account, not a password: the secret comes from KEYCLOAK_CLIENT_SECRET.
+# A service account limited to the platform realm, secret from KEYCLOAK_CLIENT_SECRET.
 provider "keycloak" {
   url       = var.keycloak_url
   client_id = "opentofu"

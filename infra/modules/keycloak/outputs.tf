@@ -13,14 +13,14 @@ output "access" {
   value       = local.access.services
 }
 
-output "browser_flows" {
-  description = "Login flow bound in each managed realm."
-  value       = { for name, binding in keycloak_authentication_bindings.this : name => binding.browser_flow }
+output "browser_flow" {
+  description = "Login flow bound in the realm."
+  value       = module.login_flows.browser_flow
 }
 
-output "password_grant_flows" {
-  description = "Flow that answers password grants in each managed realm."
-  value       = { for name, binding in keycloak_authentication_bindings.this : name => binding.direct_grant_flow }
+output "direct_grant_flow" {
+  description = "Flow that answers password grants in the realm."
+  value       = module.login_flows.direct_grant_flow
 }
 
 output "client_secrets" {

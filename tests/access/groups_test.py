@@ -257,13 +257,19 @@ class Keycloak:
             if k["kty"] == "RSA" and k.get("use") == "sig"
         }
 
-    def admin(self, method, path, body=None):
+    def admin_token(self):
         status, _, answer = form(f"{self.url}/realms/master/protocol/openid-connect/token", self.credentials)
         if status != 200:
             raise RuntimeError(f"admin login failed with status {status}")
-        headers = {"Authorization": f"Bearer {json.loads(answer)['access_token']}", "Content-Type": "application/json"}
+        return json.loads(answer)["access_token"]
+
+    def call(self, method, url, body=None, token=None):
+        headers = {"Authorization": f"Bearer {token or self.admin_token()}", "Content-Type": "application/json"}
         data = None if body is None else json.dumps(body).encode()
-        status, received, answer = http(f"{self.url}/admin/realms/{self.realm}{path}", data, headers, method)
+        return http(url, data, headers, method)
+
+    def admin(self, method, path, body=None):
+        status, received, answer = self.call(method, f"{self.url}/admin/realms/{self.realm}{path}", body)
         if status >= 300:
             raise RuntimeError(f"{method} {path.split('?')[0]} failed with status {status}")
         return json.loads(answer) if answer else received.get("Location", "")
@@ -445,6 +451,23 @@ class LiveTest(unittest.TestCase):
         fields = {"grant_type": "password", "client_id": "admin-cli"} | self.keycloak.administrator
         status, _, _ = form(f"{self.keycloak.url}/realms/master/protocol/openid-connect/token", fields)
         self.assertEqual(status >= 400, self.SECOND_FACTOR, f"password grant returned {status}")
+
+    def test_ci_account_cannot_reach_the_master_realm(self):
+        if self.keycloak.credentials["grant_type"] != "client_credentials":
+            self.skipTest("set AIP_KEYCLOAK_ADMIN_CLIENT_ID and AIP_KEYCLOAK_ADMIN_CLIENT_SECRET")
+        token = self.keycloak.admin_token()
+        own_id = json.loads(unb64url(token.split(".")[1]))["sub"]
+        base = f"{self.keycloak.url}/admin/realms"
+        self.assertEqual(self.keycloak.call("GET", f"{base}/{self.keycloak.realm}", token=token)[0], 200)
+        attempts = {
+            "read the administrators": ("GET", "/master/users", None),
+            "turn the second factor off": ("PUT", "/master", {"browserFlow": "browser", "directGrantFlow": "direct grant"}),
+            "grant itself admin": ("POST", f"/master/users/{own_id}/role-mappings/realm", [{"name": "admin"}]),
+            "create a realm": ("POST", "", {"realm": f"aip-test-{secrets.token_hex(4)}"}),
+        }
+        for attempt, (method, path, body) in attempts.items():
+            with self.subTest(attempt):
+                self.assertEqual(self.keycloak.call(method, base + path, body, token)[0], 403)
 
     def test_disabled_employee_loses_access_within_15_minutes(self):
         user = self.user("developers")

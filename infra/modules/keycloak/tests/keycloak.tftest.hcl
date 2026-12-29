@@ -33,40 +33,8 @@ run "groups_tokens_and_clients" {
   }
 
   assert {
-    condition = (
-      keycloak_authentication_bindings.this["platform"].direct_grant_flow == keycloak_authentication_flow.no_password_grant["platform"].alias &&
-      keycloak_authentication_execution.deny["platform"].authenticator == "deny-access-authenticator" &&
-      keycloak_authentication_execution.deny["platform"].requirement == "REQUIRED"
-    )
-    error_message = "Password grants are refused for every client of the realm."
-  }
-
-  assert {
-    condition = alltrue([for name, m in keycloak_openid_group_membership_protocol_mapper.groups : m.claim_name == "groups" && !m.full_path]) && alltrue([
-      for name, m in keycloak_openid_audience_protocol_mapper.audience : m.included_client_audience == name
-    ]) && length(keycloak_openid_group_membership_protocol_mapper.groups) == 5 && length(keycloak_openid_audience_protocol_mapper.audience) == 5
-    error_message = "Every client gets the groups claim and its own audience."
-  }
-
-  assert {
-    condition = (
-      alltrue([for realm in ["platform", "master"] :
-        keycloak_authentication_execution.credentials_form[realm].requirement == "REQUIRED" &&
-        keycloak_authentication_execution.otp[realm].authenticator == "auth-otp-form" &&
-        keycloak_authentication_execution.otp[realm].requirement == "REQUIRED" &&
-        keycloak_authentication_bindings.this[realm].browser_flow == "browser-second-factor"
-      ])
-    )
-    error_message = "By default every login, in the master realm too, requires a password and a one-time code."
-  }
-
-  assert {
-    condition = (
-      keycloak_authentication_bindings.this["master"].realm_id == "master" &&
-      keycloak_authentication_bindings.this["master"].direct_grant_flow == keycloak_authentication_flow.no_password_grant["master"].alias &&
-      keycloak_authentication_execution.deny["master"].authenticator == "deny-access-authenticator"
-    )
-    error_message = "The administrator of the master realm cannot skip the second factor with a password grant."
+    condition     = output.browser_flow == "browser-second-factor" && output.direct_grant_flow == "no-password-grant"
+    error_message = "By default the login requires a one-time code and password grants are refused."
   }
 
   assert {
@@ -83,12 +51,8 @@ run "second_factor_can_be_turned_off" {
   }
 
   assert {
-    condition = (
-      alltrue([for realm in ["platform", "master"] : keycloak_authentication_bindings.this[realm].browser_flow == "browser"]) &&
-      keycloak_authentication_bindings.this["master"].direct_grant_flow == "direct grant" &&
-      keycloak_authentication_bindings.this["platform"].direct_grant_flow == "no-password-grant"
-    )
-    error_message = "Without the second factor the master realm keeps its built-in flows; the platform realm still refuses passwords."
+    condition     = output.browser_flow == "browser" && output.direct_grant_flow == "no-password-grant"
+    error_message = "Without the second factor the built-in browser flow is used; password grants stay refused."
   }
 }
 

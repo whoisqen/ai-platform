@@ -14,17 +14,35 @@ The contract names no clients, redirect URIs or session lengths, so these are as
 
 The second factor is a one-time code (TOTP), required by default; a user without a generator sets one up at the first login. The platform realm refuses password grants for every client.
 
-## Master realm
+## Prod: two accounts
 
-With `require_second_factor` (the default, used by `infra/envs/prod/services`) the module also binds the login flows of the `master` realm: administrators need a one-time code and password grants are refused. Local turns it off and keeps the built-in `master` flows.
+This module manages one realm and nothing in `master`. Prod applies it with a narrow account; what needs rights in `master` is applied once by a person.
 
-After that binding OpenTofu cannot log in with a user name and password, so prod uses the service account `opentofu`, which `platform/security/keycloak/` creates at the first start from the Secret `keycloak-admin-client`. The secret is read from `KEYCLOAK_CLIENT_SECRET`.
+| Step | Root | Account |
+| --- | --- | --- |
+| 1. Once | `infra/envs/prod/keycloak-bootstrap` (module `keycloak-bootstrap`): creates the empty `platform` realm, requires the second factor in `master`, refuses password grants there, creates the CI account | `bootstrap`, the temporary service account of the first start |
+| 2. Once | Delete the client `bootstrap` in the `master` realm, in the admin console | the human administrator |
+| 3. Every change | `infra/envs/prod/services` (this module) | `opentofu` |
+
+The account `opentofu` holds only `manage-realm`, `manage-clients` and `manage-users` of the client `platform-realm`. It cannot read `master` users, change `master` flows, grant itself roles or create realms. It can still change everything inside the `platform` realm, including its second factor and its users' passwords. Its default scopes include `kc-admin-api`: Keycloak 26.8 answers 401 on the admin API without it.
+
+Step 1:
+
+```bash
+export TF_ENCRYPTION=... KEYCLOAK_CLIENT_SECRET=...   # secret keycloak-admin-client
+tofu -chdir=infra/envs/prod/keycloak-bootstrap init -backend-config="path=$PWD/.local/keycloak-bootstrap.tfstate"
+tofu -chdir=infra/envs/prod/keycloak-bootstrap apply -var-file=<private>/keycloak-bootstrap.tfvars
+tofu -chdir=infra/envs/prod/keycloak-bootstrap output -raw ci_client_secret   # store in OpenBao and the CI environment
+```
+
+The first apply of step 3 imports the realm. Never destroy the bootstrap root: that deletes the realm.
 
 What stays manual:
 
-- Between the first start and the first `tofu apply` the bootstrap administrator has a password only. Do not publish the server in that window.
-- The bootstrap administrator has to enrol a code generator at its first console login. Keycloak marks the bootstrap accounts as temporary: replace them with permanent ones.
-- On a server whose `master` realm already exists the service account is not created; add it by hand before the first apply.
+- Between the first start and step 1 the bootstrap administrator has a password only, and the realm `platform` between steps 1 and 3 has no users. Do not publish the server before step 3.
+- The human administrator enrols a code generator at the first console login. Keycloak marks the bootstrap user as temporary: replace it with a permanent one.
+- Changes in `master` are not checked for drift by CI.
+- On a server whose `master` realm already exists no `bootstrap` client is created; add it by hand before step 1.
 - A flow chosen for a single client overrides the realm; none is set here, and none may be added without the second factor.
 
 ## Apply locally
@@ -41,4 +59,4 @@ The state holds client secrets and must stay under `.local/`. Test users come fr
 
 ## Checks
 
-`make test-infra` for the module, `make test-infra-keycloak` for the local root, both with a mocked provider.
+`make test-infra` for the modules, `make test-infra-keycloak` for the local root, `make test-infra-envs` for the prod roots, all with a mocked provider.

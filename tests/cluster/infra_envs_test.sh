@@ -59,4 +59,13 @@ for stack in cluster services; do
   TF_ENCRYPTION="$encryption" tofu -chdir="$root" test -no-color
 done
 
+# Одноразовий крок Keycloak: стан локальний, але так само лише зашифрований.
+root=infra/envs/prod/keycloak-bootstrap
+grep -q 'backend "local"' "$root/versions.tf" || fail "$root: стан не локальний"
+[[ "$(grep -c 'enforced = true' "$root/versions.tf")" == 2 ]] || fail "$root: шифрування стану й плану не обов'язкове"
+export TF_DATA_DIR="$work/keycloak-bootstrap"
+TF_ENCRYPTION="$encryption" tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly -no-color >/dev/null
+TF_ENCRYPTION="$encryption" tofu -chdir="$root" validate -no-color
+TF_ENCRYPTION="$encryption" tofu -chdir="$root" test -no-color
+
 echo "PASS: середовище prod"

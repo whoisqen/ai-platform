@@ -35,3 +35,9 @@ variable "redirect_uris" {
   description = "Allowed redirect URIs of every service."
   type        = map(list(string))
 }
+
+variable "adopt_realm" {
+  description = "Import the realm created by keycloak-bootstrap; off only in mocked tests, where OpenTofu crashes on import."
+  type        = bool
+  default     = true
+}
