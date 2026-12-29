@@ -397,6 +397,8 @@ ai-platform-config/
 │   │   ├── nightly_test.py                # 001
 │   │   ├── deploy.sh                      # 002
 │   │   ├── infra.sh                       # 002
+│   │   ├── manifests.py                       # 002
+│   │   ├── requirements.txt                   # 002
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
@@ -434,7 +436,10 @@ ai-platform-config/
 │   │   ├── actions_test.py                # 007
 │   │   └── chat_test.py                   # 007
 │   ├── ci/                                # 002
-│   │   └── infra_apply_test.sh            # 002
+│   │   ├── infra_apply_test.sh                # 002
+│   │   ├── fork_secrets_test.py               # 002
+│   │   ├── manifests_test.py                  # 002
+│   │   └── fixtures/                          # 002
 │   ├── cluster/                           # 001
 │   │   └── local_test.sh                  # 001
 │   ├── cost/                              # 009
