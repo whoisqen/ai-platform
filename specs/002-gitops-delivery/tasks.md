@@ -63,9 +63,9 @@
 **Independent Test**: Випустити несправну версію й повернути попередню, виміряти час.
 
 - [ ] T024 [US4] Написати вимірювання часу відкату в `tests/gitops/rollback_test.sh`
-- [ ] T025 [US4] Налаштувати Renovate для чартів, образів і провайдерів у `renovate.json`
+- [x] T025 [US4] Налаштувати Renovate для чартів, образів і провайдерів у `renovate.json`
 - [ ] T026 [US4] Описати відкат і аварійну ручну зміну в `docs/runbooks/rollback.md`
-- [ ] T027 [P] [US4] Збирати чотири метрики DORA з подій GitHub у `scripts/reports/dora.py`
+- [x] T027 [P] [US4] Збирати чотири метрики DORA з подій GitHub у `scripts/reports/dora.py`
 
 ## Phase 7: User Story 5 - Застосування змін хмари (P2)
 

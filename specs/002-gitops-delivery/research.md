@@ -35,3 +35,11 @@
 **Rationale**: Kyverno 1.20 більше не виконує `ClusterPolicy`.
 
 **Alternatives considered**: Старіша версія Kyverno з `ClusterPolicy`.
+
+## DORA metrics
+
+**Decision**: A small script (`scripts/reports/dora.py`) derives the four metrics from GitHub pull requests.
+
+**Rationale**: The task needs only merged pull requests and reverts, so no extra service has to run. The numbers are a proxy: direct pushes and fixes without a revert are not visible.
+
+**Alternatives considered**: Dedicated DORA products need their own deployment and database. They were not tried.
