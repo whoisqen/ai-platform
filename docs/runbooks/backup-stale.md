@@ -4,7 +4,7 @@
 
 ## Limits
 
-The CronJobs exist in Git: `<database>-backup` (six-hourly), `-backup-daily` and `-backup-weekly` from [platform/data/postgres](../../platform/data/postgres/README.md) once a database is listed, and `openbao-backup` from [platform/data/backup](../../platform/data/backup/README.md). The rule watches job success only, not the object in storage, and excludes the daily and weekly tiers. The commands below have not been run against a cluster with backups; restore verification (004 T023) does not exist yet.
+The CronJobs exist in Git: `<database>-backup` (six-hourly), `-backup-daily` and `-backup-weekly` from [platform/data/postgres](../../platform/data/postgres/README.md) once a database is listed, and `openbao-backup` from [platform/data/backup](../../platform/data/backup/README.md). No backup CronJob is deployed in `local` yet: there is no application for `platform/data/backup` and no database is listed, so the alert is expected there without a `cronjob` label. The rule watches job success only, not the object in storage, and excludes the daily and weekly tiers. The commands below have not been run against a cluster with backups; restore verification (004 T023) does not exist yet.
 
 ## Два випадки
 
