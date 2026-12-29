@@ -17,22 +17,25 @@ sys.path.insert(0, str(HERE))
 import compare  # noqa: E402
 import fixtures_test  # noqa: E402
 import grading  # noqa: E402
+import judge  # noqa: E402
 
 
 def quality(score, questions=100, name="support-tasks", role="support"):
     return {"role": role, "set": name, "questions": questions, "score_percent": score}
 
 
-def result(*sets, failures=(), latency=None, run="run"):
+def result(*sets, failures=(), latency=None, run="run", retrieval=()):
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": run,
         "finished_at": "2026-12-29T00:00:00Z",
         "change": "model",
         "versions": {"model": "m", "prompt": "p", "index": "i"},
-        "thresholds": {"max_quality_drop_pp": 2},
+        "judge": {"model": "j", "version": "1", "prompt_version": "r1"},
+        "thresholds": {"max_quality_drop_pp": 2, "max_set_quality_drop_pp": 5},
         "quality": list(sets) or [quality(90)],
         "failures": [{"question_id": i, "role": "support", "reason": r} for i, r in failures],
+        "retrieval": [{"question_id": i, "set": "support-knowledge", "found": f} for i, f in retrieval],
         "latency": latency or [{"metric": "ttft-p95", "value_ms": 800, "slo_ms": 1000}],
     }
 
@@ -89,9 +92,64 @@ class CompareTest(Runner):
         def run(small, big):
             return result(quality(small, 10, "a"), quality(big, 90, "b"))
 
-        out = self.passes(run(100, 90), run(90, 90))
-        self.assertIn("-10.00", out)
+        out = self.passes(run(100, 90), run(100, 88))
+        self.assertIn("-2.00", out)
+        # The weighted drop is 1 pp, but one set lost 10 pp.
+        out = self.blocks(run(100, 90), run(90, 90), "Set a is lower by 10.00 pp")
+        self.assertNotIn("Quality is lower", out)
         self.blocks(run(90, 100), run(90, 97), "Quality is lower")
+
+    def test_set_threshold_is_strictly_more_than_five_points(self):
+        def run(score):
+            return result(quality(score, 20, "a"), quality(100, 180, "b"))
+
+        self.passes(run(100), run(95))
+        out = self.blocks(run(100), run(90), "Set a is lower by 10.00 pp (at most 5 allowed)")
+        self.assertNotIn("Quality is lower", out)
+
+    def test_small_sets_are_warned_about(self):
+        out = self.passes(result(quality(90, 19)), result(quality(90, 19)))
+        self.assertIn("fewer than 20 questions: support-tasks", out)
+        self.assertNotIn("fewer than 20", self.passes(result(quality(90, 20)), result(quality(90, 20))))
+
+    def test_results_of_different_judges_are_rejected(self):
+        for field in ("model", "version", "prompt_version"):
+            with self.subTest(field):
+                candidate = result()
+                candidate["judge"][field] = "other"
+                self.rejects(result(), candidate, "different judges")
+
+    def test_released_model_cannot_judge(self):
+        candidate = result()
+        candidate["versions"]["model"] = "j"
+        self.rejects(result(), candidate, "judge is the model under release")
+
+    def test_judge_from_the_same_repository_name_is_the_released_model(self):
+        current, candidate = result(), result()
+        for data in (current, candidate):
+            data["judge"]["model"] = "google/gemma-4-31B-it"
+        self.passes(current, candidate)
+        candidate["versions"]["model"] = "Gemma-4-31B-it"
+        self.rejects(current, candidate, "judge is the model under release")
+
+    def test_retrieval_is_reported_and_does_not_block(self):
+        old = result(retrieval=[("kn-1", True), ("kn-2", True)])
+        new = result(retrieval=[("kn-2", False), ("kn-1", True)])
+        out = self.passes(old, new)
+        self.assertIn("| support-knowledge | 2/2 | 1/2 |", out)
+        self.assertIn("Expected document no longer found: kn-2", out)
+
+    def test_retrieval_of_different_questions_is_an_error(self):
+        old = result(retrieval=[("kn-1", True)])
+        self.rejects(old, result(retrieval=[("kn-2", True)]), "retrieval")
+        self.rejects(old, result(), "retrieval")
+        self.rejects(old, result(retrieval=[("kn-1", True), ("kn-1", False)]), "twice")
+
+    def test_judge_reasons_are_accepted(self):
+        for reason in judge.REASONS:
+            with self.subTest(reason):
+                out = self.passes(result(), result(failures=[("q-1", reason)]))
+                self.assertIn(reason, out)
 
     def test_rounded_scores_do_not_turn_two_points_into_more(self):
         def run(small, big):
