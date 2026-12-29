@@ -6,9 +6,14 @@
     "helpers:pinGitHubActionDigests"
   ],
   "rangeStrategy": "pin",
-  "helm-values": {
-    "enabled": false
-  },
+  "enabledManagers": [
+    "helmv3",
+    "dockerfile",
+    "terraform",
+    "github-actions",
+    "mise",
+    "custom.regex"
+  ],
   "customManagers": [
     {
       "customType": "regex",
@@ -140,51 +145,62 @@
     },
     {
       "matchFileNames": ["platform/data/postgres/**"],
-      "groupName": "postgres"
+      "groupName": "postgres",
+      "separateMajorMinor": false
     },
     {
       "matchFileNames": ["platform/data/storage/prod/**"],
-      "groupName": "storage-prod"
+      "groupName": "storage-prod",
+      "separateMajorMinor": false
     },
     {
       "matchFileNames": ["platform/delivery/argocd/**"],
-      "groupName": "argocd"
+      "groupName": "argocd",
+      "separateMajorMinor": false
     },
     {
       "matchFileNames": ["platform/gpu/keda/**"],
-      "groupName": "keda"
+      "groupName": "keda",
+      "separateMajorMinor": false
     },
     {
       "matchFileNames": ["platform/monitoring/grafana/**"],
       "groupName": "grafana",
+      "separateMajorMinor": false,
       "prBodyNotes": ["Update the Grafana image digest in values.yaml by hand: Renovate cannot rewrite a digest without the sha256 prefix."]
     },
     {
       "matchFileNames": ["platform/monitoring/loki/**"],
-      "groupName": "loki"
+      "groupName": "loki",
+      "separateMajorMinor": false
     },
     {
       "matchFileNames": ["platform/monitoring/prometheus/**"],
       "groupName": "prometheus",
+      "separateMajorMinor": false,
       "prBodyNotes": ["Update the kube-state-metrics image digest in values.yaml by hand: Renovate cannot rewrite a digest without the sha256 prefix."]
     },
     {
       "matchFileNames": ["platform/network/cilium/**"],
-      "groupName": "cilium"
+      "groupName": "cilium",
+      "separateMajorMinor": false
     },
     {
       "matchFileNames": ["platform/security/external-secrets/**"],
-      "groupName": "external-secrets"
+      "groupName": "external-secrets",
+      "separateMajorMinor": false
     },
     {
       "description": "The local Git server runs the same image as Argo CD",
       "matchDepNames": ["quay.io/argoproj/argocd"],
-      "groupName": "argocd"
+      "groupName": "argocd",
+      "separateMajorMinor": false
     },
     {
       "description": "The Talos node image must match talosctl from mise.toml",
       "matchDepNames": ["talosctl", "ghcr.io/siderolabs/talos"],
-      "groupName": "talos"
+      "groupName": "talos",
+      "separateMajorMinor": false
     },
     {
       "matchDepNames": [
@@ -195,7 +211,8 @@
         "registry.k8s.io/kube-controller-manager",
         "registry.k8s.io/kube-scheduler"
       ],
-      "groupName": "kubernetes"
+      "groupName": "kubernetes",
+      "separateMajorMinor": false
     },
     {
       "description": "Versions of these images follow the Talos release, only digests are updated",

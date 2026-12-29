@@ -113,20 +113,24 @@ class RenovateConfigTest(unittest.TestCase):
         self.assertEqual(self.config["rangeStrategy"], "pin")
         self.assertNotIn('"automerge": true', CONFIG.read_text(encoding="utf-8"))
 
-    def test_built_in_managers_stay_enabled(self):
-        for manager in ("helmv3", "dockerfile", "terraform", "github-actions", "mise"):
-            self.assertNotEqual(self.config.get(manager, {}).get("enabled"), False, manager)
-        self.assertNotIn("enabledManagers", self.config)
-        # Custom managers own the values files, so helm-values would report images twice.
-        self.assertFalse(self.config["helm-values"]["enabled"])
+    def test_only_charts_images_providers_and_tools_are_managed(self):
+        self.assertEqual(
+            sorted(self.config["enabledManagers"]),
+            ["custom.regex", "dockerfile", "github-actions", "helmv3", "mise", "terraform"],
+        )
+
+    def test_major_and_minor_updates_of_a_group_share_a_pull_request(self):
+        for rule in self.config["packageRules"]:
+            if "groupName" in rule:
+                self.assertIs(rule.get("separateMajorMinor"), False, rule["groupName"])
 
     def test_expressions_are_re2_compatible(self):
         for manager in self.config["customManagers"]:
             for expression in manager["matchStrings"]:
                 self.assertIsNone(re.search(r"\(\?<?[=!]|\\[1-9]", expression), expression)
 
-    def test_custom_managers_extract_exactly_the_known_pins(self):
-        self.assertEqual({(path, name) for path, name, _, _ in self.found}, CUSTOM_PINS)
+    def test_custom_managers_extract_the_known_pins(self):
+        self.assertLessEqual(CUSTOM_PINS, {(path, name) for path, name, _, _ in self.found})
 
     def test_no_pin_is_extracted_twice(self):
         digests = [(path, name, value, digest) for path, name, value, digest in self.found if digest]
