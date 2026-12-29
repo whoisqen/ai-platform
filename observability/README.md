@@ -4,6 +4,7 @@
 Prometheus і Grafana встановлює `platform/monitoring/`.
 Панель стану платформи: `dashboards/platform.json`; перевірка: `python3 -B observability/dashboards/dashboards_test.py`.
 Алерти: `alerts/platform.yaml` і `alerts/backup.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
+Цілі доступності й затримки: `slo/`; перевірка: `python3 -B observability/slo/slo_test.py` (входить у `make test-alerts`). Саме виконання цілей за вікном ще ніщо не обчислює.
 Перед увімкненням GPU загального пулу мають отримати мітку `pool="shared"` (relabel, не підтв.), інакше `gpu.idle_at_night` будитиме чергового щоночі.
 
 ## Як читати перелік

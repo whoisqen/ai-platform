@@ -1,0 +1,12 @@
+# Latency target (004 T012, 005 SC-010): 95% of chat requests get the first token within 1.5 seconds in prod.
+# Unverified: the gateway has no label that separates chat from other clients, so the query covers all requests.
+# The simulator and the local CPU model say nothing about this target.
+# The 10-second knowledge base target (007 SC-009) has no metric yet.
+slos:
+  - name: chat-first-token
+    indicator: gateway.first_token
+    quantile: 0.95
+    thresholdSeconds: 1.5
+    window: 30d
+    workingHours: {timezone: Europe/Kyiv, days: [mon, tue, wed, thu, fri], from: "09:00", to: "19:00"}
+    query: histogram_quantile(0.95, sum by (le) (rate(gen_ai_server_time_to_first_token_seconds_bucket[5m])))

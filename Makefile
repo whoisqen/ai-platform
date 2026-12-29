@@ -201,6 +201,7 @@ test-alerts:
 	python3 -m venv $(ALERTS_VENV)
 	$(ALERTS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ALERTS_VENV)/bin/python -B observability/alerts/tests/alerts_test.py
+	$(ALERTS_VENV)/bin/python -B observability/slo/slo_test.py
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...

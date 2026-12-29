@@ -1,0 +1,24 @@
+# Availability targets (004 T012): the share of working-hours samples in which the query equals 1.
+# Prometheus keeps 24 hours, so the 30-day window needs long-term storage (Datadog in prod); nothing computes it yet.
+# Assumptions: the 30-day window and the 09:00 start; days and the end of day come from serving/schedule.yaml.
+# Holidays from serving/schedule.yaml are not working days.
+slos:
+  - name: deployment-availability
+    indicator: service.available_replicas
+    objective: 0.99
+    window: 30d
+    workingHours: &hours {timezone: Europe/Kyiv, days: [mon, tue, wed, thu, fri], from: "09:00", to: "19:00"}
+    query: max by (namespace, deployment) (kube_deployment_status_replicas_available) > bool 0
+  - name: statefulset-availability
+    indicator: service.statefulset_available
+    objective: 0.99
+    window: 30d
+    workingHours: *hours
+    query: max by (namespace, statefulset) (kube_statefulset_status_replicas_available) > bool 0
+  # CNPG databases have no Deployment or StatefulSet: the primary PodDisruptionBudget shows them
+  - name: database-availability
+    indicator: service.database_primary_healthy
+    objective: 0.99
+    window: 30d
+    workingHours: *hours
+    query: max by (namespace, poddisruptionbudget) (kube_poddisruptionbudget_status_current_healthy{poddisruptionbudget=~".+-primary"}) > bool 0
