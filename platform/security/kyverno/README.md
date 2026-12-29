@@ -14,7 +14,7 @@
 
 ## Встановлення
 
-CRD політик більші за межу анотації клієнтського `kubectl apply`, тому маніфести застосовують `helm install` або `kubectl apply --server-side`, а Argo CD має `ServerSideApply=true`. Спочатку Kyverno і CRD, потім політики.
+Частина CRD більша за межу анотації клієнтського `kubectl apply`, тому маніфести застосовують `helm install` або `kubectl apply --server-side`, а Argo CD має `ServerSideApply=true`. Спочатку Kyverno і CRD, потім політики.
 
 Перевірку старих `ClusterPolicy` і міграцію CRD вимкнено, бо встановлення нове. Перед оновленням версії чарта треба перевірити, чи потрібна `crds.migration`.
 
@@ -28,7 +28,7 @@ CRD політик мають `helm.sh/resource-policy: keep`. CRD звітів,
 kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l webhook.kyverno.io/managed-by=kyverno
 ```
 
-Мітку вебхуків і те, чи виконає ці Job Argo CD під час видалення застосунку, не перевірено.
+Мітку звірено з кодом v1.20.0. Чи виконає ці Job Argo CD під час видалення застосунку, не перевірено.
 
 ## Права
 
@@ -47,7 +47,7 @@ kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l 
 
 ## Поза перевіркою
 
-Вебхуки не охоплюють простори `kube-system` і `kyverno`, інакше відмова Kyverno заблокувала б мережу кластера та його власний перезапуск. Образи в цих просторах політики не перевіряють, тому право створювати там поди треба обмежувати окремо.
+Вебхуки не охоплюють простори `kube-system` і `kyverno`, інакше відмова Kyverno заблокувала б мережу кластера та його власний перезапуск. Образи в цих просторах політики не перевіряють, тому право створювати там поди треба обмежувати окремо. Фільтри чарта для `kube-public` і `kube-node-lease` прибрано. Лишився типовий `excludeGroups: system:nodes`: запити від вузлів (kubelet, зокрема mirror-поди) можуть не перевірятися. Чи діють `resourceFilters` і `excludeGroups` на CEL-політики, не перевірено.
 
 Коли Kyverno недоступний, нові поди в інших просторах не створюються, а запущені працюють далі (`failurePolicy: Fail` у політиках).
 

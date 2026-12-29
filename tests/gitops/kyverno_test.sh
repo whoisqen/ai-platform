@@ -150,7 +150,7 @@ for d in of("ClusterRoleBinding"):
     check(d["roleRef"]["name"] not in ("cluster-admin", "admin", "edit"), f"{name(d)}: broad role")
 check(not of("Secret"), "the render contains a Secret")
 
-# Policy CRDs outlive the release: deleting one deletes its policies; report and request CRDs hold runtime state.
+# Policy CRDs outlive the release: deleting one deletes its policies; the crds subchart cannot take extra annotations.
 crds = {name(d): d for d in of("CustomResourceDefinition")}
 kept = [n for n in crds if n.endswith((".policies.kyverno.io", ".kyverno.io")) and "polic" in n.split(".")[0]]
 check(len(kept) == 16, f"expected 16 policy CRDs, got {len(kept)}")
@@ -183,6 +183,9 @@ excluded = {
     for v in e["values"]
 }
 check(excluded == {"kube-system", "kyverno"}, f"namespaces outside admission: {sorted(excluded)}")
+
+filtered = set(re.findall(r"\[\*/\*,([^,\]]+),\*\]", config["data"]["resourceFilters"]))
+check(filtered == {"kube-system", "kyverno"}, f"namespaces filtered out of policies: {sorted(filtered)}")
 
 network = of("NetworkPolicy")
 check(len(network) == 2, f"expected 2 NetworkPolicies, got {len(network)}")

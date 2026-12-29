@@ -50,6 +50,10 @@ kyverno:
     registryClient:
       credentialHelpers: [default]
 
+  # The chart would also skip these namespaces; only kube-system and kyverno stay outside the policies.
+  config:
+    resourceFiltersExcludeNamespaces: [kube-public, kube-node-lease]
+
   # Images come from ghcr.io, not the chart default reg.kyverno.io, which the image policy rejects.
   admissionController:
     replicas: 1
