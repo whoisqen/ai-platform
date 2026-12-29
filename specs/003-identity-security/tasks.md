@@ -13,7 +13,7 @@
 Блокує всі сценарії нижче.
 
 - [x] T002 Описати всі секрети, їхніх власників і відновлення в `docs/secrets.md`
-- [ ] T003 Встановити оператор PostgreSQL у `platform/data/postgres/`
+- [x] T003 Встановити оператор PostgreSQL у `platform/data/postgres/`
 
 ## Phase 3: User Story 1 - Секрети поза Git (P1)
 
@@ -23,9 +23,9 @@
 
 - [x] T004 [US1] Написати тест: сховище розпечатується, секрет оновлюється, відкритий секрет у маніфесті відхиляється, у `tests/secrets/unseal_test.sh`
 - [x] T005 [US1] Генерувати ключ розпечатування для local поза Git у `scripts/local/keys.sh`
-- [ ] T006 [US1] Розгорнути OpenBao з автоматичним розпечатуванням у `platform/security/openbao/`
+- [x] T006 [US1] Розгорнути OpenBao з автоматичним розпечатуванням у `platform/security/openbao/`
 - [ ] T007 [US1] Описати розпечатування через KMS для prod у `infra/modules/kms/`
-- [ ] T008 [US1] Розгорнути External Secrets й автоматичний перезапуск подів після зміни секрету в `platform/security/external-secrets/`
+- [x] T008 [US1] Розгорнути External Secrets й автоматичний перезапуск подів після зміни секрету в `platform/security/external-secrets/`
 - [ ] T009 [US1] Генерувати початкові паролі в OpenBao; `make local` наприкінці показує адреси й тестові облікові записи, у `scripts/local/bootstrap-secrets.sh`
 - [ ] T010 [P] [US1] Додати пошук секретів у комітах у `.github/workflows/checks.yml`
 - [x] T011 [P] [US1] Заборонити відкриті секрети в env і ConfigMap, дозволивши `secretKeyRef`, у `policies/secrets/`
