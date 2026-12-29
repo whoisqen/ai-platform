@@ -33,10 +33,19 @@ type Document struct {
 	Content []byte
 }
 
+// Listing is what a source holds now.
+type Listing struct {
+	Documents []Meta
+	// Skipped names are not valid UTF-8 and cannot be indexed.
+	Skipped []string
+	// Unreadable paths could not be listed; a directory ends with "/". Their documents must be kept.
+	Unreadable []string
+}
+
 // Connector is a source of documents.
 type Connector interface {
-	// List returns every document; on any failure it returns an error, never a partial list.
-	List(ctx context.Context) ([]Meta, error)
+	// List returns every document. What it cannot read is named in the listing; a failure of the whole source is an error.
+	List(ctx context.Context) (Listing, error)
 	Read(ctx context.Context, path string) (Document, error)
 }
 

@@ -10,7 +10,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 // Git reads one branch of a repository through a local mirror, using the git command.
@@ -27,7 +29,15 @@ type Git struct {
 func (g *Git) run(ctx context.Context, args ...string) ([]byte, error) {
 	command := exec.CommandContext(ctx, "git", append([]string{"--literal-pathspecs", "-c", "core.quotePath=false"}, args...)...)
 	command.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	// Transport helpers inherit the pipes, so the whole process group must end with the context.
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	command.Cancel = func() error { return syscall.Kill(-command.Process.Pid, syscall.SIGTERM) }
+	command.WaitDelay = 2 * time.Second
 	out, err := command.Output()
+	if ctx.Err() != nil && command.Process != nil {
+		// SIGTERM lets git remove its lock files; whatever ignored it is killed now.
+		_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
+	}
 	if err != nil {
 		name := args[0]
 		if name == "-C" && len(args) > 2 {
@@ -108,41 +118,44 @@ func gitMeta(e entry, stamp int64) Meta {
 }
 
 // List fetches the branch and lists its files.
-func (g *Git) List(ctx context.Context) ([]Meta, error) {
+func (g *Git) List(ctx context.Context) (Listing, error) {
 	if !g.cloned() {
 		if err := os.RemoveAll(g.Dir); err != nil {
-			return nil, fmt.Errorf("clear unfinished mirror: %w", err)
+			return Listing{}, fmt.Errorf("clear unfinished mirror: %w", err)
 		}
 		if _, err := g.run(ctx, "clone", "--quiet", "--mirror", "--", g.URL, g.Dir); err != nil {
-			return nil, err
+			return Listing{}, err
 		}
 		if err := os.WriteFile(filepath.Join(g.Dir, complete), nil, 0o600); err != nil {
-			return nil, fmt.Errorf("mark mirror: %w", err)
+			return Listing{}, fmt.Errorf("mark mirror: %w", err)
 		}
 	} else {
 		if _, err := g.run(ctx, "-C", g.Dir, "remote", "set-url", "origin", g.URL); err != nil {
-			return nil, err
+			return Listing{}, err
 		}
 		if _, err := g.run(ctx, "-C", g.Dir, "fetch", "--quiet", "--prune", "origin"); err != nil {
-			return nil, err
+			return Listing{}, err
 		}
 	}
 	commit, err := g.head(ctx)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	times, err := g.commitTimes(ctx, commit)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	entries, err := g.tree(ctx, commit)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
-	var out []Meta
+	var out Listing
 	for _, e := range entries {
-		if visible(e.path) {
-			out = append(out, gitMeta(e, times[e.path]))
+		switch {
+		case !utf8.ValidString(e.path):
+			out.Skipped = append(out.Skipped, e.path)
+		case visible(e.path):
+			out.Documents = append(out.Documents, gitMeta(e, times[e.path]))
 		}
 	}
 	return out, nil

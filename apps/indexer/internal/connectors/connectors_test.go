@@ -33,11 +33,11 @@ func paths(metas []Meta) []string {
 
 func list(t *testing.T, c Connector) []Meta {
 	t.Helper()
-	metas, err := c.List(context.Background())
+	listing, err := c.List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return metas
+	return listing.Documents
 }
 
 func TestFiles(t *testing.T) {
