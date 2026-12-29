@@ -97,15 +97,35 @@ require_approval() {
     die "not approved: no approval for the prod environment in this run"
 }
 
+# OpenTofu leaves errored.tfstate on the runner when the backend rejects the new state.
+save_errored_state() {
+  local errored="$1" key attempt
+  key="errored/$stack/$GITHUB_RUN_ID-${GITHUB_RUN_ATTEMPT:-1}.tfstate"
+  # The plan still matches the old state, so a second apply would create the resources twice.
+  private aws --endpoint-url "$PLAN_S3_ENDPOINT" s3 rm "s3://$PLAN_BUCKET/$PLAN_KEY" --only-show-errors ||
+    echo "infra: the used plan could not be removed, do not apply it again" >&2
+  jq -e 'has("encrypted_data")' "$errored" >/dev/null 2>>"$log" ||
+    die "STATE NOT SAVED: the leftover state is not encrypted and is lost with this runner; check the cloud resources before any apply"
+  for attempt in 1 2 3 4 5; do
+    if private aws --endpoint-url "$PLAN_S3_ENDPOINT" s3 cp "$errored" "s3://$PLAN_BUCKET/$key" --only-show-errors; then
+      die "recovery needed: the state was not written; its encrypted copy is $key in the plan bucket (docs/runbooks/infra-apply.md)"
+    fi
+    ((attempt == 5)) || sleep $((attempt * ${STATE_SAVE_DELAY:-10}))
+  done
+  die "STATE NOT SAVED: the upload failed and the state is lost with this runner; check the cloud resources before any apply"
+}
+
 cmd_apply() {
   need PLAN_BUCKET PLAN_S3_ENDPOINT PLAN_KEY PLAN_SHA256 GITHUB_REPOSITORY GITHUB_RUN_ID
   [[ "$PLAN_KEY" =~ ^plans/$stack/[0-9]+-[0-9]+\.tfplan$ ]] || die "PLAN_KEY is not a plan of the $stack state"
   require_approval
   s3 cp "s3://$PLAN_BUCKET/$PLAN_KEY" "$planfile"
   [[ "$(sha256 "$planfile")" == "$PLAN_SHA256" ]] || die "the stored plan differs from the reviewed one"
+  [[ ! -e "$dir/errored.tfstate" ]] || die "errored.tfstate already exists in the stack directory, recover it first"
   init
   local status=0
   private tofu -chdir="$dir" apply -input=false -no-color -lock-timeout=10m "$planfile" || status=$?
+  [[ ! -f "$dir/errored.tfstate" ]] || save_errored_state "$dir/errored.tfstate"
   ((status == 0)) || failed "tofu apply" "$status"
   echo "apply: done"
   private aws --endpoint-url "$PLAN_S3_ENDPOINT" s3 rm "s3://$PLAN_BUCKET/$PLAN_KEY" --only-show-errors ||

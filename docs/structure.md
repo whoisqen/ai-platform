@@ -509,6 +509,7 @@ ai-platform-config/
 │   │   ├── disaster-recovery.md           # 009
 │   │   ├── gpu-idle.md                    # 004
 │   │   ├── gpu-pools.md                   # 006
+│   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001
 │   │   ├── model-rollback.md              # 008
 │   │   ├── packages.md                    # 001
