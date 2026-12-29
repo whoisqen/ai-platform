@@ -129,3 +129,73 @@ Qwen, ембединги, реранкер і Whisper працюють на ка
 
 - У local працює мала Qwen на процесорі, тому якість і швидкість там не оцінюються.
 - Симулятор віддає ті самі метрики, що vLLM.
+
+## Amendment 2026-12-30: model routes, reasoning mode and semantic cache
+
+Where this amendment differs from the text above, the amendment applies.
+
+### Model routes
+
+| Route | Model | Mode |
+| --- | --- | --- |
+| `code` | DeepSeek V4.1 Flash (checkpoint `DeepSeek-V4.1-Flash-1214`, MIT) | Set on every request; normal unless decided otherwise (open question) |
+| `reasoning` | The same DeepSeek V4.1 Flash deployment | Reasoning |
+| `general` | Qwen4-35B-A3B | Set by the model entry |
+
+There is no separate reasoning model. A route does not widen access: the department's group still selects the pool, and a request for a closed-pool model from a group without that right is still refused with 403.
+
+### User Story 5 - Three routes and two DeepSeek modes (Priority: P2)
+
+A client chooses `code`, `reasoning` or `general`, and the gateway selects the model and the mode.
+
+**Independent Test**: Send a request to each route and check the model and the mode that reached the backend.
+
+**Acceptance Scenarios**:
+
+1. **Given** a request to any DeepSeek route, **When** the gateway forwards it, **Then** the thinking mode is set explicitly in the request, whatever the client sent.
+2. **Given** two DeepSeek replicas run, **When** both have free capacity, **Then** one serves reasoning requests by default and the other normal requests.
+3. **Given** two DeepSeek replicas run, **When** the preferred replica is saturated or unavailable, **Then** the request goes to the other replica with its requested mode.
+4. **Given** only one DeepSeek replica runs, **When** requests of both modes arrive, **Then** it serves both.
+5. **Given** each model has its own minimum and maximum replica count, **When** one model scales, **Then** the other models' replica counts do not change.
+
+### User Story 6 - Narrow semantic cache for repeated general questions (Priority: P3)
+
+A repeated general question on `general` is answered from the cache of the same department.
+
+**Independent Test**: Ask a paraphrased question twice from one department and once from another.
+
+**Acceptance Scenarios**:
+
+1. **Given** an eligible answer is cached, **When** the same department asks a sufficiently similar question, **Then** the cached answer is returned.
+2. **Given** the same question from another department, **When** the cache is checked, **Then** the entry is not used.
+3. **Given** a request on `code` or `reasoning`, or with agent tool calls, or whose answer uses access-restricted documents or personal data, **When** it is processed, **Then** the cache is neither read nor written.
+4. **Given** the document index is rebuilt or the entry's TTL expires, **When** the question is repeated, **Then** the model answers again.
+5. **Given** the measurement report is missing or misses its thresholds, **When** the platform is deployed, **Then** the semantic cache stays disabled.
+
+### Edge Cases
+
+- Eligibility cannot be established: the request bypasses the cache.
+- A replica restarts and two replicas run again: the default modes are split again without manual action.
+
+### Functional Requirements
+
+- **FR-011**: The gateway MUST expose the routes `code`, `reasoning` and `general`.
+- **FR-012**: The gateway MUST set the DeepSeek thinking mode explicitly on every request.
+- **FR-013**: Splitting replicas by default mode MUST allow overflow to the other replica.
+- **FR-014**: Each model MUST have its own minimum and maximum replica count.
+- **FR-015**: The semantic cache MUST apply only to repeated general questions on `general`, and MUST bypass any request whose eligibility is unknown.
+- **FR-016**: The semantic cache MUST NOT serve `code`, `reasoning`, agent tool calls, or answers that use access-restricted documents or personal data.
+- **FR-017**: Semantic cache entries MUST be separated by department, expire by TTL and be invalidated on reindex.
+- **FR-018**: The semantic cache MUST use a high similarity threshold and MUST stay disabled until hit rate, saved tokens and false hits on a test set are measured.
+
+### Success Criteria
+
+**Local**
+
+- **SC-012**: All three routes answer through the gateway, and 100% of DeepSeek route requests carry an explicit mode.
+- **SC-013**: With one replica stopped, requests of both modes are served by the remaining one.
+- **SC-014**: Excluded and cross-department requests produce zero semantic cache hits.
+
+**Measurements**
+
+- **SC-015**: A report states hit rate, saved tokens and false hits on the test set. The acceptance thresholds are set before the measurement.

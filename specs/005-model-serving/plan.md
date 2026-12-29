@@ -116,3 +116,30 @@ contracts/model-catalog.md
 | local | Сценарії зі spec.md командами з [quickstart.md](./quickstart.md) | Звіт CI |
 | Код prod | План, схеми, політики й тести без хмари | Звіт CI |
 | Nebius | Окрема фаза в [tasks.md](./tasks.md) | `docs/verification/` |
+
+## Amendment 2026-12-30: model routes, reasoning mode and semantic cache
+
+### Approach
+
+- Routes `code` and `reasoning` point to one DeepSeek V4.1 Flash deployment; `general` points to Qwen4-35B-A3B. Department pools and access rules stay as they are.
+- The gateway sets `chat_template_kwargs` (`thinking`, `reasoning_effort`) on every DeepSeek request. Because of this, a replica's default mode is a routing preference, not a capability: either replica serves either mode.
+- One DeepSeek replica is a whole 8 x H200 server, so preference must never leave a request waiting while the other replica has capacity.
+- Existing alerts, the schedule and the Datadog monitor refer to the Deployment name `deepseek`. The way default modes are expressed MUST keep those rules valid or update them in the same change.
+- Replica preference interacts with conversation affinity (T022) and fair queuing (T021); affinity to a running replica takes priority over mode preference (proposed).
+- The semantic cache is a separate, optional step in front of `general`. It is disabled by default and fails closed.
+
+### Additional paths
+
+```text
+apps/gateway/semantic-cache.yaml      # to be added to docs/structure.md with T047
+docs/verification/semantic-cache.md
+tests/gateway/reasoning_mode_test.py
+tests/gateway/semantic_cache_test.py
+tests/quality/sets/semantic-cache.jsonl
+```
+
+### Constitution Check
+
+- III. Denied by default: the semantic cache is off until measured, and unknown eligibility bypasses it.
+- IV. Data: entries are separated by department, stay inside the cluster and are not written to logs or metrics.
+- VII. Own code: a ready component is preferred; vLLM Semantic Router is evaluated first (T044).

@@ -54,3 +54,38 @@
 **Обмеження**: Числа з T4 показують напрямок впливу параметрів, а не швидкість RTX PRO 6000. Доступність T4 у Colab не гарантована.
 
 **Alternatives considered**: Пробні кредити Google Cloud не дають GPU без платного акаунта; оренда Nebius потребує бюджету.
+
+## Amendment 2026-12-30
+
+### One DeepSeek model for code and reasoning
+
+**Decision** (owner): `code` and `reasoning` use DeepSeek V4.1 Flash, checkpoint `DeepSeek-V4.1-Flash-1214`, MIT; `general` uses Qwen4-35B-A3B.
+
+**Rationale**: The reasoning mode of the same checkpoint covers the reasoning route without additional hardware.
+
+**Alternatives considered**: A separate reasoning model.
+
+### Thinking mode
+
+**Decision** (owner): The gateway passes `chat_template_kwargs: {"thinking": <bool>, "reasoning_effort": <value>}` on every request; vLLM 0.31.0 or later. An unset value means thinking is on.
+
+**Not verified**: The behaviour on the pinned vLLM version and checkpoint, the accepted `reasoning_effort` values, a server-side default per replica, and whether Agent Router can add these fields to the request body (T040).
+
+### DeepSeek hardware
+
+**Decision** (owner): One DeepSeek replica occupies an 8 x H200 server.
+
+**Open**: `serving/prices.yaml` prices the `deepseek` pool as 8 x RTX PRO 6000 in `eu-south1` and lists H200 only in `eu-north1` and `eu-west1`; the fallback variant named under "Неперевірене" becomes the primary one (T043).
+
+### Semantic cache
+
+**Decision** (owner): Narrow scope, per department, TTL, invalidation on reindex, high similarity threshold, measured before enabling.
+
+**To evaluate**: vLLM Semantic Router as the ready-made component. Its compatibility with Agent Router, its support for per-department separation, exclusions and invalidation are not verified (T044).
+
+**Risk**: The gateway cannot infer from an answer whether restricted documents or personal data were used. The calling service has to mark a request as eligible; without the mark the request bypasses the cache.
+
+### Open after the route decision
+
+- `code` now targets DeepSeek, which supersedes `qwen-code` as its model. The `qwen-code` entry, the `code` pool and the `qwen-shared` fallback to it remain in the contract, schedule, alerts and Datadog; whether to retire the pool or keep it as a fallback is undecided.
+- The mode split is defined for one and two DeepSeek replicas. Stage 006 allows up to four; the split for three and four is undecided (needed by T039 and T042).
