@@ -62,14 +62,14 @@ def metrics(data, since, until, branch="main"):
         p["number"]: p for p in data["pulls"]
         if p.get("merged_at") and p["base"]["ref"] == branch
     }
-    # A pull request reference stays a revert even if the target is not in the data.
+    # A reference to a pull request or commit marks a revert even if the target is not in the data.
     reverts, dangling = {}, set()
     for number, pull in merged.items():
         numbers, shas = revert_references(repository, pull, commits.get(str(number), []))
-        if numbers - merged.keys():
+        by_sha = {find_by_sha(sha, merged.values(), commits) for sha in shas}
+        if numbers - merged.keys() or None in by_sha:
             dangling.add(number)
-        numbers |= {find_by_sha(sha, merged.values(), commits) for sha in shas}
-        reverts[number] = {n for n in numbers if n in merged and n != number}
+        reverts[number] = {n for n in numbers | by_sha if n in merged and n != number}
     depths = {}
 
     def depth(number):

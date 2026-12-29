@@ -65,6 +65,15 @@ class MetricsTest(unittest.TestCase):
         # Restores: 3 after 2 (6 hours) and 9 after the re-apply 4 (3 hours).
         self.assertEqual(dora.metrics(data, at(1), at(11))["time_to_restore_hours_median"], 4.5)
 
+    def test_revert_of_an_unknown_commit_is_still_a_revert(self):
+        data = events()
+        data["pulls"] = data["pulls"][1:3]
+        data["pulls"][1]["body"] = "Reverts owner/repo#2"
+        data["commits"]["2"][0]["commit"]["message"] = f"This reverts commit {'d' * 40}."
+        result = dora.metrics(data, at(1), at(11))
+        self.assertEqual(result["change_failure_rate"], 0)
+        self.assertIsNone(result["time_to_restore_hours_median"])
+
     def test_reverting_its_own_commit_does_not_make_a_pull_request_a_revert(self):
         data = events()
         data["commits"]["2"][0]["commit"]["message"] = f"This reverts commit {data['commits']['2'][0]['sha']}."
