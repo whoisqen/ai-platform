@@ -1,4 +1,4 @@
-# Спільна файлова система ваг, монтується у /var/mnt/weights.
+# Shared weights filesystem, mounted at /var/mnt/weights.
 apiVersion: v1alpha1
 kind: ExternalVolumeConfig
 name: weights

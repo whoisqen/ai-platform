@@ -1,4 +1,4 @@
-# Вхід (шлюз) і вихід до Keycloak ще не описані, тому заборонені.
+# Ingress (gateway) and egress to Keycloak are not described yet, so they are denied.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -1,4 +1,4 @@
-# Нове значення має дійти за 5 хвилин (spec 003), а типовий refreshInterval дорівнює годині.
+# A new value must arrive within 5 minutes (spec 003), while the default refreshInterval is one hour.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -14,12 +14,12 @@ spec:
   validations:
     - expression: >-
         !has(object.spec.refreshPolicy) || object.spec.refreshPolicy == 'Periodic'
-      message: ExternalSecret має оновлюватися періодично.
+      message: ExternalSecret must be refreshed periodically.
     - expression: >-
         has(object.spec.refreshInterval)
         && duration(object.spec.refreshInterval) > duration('0s')
         && duration(object.spec.refreshInterval) <= duration('2m')
-      message: refreshInterval має бути від 1s до 2m.
+      message: refreshInterval must be between 1s and 2m.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

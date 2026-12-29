@@ -19,7 +19,7 @@ run "private_zone_with_records" {
       nebius_dns_v1_zone.this.vpc.primary_network_id == "network-test" &&
       nebius_dns_v1_zone.this.domain_name == "platform.internal."
     )
-    error_message = "Зона приватна й прив'язана до мережі."
+    error_message = "The zone is private and attached to the network."
   }
 
   assert {
@@ -28,7 +28,7 @@ run "private_zone_with_records" {
       nebius_dns_v1_record.this["api"].relative_name == "api" &&
       nebius_dns_v1_record.this["api"].data == "10.10.1.11"
     )
-    error_message = "Запис має належати зоні."
+    error_message = "The record must belong to the zone."
   }
 }
 

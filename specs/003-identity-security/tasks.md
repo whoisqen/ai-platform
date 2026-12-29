@@ -21,14 +21,14 @@
 
 **Independent Test**: Перезапустити OpenBao й перевірити, що сервіс отримує новий секрет.
 
-- [ ] T004 [US1] Написати тест: сховище розпечатується, секрет оновлюється, відкритий секрет у маніфесті відхиляється, у `tests/secrets/unseal_test.sh`
-- [ ] T005 [US1] Генерувати ключ розпечатування для local поза Git у `scripts/local/keys.sh`
+- [x] T004 [US1] Написати тест: сховище розпечатується, секрет оновлюється, відкритий секрет у маніфесті відхиляється, у `tests/secrets/unseal_test.sh`
+- [x] T005 [US1] Генерувати ключ розпечатування для local поза Git у `scripts/local/keys.sh`
 - [ ] T006 [US1] Розгорнути OpenBao з автоматичним розпечатуванням у `platform/security/openbao/`
 - [ ] T007 [US1] Описати розпечатування через KMS для prod у `infra/modules/kms/`
 - [ ] T008 [US1] Розгорнути External Secrets й автоматичний перезапуск подів після зміни секрету в `platform/security/external-secrets/`
 - [ ] T009 [US1] Генерувати початкові паролі в OpenBao; `make local` наприкінці показує адреси й тестові облікові записи, у `scripts/local/bootstrap-secrets.sh`
 - [ ] T010 [P] [US1] Додати пошук секретів у комітах у `.github/workflows/checks.yml`
-- [ ] T011 [P] [US1] Заборонити відкриті секрети в env і ConfigMap, дозволивши `secretKeyRef`, у `policies/secrets/`
+- [x] T011 [P] [US1] Заборонити відкриті секрети в env і ConfigMap, дозволивши `secretKeyRef`, у `policies/secrets/`
 
 ## Phase 4: User Story 2 - Один вхід і права за групами (P1)
 
@@ -50,7 +50,8 @@
 - [ ] T016 [US3] Написати тести напрямків для тестових подів із мітками моделі та сервісу й приклади політик подів у `tests/network/policies_test.sh` і `policies/pods/tests/`
 - [ ] T017 [US3] Заборонити весь трафік за замовчуванням у `policies/network/default-deny.yaml`
 - [ ] T018 [US3] Описати дозволені напрямки кожного сервісу поруч із його чартом у `platform/*/*/network-policy.yaml`
-- [ ] T019 [P] [US3] Додати політики root, лімітів і привілеїв у `policies/pods/`
+- [x] T019 [P] [US3] Додати політики root, лімітів і привілеїв у `policies/pods/`
+- [ ] T028 [US3] Описати вузькі винятки для системних подів (Cilium, CSI prod, helper-pod local-path) до ввімкнення політик, у `clusters/*/policies.yaml`
 
 ## Phase 6: User Story 4 - VPN і вхід без Keycloak (P2)
 

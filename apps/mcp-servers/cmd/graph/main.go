@@ -1,4 +1,4 @@
-// Command graph — MCP-сервер graph; інструменти додають наступні задачі.
+// Command graph is the graph MCP server; later tasks add its tools.
 package main
 
 import "github.com/whoisqen/ai-platform/apps/mcp-servers/internal/auth"

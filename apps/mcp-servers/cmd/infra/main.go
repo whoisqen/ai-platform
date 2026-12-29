@@ -1,4 +1,4 @@
-// Command infra — MCP-сервер infra; інструменти додають наступні задачі.
+// Command infra is the infra MCP server; later tasks add its tools.
 package main
 
 import "github.com/whoisqen/ai-platform/apps/mcp-servers/internal/auth"

@@ -1,0 +1,11 @@
+name: bad
+on:
+  workflow_run:
+    workflows: [checks]
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo ok

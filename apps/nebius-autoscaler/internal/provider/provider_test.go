@@ -90,7 +90,7 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-// restart створює новий адаптер без стану попереднього, з тією самою імітацією API.
+// restart creates a new adapter without the previous one's state, against the same fake API.
 func (e *env) restart() {
 	t := e.t
 	t.Helper()
@@ -180,14 +180,14 @@ func (e *env) nodes(pool string) []*protos.Instance {
 func wantCode(t *testing.T, err error, code codes.Code) {
 	t.Helper()
 	if status.Code(err) != code {
-		t.Fatalf("код %s, очікувався %s: %v", status.Code(err), code, err)
+		t.Fatalf("code %s, expected %s: %v", status.Code(err), code, err)
 	}
 }
 
 func wantEqual[T comparable](t *testing.T, got, want T, what string) {
 	t.Helper()
 	if got != want {
-		t.Fatalf("%s: %v, очікувалось %v", what, got, want)
+		t.Fatalf("%s: %v, expected %v", what, got, want)
 	}
 }
 
@@ -197,40 +197,40 @@ func TestNodeGroupsFromConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, len(response.GetNodeGroups()), 2, "кількість пулів")
+	wantEqual(t, len(response.GetNodeGroups()), 2, "pool count")
 	first := response.GetNodeGroups()[0]
-	wantEqual(t, first.GetId(), "gpu-shared", "назва")
-	wantEqual(t, first.GetMinSize(), 0, "мінімум")
-	wantEqual(t, first.GetMaxSize(), 3, "максимум")
+	wantEqual(t, first.GetId(), "gpu-shared", "name")
+	wantEqual(t, first.GetMinSize(), 0, "minimum")
+	wantEqual(t, first.GetMaxSize(), 3, "maximum")
 }
 
 func TestIncreaseSizeCreatesServerWithProviderID(t *testing.T) {
 	e := newEnv(t)
 	e.mustIncrease("gpu-shared", 1)
 
-	wantEqual(t, len(e.fake.all()), 1, "серверів")
+	wantEqual(t, len(e.fake.all()), 1, "servers")
 	created := e.fake.all()[0]
-	wantEqual(t, created.GetSpec().GetResources().GetPlatform(), "gpu-h100-sxm", "платформа")
-	wantEqual(t, created.GetSpec().GetResources().GetPreset(), "1gpu-16vcpu-200gb", "пресет")
-	wantEqual(t, created.GetSpec().GetBootDisk().GetManagedDisk().GetSpec().GetSourceImageId(), "image-example", "образ")
-	wantEqual(t, created.GetMetadata().GetParentId(), "project-example", "проєкт")
-	wantEqual(t, e.target("gpu-shared"), 1, "ціль")
+	wantEqual(t, created.GetSpec().GetResources().GetPlatform(), "gpu-h100-sxm", "platform")
+	wantEqual(t, created.GetSpec().GetResources().GetPreset(), "1gpu-16vcpu-200gb", "preset")
+	wantEqual(t, created.GetSpec().GetBootDisk().GetManagedDisk().GetSpec().GetSourceImageId(), "image-example", "image")
+	wantEqual(t, created.GetMetadata().GetParentId(), "project-example", "project")
+	wantEqual(t, e.target("gpu-shared"), 1, "target")
 	nodes := e.nodes("gpu-shared")
-	wantEqual(t, len(nodes), 1, "екземплярів")
+	wantEqual(t, len(nodes), 1, "instances")
 	wantEqual(t, nodes[0].GetId(), "nebius://"+created.GetMetadata().GetId(), "providerID")
-	wantEqual(t, nodes[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceCreating, "стан")
+	wantEqual(t, nodes[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceCreating, "state")
 
 	e.refresh()
 	configured := e.fake.all()[0]
 	wantEqual(t, configured.GetSpec().GetStopped(), false, "stopped")
 	if !strings.Contains(configured.GetSpec().GetCloudInitUserData(), "provider-id: nebius://"+created.GetMetadata().GetId()+"\n") {
-		t.Fatal("конфігурація вузла без providerID сервера")
+		t.Fatal("node configuration lacks the server providerID")
 	}
 
 	e.fake.boot()
 	e.refresh()
-	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceRunning, "стан")
-	wantEqual(t, e.fake.count("Update"), 1, "оновлень")
+	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceRunning, "state")
+	wantEqual(t, e.fake.count("Update"), 1, "updates")
 }
 
 func TestIncreaseSizeLimits(t *testing.T) {
@@ -239,12 +239,12 @@ func TestIncreaseSizeLimits(t *testing.T) {
 	wantCode(t, e.increase("gpu-shared", 0), codes.InvalidArgument)
 	wantCode(t, e.increase("gpu-shared", -1), codes.InvalidArgument)
 	wantCode(t, e.increase("unknown", 1), codes.NotFound)
-	wantEqual(t, e.fake.count("Create"), 0, "викликів Create")
+	wantEqual(t, e.fake.count("Create"), 0, "Create calls")
 	e.mustIncrease("gpu-shared", 3)
 	wantCode(t, e.increase("gpu-shared", 1), codes.InvalidArgument)
-	wantEqual(t, len(e.fake.all()), 3, "серверів")
-	wantEqual(t, e.target("gpu-shared"), 3, "ціль з пагінацією")
-	wantEqual(t, e.target("gpu-large"), 0, "ціль іншого пулу")
+	wantEqual(t, len(e.fake.all()), 3, "servers")
+	wantEqual(t, e.target("gpu-shared"), 3, "target with pagination")
+	wantEqual(t, e.target("gpu-large"), 0, "target of the other pool")
 }
 
 func TestForeignServersAreInvisible(t *testing.T) {
@@ -252,11 +252,11 @@ func TestForeignServersAreInvisible(t *testing.T) {
 	system := e.fake.add("system-0", nil, computepb.InstanceStatus_RUNNING)
 	foreign := e.fake.add("other", map[string]string{"ai-platform-cluster": "other", "ai-platform-pool": "gpu-shared"}, computepb.InstanceStatus_RUNNING)
 	e.refresh()
-	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
+	wantEqual(t, e.target("gpu-shared"), 0, "target")
 	for _, id := range []string{system, foreign} {
 		wantCode(t, e.remove("gpu-shared", "nebius://"+id), codes.InvalidArgument)
 	}
-	wantEqual(t, e.fake.count("Delete"), 0, "викликів Delete")
+	wantEqual(t, e.fake.count("Delete"), 0, "Delete calls")
 }
 
 func TestNodeGroupForNode(t *testing.T) {
@@ -270,11 +270,11 @@ func TestNodeGroupForNode(t *testing.T) {
 		}
 		return response.GetNodeGroup().GetId()
 	}
-	wantEqual(t, group(id), "gpu-large", "пул")
-	wantEqual(t, group("nebius://computeinstance-system"), "", "системний вузол")
-	wantEqual(t, group(""), "", "вузол без providerID")
+	wantEqual(t, group(id), "gpu-large", "pool")
+	wantEqual(t, group("nebius://computeinstance-system"), "", "system node")
+	wantEqual(t, group(""), "", "node without providerID")
 	e.restart()
-	wantEqual(t, group(id), "gpu-large", "пул після перезапуску")
+	wantEqual(t, group(id), "gpu-large", "pool after restart")
 }
 
 func TestDeleteNodesDeletesExactlyRequested(t *testing.T) {
@@ -289,17 +289,17 @@ func TestDeleteNodesDeletesExactlyRequested(t *testing.T) {
 	other := e.nodes("gpu-large")[0].GetId()
 
 	wantCode(t, e.remove("gpu-shared", victim, other), codes.InvalidArgument)
-	wantEqual(t, e.fake.count("Delete"), 0, "жодного видалення за чужого вузла")
+	wantEqual(t, e.fake.count("Delete"), 0, "no deletion when a foreign node is present")
 
 	if err := e.remove("gpu-shared", victim); err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, strings.Join(e.fake.deleted, ","), strings.TrimPrefix(victim, "nebius://"), "видалені")
-	wantEqual(t, e.target("gpu-shared"), 2, "ціль")
+	wantEqual(t, strings.Join(e.fake.deleted, ","), strings.TrimPrefix(victim, "nebius://"), "deleted")
+	wantEqual(t, e.target("gpu-shared"), 2, "target")
 	if err := e.remove("gpu-shared", victim); err != nil {
-		t.Fatalf("повторне видалення: %v", err)
+		t.Fatalf("repeated deletion: %v", err)
 	}
-	wantEqual(t, e.fake.count("Delete"), 1, "викликів Delete")
+	wantEqual(t, e.fake.count("Delete"), 1, "Delete calls")
 }
 
 func TestDeleteNodesRespectsMinSize(t *testing.T) {
@@ -311,29 +311,29 @@ func TestDeleteNodesRespectsMinSize(t *testing.T) {
 	e.fake.boot()
 	e.refresh()
 	wantCode(t, e.remove("gpu-shared", e.nodes("gpu-shared")[0].GetId()), codes.FailedPrecondition)
-	wantEqual(t, e.fake.count("Delete"), 0, "викликів Delete")
+	wantEqual(t, e.fake.count("Delete"), 0, "Delete calls")
 }
 
 func checkOutOfResources(e *env, delta int32) {
 	t := e.t
 	t.Helper()
-	wantEqual(t, e.target("gpu-shared"), delta, "ціль до зменшення")
+	wantEqual(t, e.target("gpu-shared"), delta, "target before decrease")
 	nodes := e.nodes("gpu-shared")
-	wantEqual(t, len(nodes), int(delta), "екземплярів")
+	wantEqual(t, len(nodes), int(delta), "instances")
 	for _, node := range nodes {
-		wantEqual(t, node.GetStatus().GetInstanceState(), protos.InstanceStatus_instanceCreating, "стан")
-		wantEqual(t, node.GetStatus().GetErrorInfo().GetErrorCode(), "OutOfResources", "код помилки")
-		// 1 відповідає cloudprovider.OutOfResourcesErrorClass у Cluster Autoscaler.
-		wantEqual(t, node.GetStatus().GetErrorInfo().GetInstanceErrorClass(), 1, "клас помилки")
+		wantEqual(t, node.GetStatus().GetInstanceState(), protos.InstanceStatus_instanceCreating, "state")
+		wantEqual(t, node.GetStatus().GetErrorInfo().GetErrorCode(), "OutOfResources", "error code")
+		// 1 corresponds to cloudprovider.OutOfResourcesErrorClass in Cluster Autoscaler.
+		wantEqual(t, node.GetStatus().GetErrorInfo().GetInstanceErrorClass(), 1, "error class")
 	}
 }
 
 func TestOutOfResourcesThenDecreaseTarget(t *testing.T) {
 	cases := map[string]func(f *fakeNebius){
-		"помилка запиту":   func(f *fakeNebius) { f.createErr = noResources().Err() },
-		"перевищена квота": func(f *fakeNebius) { f.createErr = quotaExceeded().Err() },
-		"помилка операції": func(f *fakeNebius) { f.createOpFail = opFailure(noResources()) },
-		"помилка запуску":  func(f *fakeNebius) { f.updateOpFail = opFailure(noResources()) },
+		"request error":   func(f *fakeNebius) { f.createErr = noResources().Err() },
+		"quota exceeded":  func(f *fakeNebius) { f.createErr = quotaExceeded().Err() },
+		"operation error": func(f *fakeNebius) { f.createOpFail = opFailure(noResources()) },
+		"start error":     func(f *fakeNebius) { f.updateOpFail = opFailure(noResources()) },
 	}
 	for name, arrange := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -345,7 +345,7 @@ func TestOutOfResourcesThenDecreaseTarget(t *testing.T) {
 			checkOutOfResources(e, 2)
 			creates := e.fake.count("Create")
 			if creates > 2 {
-				t.Fatalf("браку місць не повторюють: %d викликів Create", creates)
+				t.Fatalf("lack of capacity is not retried: %d Create calls", creates)
 			}
 
 			wantCode(t, e.decrease(1), codes.InvalidArgument)
@@ -353,14 +353,14 @@ func TestOutOfResourcesThenDecreaseTarget(t *testing.T) {
 			if err := e.decrease(-1); err != nil {
 				t.Fatal(err)
 			}
-			wantEqual(t, e.target("gpu-shared"), 1, "ціль після зменшення")
-			// Cluster Autoscaler прибирає невдалий екземпляр через DeleteNodes.
+			wantEqual(t, e.target("gpu-shared"), 1, "target after decrease")
+			// Cluster Autoscaler removes a failed instance through DeleteNodes.
 			if err := e.remove("gpu-shared", e.nodes("gpu-shared")[0].GetId()); err != nil {
 				t.Fatal(err)
 			}
 			e.refresh()
-			wantEqual(t, e.target("gpu-shared"), 0, "ціль після видалення")
-			wantEqual(t, len(e.fake.all()), 0, "серверів")
+			wantEqual(t, e.target("gpu-shared"), 0, "target after deletion")
+			wantEqual(t, len(e.fake.all()), 0, "servers")
 		})
 	}
 }
@@ -373,7 +373,7 @@ func TestDecreaseTargetKeepsExistingServers(t *testing.T) {
 	e.fake.boot()
 	e.refresh()
 	wantCode(t, e.decrease(-1), codes.FailedPrecondition)
-	wantEqual(t, e.fake.count("Delete"), 0, "викликів Delete")
+	wantEqual(t, e.fake.count("Delete"), 0, "Delete calls")
 }
 
 func TestAPIUnavailableThreeAttempts(t *testing.T) {
@@ -381,15 +381,15 @@ func TestAPIUnavailableThreeAttempts(t *testing.T) {
 	e.fake.with(func() { e.fake.down = true })
 	_, err := e.client.Refresh(ctx(), &protos.RefreshRequest{})
 	wantCode(t, err, codes.Unavailable)
-	wantEqual(t, e.fake.count("List"), 3, "спроб List")
+	wantEqual(t, e.fake.count("List"), 3, "List attempts")
 	wantCode(t, e.increase("gpu-shared", 1), codes.Unavailable)
 
 	e.fake.with(func() { e.fake.down = false; e.fake.createErr = status.Error(codes.Unavailable, "fake: down") })
 	wantCode(t, e.increase("gpu-shared", 1), codes.Unavailable)
-	wantEqual(t, e.fake.count("Create"), 3, "спроб Create")
+	wantEqual(t, e.fake.count("Create"), 3, "Create attempts")
 	keys := e.fake.createKeys
 	if keys[0] == "" || keys[0] != keys[1] || keys[1] != keys[2] {
-		t.Fatal("повтори одного запиту мають однаковий ключ ідемпотентності")
+		t.Fatal("retries of one request must share the idempotency key")
 	}
 }
 
@@ -397,9 +397,9 @@ func TestLostResponseCreatesNoDuplicate(t *testing.T) {
 	e := newEnv(t)
 	e.fake.with(func() { e.fake.loseResponses = 1 })
 	e.mustIncrease("gpu-shared", 1)
-	wantEqual(t, e.fake.count("Create"), 2, "викликів Create")
-	wantEqual(t, len(e.fake.all()), 1, "серверів")
-	wantEqual(t, e.target("gpu-shared"), 1, "ціль")
+	wantEqual(t, e.fake.count("Create"), 2, "Create calls")
+	wantEqual(t, len(e.fake.all()), 1, "servers")
+	wantEqual(t, e.target("gpu-shared"), 1, "target")
 }
 
 func TestRestartDuringCreation(t *testing.T) {
@@ -408,21 +408,21 @@ func TestRestartDuringCreation(t *testing.T) {
 	e.mustIncrease("gpu-shared", 1)
 	e.restart()
 	e.refresh()
-	wantEqual(t, e.target("gpu-shared"), 1, "ціль після перезапуску")
-	wantEqual(t, len(e.fake.all()), 1, "серверів")
-	wantEqual(t, e.fake.all()[0].GetSpec().GetStopped(), false, "налаштування завершено")
+	wantEqual(t, e.target("gpu-shared"), 1, "target after restart")
+	wantEqual(t, len(e.fake.all()), 1, "servers")
+	wantEqual(t, e.fake.all()[0].GetSpec().GetStopped(), false, "configuration finished")
 }
 
 func TestRepeatedRequestAfterRestartAdoptsUnlistedServer(t *testing.T) {
 	e := newEnv(t)
 	e.mustIncrease("gpu-shared", 1)
 	id := e.fake.all()[0].GetMetadata().GetId()
-	// Список API ще не показує щойно створений сервер.
+	// The API list does not show the just created server yet.
 	e.fake.with(func() { e.fake.hidden[id] = true })
 	e.restart()
 	e.mustIncrease("gpu-shared", 1)
-	wantEqual(t, len(e.fake.all()), 1, "серверів")
-	wantEqual(t, e.target("gpu-shared"), 1, "ціль")
+	wantEqual(t, len(e.fake.all()), 1, "servers")
+	wantEqual(t, e.target("gpu-shared"), 1, "target")
 }
 
 func TestCreateUsesSecurityGroups(t *testing.T) {
@@ -433,11 +433,11 @@ func TestCreateUsesSecurityGroups(t *testing.T) {
 		for _, group := range e.fake.all()[0].GetSpec().GetNetworkInterfaces()[0].GetSecurityGroups() {
 			ids = append(ids, group.GetId())
 		}
-		wantEqual(t, strings.Join(ids, ","), "sg-nodes-example,sg-extra-example", "групи доступу "+when)
+		wantEqual(t, strings.Join(ids, ","), "sg-nodes-example,sg-extra-example", "security groups "+when)
 	}
-	check("у Create")
+	check("in Create")
 	e.refresh()
-	check("після Update")
+	check("after Update")
 }
 
 func TestCreateAttachesFilesystems(t *testing.T) {
@@ -446,20 +446,20 @@ func TestCreateAttachesFilesystems(t *testing.T) {
 	e.mustIncrease("gpu-large", 1)
 	check := func(when string) {
 		servers := e.fake.all()
-		wantEqual(t, len(servers), 2, "серверів")
+		wantEqual(t, len(servers), 2, "servers")
 		for _, instance := range servers {
 			var got []string
 			for _, fs := range instance.GetSpec().GetFilesystems() {
 				got = append(got, fmt.Sprintf("%s=%s:%s", fs.GetMountTag(), fs.GetExistingFilesystem().GetId(), fs.GetAttachMode()))
 			}
 			wantEqual(t, strings.Join(got, ","), "weights=computefilesystem-weights:READ_WRITE,extra=computefilesystem-extra:READ_WRITE",
-				"файлові системи "+instance.GetMetadata().GetName()+" "+when)
+				"filesystems "+instance.GetMetadata().GetName()+" "+when)
 		}
 	}
-	check("у Create")
+	check("in Create")
 	e.refresh()
-	wantEqual(t, e.fake.count("Update"), 2, "оновлень")
-	check("після Update")
+	wantEqual(t, e.fake.count("Update"), 2, "updates")
+	check("after Update")
 }
 
 func TestNameTakenByForeignServerIsSkipped(t *testing.T) {
@@ -467,12 +467,12 @@ func TestNameTakenByForeignServerIsSkipped(t *testing.T) {
 	foreign := e.fake.add("test-gpu-shared-0", nil, computepb.InstanceStatus_RUNNING)
 	e.mustIncrease("gpu-shared", 1)
 	e.mustIncrease("gpu-shared", 1)
-	wantEqual(t, e.target("gpu-shared"), 2, "ціль")
+	wantEqual(t, e.target("gpu-shared"), 2, "target")
 	names := []string{}
 	for _, instance := range e.fake.all() {
 		names = append(names, instance.GetMetadata().GetName())
 	}
-	wantEqual(t, strings.Join(names, ","), "test-gpu-shared-0,test-gpu-shared-1,test-gpu-shared-2", "назви")
+	wantEqual(t, strings.Join(names, ","), "test-gpu-shared-0,test-gpu-shared-1,test-gpu-shared-2", "names")
 	wantCode(t, e.remove("gpu-shared", "nebius://"+foreign), codes.InvalidArgument)
 }
 
@@ -481,10 +481,10 @@ func TestManyForeignNamesDoNotStopGrowth(t *testing.T) {
 	for slot := range 5 {
 		e.fake.add(fmt.Sprintf("test-gpu-shared-%d", slot), nil, computepb.InstanceStatus_RUNNING)
 	}
-	// Один виклик обмежений кількістю спроб, але зайняті назви запам'ятовуються.
+	// One call is limited in attempts, but taken names are remembered.
 	wantCode(t, e.increase("gpu-shared", 1), codes.FailedPrecondition)
 	e.mustIncrease("gpu-shared", 1)
-	wantEqual(t, e.target("gpu-shared"), 1, "ціль")
+	wantEqual(t, e.target("gpu-shared"), 1, "target")
 }
 
 func TestServerOfRemovedPoolIsReported(t *testing.T) {
@@ -492,8 +492,8 @@ func TestServerOfRemovedPoolIsReported(t *testing.T) {
 	e.fake.add("test-gpu-old-0", map[string]string{"ai-platform-cluster": "test", "ai-platform-pool": "gpu-old"}, computepb.InstanceStatus_RUNNING)
 	e.refresh()
 	e.refresh()
-	wantEqual(t, strings.Count(e.logs.String(), `"server":"test-gpu-old-0","pool":"gpu-old"`), 1, "попереджень")
-	wantEqual(t, e.fake.count("Delete"), 0, "викликів Delete")
+	wantEqual(t, strings.Count(e.logs.String(), `"server":"test-gpu-old-0","pool":"gpu-old"`), 1, "warnings")
+	wantEqual(t, e.fake.count("Delete"), 0, "Delete calls")
 }
 
 func TestOptionsSetProvisionTimeout(t *testing.T) {
@@ -510,9 +510,9 @@ func TestOptionsSetProvisionTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	options := response.GetNodeGroupAutoscalingOptions()
-	wantEqual(t, options.GetMaxNodeProvisionDuration().AsDuration(), 15*time.Minute, "час приєднання")
-	wantEqual(t, options.GetScaleDownUnneededDuration().AsDuration(), 7*time.Minute, "незмінене значення")
-	wantEqual(t, options.GetScaleDownUtilizationThreshold(), 0.5, "незмінений поріг")
+	wantEqual(t, options.GetMaxNodeProvisionDuration().AsDuration(), 15*time.Minute, "join time")
+	wantEqual(t, options.GetScaleDownUnneededDuration().AsDuration(), 7*time.Minute, "unchanged value")
+	wantEqual(t, options.GetScaleDownUtilizationThreshold(), 0.5, "unchanged threshold")
 }
 
 func TestUnjoinedServerIsDeletedOnRequest(t *testing.T) {
@@ -522,8 +522,8 @@ func TestUnjoinedServerIsDeletedOnRequest(t *testing.T) {
 	if err := e.remove("gpu-shared", e.nodes("gpu-shared")[0].GetId()); err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
-	wantEqual(t, len(e.fake.all()), 0, "серверів")
+	wantEqual(t, e.target("gpu-shared"), 0, "target")
+	wantEqual(t, len(e.fake.all()), 0, "servers")
 }
 
 func TestTemplateNodeInfo(t *testing.T) {
@@ -538,17 +538,17 @@ func TestTemplateNodeInfo(t *testing.T) {
 	}
 	for _, resources := range []corev1.ResourceList{node.Status.Capacity, node.Status.Allocatable} {
 		gpu := resources["nvidia.com/gpu"]
-		wantEqual(t, gpu.Value(), 4, "частки GPU")
-		wantEqual(t, resources.Cpu().Value(), 16, "процесор")
-		wantEqual(t, resources.Memory().Value(), 200<<30, "пам'ять")
-		wantEqual(t, resources.Pods().Value(), 110, "поди")
+		wantEqual(t, gpu.Value(), 4, "GPU shares")
+		wantEqual(t, resources.Cpu().Value(), 16, "cpu")
+		wantEqual(t, resources.Memory().Value(), 200<<30, "memory")
+		wantEqual(t, resources.Pods().Value(), 110, "pods")
 	}
-	wantEqual(t, node.Labels["ai-platform/gpu-type"], "h100", "мітка GPU")
-	wantEqual(t, node.Labels["ai-platform/pool"], "gpu-shared", "мітка пулу")
+	wantEqual(t, node.Labels["ai-platform/gpu-type"], "h100", "GPU label")
+	wantEqual(t, node.Labels["ai-platform/pool"], "gpu-shared", "pool label")
 	wantEqual(t, node.Labels["kubernetes.io/os"], "linux", "os")
 	wantEqual(t, len(node.Spec.Taints), 1, "taint")
 	wantEqual(t, node.Spec.Taints[0].Effect, corev1.TaintEffectNoSchedule, "effect")
-	wantEqual(t, len(e.fake.all()), 0, "серверів не створено")
+	wantEqual(t, len(e.fake.all()), 0, "no servers created")
 }
 
 func TestGPULabelTypesAndCleanup(t *testing.T) {
@@ -557,19 +557,19 @@ func TestGPULabelTypesAndCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, label.GetLabel(), "ai-platform/gpu-type", "мітка")
+	wantEqual(t, label.GetLabel(), "ai-platform/gpu-type", "label")
 	types, err := e.client.GetAvailableGPUTypes(ctx(), &protos.GetAvailableGPUTypesRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, len(types.GetGpuTypes()), 2, "типів GPU")
+	wantEqual(t, len(types.GetGpuTypes()), 2, "GPU types")
 	if _, ok := types.GetGpuTypes()["h200"]; !ok {
-		t.Fatal("немає типу h200")
+		t.Fatal("type h200 is missing")
 	}
 	if _, err := e.client.Cleanup(ctx(), &protos.CleanupRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	// Адаптер працює далі: Cleanup означає зупинку клієнта, а не сервера.
+	// The adapter keeps running: Cleanup means the client stops, not the server.
 	e.refresh()
 }
 
@@ -585,10 +585,10 @@ func TestMachineConfigNotLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	if e.logs.String() == "" {
-		t.Fatal("журнал порожній, перевірка нічого не доводить")
+		t.Fatal("the log is empty, the check proves nothing")
 	}
 	if strings.Contains(e.logs.String(), secretMarker) || strings.Contains(groups.String(), secretMarker) {
-		t.Fatal("конфігурація вузла потрапила в журнал")
+		t.Fatal("node configuration leaked into the log")
 	}
 }
 
@@ -606,14 +606,14 @@ func TestPendingCreateThenNoCapacity(t *testing.T) {
 	e := newEnv(t)
 	e.fake.with(func() { e.fake.pendingOps, e.fake.createOpFail = true, opFailure(noResources()) })
 	e.mustIncrease("gpu-shared", 1)
-	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetErrorInfo().GetErrorCode(), "", "помилка до завершення")
+	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetErrorInfo().GetErrorCode(), "", "error before completion")
 	e.fake.finish()
 	e.refresh()
 	checkOutOfResources(e, 1)
 	if err := e.remove("gpu-shared", e.nodes("gpu-shared")[0].GetId()); err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
+	wantEqual(t, e.target("gpu-shared"), 0, "target")
 }
 
 func TestPendingStartThenNoCapacity(t *testing.T) {
@@ -629,8 +629,8 @@ func TestPendingStartThenNoCapacity(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.refresh()
-	wantEqual(t, len(e.fake.all()), 0, "серверів")
-	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
+	wantEqual(t, len(e.fake.all()), 0, "servers")
+	wantEqual(t, e.target("gpu-shared"), 0, "target")
 }
 
 func TestPendingDelete(t *testing.T) {
@@ -643,27 +643,27 @@ func TestPendingDelete(t *testing.T) {
 		}
 		e.refresh()
 	}
-	wantEqual(t, e.fake.count("Delete"), 1, "викликів Delete")
-	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceDeleting, "стан")
-	wantEqual(t, e.target("gpu-shared"), 0, "ціль")
+	wantEqual(t, e.fake.count("Delete"), 1, "Delete calls")
+	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceDeleting, "state")
+	wantEqual(t, e.target("gpu-shared"), 0, "target")
 	e.mustIncrease("gpu-shared", 1)
-	wantEqual(t, len(e.fake.all()), 2, "новий сервер не займає слот того, що видаляється")
+	wantEqual(t, len(e.fake.all()), 2, "a new server does not take the slot of the one being deleted")
 	e.fake.finish()
 	e.refresh()
-	wantEqual(t, len(e.nodes("gpu-shared")), 1, "екземплярів")
+	wantEqual(t, len(e.nodes("gpu-shared")), 1, "instances")
 }
 
 func checkDeleteRetried(e *env, victim string) {
 	t := e.t
 	t.Helper()
-	wantEqual(t, e.target("gpu-shared"), 1, "ціль після невдалого видалення")
-	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceRunning, "стан")
+	wantEqual(t, e.target("gpu-shared"), 1, "target after a failed deletion")
+	wantEqual(t, e.nodes("gpu-shared")[0].GetStatus().GetInstanceState(), protos.InstanceStatus_instanceRunning, "state")
 	e.fake.with(func() { e.fake.pendingOps, e.fake.deleteOpFail = false, nil })
 	if err := e.remove("gpu-shared", victim); err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, e.fake.count("Delete"), 2, "викликів Delete")
-	wantEqual(t, len(e.fake.all()), 0, "серверів")
+	wantEqual(t, e.fake.count("Delete"), 2, "Delete calls")
+	wantEqual(t, len(e.fake.all()), 0, "servers")
 }
 
 func diskFailure() *rpcstatus.Status {
@@ -728,41 +728,41 @@ func TestLoadConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, cfg.ProvisionTimeout, 15*time.Minute, "час приєднання")
-	wantEqual(t, cfg.GPUResourceName, "nvidia.com/gpu", "ресурс GPU")
-	wantEqual(t, cfg.Pools[0].Template.Pods, 110, "поди")
+	wantEqual(t, cfg.ProvisionTimeout, 15*time.Minute, "join time")
+	wantEqual(t, cfg.GPUResourceName, "nvidia.com/gpu", "GPU resource")
+	wantEqual(t, cfg.Pools[0].Template.Pods, 110, "pods")
 
 	const filesystems = "[{mountTag: weights, id: computefilesystem-example}]"
 	invalid := map[string]string{
-		"невідоме поле":          validConfig + "extra: 1\n",
-		"мінімум понад межу":     strings.Replace(validConfig, "minSize: 0", "minSize: 3", 1),
-		"без пулів":              strings.Split(validConfig, "pools:")[0],
-		"повтор назви":           validConfig + strings.Split(validConfig, "pools:\n")[1],
-		"погана назва":           strings.Replace(validConfig, "name: gpu-shared", "name: GPU_1", 1),
-		"погана кількість":       strings.Replace(validConfig, "memory: 200Gi", "memory: багато", 1),
-		"немає файлу вузла":      strings.Replace(validConfig, "MACHINE", "/nonexistent", 1),
-		"без проєкту":            strings.Replace(validConfig, "parentID: project-example", "parentID: \"\"", 1),
-		"без груп доступу":       strings.Replace(validConfig, "  securityGroupIDs: [vpcsecuritygroup-example]\n", "", 1),
-		"порожній список груп":   strings.Replace(validConfig, "[vpcsecuritygroup-example]", "[]", 1),
-		"порожня група":          strings.Replace(validConfig, "[vpcsecuritygroup-example]", `[""]`, 1),
-		"без файлових систем":    strings.Replace(validConfig, "  filesystems: "+filesystems+"\n", "", 1),
-		"порожній список дисків": strings.Replace(validConfig, filesystems, "[]", 1),
-		"порожній id диска":      strings.Replace(validConfig, "computefilesystem-example", `""`, 1),
-		"порожній mountTag":      strings.Replace(validConfig, "mountTag: weights", `mountTag: ""`, 1),
-		"повтор mountTag":        strings.Replace(validConfig, filesystems, "[{mountTag: weights, id: a}, {mountTag: weights, id: b}]", 1),
-		"невідоме поле диска":    strings.Replace(validConfig, "mountTag: weights", "mountTag: weights, mode: ro", 1),
-		"без часток":             strings.Replace(validConfig, "gpuShares: 4", "gpuShares: 0", 1),
+		"unknown field":           validConfig + "extra: 1\n",
+		"minimum above the limit": strings.Replace(validConfig, "minSize: 0", "minSize: 3", 1),
+		"no pools":                strings.Split(validConfig, "pools:")[0],
+		"duplicate name":          validConfig + strings.Split(validConfig, "pools:\n")[1],
+		"bad name":                strings.Replace(validConfig, "name: gpu-shared", "name: GPU_1", 1),
+		"bad quantity":            strings.Replace(validConfig, "memory: 200Gi", "memory: lots", 1),
+		"missing node file":       strings.Replace(validConfig, "MACHINE", "/nonexistent", 1),
+		"no project":              strings.Replace(validConfig, "parentID: project-example", "parentID: \"\"", 1),
+		"no security groups":      strings.Replace(validConfig, "  securityGroupIDs: [vpcsecuritygroup-example]\n", "", 1),
+		"empty group list":        strings.Replace(validConfig, "[vpcsecuritygroup-example]", "[]", 1),
+		"empty group":             strings.Replace(validConfig, "[vpcsecuritygroup-example]", `[""]`, 1),
+		"no filesystems":          strings.Replace(validConfig, "  filesystems: "+filesystems+"\n", "", 1),
+		"empty disk list":         strings.Replace(validConfig, filesystems, "[]", 1),
+		"empty disk id":           strings.Replace(validConfig, "computefilesystem-example", `""`, 1),
+		"empty mountTag":          strings.Replace(validConfig, "mountTag: weights", `mountTag: ""`, 1),
+		"duplicate mountTag":      strings.Replace(validConfig, filesystems, "[{mountTag: weights, id: a}, {mountTag: weights, id: b}]", 1),
+		"unknown disk field":      strings.Replace(validConfig, "mountTag: weights", "mountTag: weights, mode: ro", 1),
+		"no shares":               strings.Replace(validConfig, "gpuShares: 4", "gpuShares: 0", 1),
 	}
 	for name, content := range invalid {
 		if _, err := load(content); err == nil {
-			t.Errorf("%s: очікувалась помилка", name)
+			t.Errorf("%s: expected an error", name)
 		}
 	}
 	if err := os.WriteFile(machine, []byte("no placeholder "+secretMarker), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := load(validConfig); err == nil || strings.Contains(err.Error(), secretMarker) {
-		t.Fatalf("конфігурація без ${PROVIDER_ID} має відхилятися без друку вмісту: %v", err)
+		t.Fatalf("configuration without ${PROVIDER_ID} must be rejected without printing its contents: %v", err)
 	}
 }
 

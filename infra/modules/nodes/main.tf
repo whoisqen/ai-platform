@@ -21,7 +21,7 @@ resource "nebius_compute_v1_disk" "system" {
   size_gibibytes  = var.system_disk_gibibytes
   source_image_id = var.talos_image_id
 
-  # Talos оновлюється через talosctl, а не перестворенням диска з etcd.
+  # Talos is upgraded with talosctl, not by recreating the disk that holds etcd.
   lifecycle {
     ignore_changes = [source_image_id]
   }
@@ -54,7 +54,7 @@ resource "nebius_compute_v1_instance" "system" {
     security_groups = [for id in var.system_security_group_ids : { id = id }]
   }]
 
-  # Подальші зміни конфігурації Talos застосовує talosctl.
+  # Later Talos configuration changes are applied with talosctl.
   lifecycle {
     ignore_changes = [cloud_init_user_data]
   }

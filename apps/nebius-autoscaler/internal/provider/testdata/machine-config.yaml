@@ -1,4 +1,4 @@
-# Неробочий приклад конфігурації Talos без секретів.
+# Non-functional example Talos configuration without secrets.
 version: v1alpha1
 machine:
   type: worker

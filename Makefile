@@ -7,7 +7,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
 DOCKER_TESTS := test-local-services
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-loki test-prometheus test-grafana test-external-secrets test-ingress
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -45,6 +45,10 @@ test-demo-questions:
 test-assistants:
 	python3 -B assistants/tests/assistants_test.py
 
+# Лише стандартна бібліотека: формат замірів і ноутбук Colab.
+test-bench:
+	python3 -B serving/bench/tests/report_test.py
+
 test-users:
 	python3 clusters/local/users_test.py
 
@@ -67,6 +71,11 @@ test-metric-names:
 # Той самий файл разом із живим симулятором: потрібні Docker і образ із чарту.
 test-simulator-metrics:
 	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
+
+test-fork-secrets:
+	python3 -m venv .local/venv-manifests
+	.local/venv-manifests/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	.local/venv-manifests/bin/python -B tests/ci/fork_secrets_test.py
 
 PROFILE ?= local
 
@@ -112,7 +121,7 @@ test-mcp-servers-image:
 	apps/mcp-servers/smoke_test.sh "$(MCP_SERVERS_IMAGE)"
 
 test-policies:
-	kyverno test policies/images/tests --require-tests
+	kyverno test policies --require-tests
 
 test-policy-signatures:
 	policies/images/tests/signature_test.sh
@@ -140,6 +149,10 @@ test-external-secrets:
 # Downloads charts from charts.jetstack.io and helm.cilium.io and CRDs from GitHub, so it is a network test.
 test-ingress:
 	tests/gitops/ingress_test.sh
+
+# Downloads the OpenBao chart from github.com; AIP_CONTAINER=1 and AIP_LIVE=1 add container and cluster checks.
+test-secrets:
+	tests/secrets/unseal_test.sh
 
 # Скрипти викликають python3 з PATH і потребують PyYAML, тому попереду стоїть venv.
 MONITORING_VENV := .local/venv-monitoring
@@ -230,6 +243,10 @@ test-infra-policy:
 test-infra-envs: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
 test-infra-envs:
 	./tests/cluster/infra_envs_test.sh
+
+# Plan, apply and drift pipelines on a local encrypted state, without cloud; runs in infra.yml.
+test-infra-apply:
+	tests/ci/infra_apply_test.sh
 
 test-talos-prod:
 	./tests/cluster/talos_prod_test.sh

@@ -1,4 +1,4 @@
-# Власні образи: підпис Cosign з image.yml цього репозиторію на main і посилання за digest.
+# Own images: a Cosign signature from image.yml of this repository on main and a reference by digest.
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
 metadata:
@@ -14,13 +14,13 @@ spec:
         resources: ["pods", "pods/ephemeralcontainers"]
   matchImageReferences:
     - glob: ghcr.io/whoisqen/ai-platform/*
-  # Томи з образів не входять у типовий перелік контейнерів.
+  # Image volumes are not part of the default container list.
   images:
     - name: volumes
       expression: >-
         object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)
   validationConfigurations:
-    # Argo CD не має бачити розбіжність із Git, тому digest не дописується.
+    # Argo CD must not see drift from Git, so the digest is not appended.
     mutateDigest: false
     verifyDigest: true
     required: true
@@ -31,7 +31,7 @@ spec:
           identities:
             - subject: https://github.com/whoisqen/ai-platform/.github/workflows/image.yml@refs/heads/main
               issuer: https://token.actions.githubusercontent.com
-          # Спільний workflow може викликати чужий репозиторій, тому перевіряється й викликач.
+          # A reusable workflow can be called by a foreign repository, so the caller is checked too.
           additionalExtensions:
             githubWorkflowRepository: whoisqen/ai-platform
             githubWorkflowRef: refs/heads/main
@@ -39,4 +39,4 @@ spec:
     - expression: >-
         (images.containers + images.initContainers + images.ephemeralContainers + images.volumes)
         .all(image, verifyImageSignatures(image, [attestors.release]) > 0)
-      message: Власний образ має бути підписаний image.yml репозиторію whoisqen/ai-platform на гілці main.
+      message: An own image must be signed by image.yml of the whoisqen/ai-platform repository on the main branch.

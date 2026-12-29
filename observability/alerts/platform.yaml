@@ -1,10 +1,10 @@
-# Алерти платформи (004 T013); час і маршрут сповіщень задає Alertmanager (004 T014).
+# Platform alerts (004 T013); Alertmanager sets the notification time and route (004 T014).
 groups:
   - name: availability
     interval: 30s
     rules:
       - alert: service.up
-        # припущення: job цілі збігається з назвою Deployment, StatefulSet чи бази, інакше буде два алерти
+        # assumption: the target job name matches the Deployment, StatefulSet or database name, otherwise two alerts fire
         expr: |
           max by (namespace, service) (
             label_replace(
@@ -42,12 +42,12 @@ groups:
         for: 10m
         keep_firing_for: 5m
         annotations:
-          summary: "Сервіс {{ $labels.service }} недоступний понад 10 хвилин"
+          summary: "Service {{ $labels.service }} has been unavailable for more than 10 minutes"
           runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/service-unavailable.md
   - name: gpu
     interval: 1m
     rules:
-      # hour() рахує в UTC: зсув Europe/Kyiv 2 години, від останньої неділі березня до останньої неділі жовтня 3
+      # hour() counts in UTC: the Europe/Kyiv offset is 2 hours, 3 from the last Sunday of March to the last Sunday of October
       - record: kyiv:timestamp_seconds
         expr: |
           (
@@ -60,11 +60,11 @@ groups:
             )
           )
           or vector(time() + 7200)
-      # старі назви dcgm-exporter і fake-gpu-operator дають відсотки, нові дають частку
+      # old dcgm-exporter and fake-gpu-operator names report percent, new ones report a ratio
       - record: gpu:utilization:ratio
         expr: DCGM_FI_DEV_GPU_UTIL{pool!="shared"} / 100 or DCGM_FI_DEV_GPU_UTIL_RATIO{pool!="shared"}
       - alert: gpu.idle_at_night
-        # припущення: 07:00, 19:00 і вихідні взято з serving/schedule.yaml; свят правило не знає
+        # assumption: 07:00, 19:00 and weekends come from serving/schedule.yaml; the rule knows no holidays
         expr: |
           max by (instance, gpu) (gpu:utilization:ratio) == 0
             and on ()
@@ -74,12 +74,12 @@ groups:
             or (day_of_week(kyiv:timestamp_seconds) == 0)
             or (day_of_week(kyiv:timestamp_seconds) == 6)
           )
-        # припущення: поріг 0 і 30 хвилин, специфікація їх не задає
+        # assumption: threshold 0 and 30 minutes, the specification does not set them
         for: 30m
         labels:
           service: gpu
           night_page: "true"
         annotations:
-          summary: "GPU {{ $labels.gpu }} на {{ $labels.instance }} працює без навантаження поза розкладом"
-          description: "Мітка pool для винятку загального пулу не підтв.: без relabel правило бачить і його."
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.instance }} is running idle outside the schedule"
+          description: "The pool label used to exclude the shared pool is unverified: without relabeling the rule sees it too."
           runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/gpu-idle.md

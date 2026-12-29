@@ -30,8 +30,8 @@
 | --- | --- | --- | --- |
 | [001](specs/001-cluster-foundation/spec.md) | Кластер, інфраструктура як код і власні образи | немає | 44 |
 | [002](specs/002-gitops-delivery/spec.md) | GitOps, CI/CD і перевірка образів | 001 | 34 |
-| [003](specs/003-identity-security/spec.md) | Доступ, секрети й мережа | 001, 002 | 27 |
-| [004](specs/004-observability-backup/spec.md) | Моніторинг, алерти й резервні копії | 002, 003 | 28 |
+| [003](specs/003-identity-security/spec.md) | Доступ, секрети й мережа | 001, 002 | 28 |
+| [004](specs/004-observability-backup/spec.md) | Моніторинг, алерти й резервні копії | 002, 003 | 29 |
 | [005](specs/005-model-serving/spec.md) | Сервінг моделей, каталог і шлюз | 002, 003, 004 | 36 |
 | [006](specs/006-gpu-autoscaling/spec.md) | Розклад і масштабування GPU | 001, 003, 004, 005 | 27 |
 | [007](specs/007-assistants-knowledge/spec.md) | Чат, агент для коду й база знань | 003, 004, 005, 006 | 46 |

@@ -4,7 +4,7 @@ rule_files:
 evaluation_interval: 30s
 
 tests:
-  # US2.1, US2.3: спрацьовує після 10 хвилин, закривається через 5 після відновлення
+  # US2.1, US2.3: fires after 10 minutes, resolves 5 minutes after recovery
   - interval: 1m
     input_series:
       - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
@@ -25,7 +25,7 @@ tests:
         eval_time: 31m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # под зник разом із рядом up: лишаються репліки
+  # the pod disappeared along with its up series: replicas remain
   - interval: 1m
     input_series:
       - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
@@ -37,7 +37,7 @@ tests:
         eval_time: 12m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # вимкнений за розкладом сервіс не є збоєм
+  # a service switched off by schedule is not a failure
   - interval: 1m
     input_series:
       - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
@@ -49,7 +49,7 @@ tests:
         eval_time: 15m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # ціль не відповідає
+  # the target does not respond
   - interval: 1m
     input_series:
       - series: 'up{namespace="platform", job="gateway", instance="10.0.0.1:80"}'
@@ -62,7 +62,7 @@ tests:
         eval_time: 10m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # одна жива ціль із двох: сервіс доступний
+  # one live target out of two: the service is available
   - interval: 1m
     input_series:
       - series: 'up{namespace="platform", job="gateway", instance="10.0.0.1:80"}'
@@ -74,7 +74,7 @@ tests:
         eval_time: 15m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # обидві ознаки одного сервісу дають один алерт
+  # both signals of one service produce one alert
   - interval: 1m
     input_series:
       - series: 'up{namespace="platform", job="gateway", instance="10.0.0.1:80"}'
@@ -88,7 +88,7 @@ tests:
         eval_time: 15m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # зима, четвер: ніч, межі 07:00 і 19:00 за Києвом (05:00 і 17:00 UTC)
+  # winter, Thursday: night, the 07:00 and 19:00 boundaries in Kyiv (05:00 and 17:00 UTC)
   - interval: 1m
     input_series:
       - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
@@ -116,7 +116,7 @@ tests:
         eval_time: 17h30m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # стара назва у відсотках
+  # old percent-based name
   - interval: 1m
     input_series:
       - series: 'DCGM_FI_DEV_GPU_UTIL{instance="node-b", gpu="0"}'
@@ -126,7 +126,7 @@ tests:
         eval_time: 30m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # навантажена картка
+  # loaded card
   - interval: 1m
     input_series:
       - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
@@ -138,7 +138,7 @@ tests:
         eval_time: 45m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # загальний пул працює вночі за розкладом
+  # the shared pool runs at night by schedule
   - interval: 1m
     input_series:
       - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0", pool="shared"}'
@@ -148,7 +148,7 @@ tests:
         eval_time: 45m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # субота вдень
+  # Saturday daytime
   - interval: 5m
     input_series:
       - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{instance="node-a", gpu="0"}'
@@ -158,7 +158,7 @@ tests:
         eval_time: 58h
         exp_samples: [{labels: '{}', value: 1}]
 
-  # літо, середа 1970-07-01: 07:00 і 19:00 за Києвом це 04:00 і 16:00 UTC
+  # summer, Wednesday 1970-07-01: 07:00 and 19:00 in Kyiv are 04:00 and 16:00 UTC
   - interval: 1m
     start_timestamp: 15638400
     input_series:
@@ -178,7 +178,7 @@ tests:
         eval_time: 16h30m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # пʼятниця 1970-03-27, ще зимовий час: 04:30 UTC це 06:30
+  # Friday 1970-03-27, still winter time: 04:30 UTC is 06:30
   - interval: 1m
     start_timestamp: 7344000
     input_series:
@@ -189,7 +189,7 @@ tests:
         eval_time: 4h30m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # понеділок 1970-03-30, уже літній: 04:30 UTC це 07:30
+  # Monday 1970-03-30, already summer time: 04:30 UTC is 07:30
   - interval: 1m
     start_timestamp: 7603200
     input_series:
@@ -200,7 +200,7 @@ tests:
         eval_time: 4h30m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # пʼятниця 1970-10-23, ще літній час
+  # Friday 1970-10-23, still summer time
   - interval: 1m
     start_timestamp: 25488000
     input_series:
@@ -211,7 +211,7 @@ tests:
         eval_time: 4h30m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # понеділок 1970-10-26, уже зимовий
+  # Monday 1970-10-26, already winter time
   - interval: 1m
     start_timestamp: 25747200
     input_series:
@@ -222,7 +222,7 @@ tests:
         eval_time: 4h30m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # мітки й анотації сповіщення: репліки
+  # notification labels and annotations: replicas
   - interval: 1m
     input_series:
       - series: 'kube_deployment_status_replicas_available{namespace="platform", deployment="gateway"}'
@@ -235,10 +235,10 @@ tests:
         exp_alerts:
           - exp_labels: {namespace: platform, service: gateway}
             exp_annotations:
-              summary: "Сервіс gateway недоступний понад 10 хвилин"
+              summary: "Service gateway has been unavailable for more than 10 minutes"
               runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/service-unavailable.md
 
-  # мітки й анотації сповіщення: up
+  # notification labels and annotations: up
   - interval: 1m
     input_series:
       - series: 'up{namespace="platform", job="gateway", instance="10.0.0.1:80"}'
@@ -249,10 +249,10 @@ tests:
         exp_alerts:
           - exp_labels: {namespace: platform, service: gateway}
             exp_annotations:
-              summary: "Сервіс gateway недоступний понад 10 хвилин"
+              summary: "Service gateway has been unavailable for more than 10 minutes"
               runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/service-unavailable.md
 
-  # StatefulSet без доступних реплік, ряд up зник
+  # StatefulSet with no available replicas, the up series is gone
   - interval: 1m
     input_series:
       - series: 'kube_statefulset_status_replicas_available{namespace="argocd", statefulset="argocd-application-controller"}'
@@ -267,7 +267,7 @@ tests:
         eval_time: 10m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # StatefulSet, вимкнений навмисно
+  # StatefulSet switched off on purpose
   - interval: 1m
     input_series:
       - series: 'kube_statefulset_status_replicas_available{namespace="argocd", statefulset="argocd-application-controller"}'
@@ -279,7 +279,7 @@ tests:
         eval_time: 15m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # StatefulSet і up з тією ж назвою дають один алерт
+  # StatefulSet and up with the same name produce one alert
   - interval: 1m
     input_series:
       - series: 'kube_statefulset_status_replicas_available{namespace="argocd", statefulset="argocd-application-controller"}'
@@ -293,7 +293,7 @@ tests:
         eval_time: 15m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # под бази CNPG не готовий
+  # CNPG database pod is not ready
   - interval: 1m
     input_series:
       - series: 'kube_pod_owner{namespace="data", pod="pg-1", owner_kind="Cluster", owner_name="pg"}'
@@ -308,7 +308,7 @@ tests:
         eval_time: 10m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # один із двох подів бази готовий
+  # one of two database pods is ready
   - interval: 1m
     input_series:
       - series: 'kube_pod_owner{namespace="data", pod="pg-1", owner_kind="Cluster", owner_name="pg"}'
@@ -324,7 +324,7 @@ tests:
         eval_time: 15m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # под бази зник разом з усіма рядами: лишається PDB первинного
+  # database pod vanished with all its series: the primary PDB remains
   - interval: 1m
     input_series:
       - series: 'kube_poddisruptionbudget_status_current_healthy{namespace="data", poddisruptionbudget="pg-primary"}'
@@ -337,7 +337,7 @@ tests:
         eval_time: 10m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # PDB реплік і справний первинний не рахуються
+  # replica PDB and a healthy primary are not counted
   - interval: 1m
     input_series:
       - series: 'kube_poddisruptionbudget_status_current_healthy{namespace="data", poddisruptionbudget="pg"}'
@@ -349,7 +349,7 @@ tests:
         eval_time: 15m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # під і PDB однієї бази дають один алерт
+  # pod and PDB of one database produce one alert
   - interval: 1m
     input_series:
       - series: 'kube_pod_owner{namespace="data", pod="pg-1", owner_kind="Cluster", owner_name="pg"}'

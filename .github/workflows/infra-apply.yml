@@ -1,0 +1,133 @@
+name: infra-apply
+
+# Applies a prod state: an encrypted plan goes to S3, then a person approves it in the prod environment.
+on:
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: State to apply
+        type: choice
+        options: [cluster, services]
+        required: true
+
+permissions:
+  contents: read
+
+# a cancelled apply would leave the state locked
+concurrency:
+  group: infra-apply
+  cancel-in-progress: false
+
+env:
+  # only the tools from install_args, the rest of mise.toml is not installed
+  MISE_AUTO_INSTALL: "false"
+  MISE_EXEC_AUTO_INSTALL: "false"
+  MISE_NOT_FOUND_AUTO_INSTALL: "false"
+  # only URLs and checksums from mise.lock
+  MISE_LOCKED: "1"
+  STACK: ${{ inputs.stack }}
+  # a precaution: checksum compatibility of Nebius S3 with the AWS SDK is not verified
+  AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # secrets without reviewers; the environment is limited to main
+    environment: prod-plan
+    outputs:
+      plan_key: ${{ steps.plan.outputs.plan_key }}
+      plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout private configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ secrets.CONFIG_REPO }}
+          token: ${{ secrets.CONFIG_REPO_TOKEN }}
+          path: config
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: opentofu
+          cache: false
+
+      # the CI VPN key (S10) is connected after stage 003
+
+      - name: Plan and store the encrypted plan
+        id: plan
+        env:
+          CONFIG_DIR: ${{ github.workspace }}/config/infra/envs/prod
+          PLAN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          TF_ENCRYPTION: ${{ secrets.TF_ENCRYPTION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.STATE_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.PLAN_S3_REGION }}
+          PLAN_BUCKET: ${{ secrets.PLAN_BUCKET }}
+          PLAN_S3_ENDPOINT: ${{ secrets.PLAN_S3_ENDPOINT }}
+          NEBIUS_IAM_TOKEN: ${{ secrets.NEBIUS_IAM_TOKEN }}
+          TF_VAR_system_user_data: ${{ secrets.SYSTEM_USER_DATA }}
+          TF_VAR_vpn_user_data: ${{ secrets.VPN_USER_DATA }}
+          TF_VAR_state_replication_secrets: ${{ secrets.STATE_REPLICATION_SECRETS }}
+        run: mise exec -- scripts/ci/infra.sh plan "$STACK"
+
+  apply:
+    needs: plan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # required reviewers; the script checks the approval itself once more
+    environment: prod
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # no ref: a detached checkout would print the private commit subject to the public log
+      - name: Checkout private configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ secrets.CONFIG_REPO }}
+          token: ${{ secrets.CONFIG_REPO_TOKEN }}
+          path: config
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: opentofu
+          cache: false
+
+      - name: Apply the reviewed plan
+        env:
+          CONFIG_DIR: ${{ github.workspace }}/config/infra/envs/prod
+          PLAN_KEY: ${{ needs.plan.outputs.plan_key }}
+          PLAN_SHA256: ${{ needs.plan.outputs.plan_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+          TF_ENCRYPTION: ${{ secrets.TF_ENCRYPTION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.STATE_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.PLAN_S3_REGION }}
+          PLAN_BUCKET: ${{ secrets.PLAN_BUCKET }}
+          PLAN_S3_ENDPOINT: ${{ secrets.PLAN_S3_ENDPOINT }}
+          NEBIUS_IAM_TOKEN: ${{ secrets.NEBIUS_IAM_TOKEN }}
+          TF_VAR_system_user_data: ${{ secrets.SYSTEM_USER_DATA }}
+          TF_VAR_vpn_user_data: ${{ secrets.VPN_USER_DATA }}
+          TF_VAR_state_replication_secrets: ${{ secrets.STATE_REPLICATION_SECRETS }}
+        run: mise exec -- scripts/ci/infra.sh apply "$STACK"

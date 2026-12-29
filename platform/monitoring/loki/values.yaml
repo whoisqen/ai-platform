@@ -1,16 +1,16 @@
-# Усі значення належать залежності loki.
+# All values belong to the loki dependency.
 loki:
   deploymentMode: Monolithic
 
   loki:
-    # Digest багатоархітектурного індексу образу 3.7.11.
+    # Digest of the multi-arch index of image 3.7.11.
     image:
       tag: 3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
-    # Один орендар; доступ обмежує лише network-policy.yaml.
+    # Single tenant; access is restricted only by network-policy.yaml.
     auth_enabled: false
     commonConfig:
       replication_factor: 1
-      # Один процес: кільцю не потрібен memberlist.
+      # A single process: the ring needs no memberlist.
       ring:
         kvstore: {store: inmemory}
     storage:
@@ -22,12 +22,12 @@ loki:
           object_store: filesystem
           schema: v13
           index: {prefix: index_, period: 24h}
-    # Рівень info записує тексти запитів LogQL, тому warn.
+    # The info level logs LogQL query texts, hence warn.
     server:
       log_level: warn
     analytics:
       reporting_enabled: false
-    # Припущення: для local вистачає трьох діб; вимоги spec.md цього строку не задають.
+    # Assumption: three days are enough for local; the spec.md requirements do not set this period.
     limits_config:
       retention_period: 72h
     compactor:
@@ -43,18 +43,18 @@ loki:
   singleBinary:
     replicas: 1
     automountServiceAccountToken: false
-    # Без sidecar правил Loki не потребує доступу до API.
+    # Without the rules sidecar Loki needs no API access.
     sidecar: false
     podDisruptionBudget:
       enabled: false
     persistence:
       size: 5Gi
-    # Межі не вимірювались, їх треба перевірити на живому кластері.
+    # Limits were not measured and must be verified on a live cluster.
     resources:
       requests: {cpu: 100m, memory: 256Mi}
       limits: {cpu: "1", memory: 1Gi}
 
-  # Лише один процес: інші режими вимкнено.
+  # A single process only: other modes are disabled.
   write: {replicas: 0}
   read: {replicas: 0}
   backend: {replicas: 0}

@@ -13,7 +13,7 @@ import (
 	"github.com/whoisqen/ai-platform/apps/nebius-autoscaler/internal/protos"
 )
 
-// NodeGroupTemplateNodeInfo описує порожній вузол, щоб autoscaler міг наповнити пул із нуля.
+// NodeGroupTemplateNodeInfo describes an empty node so autoscaler can fill a pool from zero.
 func (p *Provider) NodeGroupTemplateNodeInfo(_ context.Context, request *protos.NodeGroupTemplateNodeInfoRequest) (*protos.NodeGroupTemplateNodeInfoResponse, error) {
 	pool, err := p.pool(request.GetId())
 	if err != nil {
@@ -21,7 +21,7 @@ func (p *Provider) NodeGroupTemplateNodeInfo(_ context.Context, request *protos.
 	}
 	encoded, err := templateNode(p.cfg, pool).Marshal()
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "шаблон вузла: %v", err)
+		return nil, status.Errorf(codes.Internal, "node template: %v", err)
 	}
 	return &protos.NodeGroupTemplateNodeInfoResponse{NodeBytes: encoded}, nil
 }
@@ -36,7 +36,7 @@ func templateNode(cfg *Config, pool *PoolConfig) *corev1.Node {
 		cfg.GPULabel:                   pool.GPUType,
 	}
 	maps.Copy(labels, pool.Template.Labels)
-	// Кількості перевірено під час читання конфігурації.
+	// Quantities were validated while reading the configuration.
 	resources := corev1.ResourceList{
 		corev1.ResourceCPU:    resource.MustParse(pool.Template.CPU),
 		corev1.ResourceMemory: resource.MustParse(pool.Template.Memory),

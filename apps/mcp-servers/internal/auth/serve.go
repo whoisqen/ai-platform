@@ -14,13 +14,13 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Handler віддає MCP-сервер за перевіркою токена.
+// Handler serves the MCP server behind token verification.
 func Handler(name string, cfg Config, server *mcp.Server) (http.Handler, error) {
 	protect, err := Protect(name, cfg)
 	if err != nil {
 		return nil, err
 	}
-	// Без сесій: особа визначається токеном кожного запиту.
+	// Stateless: the identity comes from the token of each request.
 	streamable := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true},
@@ -28,7 +28,7 @@ func Handler(name string, cfg Config, server *mcp.Server) (http.Handler, error) 
 	return protect(streamable), nil
 }
 
-// Main запускає програму одного MCP-сервера й завершує процес у разі помилки.
+// Main runs the program of a single MCP server and exits the process on error.
 func Main(name string, server *mcp.Server) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -38,7 +38,7 @@ func Main(name string, server *mcp.Server) {
 	}
 }
 
-// NewServer створює порожній MCP-сервер, інструменти додає його програма.
+// NewServer creates an empty MCP server; its program adds the tools.
 func NewServer(name string) *mcp.Server {
 	return mcp.NewServer(&mcp.Implementation{Name: name, Version: "0.1.0"}, nil)
 }

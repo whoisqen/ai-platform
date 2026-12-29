@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє описи асистентів відділів у assistants/ без сторонніх залежностей."""
+"""Checks the department assistant descriptions in assistants/ without third-party dependencies."""
 
 import json
 import pathlib
@@ -17,7 +17,7 @@ MARK = "Демонстраційна інструкція"
 
 
 def rows(path):
-    # Рядки таблиць markdown, перша клітинка яких є назвою в зворотних лапках.
+    # Markdown table rows whose first cell is a name in backticks.
     found = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         cells = [cell.strip() for cell in line.split("|")[1:-1]]
@@ -31,7 +31,7 @@ def chat_titles():
 
 
 def tool_access():
-    # «Усі» означає всі групи, інакше в клітинці перелічені групи; решта доступів не для асистента.
+    # The all-groups marker means every group, otherwise the cell lists groups; other access is not for the assistant.
     access = {}
     for tool, cells in rows(TOOLS).items():
         cell = cells[-1]
@@ -53,7 +53,7 @@ def questions():
 def unique_keys(pairs):
     keys = [key for key, _ in pairs]
     if len(keys) != len(set(keys)):
-        raise ValueError(f"повторене поле: {keys}")
+        raise ValueError(f"duplicate field: {keys}")
     return dict(pairs)
 
 
@@ -68,31 +68,31 @@ def load(path):
 
 def problems(config, instructions):
     if not isinstance(config, dict) or set(config) != FIELDS:
-        return [f"поля мають бути рівно {sorted(FIELDS)}"]
+        return [f"fields must be exactly {sorted(FIELDS)}"]
     found = []
     for key in ("groups", "tools", "examples"):
         value = config[key]
         if not (isinstance(value, list) and value and all(isinstance(x, str) for x in value)):
-            return [f"{key}: потрібен непорожній список рядків"]
+            return [f"{key}: a non-empty list of strings is required"]
         if len(value) != len(set(value)):
-            found.append(f"{key}: повтори")
+            found.append(f"{key}: duplicates")
     titles = chat_titles()
     for group in config["groups"]:
         if titles.get(group) != config["title"]:
-            found.append(f"група {group} не має чату «{config['title']}»")
+            found.append(f"group {group} has no chat \"{config['title']}\"")
     missing = {g for g, t in titles.items() if t == config["title"]} - set(config["groups"])
     if missing:
-        found.append(f"бракує груп {sorted(missing)}")
+        found.append(f"missing groups {sorted(missing)}")
     if config["model"] not in model_aliases():
-        found.append(f"модель {config['model']} не визначена в репозиторії")
+        found.append(f"model {config['model']} is not defined in the repository")
     access = tool_access()
     for tool in config["tools"]:
         if tool == "confirm_action":
-            found.append("confirm_action викликає лише натискання працівника")
+            found.append("confirm_action is triggered only by an employee's click")
         elif not set(config["groups"]) <= access.get(tool, set()):
-            found.append(f"інструмент {tool} невідомий або закритий для групи")
+            found.append(f"tool {tool} is unknown or closed to the group")
     if "search_docs" not in config["tools"]:
-        found.append("без search_docs немає відповідей із джерелами")
+        found.append("without search_docs there are no answers with sources")
     known = questions()
     for example in config["examples"]:
         if not any(
@@ -101,13 +101,13 @@ def problems(config, instructions):
             and (q["source"] or "").startswith(q["group"] + "/")
             for q in known
         ):
-            found.append(f"приклад без відповіді у своїх документах: {example}")
+            found.append(f"example without an answer in own documents: {example}")
     if MARK not in instructions:
-        found.append(f"інструкція без позначки «{MARK}»")
+        found.append(f'instructions lack the mark "{MARK}"')
     text = (instructions + json.dumps(config, ensure_ascii=False)).casefold()
     for q in known:
         if q["answer"] and q["answer"].casefold() in text:
-            found.append(f"факт із документа в описі асистента: {q['id']}")
+            found.append(f"document fact in the assistant description: {q['id']}")
     return found
 
 
@@ -157,14 +157,14 @@ class ValidatorTest(unittest.TestCase):
             {"tools": ["search_docs", "web_search"]},
             {"tools": ["calculate"]},
             {"examples": ["Скільки триває пробний період?"]},
-            {"examples": ["Вигадане питання?"]},
+            {"examples": ["Made-up question?"]},
             {"temperature": 0},
         ):
             with self.subTest(change):
                 self.assertTrue(self.check(**change))
 
     def test_rejects_leaked_fact_and_unmarked_instructions(self):
-        for text in (MARK + " Відповідай: 30 хвилин.", "Без позначки."):
+        for text in (MARK + " Answer: 30 хвилин.", "No mark."):
             with self.subTest(text):
                 self.assertTrue(problems(self.valid, text))
 

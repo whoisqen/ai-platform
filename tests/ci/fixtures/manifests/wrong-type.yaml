@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wrong-type
+spec:
+  replicas: three
+  selector:
+    matchLabels:
+      app: wrong-type
+  template:
+    metadata:
+      labels:
+        app: wrong-type
+    spec:
+      containers:
+        - name: app
+          image: registry.k8s.io/pause:3.10@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

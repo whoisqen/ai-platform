@@ -1,4 +1,4 @@
-// Command search — MCP-сервер search; інструменти додають наступні задачі.
+// Command search is the search MCP server; later tasks add its tools.
 package main
 
 import "github.com/whoisqen/ai-platform/apps/mcp-servers/internal/auth"

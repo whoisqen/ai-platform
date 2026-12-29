@@ -7,7 +7,7 @@ import (
 	"github.com/nebius/gosdk"
 )
 
-// NewSDK створює клієнт Nebius SDK без власних повторів, щоб кількість спроб задавав адаптер.
+// NewSDK creates a Nebius SDK client without its own retries, so the adapter controls the attempt count.
 func NewSDK(ctx context.Context, opts ...gosdk.Option) (*gosdk.SDK, error) {
 	base := []gosdk.Option{
 		gosdk.WithUserAgentPrefix("ai-platform-nebius-autoscaler"),

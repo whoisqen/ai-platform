@@ -1,4 +1,4 @@
-# Кожен образ пода: лише з дозволеного реєстру й за digest.
+# Every pod image: only from an allowed registry and by digest.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
@@ -19,18 +19,18 @@ spec:
         + object.spec.?initContainers.orValue([])
         + object.spec.?ephemeralContainers.orValue([])).map(c, c.image)
         + object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)
-    # Реєстри розробників цілком.
+    # Whole vendor registries.
     - name: registries
       expression: "['index.docker.io', 'ghcr.io', 'quay.io', 'registry.k8s.io']"
-    # У цих реєстрах дозволено лише один простір.
+    # Only one namespace is allowed in these registries.
     - name: prefixes
       expression: "['gcr.io/distroless/', 'cr.eu-north1.nebius.cloud/mk8s/']"
   validations:
     - expression: >-
         variables.images.all(i, image(i).containsDigest())
-      message: Образ має бути закріплений за digest.
+      message: The image must be pinned by digest.
     - expression: >-
         variables.images.all(i,
         image(i).registry() in variables.registries
         || variables.prefixes.exists(p, (image(i).registry() + '/' + image(i).repository()).startsWith(p)))
-      message: Образ не з дозволеного реєстру.
+      message: The image is not from an allowed registry.

@@ -125,17 +125,17 @@ class CommandTest(unittest.TestCase):
                 )
 
             self.assertEqual(run().returncode, 0)
-            # README.md був єдиним файлом каталогу.
+            # README.md was the only file of the directory.
             (repo / "apps" / "README.md").unlink()
             result = run()
             self.assertEqual(result.returncode, 1)
             self.assertIn("apps/README.md", result.stdout)
             (repo / "apps" / "README.md").write_text("# x\n", encoding="utf-8")
-            (repo / "чужий").mkdir()
-            (repo / "чужий" / "x").write_text("x", encoding="utf-8")
+            (repo / "café").mkdir()
+            (repo / "café" / "x").write_text("x", encoding="utf-8")
             result = run()
             self.assertEqual(result.returncode, 1)
-            self.assertIn("чужий/x", result.stdout)
+            self.assertIn("café/x", result.stdout)
 
 
 if __name__ == "__main__":

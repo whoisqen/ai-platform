@@ -1,4 +1,4 @@
-# Усі значення належать залежності prometheus.
+# All values belong to the prometheus dependency.
 prometheus:
   alertmanager:
     enabled: false
@@ -6,22 +6,22 @@ prometheus:
     enabled: false
   prometheus-node-exporter:
     enabled: false
-  # Оновлення конфігурації робить сам Prometheus (--config.auto-reload).
+  # Prometheus reloads the configuration itself (--config.auto-reload).
   configmapReload:
     prometheus:
       enabled: false
-  # Цілі статичні, тому Prometheus не потребує жодних прав у API.
+  # Targets are static, so Prometheus needs no API permissions.
   rbac:
     create: false
 
   server:
     fullnameOverride: prometheus
-    # Digest багатоархітектурного індексу образу v3.17.0.
+    # Digest of the multi-arch index of image v3.17.0.
     image:
       digest: sha256:6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438
     automountServiceAccountToken: false
     enableServiceLinks: false
-    # Без web.enable-lifecycle: інакше клієнт порту 9090 може зупинити сервер.
+    # No web.enable-lifecycle: otherwise a client of port 9090 could stop the server.
     extraFlags:
       - config.auto-reload
     retention: 24h
@@ -53,12 +53,12 @@ prometheus:
       readOnlyRootFilesystem: true
       capabilities:
         drop: [ALL]
-    # Межі не вимірювались, їх треба перевірити на живому кластері.
+    # Limits were not measured and must be verified on a live cluster.
     resources:
       requests: {cpu: 100m, memory: 256Mi}
       limits: {cpu: "1", memory: 1Gi}
 
-  # Типові jobs чарта шукають цілі по всьому кластеру з інтервалом до 5 хвилин.
+  # The chart's default jobs discover targets across the whole cluster with intervals up to 5 minutes.
   scrapeConfigs:
     prometheus: {enabled: false}
     kubernetes-api-servers: {enabled: false}
@@ -75,14 +75,14 @@ prometheus:
     prometheus.yml:
       rule_files:
         - /etc/rules/*.yaml
-      # Назва job дорівнює назві Deployment: на це спирається алерт service.up.
+      # The job name equals the Deployment name: the service.up alert relies on it.
       scrape_configs:
         - job_name: prometheus
           static_configs:
             - targets: ["localhost:9090"]
               labels: {namespace: monitoring}
         - job_name: kube-state-metrics
-          # Інакше namespace об'єктів стане exported_namespace.
+          # Otherwise the object namespace would become exported_namespace.
           honor_labels: true
           static_configs:
             - targets: ["kube-state-metrics.monitoring.svc:8080"]
@@ -103,10 +103,10 @@ prometheus:
 
   kube-state-metrics:
     fullnameOverride: kube-state-metrics
-    # Digest багатоархітектурного індексу образу v2.21.0.
+    # Digest of the multi-arch index of image v2.21.0.
     image:
       sha: f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
-    # Лише ресурси з панелей і правил: типовий набір читає Secret усього кластера.
+    # Only the resources used by dashboards and rules: the default set reads Secrets of the whole cluster.
     collectors:
       - cronjobs
       - deployments

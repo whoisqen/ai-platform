@@ -1,7 +1,7 @@
-# Усі значення належать залежності grafana.
+# All values belong to the grafana dependency.
 grafana:
   fullnameOverride: grafana
-  # Digest багатоархітектурного індексу образу 13.4.1-distroless.
+  # Digest of the multi-arch index of image 13.4.1-distroless.
   image:
     tag: 13.4.1-distroless
     sha: f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c
@@ -25,19 +25,19 @@ grafana:
     readOnlyRootFilesystem: true
     capabilities:
       drop: [ALL]
-  # Сховища немає: усе задано з Git, база sqlite тримає лише сесії.
+  # No storage: everything comes from Git, the sqlite database holds only sessions.
   extraEmptyDirMounts:
     - name: tmp
       mountPath: /tmp
-  # Межі не вимірювались, їх треба перевірити на живому кластері.
+  # Limits were not measured and must be verified on a live cluster.
   resources:
     requests: {cpu: 50m, memory: 128Mi}
     limits: {cpu: 500m, memory: 512Mi}
 
   env:
-    # Локального admin немає, тож пароля немає ні в Git, ні в кластері.
+    # There is no local admin, so no password exists in Git or in the cluster.
     GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
-  # Secret grafana-oidc створюється поза Git; без нього под не запуститься.
+  # The grafana-oidc Secret is created outside Git; without it the pod will not start.
   envValueFrom:
     GF_SECURITY_SECRET_KEY:
       secretKeyRef: {name: grafana-oidc, key: secret-key}
@@ -57,7 +57,7 @@ grafana:
   grafana.ini:
     auth:
       disable_login_form: true
-      # Вимкнений у Keycloak користувач має втратити доступ за 15 хвилин (003 US2.3).
+      # A user disabled in Keycloak must lose access within 15 minutes (003 US2.3).
       login_maximum_inactive_lifetime_duration: 15m
       login_maximum_lifetime_duration: 12h
     auth.basic:
@@ -74,7 +74,7 @@ grafana:
       use_refresh_token: true
       validate_id_token: true
       groups_attribute_path: groups
-      # Панелі задані кодом, тому досить перегляду; інші групи входу не мають.
+      # Dashboards are defined as code, so viewing is enough; other groups cannot sign in.
       role_attribute_path: contains(groups[*], 'platform-admins') && 'Viewer'
       role_attribute_strict: true
     users:
@@ -92,7 +92,7 @@ grafana:
       news_feed_enabled: false
     plugins:
       preinstall_disabled: true
-    # Алерти рахує Prometheus.
+    # Prometheus evaluates the alerts.
     unified_alerting:
       enabled: false
 

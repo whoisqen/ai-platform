@@ -22,7 +22,7 @@
     {
       "question_id": "support-007",
       "role": "support",
-      "reason": "Відповідь не відповідає очікуваному результату"
+      "reason": "Answer does not match the expected result"
     }
   ],
   "latency": [

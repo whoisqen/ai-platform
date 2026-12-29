@@ -1,11 +1,11 @@
-# Вік копії (004 T024, US3.2). Тимчасово за успіхом CronJob: це не доводить, що обʼєкт є в S3.
+# Backup age (004 T024, US3.2). Temporarily based on CronJob success: it does not prove the object exists in S3.
 groups:
   - name: backup
     interval: 1m
     rules:
       - alert: backup.job_last_success
-        # без жодного успіху вік рахується від створення CronJob
-        # припущення: лише шестигодинні CronJob мають backup у назві без daily і weekly (T020, T021)
+        # without any success the age is counted from CronJob creation
+        # assumption: only six-hour CronJobs have backup in the name without daily and weekly (T020, T021)
         expr: |
           (
             time() - (
@@ -21,6 +21,6 @@ groups:
         labels:
           service: backup
         annotations:
-          summary: "Немає успішної копії понад 12 годин"
-          description: "Назви CronJob копій не підтв.; успіх завдання не доводить, що обʼєкт є у сховищі."
+          summary: "No successful backup for more than 12 hours"
+          description: "Backup CronJob names are unverified; job success does not prove the object exists in storage."
           runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/backup-stale.md

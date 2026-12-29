@@ -112,18 +112,18 @@ func TestServerRequiresClientCertificate(t *testing.T) {
 		return status.Code(err)
 	}
 	if code := call(clientCert); code != codes.Unimplemented {
-		t.Fatalf("клієнт із сертифікатом: %s", code)
+		t.Fatalf("client with a certificate: %s", code)
 	}
 	if code := call(); code != codes.Unavailable {
-		t.Fatalf("клієнт без сертифіката: %s", code)
+		t.Fatalf("client without a certificate: %s", code)
 	}
 	if code := call(strangerCert); code != codes.Unavailable {
-		t.Fatalf("сертифікат чужого центру: %s", code)
+		t.Fatalf("certificate from a foreign CA: %s", code)
 	}
 }
 
 func TestServerNeedsAllTLSFiles(t *testing.T) {
 	if _, err := newServer(tlsFiles{}, protos.UnimplementedCloudProviderServer{}); err == nil {
-		t.Fatal("сервер без TLS не має створюватися")
+		t.Fatal("a server without TLS must not be created")
 	}
 }

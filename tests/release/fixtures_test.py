@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє, що погіршені версії справді гірші за поточну."""
+"""Checks that the degraded versions really are worse than the current one."""
 
 import json
 import pathlib
@@ -14,7 +14,7 @@ QUALITY = HERE.parents[1] / "tests" / "quality"
 sys.path.insert(0, str(QUALITY))
 import grading  # noqa: E402
 
-# Очікувані помилки кожної версії: питання та причина.
+# Expected failures of each version: question and reason.
 EXPECTED = {
     "current": {},
     "degraded-model": {
@@ -47,7 +47,7 @@ SETS = [load(p) for p in sorted((QUALITY / "sets").glob("*.json"))]
 
 
 def build_result(name):
-    """Оцінює відповіді фікстури; питання без заміни отримують перший правильний приклад набору."""
+    """Grades fixture answers; questions without an override get the first good example of the set."""
     fixture = load(FIXTURES / f"{name}.json")
     quality, failures = [], []
     for data in SETS:

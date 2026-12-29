@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Перевіряє образ local-model: smoke_test.sh <образ>; потрібні docker і python3.
+# Checks the local-model image: smoke_test.sh <image>; requires docker and python3.
 set -euo pipefail
 
-image=${1:?вкажіть образ}
+image=${1:?specify the image}
 docker image inspect "$image" >/dev/null
 memory=${MEMORY_LIMIT:-3g}
 chat=local-model-smoke-chat-$$
@@ -25,7 +25,7 @@ start "$embed" --model /models/embedding.gguf --embedding --pooling last \
   --ctx-size 2048 --batch-size 2048 --ubatch-size 2048 --parallel 1 --cache-ram 0
 
 uid=$(docker exec "$chat" id -u)
-[ "$uid" -ne 0 ] || { echo "образ працює від root"; exit 1; }
+[ "$uid" -ne 0 ] || { echo "the image runs as root"; exit 1; }
 
 python3 -I - "$(url "$chat")" "$(url "$embed")" <<'PY'
 import base64, json, struct, sys, time, urllib.error, urllib.request, zlib
@@ -46,7 +46,7 @@ def wait(url):
             return call(url + "/health")
         except OSError:
             time.sleep(1)
-    sys.exit(f"немає відповіді від {url}/health")
+    sys.exit(f"no response from {url}/health")
 
 
 def red_png(size=256):
@@ -71,8 +71,8 @@ answer = call(chat + "/v1/chat/completions", {
         {"type": "image_url", "image_url": {"url": picture}},
     ]}],
 })["choices"][0]["message"]["content"]
-assert "red" in answer.lower(), f"зображення не розпізнано: {answer!r}"
-print("OK зображення:", answer.strip())
+assert "red" in answer.lower(), f"image was not recognised: {answer!r}"
+print("OK image:", answer.strip())
 
 choice = call(chat + "/v1/chat/completions", {
     "temperature": 0, "seed": 1, "max_tokens": 256,
@@ -85,33 +85,33 @@ choice = call(chat + "/v1/chat/completions", {
     }}],
 })["choices"][0]
 calls = choice["message"].get("tool_calls") or []
-assert calls, f"немає виклику інструмента: {choice['message']}"
+assert calls, f"no tool call: {choice['message']}"
 function = calls[0]["function"]
 assert function["name"] == "get_weather", function
 assert "lviv" in json.loads(function["arguments"])["city"].lower(), function
-print("OK інструмент:", function["name"], function["arguments"])
+print("OK tool:", function["name"], function["arguments"])
 
 texts = ["Як повернути товар?", "Повернення товару триває 14 днів.", "Курс валют на сьогодні."]
 vectors = [item["embedding"] for item in call(embed + "/v1/embeddings", {"input": texts})["data"]]
 assert [len(v) for v in vectors] == [1024] * 3, [len(v) for v in vectors]
 score = [sum(a * b for a, b in zip(vectors[0], v)) for v in vectors[1:]]
-assert score[0] > score[1], f"близький текст не ближчий: {score}"
-print("OK ембединги: 1024, схожість", [round(s, 3) for s in score])
+assert score[0] > score[1], f"the related text is not closer: {score}"
+print("OK embeddings: 1024, similarity", [round(s, 3) for s in score])
 
-# Імена, на які спирається observability/README.md.
+# Names that observability/README.md relies on.
 names = ["llamacpp:requests_processing", "llamacpp:requests_deferred",
          "llamacpp:prompt_tokens_cached_total", "llamacpp:prompt_tokens_total"]
-for process, url in (("чат", chat), ("ембединги", embed)):
+for process, url in (("chat", chat), ("embeddings", embed)):
     try:
         with urllib.request.urlopen(url + "/metrics", timeout=60) as response:
             text = response.read().decode()
     except urllib.error.HTTPError as error:
-        sys.exit(f"{process}: /metrics відповідає {error.code}")
+        sys.exit(f"{process}: /metrics returns {error.code}")
     values = dict(line.rsplit(" ", 1) for line in text.splitlines() if line and line[0] != "#")
     missing = [name for name in names if name not in values]
-    assert not missing, f"{process}: у /metrics немає {missing}"
-    assert float(values["llamacpp:prompt_tokens_total"]) > 0, f"{process}: токени не пораховано"
-    print(f"OK метрики ({process})")
+    assert not missing, f"{process}: /metrics lacks {missing}"
+    assert float(values["llamacpp:prompt_tokens_total"]) > 0, f"{process}: tokens were not counted"
+    print(f"OK metrics ({process})")
 PY
 
 for name in "$chat" "$embed"; do

@@ -1,4 +1,4 @@
-# Порт API-сервера (6443) не обмежений за адресою: вузли не задаються ipBlock у Cilium.
+# The API server port (6443) is not restricted by address: nodes cannot be selected with ipBlock in Cilium.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

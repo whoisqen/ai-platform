@@ -4,14 +4,14 @@ on:
   pull_request:
   push:
     branches: [main]
-  # ручний запуск збирає всі образи, наприклад після невдалої публікації
+  # a manual run builds all images, for example after a failed publish
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # на main кожен коміт має свою групу, інакше черга скасувала б чиюсь збірку
+  # on main every commit has its own group, otherwise the queue would cancel someone's build
   group: images-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

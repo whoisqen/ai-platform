@@ -1,0 +1,23 @@
+# CPU and memory limits on every container; ephemeral containers cannot set resources.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-limits
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers + object.spec.?initContainers.orValue([])
+  validations:
+    - expression: >-
+        variables.containers.all(c,
+        c.?resources.?limits.?cpu.hasValue() && c.?resources.?limits.?memory.hasValue())
+      message: Every container must set CPU and memory limits.

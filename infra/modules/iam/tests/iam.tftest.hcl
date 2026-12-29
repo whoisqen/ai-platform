@@ -19,7 +19,7 @@ run "grant_goes_through_a_group" {
       nebius_iam_v1_group_membership.this["backup"].parent_id == nebius_iam_v1_group.this["backup"].id &&
       nebius_iam_v1_group_membership.this["backup"].member_id == nebius_iam_v1_service_account.this["backup"].id
     )
-    error_message = "Обліковий запис входить лише у свою групу."
+    error_message = "The account belongs only to its own group."
   }
 
   assert {
@@ -29,7 +29,7 @@ run "grant_goes_through_a_group" {
       one(values(nebius_iam_v1_access_permit.this)).resource_id == "bucket-backup" &&
       one(values(nebius_iam_v1_access_permit.this)).role == "storage.uploader"
     )
-    error_message = "Група отримує лише задану роль на заданий ресурс."
+    error_message = "The group gets only the given role on the given resource."
   }
 }
 
@@ -44,7 +44,7 @@ run "no_grants_means_no_permits" {
 
   assert {
     condition     = length(nebius_iam_v1_access_permit.this) == 0
-    error_message = "Без дозволів доступу немає."
+    error_message = "Without grants there is no access."
   }
 }
 

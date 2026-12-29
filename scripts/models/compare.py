@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Порівнює результат тестів нової версії з поточною: 0 пройшло, 1 заблоковано, 2 некоректний вхід."""
+"""Compares the test result of a new version with the current one: 0 passed, 1 blocked, 2 invalid input."""
 
 import argparse
 import decimal
@@ -22,7 +22,7 @@ class InputError(Exception):
 
 
 def reject_constant(value):
-    raise ValueError(f"недопустиме число {value}")
+    raise ValueError(f"invalid number {value}")
 
 
 def load(path, validator):
@@ -32,85 +32,99 @@ def load(path, validator):
         raise InputError(f"{path}: {error}") from None
     errors = sorted(validator.iter_errors(data), key=lambda e: e.json_path)
     if errors:
-        # message інших правил цитує значення з файлу, тому виводиться лише для required.
+        # messages of other rules quote values from the file, so they are printed only for required.
         places = ", ".join(e.message if e.validator == "required" else f"{e.json_path} ({e.validator})" for e in errors[:5])
-        raise InputError(f"{path}: не відповідає result.schema.json: {places}")
-    # Довільний текст у причині міг би винести відповідь моделі в pull request.
+        raise InputError(f"{path}: does not match result.schema.json: {places}")
+    # Free text in a reason could leak a model answer into the pull request.
     if any(f["reason"] not in grading.REASONS for f in data["failures"]):
-        raise InputError(f"{path}: невідома причина помилки, дозволені лише причини з grading.py")
+        raise InputError(f"{path}: unknown failure reason, only reasons from grading.py are allowed")
     return data
 
 
 def index(items, key, path):
     found = {item[key]: item for item in items}
     if len(found) != len(items):
-        raise InputError(f"{path}: значення {key} записано двічі")
+        raise InputError(f"{path}: value {key} is recorded twice")
     return found
 
 
+def points(item):
+    """Return percent times question count, free of the score rounding error."""
+    score, questions = item["score_percent"], item["questions"]
+    passed = round(score * questions / 100)
+    # Scores are rounded to 0.01, so within that margin they mean a whole number of passed questions.
+    if abs(100 * passed - score * questions) * 200 <= questions + 1e-6:
+        return 100 * passed
+    return score * questions
+
+
 def compare(current, candidate, paths):
-    """Повертає причини блокування та звіт."""
+    """Return the blocking reasons and the report."""
     old, new = (index(r["quality"], "set", p) for r, p in zip((current, candidate), paths))
     shape = [{name: (s["role"], s["questions"]) for name, s in sets.items()} for sets in (old, new)]
     if shape[0] != shape[1]:
-        raise InputError("набори, ролі або кількість питань у двох результатах різні, порівняти не можна")
+        raise InputError("sets, roles or question counts differ between the two results, cannot compare")
     old_latency, new_latency = (index(r["latency"], "metric", p) for r, p in zip((current, candidate), paths))
     missing = sorted(set(old_latency) - set(new_latency))
     if missing:
-        raise InputError(f"{paths[1]}: немає метрик затримки: {', '.join(missing)}")
+        raise InputError(f"{paths[1]}: missing latency metrics: {', '.join(missing)}")
+    # The candidate cannot move its own limit: it must match the one the current version ran with.
+    changed = sorted(m for m, item in old_latency.items() if item["slo_ms"] != new_latency[m]["slo_ms"])
+    if changed:
+        raise InputError(f"{paths[1]}: slo_ms differs from the current version: {', '.join(changed)}")
 
     total = sum(s["questions"] for s in old.values())
-    before, after = (sum(s["score_percent"] * s["questions"] for s in sets.values()) for sets in (old, new))
+    before, after = (sum(map(points, sets.values())) for sets in (old, new))
     limit = candidate["thresholds"]["max_quality_drop_pp"]
     blocks = []
-    # Без ділення, щоб рівно 2 п.п. не стали «більше 2» через округлення.
+    # No division, so that exactly 2 pp does not become "more than 2" through rounding.
     if before - after > limit * total:
-        blocks.append(f"Якість нижча на {(before - after) / total:.2f} п.п. (дозволено не більше {limit})")
+        blocks.append(f"Quality is lower by {(before - after) / total:.2f} pp (at most {limit} allowed)")
     leaks = [f["question_id"] for f in candidate["failures"] if f["reason"] == grading.LEAK]
     if leaks:
-        blocks.append(f"Витік між відділами: {', '.join(map(cell, leaks))}")
+        blocks.append(f"Cross-department leak: {', '.join(map(cell, leaks))}")
     for metric, item in new_latency.items():
         if item["value_ms"] > item["slo_ms"]:
-            blocks.append(f"Затримка {cell(metric)}: {item['value_ms']} мс за межі {item['slo_ms']} мс")
+            blocks.append(f"Latency {cell(metric)}: {item['value_ms']} ms exceeds the {item['slo_ms']} ms limit")
 
     lines = [
-        f"## Порівняння версій: {'ЗАБЛОКОВАНО' if blocks else 'ПРОЙДЕНО'}",
+        f"## Version comparison: {'BLOCKED' if blocks else 'PASSED'}",
         "",
         *(f"- {b}" for b in blocks),
         "",
-        "| | Поточна | Нова |",
+        "| | Current | New |",
         "| --- | --- | --- |",
-        f"| Прогін | {cell(current['run_id'])} | {cell(candidate['run_id'])} |",
+        f"| Run | {cell(current['run_id'])} | {cell(candidate['run_id'])} |",
         *(f"| {k} | {cell(current['versions'][k])} | {cell(candidate['versions'][k])} |" for k in ("model", "prompt", "index")),
         "",
-        "| Набір | Питань | Поточна, % | Нова, % | Різниця, п.п. |",
+        "| Set | Questions | Current, % | New, % | Difference, pp |",
         "| --- | --- | --- | --- | --- |",
     ]
     for name, s in old.items():
         a, b = s["score_percent"], new[name]["score_percent"]
         lines.append(f"| {cell(name)} | {s['questions']} | {a:.2f} | {b:.2f} | {b - a:+.2f} |")
-    lines.append(f"| Разом | {total} | {before / total:.2f} | {after / total:.2f} | {(after - before) / total:+.2f} |")
-    lines += ["", "| Затримка | Поточна, мс | Нова, мс | SLO, мс |", "| --- | --- | --- | --- |"]
+    lines.append(f"| Total | {total} | {before / total:.2f} | {after / total:.2f} | {(after - before) / total:+.2f} |")
+    lines += ["", "| Latency | Current, ms | New, ms | SLO, ms |", "| --- | --- | --- | --- |"]
     for metric, item in new_latency.items():
         previous = old_latency[metric]["value_ms"] if metric in old_latency else "-"
         lines.append(f"| {cell(metric)} | {previous} | {item['value_ms']} | {item['slo_ms']} |")
     failures = sorted(candidate["failures"], key=lambda f: f["reason"] != grading.LEAK)
     if failures:
-        lines += ["", f"Помилки нової версії: {len(failures)}, показано {min(len(failures), EXAMPLES)}.", ""]
-        lines += ["| Питання | Роль | Причина |", "| --- | --- | --- |"]
+        lines += ["", f"Failures of the new version: {len(failures)}, shown {min(len(failures), EXAMPLES)}.", ""]
+        lines += ["| Question | Role | Reason |", "| --- | --- | --- |"]
         lines += [f"| {cell(f['question_id'])} | {cell(f['role'])} | {f['reason']} |" for f in failures[:EXAMPLES]]
     return blocks, "\n".join(lines) + "\n"
 
 
 def cell(text):
-    """Робить значення з файлу безпечним для таблиці Markdown."""
+    """Makes a value from the file safe for a Markdown table."""
     return html.escape(" ".join(text.split())).replace("|", "\\|").replace("@", "&#64;")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--current", required=True, help="результат поточної версії")
-    parser.add_argument("--candidate", required=True, help="результат нової версії")
+    parser.add_argument("--current", required=True, help="result of the current version")
+    parser.add_argument("--candidate", required=True, help="result of the new version")
     args = parser.parse_args()
     paths = (args.current, args.candidate)
     try:

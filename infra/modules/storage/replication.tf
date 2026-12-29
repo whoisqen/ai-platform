@@ -1,4 +1,4 @@
-# Копіює стан у репліку; секретні ключі передаються write-only і не потрапляють у стан.
+# Copies the state to a replica; secret keys are passed write-only and never reach the state.
 resource "nebius_storage_v1_transfer" "state" {
   count = var.state_replication == null ? 0 : 1
 
@@ -33,6 +33,6 @@ resource "nebius_storage_v1_transfer" "state" {
 
   infinite           = {}
   overwrite_strategy = "IF_NEWER"
-  # Видалення не переносяться: помилка в основному бакеті не зачіпає копію.
+  # Deletions are not replicated: a mistake in the primary bucket does not touch the copy.
   enable_deletes_in_destination = false
 }

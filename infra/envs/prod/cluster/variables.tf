@@ -18,7 +18,7 @@ variable "region" {
 
   validation {
     condition     = contains(["eu-north1", "eu-west1", "eu-west2", "eu-south1"], var.region)
-    error_message = "region: лише регіони Nebius у ЄС (eu-north1, eu-west1, eu-west2, eu-south1)."
+    error_message = "region: only Nebius regions in the EU (eu-north1, eu-west1, eu-west2, eu-south1)."
   }
 }
 
@@ -32,7 +32,7 @@ variable "gpu_platform" {
 
   validation {
     condition     = startswith(var.gpu_platform, "gpu-")
-    error_message = "gpu_platform: платформа Nebius із GPU (gpu-...)."
+    error_message = "gpu_platform: a Nebius platform with GPU (gpu-...)."
   }
 }
 

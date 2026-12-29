@@ -1,4 +1,4 @@
-// Package auth перевіряє токен працівника на MCP-серверах.
+// Package auth verifies the employee token on MCP servers.
 package auth
 
 import (
@@ -16,10 +16,10 @@ import (
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 )
 
-// Групи з specs/003-identity-security/contracts/groups.md.
+// Groups from specs/003-identity-security/contracts/groups.md.
 var allGroups = []string{"developers", "product", "support", "sales", "marketing", "hr", "accounting", "management", "gpu-operators", "platform-admins"}
 
-// Хто має доступ до сервера, за specs/007-assistants-knowledge/contracts/mcp-tools.md.
+// Who may access each server, per specs/007-assistants-knowledge/contracts/mcp-tools.md.
 var serverGroups = map[string][]string{
 	"search":  allGroups,
 	"graph":   allGroups,
@@ -34,18 +34,18 @@ const (
 	groupsKey           = "groups"
 )
 
-// Config описує видавця токенів і отримувача.
+// Config describes the token issuer and the audience.
 type Config struct {
 	Issuer, JWKSURL, Audience string
 }
 
-// Identity містить дані з перевіреного токена.
+// Identity holds data from a verified token.
 type Identity struct {
 	Subject string
 	Groups  []string
 }
 
-// IdentityFrom повертає особу з TokenInfo виклику (request.Extra.TokenInfo).
+// IdentityFrom returns the identity from the call's TokenInfo (request.Extra.TokenInfo).
 func IdentityFrom(info *sdkauth.TokenInfo) (Identity, bool) {
 	if info == nil {
 		return Identity{}, false
@@ -59,7 +59,7 @@ func IdentityFrom(info *sdkauth.TokenInfo) (Identity, bool) {
 
 type infoKey struct{}
 
-// Protect повертає проміжний обробник, що пускає лише з чинним токеном і групою сервера.
+// Protect returns middleware that admits only a valid token with a group allowed on the server.
 func Protect(server string, cfg Config) (func(http.Handler) http.Handler, error) {
 	allowed, ok := serverGroups[server]
 	if !ok {
@@ -68,14 +68,14 @@ func Protect(server string, cfg Config) (func(http.Handler) http.Handler, error)
 	if cfg.Issuer == "" || cfg.JWKSURL == "" || cfg.Audience == "" {
 		return nil, errors.New("issuer, JWKS URL and audience are required")
 	}
-	// Контекст набору ключів живе весь час роботи, тайм-аут задає HTTP-клієнт.
+	// The key set context lives as long as the process; the timeout is set by the HTTP client.
 	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), &http.Client{Timeout: 10 * time.Second}), cfg.JWKSURL)
 	verifier := oidc.NewVerifier(cfg.Issuer, keys, &oidc.Config{
 		ClientID:             cfg.Audience,
 		SupportedSigningAlgs: []string{oidc.RS256},
 	})
 
-	// SDK сам кладе TokenInfo у контекст, звідки його отримують інструменти.
+	// The SDK puts TokenInfo into the context itself, and tools read it from there.
 	attach := sdkauth.RequireBearerToken(func(ctx context.Context, _ string, _ *http.Request) (*sdkauth.TokenInfo, error) {
 		info, ok := ctx.Value(infoKey{}).(*sdkauth.TokenInfo)
 		if !ok {
@@ -120,7 +120,7 @@ func verify(r *http.Request, verifier *oidc.IDTokenVerifier) (*sdkauth.TokenInfo
 	if token.Subject == "" {
 		return nil, errors.New("token has no subject")
 	}
-	// Мапа, а не структура: encoding/json зіставляє поля структури без урахування регістру.
+	// A map, not a struct: encoding/json matches struct fields case-insensitively.
 	var claims map[string]json.RawMessage
 	if err := token.Claims(&claims); err != nil {
 		return nil, fmt.Errorf("read claims: %w", err)
@@ -132,7 +132,7 @@ func verify(r *http.Request, verifier *oidc.IDTokenVerifier) (*sdkauth.TokenInfo
 	}, nil
 }
 
-// knownGroups лишає тільки групи з контракту; відсутнє чи хибного типу поле дає порожній список.
+// knownGroups keeps only groups from the contract; a missing or mistyped field yields an empty list.
 func knownGroups(raw json.RawMessage) []string {
 	var values []string
 	if err := json.Unmarshal(raw, &values); err != nil {

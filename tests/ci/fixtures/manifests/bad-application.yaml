@@ -1,0 +1,9 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bad-application
+spec:
+  source:
+    repoURL: https://example.invalid/repo.git
+  destination:
+    server: https://kubernetes.default.svc

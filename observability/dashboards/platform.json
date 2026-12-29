@@ -1,6 +1,6 @@
 {
   "uid": "platform-overview",
-  "title": "Стан платформи",
+  "title": "Platform state",
   "schemaVersion": 39,
   "editable": false,
   "refresh": "30s",
@@ -23,7 +23,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "Доступність",
+      "title": "Availability",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -36,8 +36,8 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Цілі моніторингу",
-      "description": "Показник: service.up. Зупинений под може не лишити ряду, тому дивіться також репліки.",
+      "title": "Monitoring targets",
+      "description": "Indicator: service.up. A stopped pod may leave no series, so check the replicas too.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -69,8 +69,8 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Репліки: доступні й бажані",
-      "description": "Показники: service.available_replicas, scale.replicas_desired.",
+      "title": "Replicas: available and desired",
+      "description": "Indicators: service.available_replicas, scale.replicas_desired.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -95,7 +95,7 @@
             "uid": "${datasource}"
           },
           "expr": "sum by (namespace, deployment) (kube_deployment_status_replicas_available)",
-          "legendFormat": "{{namespace}}/{{deployment}} доступні"
+          "legendFormat": "{{namespace}}/{{deployment}} available"
         },
         {
           "refId": "B",
@@ -104,14 +104,14 @@
             "uid": "${datasource}"
           },
           "expr": "sum by (namespace, deployment) (kube_deployment_spec_replicas)",
-          "legendFormat": "{{namespace}}/{{deployment}} бажані"
+          "legendFormat": "{{namespace}}/{{deployment}} desired"
         }
       ]
     },
     {
       "id": 4,
       "type": "row",
-      "title": "Шлюз",
+      "title": "Gateway",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -124,8 +124,8 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Запити за секунду",
-      "description": "Показник: gateway.requests.",
+      "title": "Requests per second",
+      "description": "Indicator: gateway.requests.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -150,15 +150,15 @@
             "uid": "${datasource}"
           },
           "expr": "sum(rate(gen_ai_server_request_duration_seconds_count[5m]))",
-          "legendFormat": "запити"
+          "legendFormat": "requests"
         }
       ]
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Частка помилок (не підтверджено)",
-      "description": "Показник: gateway.error_ratio (не підтв.: вигляд мітки error_type і чи враховано відмови до обробника). Порожня панель не означає відсутність помилок.",
+      "title": "Error ratio (unverified)",
+      "description": "Indicator: gateway.error_ratio (unverified: the form of the error_type label and whether rejections before the handler are counted). An empty panel does not mean there are no errors.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -183,15 +183,15 @@
             "uid": "${datasource}"
           },
           "expr": "sum(rate(gen_ai_server_request_duration_seconds_count{error_type!=\"\"}[5m])) / sum(rate(gen_ai_server_request_duration_seconds_count[5m]))",
-          "legendFormat": "помилки"
+          "legendFormat": "errors"
         }
       ]
     },
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Затримка відповіді, p95",
-      "description": "Показник: gateway.latency.",
+      "title": "Response latency, p95",
+      "description": "Indicator: gateway.latency.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -223,7 +223,7 @@
     {
       "id": 8,
       "type": "row",
-      "title": "Моделі й черги",
+      "title": "Models and queues",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -236,8 +236,8 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "Черга запитів",
-      "description": "Показник: model.waiting (vLLM і llama.cpp). Черги за відділом тут немає: метрики не знайдено.",
+      "title": "Request queue",
+      "description": "Indicator: model.waiting (vLLM and llama.cpp). There is no per-department queue here: no such metric was found.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -278,8 +278,8 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Запити в роботі",
-      "description": "Показник: model.running (vLLM і llama.cpp).",
+      "title": "Requests in flight",
+      "description": "Indicator: model.running (vLLM and llama.cpp).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -320,8 +320,8 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "Затримка моделі, p95",
-      "description": "Показник: model.latency. Лише vLLM і симулятор.",
+      "title": "Model latency, p95",
+      "description": "Indicator: model.latency. vLLM and the simulator only.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -353,8 +353,8 @@
     {
       "id": 12,
       "type": "timeseries",
-      "title": "Інтервал між токенами, p95",
-      "description": "Показник: model.inter_token. Лише vLLM і симулятор.",
+      "title": "Inter-token interval, p95",
+      "description": "Indicator: model.inter_token. vLLM and the simulator only.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -386,8 +386,8 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "Завершені запити",
-      "description": "Показник: model.finished.",
+      "title": "Finished requests",
+      "description": "Indicator: model.finished.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -419,8 +419,8 @@
     {
       "id": 14,
       "type": "timeseries",
-      "title": "HTTP 5xx сервера моделі",
-      "description": "Показник: model.http_errors. У переліку симулятора цієї метрики немає.",
+      "title": "Model server HTTP 5xx",
+      "description": "Indicator: model.http_errors. The simulator's list does not include this metric.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -465,8 +465,8 @@
     {
       "id": 16,
       "type": "timeseries",
-      "title": "Завантаження GPU",
-      "description": "Показник: gpu.utilization. Обидва варіанти назв dcgm-exporter зведено до частки.",
+      "title": "GPU utilization",
+      "description": "Indicator: gpu.utilization. Both dcgm-exporter naming variants are converted to a ratio.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -498,8 +498,8 @@
     {
       "id": 17,
       "type": "timeseries",
-      "title": "Зайнята пам'ять GPU",
-      "description": "Показник: gpu.memory_used. Обидва варіанти назв dcgm-exporter зведено до байтів.",
+      "title": "GPU memory used",
+      "description": "Indicator: gpu.memory_used. Both dcgm-exporter naming variants are converted to bytes.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -531,7 +531,7 @@
     {
       "id": 18,
       "type": "row",
-      "title": "Моніторинг",
+      "title": "Monitoring",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -544,8 +544,8 @@
     {
       "id": 19,
       "type": "timeseries",
-      "title": "Диск Prometheus: блоки й межа",
-      "description": "Показник: monitoring.storage_used.",
+      "title": "Prometheus disk: blocks and limit",
+      "description": "Indicator: monitoring.storage_used.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -570,7 +570,7 @@
             "uid": "${datasource}"
           },
           "expr": "prometheus_tsdb_storage_blocks_bytes",
-          "legendFormat": "{{instance}} блоки"
+          "legendFormat": "{{instance}} blocks"
         },
         {
           "refId": "B",
@@ -579,15 +579,15 @@
             "uid": "${datasource}"
           },
           "expr": "prometheus_tsdb_retention_limit_bytes",
-          "legendFormat": "{{instance}} межа"
+          "legendFormat": "{{instance}} limit"
         }
       ]
     },
     {
       "id": 20,
       "type": "timeseries",
-      "title": "Вільне місце на томах",
-      "description": "Показник: monitoring.volume_free.",
+      "title": "Free space on volumes",
+      "description": "Indicator: monitoring.volume_free.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
