@@ -156,10 +156,23 @@ run "backup_copies_expire_by_prefix" {
     ])
     error_message = "Delete markers left behind are cleaned up."
   }
+}
+
+run "backup_writer_only_uploads" {
+  command = apply
+
+  variables {
+    backup_writer_group_id = "group-e00backup"
+  }
 
   assert {
-    condition     = output.backup_writer_role == "storage.uploader"
-    error_message = "The account that writes copies gets the upload-only role."
+    condition = (
+      length(nebius_storage_v1_bucket.backup.bucket_policy.rules) == 1 &&
+      nebius_storage_v1_bucket.backup.bucket_policy.rules[0].group_id == "group-e00backup" &&
+      toset(nebius_storage_v1_bucket.backup.bucket_policy.rules[0].roles) == toset(["storage.uploader"]) &&
+      toset(nebius_storage_v1_bucket.backup.bucket_policy.rules[0].paths) == toset(["6h/*", "daily/*", "weekly/*", "openbao/*"])
+    )
+    error_message = "The writing group gets only the upload role, only on the copy prefixes."
   }
 }
 

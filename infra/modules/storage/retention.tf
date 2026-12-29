@@ -39,8 +39,20 @@ variable "backup_noncurrent_days" {
   }
 }
 
-# The account that writes copies must not delete them (FR-008): grant it only this role on the backup bucket.
-# Unverified on Nebius that the role cannot delete objects.
-output "backup_writer_role" {
-  value = "storage.uploader"
+# The group that writes copies gets the upload role only (FR-008); it needs no other grant on the backup bucket.
+# Unverified on Nebius that storage.uploader cannot delete objects.
+variable "backup_writer_group_id" {
+  description = "IAM group that writes backups; null adds no bucket policy."
+  type        = string
+  default     = null
+}
+
+locals {
+  backup_policy = var.backup_writer_group_id == null ? null : {
+    rules = [{
+      group_id = var.backup_writer_group_id
+      paths    = [for prefix in keys(local.backup_retention_days) : "${prefix}*"]
+      roles    = ["storage.uploader"]
+    }]
+  }
 }

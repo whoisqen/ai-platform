@@ -43,6 +43,7 @@ resource "nebius_storage_v1_bucket" "backup" {
   name                    = "${var.name}-backup"
   versioning_policy       = "ENABLED"
   lifecycle_configuration = local.backup_lifecycle
+  bucket_policy           = local.backup_policy
 }
 
 resource "nebius_compute_v1_filesystem" "weights" {
