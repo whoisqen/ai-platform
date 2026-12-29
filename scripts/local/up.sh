@@ -325,7 +325,7 @@ agent_router_seeds() {
 # Secrets the applications need are created outside Git before Argo CD syncs them.
 platform_secrets() {
   local keycloak=http://keycloak.invalid/realms/platform/protocol/openid-connect
-  PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$cache_dir "$repo/scripts/local/keys.sh" apply
+  PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/keys.sh" apply
   kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   # placeholder values: Grafana starts, but nobody can log in until Keycloak exists
   kubectl -n monitoring get secret grafana-oidc >/dev/null 2>&1 ||
