@@ -136,6 +136,13 @@ test-loki:
 test-external-secrets:
 	tests/gitops/external_secrets_test.sh
 
+ACCESS_VENV := .local/venv-access
+
+test-agent-access:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/access/agent_role_test.py
+
 # Downloads the chart from helm.ngc.nvidia.com, so it is a network test.
 test-gpu-operator:
 	python3 -m venv $(MONITORING_VENV)
