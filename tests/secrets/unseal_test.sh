@@ -113,9 +113,9 @@ rejected() {
   grep -qF "$reason" "$work/rejected.log" || fail "$*: expected '$reason': $(cat "$work/rejected.log")"
 }
 printf 'seal:\n  config: seal "test" {}\n' >"$work/test-seal.yaml"
-prod=(-f "$work/chart/values-prod.yaml" -f "$work/test-seal.yaml")
+prod=(-f "$work/chart/values-prod.yaml")
 rejected 'tls.enabled is required' -f "$work/test-seal.yaml"
-rejected 'seal.config is required' -f "$work/chart/values-prod.yaml"
+rejected 'seal.config is required' "${prod[@]}" --set seal.config=
 for flag in openbao.global.tlsDisable=true global.tlsDisable=true tls.enabled=false; do
   rejected 'must be the opposite' "${prod[@]}" --set "$flag"
 done
@@ -134,6 +134,10 @@ for want in 'tls_cert_file = "/openbao/userconfig/openbao-tls/tls.crt"' 'tls_key
   grep -qF -- "$want" "$work/prod.yaml" || fail "prod: no $want"
 done
 if grep -E 'tls_disable|value: "?http://|server: http://|^kind: Secret$' "$work/prod.yaml"; then fail "prod: plain HTTP or a Secret"; fi
+# prod has no KMS seal: the fallback is a key file from a Secret created outside Git.
+for want in 'seal "static"' 'current_key_id = "prod-1"' 'current_key = "file:///openbao/unseal/unseal.key"' 'secretName: openbao-unseal'; do
+  grep -qF -- "$want" "$work/prod.yaml" || fail "prod: no $want"
+done
 kubeconform -strict -kubernetes-version "$kube" "$out" || fail "Kubernetes schemas"
 
 awk -v dir="$work/docs" '/^---/ { n++; next } { print > (dir "/" n+0) }' "$out"

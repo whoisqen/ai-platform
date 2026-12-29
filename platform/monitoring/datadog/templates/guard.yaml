@@ -1,0 +1,44 @@
+{{- /* The render stops when a values file turns on anything that could send text out of the cluster. */}}
+{{- $dd := .Values.datadog.datadog }}
+{{- $on := list }}
+{{- range $path, $value := dict
+  "remoteConfiguration" .Values.datadog.remoteConfiguration.enabled
+  "datadog.remoteConfiguration" $dd.remoteConfiguration.enabled
+  "datadog.logs.enabled" $dd.logs.enabled
+  "datadog.logs.containerCollectAll" $dd.logs.containerCollectAll
+  "datadog.apm.enabled" $dd.apm.enabled
+  "datadog.apm.portEnabled" $dd.apm.portEnabled
+  "datadog.apm.socketEnabled" $dd.apm.socketEnabled
+  "datadog.apm.instrumentation" $dd.apm.instrumentation.enabled
+  "datadog.otlp.grpc" $dd.otlp.receiver.protocols.grpc.enabled
+  "datadog.otlp.http" $dd.otlp.receiver.protocols.http.enabled
+  "datadog.processAgent.processCollection" $dd.processAgent.processCollection
+  "datadog.processAgent.containerCollection" $dd.processAgent.containerCollection
+  "datadog.orchestratorExplorer" $dd.orchestratorExplorer.enabled
+  "datadog.collectEvents" $dd.collectEvents
+  "datadog.discovery" $dd.discovery.enabled
+  "clusterAgent.admissionController" .Values.datadog.clusterAgent.admissionController.enabled
+  "datadog.appsec.injector" $dd.appsec.injector.enabled
+  "datadog.appsec.injector.rbac" $dd.appsec.injector.rbac.create
+  "datadog.containerRuntimeSupport" $dd.containerRuntimeSupport.enabled
+  "datadog.networkMonitoring" $dd.networkMonitoring.enabled
+  "datadog.serviceMonitoring" $dd.serviceMonitoring.enabled
+  "datadog.securityAgent.compliance" $dd.securityAgent.compliance.enabled
+  "datadog.securityAgent.runtime" $dd.securityAgent.runtime.enabled
+  "datadog.privateActionRunner" $dd.privateActionRunner.enabled
+  "clusterAgent.privateActionRunner" (dig "privateActionRunner" "enabled" false .Values.datadog.clusterAgent)
+  "datadog.dataObservability" (dig "dataObservability" "enabled" false $dd)
+  "datadog.dataSecurity" (dig "dataSecurity" "enabled" false $dd)
+  "datadog.sbom.containerImage" $dd.sbom.containerImage.enabled
+  "datadog.sbom.host" $dd.sbom.host.enabled
+  "datadog.processAgent" (dig "processAgent" "enabled" false $dd)
+  "datadog.dogstatsd.useHostPort" $dd.dogstatsd.useHostPort
+  "datadog.dogstatsd.nonLocalTraffic" $dd.dogstatsd.nonLocalTraffic
+  "agents.useHostNetwork" .Values.datadog.agents.useHostNetwork
+  "clusterAgent.useHostNetwork" .Values.datadog.clusterAgent.useHostNetwork
+}}
+{{- if $value }}{{ $on = append $on $path }}{{ end }}
+{{- end }}
+{{- if $on }}
+{{- fail (printf "text collection must stay off (004, FR-002): %s" (join ", " $on)) }}
+{{- end }}
