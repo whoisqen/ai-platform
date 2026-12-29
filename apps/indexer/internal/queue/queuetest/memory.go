@@ -87,13 +87,13 @@ func (m *Memory) Enqueue(_ context.Context, changes []queue.Change) error {
 	return nil
 }
 
-func (m *Memory) Claim(_ context.Context, lease time.Duration) (*queue.Event, error) {
+func (m *Memory) Claim(_ context.Context, lease time.Duration, maxPriority int) (*queue.Event, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := time.Now()
 	var best *pending
 	for _, e := range m.events {
-		if e.available.After(now) || e.lockedTo.After(now) {
+		if e.available.After(now) || e.lockedTo.After(now) || e.priority > maxPriority {
 			continue
 		}
 		if best == nil || e.priority < best.priority || e.priority == best.priority && e.ID < best.ID {

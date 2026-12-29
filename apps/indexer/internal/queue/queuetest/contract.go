@@ -21,7 +21,7 @@ func Contract(t *testing.T, open func(t *testing.T) queue.Store) {
 	}
 	claim := func(t *testing.T, s queue.Store, lease time.Duration) *queue.Event {
 		t.Helper()
-		ev, err := s.Claim(ctx, lease)
+		ev, err := s.Claim(ctx, lease, queue.Normal)
 		must(t, err)
 		return ev
 	}
@@ -82,6 +82,11 @@ func Contract(t *testing.T, open func(t *testing.T) queue.Store) {
 		must(t, s.Enqueue(ctx, []queue.Change{change("a", "v1", queue.Normal), change("b", "gone", queue.Urgent)}))
 		if ev := claim(t, s, time.Minute); ev.Path != "b" {
 			t.Fatalf("claimed %s", ev.Path)
+		}
+		ev, err := s.Claim(ctx, time.Minute, queue.Urgent)
+		must(t, err)
+		if ev != nil {
+			t.Fatalf("urgent worker took a normal event: %s", ev.Path)
 		}
 	})
 

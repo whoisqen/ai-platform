@@ -113,16 +113,16 @@ const claim = `
 UPDATE indexer_events SET locked_until = now() + make_interval(secs => $1), attempts = attempts + 1
 WHERE id = (
 	SELECT id FROM indexer_events
-	WHERE available_at <= now() AND (locked_until IS NULL OR locked_until <= now())
+	WHERE available_at <= now() AND (locked_until IS NULL OR locked_until <= now()) AND priority <= $2
 	ORDER BY priority, available_at, id
 	FOR UPDATE SKIP LOCKED LIMIT 1
 )
 RETURNING id, source, path, generation, attempts`
 
 // Claim leases the next ready event.
-func (p *Postgres) Claim(ctx context.Context, lease time.Duration) (*Event, error) {
+func (p *Postgres) Claim(ctx context.Context, lease time.Duration, maxPriority int) (*Event, error) {
 	var e Event
-	err := p.pool.QueryRow(ctx, claim, lease.Seconds()).Scan(&e.ID, &e.Source, &e.Path, &e.Generation, &e.Attempts)
+	err := p.pool.QueryRow(ctx, claim, lease.Seconds(), maxPriority).Scan(&e.ID, &e.Source, &e.Path, &e.Generation, &e.Attempts)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

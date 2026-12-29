@@ -40,8 +40,8 @@ type Store interface {
 	Documents(ctx context.Context, source string) (map[string]State, error)
 	Sources(ctx context.Context) ([]string, error)
 	Enqueue(ctx context.Context, changes []Change) error
-	// Claim returns nil when nothing is ready.
-	Claim(ctx context.Context, lease time.Duration) (*Event, error)
+	// Claim returns nil when nothing with priority up to maxPriority is ready.
+	Claim(ctx context.Context, lease time.Duration, maxPriority int) (*Event, error)
 	// Done saves the state (nil removes it) and drops the event unless a newer change arrived.
 	Done(ctx context.Context, event Event, state *State) error
 	Fail(ctx context.Context, event Event, retry time.Duration, reason string) error

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -16,7 +17,7 @@ import (
 type Qdrant struct {
 	URL, APIKey, Collection string
 	Client                  *http.Client
-	ready                   bool
+	ready                   atomic.Bool
 }
 
 var errMissing = errors.New("not found")
@@ -68,7 +69,7 @@ func (q *Qdrant) SetGroups(ctx context.Context, docID string, groups []string) e
 }
 
 func (q *Qdrant) ensure(ctx context.Context, size int) error {
-	if q.ready {
+	if q.ready.Load() {
 		return nil
 	}
 	err := q.call(ctx, http.MethodGet, "", nil)
@@ -84,7 +85,7 @@ func (q *Qdrant) ensure(ctx context.Context, size int) error {
 			return fmt.Errorf("index field %s: %w", field, err)
 		}
 	}
-	q.ready = true
+	q.ready.Store(true)
 	return nil
 }
 
