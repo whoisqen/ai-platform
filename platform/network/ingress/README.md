@@ -47,6 +47,6 @@ kubectl -n ingress get secret local-ca -o jsonpath='{.data.ca\.crt}' | base64 -d
 
 Без кластера (потрібна мережа): `mise exec -- tests/gitops/ingress_test.sh`.
 
-Наживо перевірено (`local`, порт хоста 18443, `make demo`): шлюз `platform` у стані `Programmed` із TPROXY у Talos у Docker, видача `local-ca` і `gateway`, HTTPS із перевіркою сертифіката за `local-ca` для `chat.localhost`, відповідь моделі крізь мережеві політики.
+Наживо перевірено (`local`, порт хоста 18443, `make demo`): шлюз `platform` у стані `Programmed` із TPROXY у Talos у Docker, видача `local-ca` і `gateway`, HTTPS із перевіркою сертифіката за `local-ca` для `chat.localhost`, відповідь моделі крізь мережеві політики, а з пода `chat.localhost` резолвиться в адресу `cilium-gateway-platform`.
 
-Не перевірено: DNS `*.localhost` з подів, доступ із браузера на порту 8443, назви `keycloak`, `argocd` і `grafana`, заборонні напрямки мережевих політик, профілі поза `local`.
+Не перевірено: HTTPS-запит із пода на `*.localhost`, доступ із браузера на порту 8443, назви `keycloak`, `argocd` і `grafana`, заборонні напрямки мережевих політик, профілі поза `local`.
