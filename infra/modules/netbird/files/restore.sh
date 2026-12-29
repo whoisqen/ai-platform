@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the NetBird databases back from a copy in S3: restore.sh [--if-empty] [copy name].
+# Puts the NetBird databases back from a copy in S3: restore.sh [--if-empty] [[6h|daily|weekly/]copy name | 6h|daily|weekly].
 set -euo pipefail
 umask 077
 
@@ -31,14 +31,26 @@ image=$(sed -n 's/^RCLONE_IMAGE=//p' "$etc/backup.conf")
 work=$(mktemp -d "${NETBIRD_TMP:-/var/tmp}/netbird-restore.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 
-name=${1:-}
+wanted=${1:-$(sed -n 's/^RESTORE_COPY=//p' "$etc/backup.conf")}
+tier=6h
+name=
+case $wanted in
+  "") ;;
+  6h | daily | weekly) tier=$wanted ;;
+  6h/* | daily/* | weekly/*)
+    tier=${wanted%%/*}
+    name=${wanted#*/}
+    ;;
+  *) name=$wanted ;;
+esac
+[[ -z $name || $name =~ ^netbird-[0-9]{8}T[0-9]{6}Z\.tar\.gz\.gpg$ ]] || die "not a copy: $wanted"
 if [[ -z $name ]]; then
-  list=$(docker run --rm --env-file "$etc/restore.env" "$image" lsf ":s3:$bucket/6h/netbird") || die "cannot list the copies"
+  list=$(docker run --rm --env-file "$etc/restore.env" "$image" lsf ":s3:$bucket/$tier/netbird") || die "cannot list the copies"
   name=$(grep -E '^netbird-[0-9]{8}T[0-9]{6}Z\.tar\.gz\.gpg$' <<<"$list" | sort | tail -1 || true)
-  [[ -n $name ]] || die "no copy in $bucket/6h/netbird"
+  [[ -n $name ]] || die "no copy in $bucket/$tier/netbird"
 fi
 docker run --rm --env-file "$etc/restore.env" -v "$work:/work" "$image" \
-  copyto ":s3:$bucket/6h/netbird/$name" /work/archive.gpg || die "cannot download $name"
+  copyto ":s3:$bucket/$tier/netbird/$name" /work/archive.gpg || die "cannot download $name"
 
 gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$etc/backup.passphrase" \
   -o "$work/archive.tar.gz" --decrypt "$work/archive.gpg"
@@ -64,4 +76,4 @@ for db in "${restored[@]}"; do
   install -m 600 "$db" "$data/${db##*/}"
 done
 if [[ -f $compose && -z $if_empty ]]; then docker compose -f "$compose" start netbird-server; fi
-echo "netbird-restore: restored $name"
+echo "netbird-restore: restored $tier/netbird/$name"

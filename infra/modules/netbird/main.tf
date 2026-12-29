@@ -124,6 +124,14 @@ locals {
     LETSENCRYPT_DOMAIN             = "none"
   }
 
+  restore_copy = try(var.restore.copy, null) == null ? "" : "RESTORE_COPY=${var.restore.copy}\n"
+
+  # cloud-init never removes a file, so a read key of an earlier build on the same disk is removed here.
+  runcmd = concat(
+    local.restore ? [] : [["rm", "-f", "/etc/netbird/restore.env"]],
+    [["/usr/local/sbin/netbird-install"]],
+  )
+
   s3_env = join("\n", [
     "RCLONE_CONFIG=/dev/null",
     "RCLONE_S3_PROVIDER=Other",
@@ -137,8 +145,8 @@ locals {
       "/etc/netbird/compose.yaml"      = yamlencode(local.compose)
       "/etc/netbird/traefik.yaml"      = yamlencode(local.traefik)
       "/etc/netbird/dashboard.env"     = join("", [for key, value in local.dashboard_env : "${key}=${value}\n"])
-      "/etc/netbird/backup.conf"       = "BUCKET=${var.backup.bucket}\nRCLONE_IMAGE=${local.images.rclone}\n"
-      "/etc/netbird/backup.passphrase" = var.secrets.store_encryption_key
+      "/etc/netbird/backup.conf"       = "BUCKET=${var.backup.bucket}\nRCLONE_IMAGE=${local.images.rclone}\n${local.restore_copy}"
+      "/etc/netbird/backup.passphrase" = var.secrets.backup_passphrase
       "/etc/netbird/rclone.env"        = "${local.s3_env}\nRCLONE_S3_ACCESS_KEY_ID=${var.backup.access_key_id}\nRCLONE_S3_SECRET_ACCESS_KEY=${var.backup.secret_access_key}\n"
     },
     { for name in ["restore"] : "/etc/netbird/${name}.env" => "${local.s3_env}\nRCLONE_S3_ACCESS_KEY_ID=${var.restore.access_key_id}\nRCLONE_S3_SECRET_ACCESS_KEY=${var.restore.secret_access_key}\n" if local.restore },

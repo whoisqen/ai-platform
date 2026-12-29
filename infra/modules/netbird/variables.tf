@@ -30,11 +30,12 @@ variable "admin_password_hash" {
 }
 
 variable "secrets" {
-  description = "Keys generated outside Git and kept with the root keys: without store_encryption_key a copy is useless."
+  description = "Keys generated outside Git and kept with the root keys: without store_encryption_key and backup_passphrase a copy is useless."
   type = object({
     store_encryption_key = string
     relay_secret         = string
     session_cookie_key   = string
+    backup_passphrase    = string
   })
   sensitive = true
 
@@ -42,9 +43,11 @@ variable "secrets" {
     condition = (
       can(regex("^[A-Za-z0-9+/]{43}=$", var.secrets.store_encryption_key)) &&
       length(var.secrets.relay_secret) >= 32 &&
-      can(regex("^[0-9a-f]{32}$", var.secrets.session_cookie_key))
+      can(regex("^[0-9a-f]{32}$", var.secrets.session_cookie_key)) &&
+      length(var.secrets.backup_passphrase) >= 32 &&
+      var.secrets.backup_passphrase != var.secrets.store_encryption_key
     )
-    error_message = "secrets: openssl rand -base64 32, at least 32 characters, openssl rand -hex 16."
+    error_message = "secrets: openssl rand -base64 32, at least 32 characters, openssl rand -hex 16, and a backup passphrase of its own."
   }
 }
 
@@ -65,13 +68,21 @@ variable "backup" {
 }
 
 variable "restore" {
-  description = "Key that reads the copies; set only to build a server in place of a lost one."
+  description = "Key that reads the copies; set only to build a server in place of a lost one. copy: 6h (default), daily, weekly or <one of them>/<copy name>."
   type = object({
     access_key_id     = string
     secret_access_key = string
+    copy              = optional(string)
   })
   default   = null
   sensitive = true
+
+  validation {
+    condition = var.restore == null || try(var.restore.copy, null) == null || can(regex(
+      "^(6h|daily|weekly)(/netbird-[0-9]{8}T[0-9]{6}Z\\.tar\\.gz\\.gpg)?$", var.restore.copy
+    ))
+    error_message = "restore.copy: 6h, daily or weekly, optionally with /netbird-<time>.tar.gz.gpg."
+  }
 }
 
 variable "router_setup_key" {

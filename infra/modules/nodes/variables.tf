@@ -103,7 +103,13 @@ variable "vpn_preset" {
 }
 
 variable "vpn_disk_gibibytes" {
-  type = number
+  description = "Size of the VPN boot disk; M3 disks come in multiples of 93 GiB."
+  type        = number
+
+  validation {
+    condition     = var.vpn_disk_gibibytes > 0 && var.vpn_disk_gibibytes % 93 == 0
+    error_message = "vpn_disk_gibibytes: a multiple of 93."
+  }
 }
 
 variable "vpn_image_id" {

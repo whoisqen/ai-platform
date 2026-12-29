@@ -16,6 +16,7 @@ variables {
     store_encryption_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     relay_secret         = "example-relay-secret-example-relay"
     session_cookie_key   = "00000000000000000000000000000000"
+    backup_passphrase    = "example-backup-passphrase-example"
   }
   backup = {
     region            = "eu-west1"
@@ -98,6 +99,16 @@ run "server_is_built_from_code" {
   }
 
   assert {
+    condition     = yamldecode(nonsensitive(output.user_data)).runcmd[0] == ["rm", "-f", "/etc/netbird/restore.env"]
+    error_message = "A read key left on the disk by an earlier build is removed."
+  }
+
+  assert {
+    condition     = [for f in yamldecode(nonsensitive(output.user_data)).write_files : f.content if f.path == "/etc/netbird/backup.passphrase"][0] == "example-backup-passphrase-example"
+    error_message = "Copies are not encrypted with the datastore key."
+  }
+
+  assert {
     condition     = alltrue([for f in yamldecode(nonsensitive(output.user_data)).write_files : f.permissions == "0600" if endswith(f.path, ".env") || endswith(f.path, "config.yaml") || endswith(f.path, "passphrase")])
     error_message = "Files with secrets are readable by root only."
   }
@@ -107,7 +118,7 @@ run "restores_and_routes_when_asked" {
   command = plan
 
   variables {
-    restore          = { access_key_id = "example-reader", secret_access_key = "example-reader-secret" }
+    restore          = { access_key_id = "example-reader", secret_access_key = "example-reader-secret", copy = "weekly" }
     router_setup_key = "00000000-0000-0000-0000-000000000000"
   }
 
@@ -117,6 +128,14 @@ run "restores_and_routes_when_asked" {
       contains(keys(yamldecode([for f in yamldecode(nonsensitive(output.user_data)).write_files : f.content if f.path == "/etc/netbird/compose.yaml"][0]).services), "netbird-router")
     )
     error_message = "A read key and a setup key add the restore and the routing peer."
+  }
+
+  assert {
+    condition = (
+      strcontains([for f in yamldecode(nonsensitive(output.user_data)).write_files : f.content if f.path == "/etc/netbird/backup.conf"][0], "RESTORE_COPY=weekly\n") &&
+      yamldecode(nonsensitive(output.user_data)).runcmd == [["/usr/local/sbin/netbird-install"]]
+    )
+    error_message = "The chosen copy reaches the server, and the key stays until it is restored."
   }
 }
 
@@ -138,6 +157,22 @@ run "rejects_short_datastore_key" {
       store_encryption_key = "short"
       relay_secret         = "example-relay-secret-example-relay"
       session_cookie_key   = "00000000000000000000000000000000"
+      backup_passphrase    = "example-backup-passphrase-example"
+    }
+  }
+
+  expect_failures = [var.secrets]
+}
+
+run "rejects_datastore_key_as_backup_passphrase" {
+  command = plan
+
+  variables {
+    secrets = {
+      store_encryption_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      relay_secret         = "example-relay-secret-example-relay"
+      session_cookie_key   = "00000000000000000000000000000000"
+      backup_passphrase    = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     }
   }
 
@@ -157,6 +192,16 @@ run "rejects_backup_outside_eu" {
   }
 
   expect_failures = [var.backup]
+}
+
+run "rejects_unknown_copy" {
+  command = plan
+
+  variables {
+    restore = { access_key_id = "example-reader", secret_access_key = "example-reader-secret", copy = "monthly" }
+  }
+
+  expect_failures = [var.restore]
 }
 
 run "access_is_limited_to_the_cluster" {
@@ -196,9 +241,36 @@ run "access_is_limited_to_the_cluster" {
   }
 
   assert {
+    condition = (
+      netbird_setup_key.router.type == "one-off" && netbird_setup_key.router.usage_limit == 1 &&
+      netbird_setup_key.router.expiry_seconds > 0 && netbird_setup_key.router.expiry_seconds <= 90 * 86400
+    )
+    error_message = "The setup key lies in the user data: it joins one peer and expires."
+  }
+
+  assert {
     condition     = netbird_network_resource.cluster.address == "10.10.1.0/24"
     error_message = "Only the node subnet is routed."
   }
+}
+
+run "fails_while_allow_all_stays_on" {
+  # The policy is already in the state of the run above, so the read happens at plan.
+  command = plan
+
+  module {
+    source = "./rules"
+  }
+
+  # The policy of NetBird was not imported, so reading "Default" finds it enabled.
+  override_data {
+    target = data.netbird_policy.default
+    values = {
+      enabled = true
+    }
+  }
+
+  expect_failures = [data.netbird_policy.default]
 }
 
 run "admins_get_the_api_ports" {

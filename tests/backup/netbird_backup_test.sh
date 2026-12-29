@@ -99,4 +99,20 @@ rm "$work/data/store.db"
 bash "$files/restore.sh" netbird-20261228T000000Z.tar.gz.gpg >/dev/null 2>&1 || fail "restore of a named copy failed"
 rm "$work/data/store.db" "$work/s3/example-backup/6h/netbird/"*
 if bash "$files/restore.sh" --if-empty >/dev/null 2>&1; then fail "a restore without copies succeeds"; fi
+
+# The six-hour copies are gone after three days: the daily and weekly ones restore too.
+bash "$files/restore.sh" daily >"$work/restore.log" 2>&1 || fail "restore of daily/ failed: $(cat "$work/restore.log")"
+grep -q 'netbird-20261229T000000Z' "$work/restore.log" || fail "not the latest daily copy"
+rm "$work/data/store.db"
+bash "$files/restore.sh" weekly/netbird-20261228T000000Z.tar.gz.gpg >/dev/null 2>&1 || fail "restore of a weekly copy failed"
+rm "$work/data/store.db"
+echo 'RESTORE_COPY=weekly' >>"$work/etc/backup.conf"
+bash "$files/restore.sh" --if-empty >"$work/restore.log" 2>&1 || fail "restore of the configured copy failed"
+grep -q 'netbird-20261228T000000Z' "$work/restore.log" || fail "the configured copy is ignored"
+rm "$work/data/store.db"
+if bash "$files/restore.sh" monthly/netbird-20261228T000000Z.tar.gz.gpg >/dev/null 2>&1; then fail "an unknown prefix is accepted"; fi
+
+# The read key is removed once the first boot is through (install.sh is not run here: it needs root).
+awk '/netbird-restore --if-empty/ { seen = 1 } seen && $0 == "rm -f /etc/netbird/restore.env" { ok = 1 } END { exit !ok }' \
+  "$files/install.sh" || fail "install.sh keeps the read key"
 echo "PASS: NetBird backup and restore"

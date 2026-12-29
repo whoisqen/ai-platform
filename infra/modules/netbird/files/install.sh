@@ -13,6 +13,8 @@ systemctl enable --now docker
 
 mkdir -p /var/lib/netbird
 if [[ -f /etc/netbird/restore.env ]]; then /usr/local/sbin/netbird-restore --if-empty; fi
+# The read key is for the first boot only; a failed restore stops above and keeps it.
+rm -f /etc/netbird/restore.env
 docker compose -f /etc/netbird/compose.yaml up -d --remove-orphans
 systemctl daemon-reload
 systemctl enable --now netbird-backup.timer

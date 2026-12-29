@@ -61,10 +61,12 @@ resource "netbird_network_router" "cluster" {
   masquerade  = true
 }
 
+# The key lies in the user data of the server: it joins one peer within a week. New server: replace it (README).
 resource "netbird_setup_key" "router" {
   name           = "vpn-router"
-  type           = "reusable"
-  expiry_seconds = 31536000
+  type           = "one-off"
+  usage_limit    = 1
+  expiry_seconds = 604800
   auto_groups    = [netbird_group.router.id]
 }
 
@@ -145,14 +147,16 @@ resource "netbird_policy" "admins" {
   }
 }
 
-# Warns when the import was skipped and the allow-all policy is still on.
-check "default_policy_off" {
-  data "netbird_policy" "default" {
-    name = "Default"
-  }
+# Fails the apply while the allow-all policy stays on. depends_on delays the read until a first import is applied;
+# without the import there are two policies named Default, which the provider refuses to read.
+data "netbird_policy" "default" {
+  name       = "Default"
+  depends_on = [netbird_policy.default]
 
-  assert {
-    condition     = !data.netbird_policy.default.enabled
-    error_message = "The Default policy of NetBird allows everything: import it as in the README."
+  lifecycle {
+    postcondition {
+      condition     = !self.enabled
+      error_message = "The Default policy of NetBird allows everything: import it as in the README."
+    }
   }
 }

@@ -17,7 +17,7 @@ system_disk_gibibytes = 93
 talos_image_id        = "computeimage-e00example"
 vpn_platform          = "cpu-d3"
 vpn_preset            = "2vcpu-8gb"
-vpn_disk_gibibytes    = 30
+vpn_disk_gibibytes    = 93
 vpn_image_id          = "computeimage-e00examplevpn"
 weights_gibibytes     = 1024
 

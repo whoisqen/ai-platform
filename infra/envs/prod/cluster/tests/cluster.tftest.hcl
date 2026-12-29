@@ -36,7 +36,7 @@ variables {
   system_user_data      = "example-config"
   vpn_platform          = "cpu-d3"
   vpn_preset            = "2vcpu-8gb"
-  vpn_disk_gibibytes    = 30
+  vpn_disk_gibibytes    = 93
   vpn_image_id          = "image-vpn"
   vpn_user_data         = "example-config"
   weights_gibibytes     = 1024
