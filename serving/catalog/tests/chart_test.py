@@ -290,6 +290,21 @@ class WorkloadTest(unittest.TestCase):
         objects = render(CHAT, {"replicas": {"min": 0, "max": 4}})
         self.assertEqual(objects["Deployment"]["spec"]["replicas"], 0)
 
+    def test_canary_hold_keeps_the_previous_replica(self):
+        # 008 T015: the previous release must not scale to zero before canary ends
+        for minimum, expected in ((0, 1), (1, 1), (3, 3)):
+            with self.subTest(minimum=minimum):
+                record = {**CHAT, "replicas": {"min": minimum, "max": 4}}
+                held = render(record, {"canaryHold": True})["Deployment"]["spec"]["replicas"]
+                self.assertEqual(held, expected)
+
+    def test_canary_hold_changes_nothing_but_the_replica_count(self):
+        record = {**CHAT, "replicas": {"min": 0, "max": 4}}
+        plain, held = render(record), render(record, {"canaryHold": True})
+        self.assertEqual(plain["Deployment"]["spec"].pop("replicas"), 0)
+        self.assertEqual(held["Deployment"]["spec"].pop("replicas"), 1)
+        self.assertEqual(plain, held)
+
     def test_service_targets_the_model_pods(self):
         objects = render(CHAT)
         self.assertEqual(objects["Service"]["metadata"]["name"], "example-chat")
