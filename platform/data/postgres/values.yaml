@@ -19,3 +19,20 @@ cloudnative-pg:
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {cpu: 500m, memory: 512Mi}
+
+# Logical backups without a WAL archive (004 T020); no database exists yet (003/T013).
+backup:
+  # Entries: name (CNPG Cluster), database, secretName (basic-auth Secret), host (default <name>-rw).
+  databases: []
+  images:
+    dump: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:d4d779d419b39affea1877ef054e387c2738eef11e22d87ef8f0658b9fa48cf0
+    upload: docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+  sslmode: require
+  # Assumption: not measured; the dump of one database must fit.
+  scratchSize: 5Gi
+  s3:
+    # Secret created outside Git with keys endpoint, bucket, access-key-id and secret-access-key.
+    secretName: backup-s3
+    # Storage addresses differ per profile; empty means no traffic to storage.
+    cidrs: []
+    port: 443

@@ -165,6 +165,19 @@ SCHEDULE_VENV := .local/venv-schedule
 ALERTS_VENV := .local/venv-alerts
 RELEASE_VENV := .local/venv-release
 
+BACKUP_VENV := .local/venv-backup
+
+# Offline after the hashed install: helm renders local charts, kyverno applies the policies.
+test-postgres-backup:
+	python3 -m venv $(BACKUP_VENV)
+	$(BACKUP_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(BACKUP_VENV)/bin/python -B tests/gitops/postgres_backup_test.py
+
+test-openbao-backup:
+	python3 -m venv $(BACKUP_VENV)
+	$(BACKUP_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(BACKUP_VENV)/bin/python -B tests/gitops/openbao_backup_test.py
+
 # Залежності ставляться з PyPI лише за хешами.
 test-models:
 	python3 -m venv $(MODELS_VENV)
