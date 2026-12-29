@@ -215,7 +215,12 @@ func (ix *Indexer) warnUnused(source Source, documents []connectors.Meta) {
 
 // narrow removes from the chunks every group of state that is not among groups, and adds none.
 // The fingerprint is cleared, so the document is indexed again even if the rule change is undone.
-func (ix *Indexer) narrow(ctx context.Context, source, path string, state queue.State, groups []string) (queue.State, error) {
+func (ix *Indexer) narrow(ctx context.Context, source, path string, groups []string) (queue.State, error) {
+	// Read here: a snapshot taken earlier could undo a grant that a worker has made since.
+	state, err := ix.Store.Document(ctx, source, path)
+	if err != nil {
+		return state, err
+	}
 	kept := slices.DeleteFunc(append([]string{}, state.Groups...), func(g string) bool { return !slices.Contains(groups, g) })
 	if err := ix.Index.SetGroups(ctx, source+"/"+path, kept); err != nil {
 		return state, err
@@ -237,7 +242,7 @@ func (ix *Indexer) revoke(ctx context.Context, source Source, known map[string]q
 		case len(groups) == 0:
 			changes = append(changes, queue.Change{Source: source.Name, Path: path, Target: gone, Priority: queue.Urgent})
 		case revokes(state.Groups, groups):
-			state, err := ix.narrow(ctx, source.Name, path, state, groups)
+			state, err := ix.narrow(ctx, source.Name, path, groups)
 			if err != nil {
 				failures = append(failures, err)
 				continue
@@ -329,11 +334,7 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State
 		return remove()
 	}
 	// Access only narrows before the source is read: the old text must not reach a new group.
-	old, err := ix.Store.Document(ctx, event.Source, event.Path)
-	if err != nil {
-		return nil, false, err
-	}
-	if _, err := ix.narrow(ctx, event.Source, event.Path, old, groups); err != nil {
+	if _, err := ix.narrow(ctx, event.Source, event.Path, groups); err != nil {
 		return nil, false, err
 	}
 	document, err := source.Connector.Read(ctx, event.Path)

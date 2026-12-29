@@ -94,6 +94,25 @@ func TestRevertedRevocationRestoresGroups(t *testing.T) {
 	}
 }
 
+// A poll holds a snapshot that a worker can overtake.
+func TestStaleSnapshotDoesNotUndoANewGrant(t *testing.T) {
+	f := setup(t)
+	f.source.put("support/a.md", "Alpha.")
+	f.sync()
+	known, err := f.store.Documents(context.Background(), "kb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.ix.Sources[0].PathGroups = map[string][]string{"support/": {"hr"}}
+	f.sync()
+	if err := f.ix.revoke(context.Background(), f.ix.Sources[0], known); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.groups(); !slices.Equal(got, []string{"hr"}) {
+		t.Fatalf("groups %v", got)
+	}
+}
+
 // busyModel makes the embedding of one text hang until released or cancelled.
 func (f *fixture) busyModel(marker string) (started chan struct{}, finished chan struct{}) {
 	started, finished = make(chan struct{}), make(chan struct{})
