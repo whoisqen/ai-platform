@@ -1,0 +1,84 @@
+# All values belong to the kyverno dependency.
+kyverno:
+  # The policies only validate pods and verify images, so only the admission controller runs.
+  backgroundController:
+    enabled: false
+  cleanupController:
+    enabled: false
+  reportsController:
+    enabled: false
+
+  # Kyverno rights are not added to the default admin and view roles.
+  rbac:
+    roles:
+      aggregate:
+        admin: false
+        view: false
+
+  # A fresh install has no legacy policies and no stored objects to migrate.
+  upgrade:
+    legacyPolicyCheck:
+      enabled: false
+
+  crds:
+    migration:
+      enabled: false
+  # Deleting a CRD deletes every policy; the crds subchart already keeps its own, this covers the policy CRDs.
+  kyverno-api:
+    annotations:
+      helm.sh/resource-policy: keep
+
+  # Without the reports controller nothing would collect or remove reports.
+  features:
+    admissionReports:
+      enabled: false
+    aggregateReports:
+      enabled: false
+    policyReports:
+      enabled: false
+    validatingAdmissionPolicyReports:
+      enabled: false
+    backgroundScan:
+      enabled: false
+    generateValidatingAdmissionPolicy:
+      enabled: false
+    forceFailurePolicyIgnore:
+      enabled: false
+    policyExceptions:
+      enabled: false
+    # Images are public, so no cloud credential helpers are needed.
+    registryClient:
+      credentialHelpers: [default]
+
+  # Images come from ghcr.io, not the chart default reg.kyverno.io, which the image policy rejects.
+  admissionController:
+    replicas: 1
+    initContainer:
+      image:
+        defaultRegistry: ghcr.io
+        tag: v1.20.0@sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b
+      # Limits were not measured and need a check on a live cluster.
+      resources:
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {cpu: 100m, memory: 256Mi}
+    container:
+      image:
+        defaultRegistry: ghcr.io
+        tag: v1.20.0@sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {cpu: "1", memory: 384Mi}
+
+  # Removes the webhooks before an uninstall, otherwise they would block every new pod.
+  webhooksCleanup:
+    # Without the label the hook pods match no network policy.
+    podLabels:
+      app.kubernetes.io/component: hooks
+    image:
+      defaultRegistry: ghcr.io
+      tag: v1.20.0@sha256:6079a30d75fe7ba868a5a7e5dfa71ee92a3a8bae97adcea1c8cfb1009280ee6c
+
+  # Helm test pods are rendered too and must pass the image policy.
+  test:
+    image:
+      tag: v1.20.0@sha256:6079a30d75fe7ba868a5a7e5dfa71ee92a3a8bae97adcea1c8cfb1009280ee6c
