@@ -25,7 +25,7 @@
 - [ ] T005 [US1] Розгорнути Prometheus і Grafana з входом через Keycloak у `platform/monitoring/prometheus/` та `platform/monitoring/grafana/`
 - [ ] T006 [US1] Розгорнути Loki для журналів local у `platform/monitoring/loki/`
 - [x] T007 [US1] Описати панелі як код у `observability/dashboards/`
-- [ ] T008 [US1] Описати агент Datadog і вимкнути збір текстів у `platform/monitoring/datadog/`
+- [x] T008 [US1] Описати агент Datadog і вимкнути збір текстів у `platform/monitoring/datadog/`
 - [ ] T009 [P] [US1] Розгорнути Langfuse з ClickHouse, Valkey і S3 у `platform/monitoring/langfuse/`; строк 30 днів задати через TTL ClickHouse і правило S3
 - [ ] T010 [US1] Зберігати журнал доступу без текстів 12 місяців у S3: `platform/monitoring/access-log/`
 

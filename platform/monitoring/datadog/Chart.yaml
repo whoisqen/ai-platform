@@ -1,0 +1,8 @@
+apiVersion: v2
+name: datadog
+description: Datadog agent that sends metrics only, for the prod profile.
+version: 0.1.0
+dependencies:
+  - name: datadog
+    version: 3.293.1
+    repository: https://helm.datadoghq.com

@@ -32,13 +32,51 @@ Every profile must choose: `tls.enabled` and the opposite value in `openbao.glob
   - `openbao/openbao-tls` with `tls.crt`, `tls.key`, `ca.crt`; the certificate needs the names `openbao.openbao.svc`, `openbao-0.openbao-internal` and the address `127.0.0.1`;
   - `postgres/openbao-ca` with `ca.crt`, used by the `SecretStore`.
 
-The `manifests` check (`scripts/ci/manifests.py`) renders `local-lite` and `ci` with `values-local.yaml`, and `prod` with a placeholder seal that exists only in the check and is never deployed. An Application gets neither.
+The `manifests` check (`scripts/ci/manifests.py`) renders `local-lite` and `ci` with `values-local.yaml`.
 
-OpenBao does not notice a renewed certificate by itself: restart the pod. `values-prod.yaml` has no seal yet (KMS is 003/T007), so prod does not render on its own. Nothing was applied to prod.
+OpenBao does not notice a renewed certificate by itself: restart the pod. Nothing was applied to prod.
 
 ## Unseal
 
-`local`, `local-lite` and `ci`: `seal "static"`, the key is in `.local/openbao/unseal.key` (outside Git) and in Secret `openbao-unseal`. No person is needed after a pod restart. Without `seal.config` the chart does not render.
+Every profile uses `seal "static"` with a key file from Secret `openbao-unseal`, so no person is needed after a pod restart.
+
+`prod` should unseal through Nebius KMS, but OpenBao has no seal for it and the platform has no KMS plugin (003/T007). The fallback from the research is used: the key is a file on an encrypted disk (system boot disks use Nebius managed encryption, `infra/modules/nodes`). The key in `infra/modules/kms` is not used. Unlike KMS, whoever can read the Secret can copy the key. The administrator creates it once, before the first install, and keeps a copy outside the cloud, apart from the OpenBao backups ([secrets.md](../../../docs/secrets.md), R6):
+
+```bash
+(umask 077 && head -c 32 /dev/urandom >unseal.key)
+kubectl -n openbao create secret generic openbao-unseal --from-file=unseal.key
+# Move unseal.key to the root key store, then delete the file.
+```
+
+`local`, `local-lite` and `ci`: the key is in `.local/openbao/unseal.key` (outside Git) and in Secret `openbao-unseal`. Without `seal.config` the chart does not render.
+
+### Rotating the static key (prod)
+
+Once a year or after an incident. Rotation does not undo a leak: whoever has the old key and an older snapshot can still decrypt it, so after a leak the stored secrets must be reissued too. The seal takes the new key and keeps the old one as `previous_key`; on start OpenBao encrypts its root key again with the new one.
+
+1. Make `unseal-2.key` as above and take the current `unseal.key` from the root key store. Put both into the Secret:
+
+   ```bash
+   kubectl -n openbao create secret generic openbao-unseal \
+     --from-file=unseal.key --from-file=unseal-2.key --dry-run=client -o yaml |
+     kubectl -n openbao replace -f -
+   ```
+
+2. In Git set in `values-prod.yaml` (and the expected values in `tests/secrets/unseal_test.sh`):
+
+   ```hcl
+   seal "static" {
+     current_key_id  = "prod-2"
+     current_key     = "file:///openbao/unseal/unseal-2.key"
+     previous_key_id = "prod-1"
+     previous_key    = "file:///openbao/unseal/unseal.key"
+   }
+   ```
+
+3. After the change is applied, restart the server (`kubectl -n openbao delete pod openbao-0`) and check `bao status`: `Sealed false`.
+4. Keep `previous_key` and the old key for as long as snapshots made with it are kept (14 days, 004/T021): restoring one needs it. Then remove `previous_key_id`, `previous_key` and `unseal.key` from the Secret, restart and check again.
+
+The next rotation uses `prod-3` and `unseal-3.key`. The key replacement and restart were tried once in a throwaway container with `bao operator init`; not tried: the cluster, and restoring an old snapshot with `previous_key`.
 
 Losing the key makes the data unreadable. `keys.sh` never replaces an existing key, neither in the file nor in the cluster, and does not create a new one while the Secret exists.
 

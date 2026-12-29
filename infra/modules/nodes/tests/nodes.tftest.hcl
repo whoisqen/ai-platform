@@ -29,12 +29,12 @@ variables {
   system_node_addresses     = ["10.10.1.11", "10.10.1.12", "10.10.1.13"]
   system_platform           = "cpu-d3"
   system_preset             = "8vcpu-32gb"
-  system_disk_gibibytes     = 100
+  system_disk_gibibytes     = 93
   talos_image_id            = "image-talos"
   system_user_data          = "example-config"
   vpn_platform              = "cpu-d3"
   vpn_preset                = "2vcpu-8gb"
-  vpn_disk_gibibytes        = 30
+  vpn_disk_gibibytes        = 93
   vpn_image_id              = "image-vpn"
   vpn_user_data             = "example-config"
 }
@@ -64,7 +64,8 @@ run "system_pool_is_private" {
   assert {
     condition = alltrue([
       for disk in values(nebius_compute_v1_disk.system) :
-      disk.type == "NETWORK_SSD" && disk.source_image_id == "image-talos"
+      disk.type == "NETWORK_SSD_IO_M3" && disk.source_image_id == "image-talos" &&
+      disk.disk_encryption.type == "DISK_ENCRYPTION_MANAGED"
     ])
     error_message = "Node disks: encrypted network SSD with the Talos image."
   }
@@ -116,6 +117,38 @@ run "rejects_gpu_platform" {
   }
 
   expect_failures = [var.system_platform]
+}
+
+run "rejects_disk_size_that_m3_cannot_create" {
+  command = plan
+
+  variables {
+    system_disk_gibibytes = 100
+  }
+
+  expect_failures = [var.system_disk_gibibytes]
+}
+
+run "vpn_disk_is_encrypted" {
+  command = apply
+
+  assert {
+    condition = (
+      nebius_compute_v1_disk.vpn.type == "NETWORK_SSD_IO_M3" &&
+      nebius_compute_v1_disk.vpn.disk_encryption.type == "DISK_ENCRYPTION_MANAGED"
+    )
+    error_message = "The VPN disk holds the NetBird databases and keys: it is encrypted."
+  }
+}
+
+run "rejects_vpn_disk_size_that_m3_cannot_create" {
+  command = plan
+
+  variables {
+    vpn_disk_gibibytes = 30
+  }
+
+  expect_failures = [var.vpn_disk_gibibytes]
 }
 
 run "rejects_region_outside_eu" {
