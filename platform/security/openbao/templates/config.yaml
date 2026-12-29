@@ -1,0 +1,27 @@
+{{- if not (kindIs "bool" .Values.tls.enabled) }}
+{{- fail "tls.enabled is required: add values-<profile>.yaml" }}
+{{- end }}
+{{- $tlsDisable := .Values.openbao.global.tlsDisable }}
+{{- if or (not (kindIs "bool" $tlsDisable)) (eq $tlsDisable .Values.tls.enabled) }}
+{{- fail "tls.enabled must be the opposite of openbao.global.tlsDisable" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openbao-extra
+data:
+  bootstrap.hcl: |
+    {{- .Values.bootstrap.config | nindent 4 }}
+  seal.hcl: |
+    {{- required "seal.config is required: add values-<profile>.yaml" .Values.seal.config | nindent 4 }}
+  listener.hcl: |
+    listener "tcp" {
+      address = "[::]:8200"
+      cluster_address = "[::]:8201"
+      {{- if .Values.tls.enabled }}
+      tls_cert_file = "/openbao/userconfig/{{ .Values.tls.secretName }}/tls.crt"
+      tls_key_file = "/openbao/userconfig/{{ .Values.tls.secretName }}/tls.key"
+      {{- else }}
+      tls_disable = 1
+      {{- end }}
+    }

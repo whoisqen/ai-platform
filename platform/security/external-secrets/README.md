@@ -33,7 +33,7 @@ spec:
   data:
     - secretKey: password
       remoteRef:
-        key: example
+        key: postgres/example
         property: password
 ```
 
