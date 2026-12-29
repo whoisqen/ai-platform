@@ -1,30 +1,30 @@
 name: image
 
-# Один образ: збірка, сканування кожної архітектури й smoke-тест amd64, потім публікація, підпис і SBOM.
+# One image: build, per-architecture scan and amd64 smoke test, then publish, signature and SBOM.
 on:
   workflow_call:
     inputs:
       name:
-        description: Назва образу
+        description: Image name
         required: true
         type: string
       context:
-        description: Каталог із Dockerfile
+        description: Directory with the Dockerfile
         required: true
         type: string
       publish:
-        description: Публікувати в GHCR (лише з main)
+        description: Publish to GHCR (only from main)
         required: false
         default: false
         type: boolean
 
-# Верхнього permissions немає: publish успадковує права того, хто викликає.
+# No top-level permissions: publish inherits the caller's permissions.
 env:
-  # лише інструменти з install_args, решта mise.toml не довстановлюється
+  # only the tools from install_args, the rest of mise.toml is not installed on demand
   MISE_AUTO_INSTALL: "false"
   MISE_EXEC_AUTO_INSTALL: "false"
   MISE_NOT_FOUND_AUTO_INSTALL: "false"
-  # лише URL і контрольні суми з mise.lock
+  # only URLs and checksums from mise.lock
   MISE_LOCKED: "1"
 
 jobs:
@@ -66,11 +66,11 @@ jobs:
           docker buildx create --use --driver docker-container \
             --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
           outputs=(--output "type=oci,tar=false,dest=$RUNNER_TEMP/image/layout")
-          # для smoke-тесту той самий результат збірки потрапляє ще й у Docker
+          # for the smoke test the same build result is also loaded into Docker
           if [ "$ARCH" = amd64 ] && [ -f "$CONTEXT/smoke_test.sh" ]; then
             outputs+=(--output "type=docker,name=$NAME:smoke")
           fi
-          # великі завантаження в Dockerfile обриваються; кеш builder зберігає вже завершені кроки
+          # large downloads in the Dockerfile get cut off; the builder cache keeps the completed steps
           for attempt in 1 2 3; do
             rm -rf "$RUNNER_TEMP/image/layout"
             status=0
@@ -84,10 +84,10 @@ jobs:
               "$CONTEXT" || status=$?
             [ "$status" -ne 0 ] || break
             [ "$attempt" -lt 3 ] || exit "$status"
-            echo "Збірка не вдалася (спроба $attempt з 3), повтор через 30 с" >&2
+            echo "Build failed (attempt $attempt of 3), retrying in 30 s" >&2
             sleep 30
           done
-          # кеш builder більше не потрібен, а диск запускача малий
+          # the builder cache is no longer needed and the runner disk is small
           docker buildx rm
           df -h "$RUNNER_TEMP"
           free -h
@@ -118,7 +118,7 @@ jobs:
           if [ -f "$CONTEXT/smoke_test.sh" ]; then
             "$CONTEXT/smoke_test.sh" "$NAME:smoke"
           else
-            echo "У $CONTEXT немає smoke_test.sh"
+            echo "No smoke_test.sh in $CONTEXT"
           fi
 
       - name: Upload scanned image
@@ -182,7 +182,7 @@ jobs:
             children+=("$image@$digest")
           done
 
-          # digest із самого створення: тег міг би вже вказувати на інший індекс
+          # digest from the creation itself: the tag could already point to another index
           docker buildx imagetools create --metadata-file "$RUNNER_TEMP/index.json" \
             --tag "$image:sha-$GITHUB_SHA" "${children[@]}"
           index="$image@$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/index.json")"
@@ -191,13 +191,13 @@ jobs:
           cosign attest --yes --type spdxjson --predicate "$RUNNER_TEMP/amd64/sbom.spdx.json" "${children[0]}"
           cosign attest --yes --type spdxjson --predicate "$RUNNER_TEMP/arm64/sbom.spdx.json" "${children[1]}"
 
-          # Старіший запуск не повертає main назад, якщо образ уже змінили в новішому коміті.
+          # An older run does not move main back if the image was already changed in a newer commit.
           git fetch --depth=1 origin main
           changed=0
           git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- "$CONTEXT" || changed=$?
           case "$changed" in
             0) crane tag "$index" main ;;
-            1) echo "Образ змінено в новішому коміті: тег main не чіпаємо" ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            1) echo "Image changed in a newer commit: leaving the main tag as is" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
-          echo "Опубліковано \`$index\`" >>"$GITHUB_STEP_SUMMARY"
+          echo "Published \`$index\`" >>"$GITHUB_STEP_SUMMARY"
