@@ -15,13 +15,13 @@ Keeps the Qdrant search index in step with document sources (stage 007, T015 and
 
 A failed event is retried with a growing delay, up to 1 minute for urgent events and 10 minutes for the others, and is never dropped. A failed listing (missing directory, unreachable repository) deletes nothing. A directory that exists but is empty, such as an unmounted volume, counts as all documents deleted; the embedding cache makes indexing them again cheap. Each source is polled on its own, with a 10 minute limit.
 
-An unreadable subdirectory is logged and its indexed documents are kept; the rest of the source is processed. Names that are not valid UTF-8 are logged and skipped. Run one replica: the removal guarantees assume a single indexer.
+An unreadable subdirectory is logged and its indexed documents are kept; the rest of the source is processed. Names that are not valid UTF-8 are logged and skipped. Run one replica, and stop the old process before the new one starts (`Recreate`, not a rolling update): the removal guarantees assume a single indexer, and an old configuration could apply revoked groups again.
 
 After a crash the document in progress stays leased for up to 15 minutes.
 
 ## Access
 
-Groups come from the source configuration only, never from document content. The configuration is read at startup, so a change of access needs a restart. A `path_groups` key is a relative directory ending with `/`. Lost groups are removed from chunks before the source is listed, so an unavailable source cannot keep them. A path without groups is not indexed. A source sets `groups` or `path_groups`, never both, so a mistyped prefix leaves documents out instead of giving them default groups; a prefix that matches nothing is logged. Group names must match `specs/003-identity-security/contracts/groups.md`. Symbolic links and hidden files are ignored.
+Groups come from the source configuration only, never from document content. The configuration is read at startup, so a change of access needs a restart. A `path_groups` key is a relative directory ending with `/`. Lost groups are removed from chunks before the source is listed, so an unavailable source cannot keep them. A path without groups is not indexed. A source sets `groups` or `path_groups`, never both, so a mistyped prefix leaves documents out instead of giving them default groups; a prefix that matches nothing is logged. A path that matches a longer rule only when letter case is ignored is not indexed. Other misspellings cannot be detected, so check the warnings. Group names must match `specs/003-identity-security/contracts/groups.md`. Symbolic links and hidden files are ignored.
 
 A document not modified for more than 12 months is marked `stale`. For files this is the modification time, for Git the date of the last commit that touched the path.
 

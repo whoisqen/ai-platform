@@ -42,12 +42,20 @@ type Source struct {
 }
 
 // groupsFor returns the groups of the longest matching prefix; none means the document is not indexed.
+// A longer prefix that differs only in case is a typo, so it grants nothing instead of falling back.
 func (s Source) groupsFor(path string) []string {
-	groups, best := s.Groups, -1
+	groups, longest, exact := s.Groups, -1, true
 	for prefix, mapped := range s.PathGroups {
-		if strings.HasPrefix(path, prefix) && len(prefix) > best {
-			groups, best = mapped, len(prefix)
+		if len(path) < len(prefix) || !strings.EqualFold(path[:len(prefix)], prefix) {
+			continue
 		}
+		matches := strings.HasPrefix(path, prefix)
+		if len(prefix) > longest || len(prefix) == longest && matches {
+			groups, longest, exact = mapped, len(prefix), matches
+		}
+	}
+	if !exact {
+		return nil
 	}
 	groups = slices.Clone(groups)
 	slices.Sort(groups)
@@ -153,6 +161,10 @@ func (ix *Indexer) pollSource(ctx context.Context, source Source) error {
 	}
 	for _, name := range found.Unreadable {
 		ix.Log.Warn("unreadable, its documents are kept", "source", source.Name, "path", strconv.QuoteToASCII(name))
+	}
+	// Read again: a listing can take minutes, and a document indexed meanwhile must count as indexed.
+	if known, err = ix.Store.Documents(ctx, source.Name); err != nil {
+		return errors.Join(revoked, err)
 	}
 	var changes []queue.Change
 	present := map[string]bool{}

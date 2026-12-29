@@ -182,3 +182,19 @@ func TestUnreadableDirectoryKeepsItsDocumentsOnly(t *testing.T) {
 	f.drain()
 	f.want("support/locked/a.md")
 }
+
+func TestMistypedCaseInNestedRuleGrantsNothing(t *testing.T) {
+	f := setup(t)
+	f.ix.Sources[0].PathGroups = map[string][]string{"docs/": {"support"}, "docs/HR/": {"hr"}}
+	f.source.put("docs/hr/a.md", "Salaries.")
+	f.source.put("docs/b.md", "Public.")
+	f.sync()
+	f.want("Public.")
+	// An exact rule wins, so both spellings can be configured.
+	f.ix.Sources[0].PathGroups["docs/hr/"] = []string{"management"}
+	f.sync()
+	f.want("Public.", "Salaries.")
+	if got := f.groups(); !slices.Equal(got, []string{"management", "support"}) {
+		t.Fatalf("groups %v", got)
+	}
+}
