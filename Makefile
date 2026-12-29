@@ -49,6 +49,9 @@ test-bench:
 test-groups:
 	AIP_LIVE= python3 -B tests/access/groups_test.py
 
+test-keycloak:
+	tests/gitops/keycloak_test.sh
+
 test-users:
 	python3 clusters/local/users_test.py
 
