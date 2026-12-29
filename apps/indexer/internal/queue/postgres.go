@@ -72,6 +72,17 @@ func (p *Postgres) Documents(ctx context.Context, source string) (map[string]Sta
 	return out, nil
 }
 
+// Document returns the record of one document.
+func (p *Postgres) Document(ctx context.Context, source, path string) (State, error) {
+	var state State
+	err := p.pool.QueryRow(ctx, "SELECT fingerprint, groups FROM indexer_documents WHERE source = $1 AND path = $2", source, path).
+		Scan(&state.Fingerprint, &state.Groups)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return State{}, fmt.Errorf("read document state: %w", err)
+	}
+	return state, nil
+}
+
 // Sources lists sources that have indexed documents.
 func (p *Postgres) Sources(ctx context.Context) ([]string, error) {
 	rows, err := p.pool.Query(ctx, "SELECT DISTINCT source FROM indexer_documents ORDER BY source")

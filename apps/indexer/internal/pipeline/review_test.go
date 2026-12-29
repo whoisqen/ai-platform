@@ -47,13 +47,49 @@ func TestRevocationWhenListingFails(t *testing.T) {
 }
 
 func TestRevocationWhenReadFails(t *testing.T) {
+	for name, c := range map[string]struct{ during, after []string }{
+		"replaced": {nil, []string{"hr"}},
+		"added":    {[]string{"support"}, []string{"hr", "support"}},
+		"narrowed": {[]string{"support"}, []string{"support"}},
+	} {
+		f := setup(t)
+		f.ix.Sources[0].PathGroups = map[string][]string{"support/": {"support"}}
+		if name == "narrowed" {
+			f.ix.Sources[0].PathGroups["support/"] = []string{"sales", "support"}
+		}
+		f.source.put("support/a.md", "Alpha.")
+		f.sync()
+		f.source.put("support/a.md", "Bravo.")
+		f.source.readErr = errors.New("read fails")
+		f.ix.Sources[0].PathGroups = map[string][]string{"support/": c.after}
+		f.sync()
+		// The outdated text must not reach a newly granted group.
+		if got := f.groups(); !slices.Equal(got, c.during) {
+			t.Fatalf("%s: groups while unreadable %v, want %v", name, got, c.during)
+		}
+		f.source.readErr = nil
+		f.source.put("support/a.md", "Charlie.")
+		f.sync()
+		f.want("Charlie.")
+		if got := f.groups(); !slices.Equal(got, c.after) {
+			t.Fatalf("%s: groups %v, want %v", name, got, c.after)
+		}
+	}
+}
+
+// A rule change that is undone before the source recovers must give the old groups back.
+func TestRevertedRevocationRestoresGroups(t *testing.T) {
 	f := setup(t)
 	f.source.put("support/a.md", "Alpha.")
 	f.sync()
+	rules := f.ix.Sources[0].PathGroups
 	f.source.readErr = errors.New("read fails")
 	f.ix.Sources[0].PathGroups = map[string][]string{"support/": {"hr"}}
 	f.sync()
-	if got := f.groups(); !slices.Equal(got, []string{"hr"}) {
+	f.source.readErr = nil
+	f.ix.Sources[0].PathGroups = rules
+	f.sync()
+	if got := f.groups(); !slices.Equal(got, []string{"support"}) {
 		t.Fatalf("groups %v", got)
 	}
 }

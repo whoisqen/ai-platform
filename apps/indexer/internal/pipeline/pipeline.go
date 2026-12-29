@@ -213,6 +213,20 @@ func (ix *Indexer) warnUnused(source Source, documents []connectors.Meta) {
 	}
 }
 
+// narrow removes from the chunks every group of state that is not among groups, and adds none.
+// The fingerprint is cleared, so the document is indexed again even if the rule change is undone.
+func (ix *Indexer) narrow(ctx context.Context, source, path string, state queue.State, groups []string) (queue.State, error) {
+	kept := slices.DeleteFunc(append([]string{}, state.Groups...), func(g string) bool { return !slices.Contains(groups, g) })
+	if err := ix.Index.SetGroups(ctx, source+"/"+path, kept); err != nil {
+		return state, err
+	}
+	if !revokes(state.Groups, groups) {
+		return state, nil
+	}
+	state = queue.State{Groups: kept}
+	return state, ix.Store.SaveState(ctx, source, path, state)
+}
+
 // revoke takes lost groups off indexed chunks and queues documents that no group may read.
 func (ix *Indexer) revoke(ctx context.Context, source Source, known map[string]queue.State) error {
 	var changes []queue.Change
@@ -223,12 +237,8 @@ func (ix *Indexer) revoke(ctx context.Context, source Source, known map[string]q
 		case len(groups) == 0:
 			changes = append(changes, queue.Change{Source: source.Name, Path: path, Target: gone, Priority: queue.Urgent})
 		case revokes(state.Groups, groups):
-			if err := ix.Index.SetGroups(ctx, source.Name+"/"+path, groups); err != nil {
-				failures = append(failures, err)
-				continue
-			}
-			state.Groups = groups
-			if err := ix.Store.SaveState(ctx, source.Name, path, state); err != nil {
+			state, err := ix.narrow(ctx, source.Name, path, state, groups)
+			if err != nil {
 				failures = append(failures, err)
 				continue
 			}
@@ -318,8 +328,12 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State
 	if len(groups) == 0 {
 		return remove()
 	}
-	// Groups are applied before the source is read, so a broken source cannot keep them.
-	if err := ix.Index.SetGroups(ctx, docID, groups); err != nil {
+	// Access only narrows before the source is read: the old text must not reach a new group.
+	old, err := ix.Store.Document(ctx, event.Source, event.Path)
+	if err != nil {
+		return nil, false, err
+	}
+	if _, err := ix.narrow(ctx, event.Source, event.Path, old, groups); err != nil {
 		return nil, false, err
 	}
 	document, err := source.Connector.Read(ctx, event.Path)
@@ -355,12 +369,15 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State
 			Model: ix.ModelName, ModelVersion: ix.ModelVersion,
 		}})
 	}
-	// The record is written first, so even a half indexed document can later be deleted or revoked.
+	// Removed text takes effect before the model is needed.
+	if err := ix.Index.DeleteExcept(ctx, docID, ids); err != nil {
+		return nil, false, err
+	}
+	// Only current chunks remain. The record comes first, so they can always be deleted or revoked.
 	if err := ix.Store.SaveState(ctx, event.Source, event.Path, queue.State{Groups: groups}); err != nil {
 		return nil, false, err
 	}
-	// Removed text takes effect before the model is needed.
-	if err := ix.Index.DeleteExcept(ctx, docID, ids); err != nil {
+	if err := ix.Index.SetGroups(ctx, docID, groups); err != nil {
 		return nil, false, err
 	}
 	switch {

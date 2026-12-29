@@ -49,6 +49,13 @@ func Contract(t *testing.T, open func(t *testing.T) queue.Store) {
 		if got := docs["a"]; got.Fingerprint != "f1" || !slices.Equal(got.Groups, state.Groups) {
 			t.Fatalf("state %+v", got)
 		}
+		one, err := s.Document(ctx, "s", "a")
+		must(t, err)
+		missing, err := s.Document(ctx, "s", "b")
+		must(t, err)
+		if one.Fingerprint != "f1" || !slices.Equal(one.Groups, state.Groups) || missing.Fingerprint != "" || len(missing.Groups) != 0 {
+			t.Fatalf("documents %+v %+v", one, missing)
+		}
 		sources, err := s.Sources(ctx)
 		must(t, err)
 		if !slices.Equal(sources, []string{"s"}) {

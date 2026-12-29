@@ -59,6 +59,12 @@ func (m *Memory) Documents(_ context.Context, source string) (map[string]queue.S
 	return out, nil
 }
 
+func (m *Memory) Document(_ context.Context, source, path string) (queue.State, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.docs[[2]string{source, path}], nil
+}
+
 func (m *Memory) Sources(context.Context) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -39,6 +39,8 @@ type Event struct {
 type Store interface {
 	embed.Cache
 	Documents(ctx context.Context, source string) (map[string]State, error)
+	// Document returns the zero State for a document that is not indexed.
+	Document(ctx context.Context, source, path string) (State, error)
 	Sources(ctx context.Context) ([]string, error)
 	Enqueue(ctx context.Context, changes []Change) error
 	// Claim returns nil when nothing with priority up to maxPriority is ready.
