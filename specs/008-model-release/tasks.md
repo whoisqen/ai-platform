@@ -30,6 +30,8 @@
 - [ ] T024 [US1] Написати промпт і рубрику судді, імітованого суддю й тести в `tests/quality/judge.py`
 - [ ] T025 [US1] Перевіряти, чи знайдено очікуваний документ (`source` з `images/demo-data/questions/questions.json`), у `tests/quality/retrieval.py`
 - [ ] T026 [US1] Обрати модель судді калібруванням на 50 відповідях і записати результат у `docs/verification/judge-calibration.md`
+- [ ] T027 [US1] Написати тест перевірки до злиття (без схвалення, новий коміт, форк, немає GPU) у `tests/release/premerge_test.py`
+- [ ] T028 [US1] Створити завдання перевірки кандидата після схвалення коміту, що повертає статус у pull request, у `platform/automation/model-tests/premerge.yaml`
 
 ## Phase 4: User Story 2 - Canary і повний перехід (P1)
 
