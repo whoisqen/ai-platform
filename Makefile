@@ -80,6 +80,9 @@ test-fork-secrets:
 	.local/venv-manifests/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	.local/venv-manifests/bin/python -B tests/ci/fork_secrets_test.py
 
+test-workflow-targets:
+	python3 -B tests/ci/workflow_targets_test.py
+
 PROFILE ?= local
 
 doctor:
