@@ -81,6 +81,8 @@ class SloTest(unittest.TestCase):
                 hours = slo["workingHours"]
                 self.assertEqual(hours["timezone"], schedule["timezone"])
                 self.assertEqual(hours["days"], schedule["workdays"])
+                # the schedule has no start of the working day, so both ends are pinned here
+                self.assertEqual((hours["from"], hours["to"]), ("09:00", "19:00"))
                 self.assertEqual(hours["to"], schedule["dayEnd"])
 
     def test_queries_evaluate(self):

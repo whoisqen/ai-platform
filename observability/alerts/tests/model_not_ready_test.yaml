@@ -165,3 +165,23 @@ tests:
       - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
         eval_time: 2h
         exp_samples: [{labels: '{}', value: 0}]
+
+  # the window ends at 19:00 in Kyiv (17:00 UTC in winter)
+  - interval: 1m
+    start_timestamp: 1799856000
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '0x180'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x180'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x180'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x180'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 59m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 62m
+        exp_samples: [{labels: '{}', value: 0}]
