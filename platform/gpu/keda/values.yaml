@@ -1,6 +1,6 @@
-# Усі значення належать залежності keda.
+# All values belong to the keda dependency.
 keda:
-  # Digest багатоархітектурного індексу образу 2.21.2.
+  # Digest of the multi-arch index of image 2.21.2.
   image:
     keda:
       tag: 2.21.2@sha256:23a924c8e5af169e337d6dd2615428b568e7512aeafb09cf292805ddd623a9f0
@@ -10,18 +10,18 @@ keda:
       tag: 2.21.2@sha256:6cdf87de6a64d0822bc575d6a630d77256ebc5ec64a8e4de3b3d021192ab8804
     pullPolicy: IfNotPresent
   enableServiceLinks: false
-  # Vault не використовується: без окремого токена для нього.
+  # Vault is not used: no separate token for it.
   hashiCorpVault:
     kubernetesAuth:
       audience: ""
   asciiArt: false
 
-  # Без довільних scale-ресурсів: лишаються Deployment і StatefulSet із самого чарта.
+  # No arbitrary scale resources: only Deployment and StatefulSet from the chart itself remain.
   rbac:
     aggregateToDefaultRoles: false
     enabledCustomScaledRefKinds: false
 
-  # Секрети читаються лише з простору keda, а не з усього кластера.
+  # Secrets are read only from the keda namespace, not from the whole cluster.
   permissions:
     operator:
       restrict:
@@ -30,16 +30,16 @@ keda:
       restrict:
         secret: true
 
-  # Метрики keda_scaler_* потрібні спостереженню; ServiceMonitor вимкнено, бо немає його CRD.
+  # Monitoring needs the keda_scaler_* metrics; ServiceMonitor is off because its CRD is missing.
   prometheus:
     operator:
       enabled: true
 
-  # Власна мережева політика лежить у network-policy.yaml.
+  # The custom network policy is in network-policy.yaml.
   networkPolicy:
     enabled: false
 
-  # Межі не вимірювались, їх треба перевірити на живому кластері.
+  # Limits were not measured and must be checked on a live cluster.
   resources:
     operator:
       requests: {cpu: 100m, memory: 128Mi}

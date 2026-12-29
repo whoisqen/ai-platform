@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє детерміновані правила оцінки."""
+"""Checks the deterministic grading rules."""
 
 import unittest
 

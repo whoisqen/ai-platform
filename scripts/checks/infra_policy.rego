@@ -10,7 +10,7 @@ package user.infra.public_ingress
 
 import rego.v1
 
-# Порти баз даних платформи.
+# Ports of the platform databases.
 database_ports := {3306, 5432, 6333, 6334, 6379, 7474, 7687, 8123, 9000, 27017}
 
 private_networks := {"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"}
@@ -19,7 +19,7 @@ deny contains res if {
 	some rule in input.rules
 	public_ingress(rule.values)
 	count(ports(rule.values.ingress)) == 0
-	res := {"msg": sprintf("%s: вхід з інтернету на всі порти, зокрема баз даних", [rule.address])}
+	res := {"msg": sprintf("%s: ingress from the internet on all ports, including database ports", [rule.address])}
 }
 
 deny contains res if {
@@ -27,10 +27,10 @@ deny contains res if {
 	public_ingress(rule.values)
 	some port in ports(rule.values.ingress)
 	port in database_ports
-	res := {"msg": sprintf("%s: порт бази даних %d відкрито в інтернет", [rule.address, port])}
+	res := {"msg": sprintf("%s: database port %d is open to the internet", [rule.address, port])}
 }
 
-# Усе, що не є явним DENY, вважається дозволом; ICMP не має портів.
+# Anything that is not an explicit DENY counts as allow; ICMP has no ports.
 public_ingress(values) if {
 	values.access != "DENY"
 	values.protocol != "ICMP"
@@ -38,7 +38,7 @@ public_ingress(values) if {
 	public_source(values.ingress)
 }
 
-# Порожній перелік адрес без групи-джерела означає будь-яку адресу.
+# An empty address list without a source group means any address.
 public_source(ingress) if {
 	not from_group(ingress)
 	count(cidrs(ingress)) == 0

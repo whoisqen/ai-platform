@@ -1,4 +1,4 @@
-# Драйверу потрібні privileged-контейнери й hostPath.
+# The driver needs privileged containers and hostPath.
 apiVersion: v1
 kind: Namespace
 metadata:

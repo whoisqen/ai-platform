@@ -1,4 +1,4 @@
-"""Перевіряє, що docs/runbooks/local.md називає лише наявні команди й повідомлення."""
+"""Checks that docs/runbooks/local.md names only existing commands and messages."""
 
 import pathlib
 import re
@@ -12,7 +12,7 @@ SCRIPTS = "".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "scripts
 
 class RunbookTest(unittest.TestCase):
     def setUp(self):
-        self.assertTrue(RUNBOOK.is_file(), "немає docs/runbooks/local.md")
+        self.assertTrue(RUNBOOK.is_file(), "docs/runbooks/local.md is missing")
         self.text = RUNBOOK.read_text(encoding="utf-8")
 
     def test_every_make_target_exists(self):
@@ -22,7 +22,7 @@ class RunbookTest(unittest.TestCase):
             self.assertRegex(MAKEFILE, rf"(?m)^{target}:")
 
     def test_quoted_messages_exist_in_scripts(self):
-        # заголовки третього рівня цитують повідомлення скриптів
+        # third-level headings quote script messages
         headings = re.findall(r"(?m)^### (.+)$", self.text)
         self.assertTrue(headings)
         for heading in headings:

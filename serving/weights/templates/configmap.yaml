@@ -7,6 +7,6 @@ metadata:
 data:
   fetch.sh: |
     {{- .Files.Get "fetch.sh" | nindent 4 }}
-# binaryData зберігає список побайтно, інакше сума не збіжиться
+# binaryData keeps the list byte for byte, otherwise the checksum will not match
 binaryData:
   SHA256SUMS: {{ .Values.sums | b64enc }}

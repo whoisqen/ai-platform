@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Порівнює результат тестів нової версії з поточною: 0 пройшло, 1 заблоковано, 2 некоректний вхід."""
+"""Compares the test result of a new version with the current one: 0 passed, 1 blocked, 2 invalid input."""
 
 import argparse
 import decimal
@@ -22,7 +22,7 @@ class InputError(Exception):
 
 
 def reject_constant(value):
-    raise ValueError(f"недопустиме число {value}")
+    raise ValueError(f"invalid number {value}")
 
 
 def load(path, validator):
@@ -32,19 +32,19 @@ def load(path, validator):
         raise InputError(f"{path}: {error}") from None
     errors = sorted(validator.iter_errors(data), key=lambda e: e.json_path)
     if errors:
-        # message інших правил цитує значення з файлу, тому виводиться лише для required.
+        # messages of other rules quote values from the file, so they are printed only for required.
         places = ", ".join(e.message if e.validator == "required" else f"{e.json_path} ({e.validator})" for e in errors[:5])
-        raise InputError(f"{path}: не відповідає result.schema.json: {places}")
-    # Довільний текст у причині міг би винести відповідь моделі в pull request.
+        raise InputError(f"{path}: does not match result.schema.json: {places}")
+    # Free text in a reason could leak a model answer into the pull request.
     if any(f["reason"] not in grading.REASONS for f in data["failures"]):
-        raise InputError(f"{path}: невідома причина помилки, дозволені лише причини з grading.py")
+        raise InputError(f"{path}: unknown failure reason, only reasons from grading.py are allowed")
     return data
 
 
 def index(items, key, path):
     found = {item[key]: item for item in items}
     if len(found) != len(items):
-        raise InputError(f"{path}: значення {key} записано двічі")
+        raise InputError(f"{path}: value {key} is recorded twice")
     return found
 
 
@@ -117,14 +117,14 @@ def compare(current, candidate, paths):
 
 
 def cell(text):
-    """Робить значення з файлу безпечним для таблиці Markdown."""
+    """Makes a value from the file safe for a Markdown table."""
     return html.escape(" ".join(text.split())).replace("|", "\\|").replace("@", "&#64;")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--current", required=True, help="результат поточної версії")
-    parser.add_argument("--candidate", required=True, help="результат нової версії")
+    parser.add_argument("--current", required=True, help="result of the current version")
+    parser.add_argument("--candidate", required=True, help="result of the new version")
     args = parser.parse_args()
     paths = (args.current, args.candidate)
     try:

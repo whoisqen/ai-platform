@@ -1,4 +1,4 @@
-"""Статично перевіряє .github/workflows/nightly.yml."""
+"""Statically checks .github/workflows/nightly.yml."""
 
 import pathlib
 import re
@@ -12,9 +12,9 @@ CHECKS = (ROOT / ".github/workflows/checks.yml").read_text(encoding="utf-8")
 
 class NightlyTest(unittest.TestCase):
     def setUp(self):
-        self.assertTrue(PATH.is_file(), "немає .github/workflows/nightly.yml")
+        self.assertTrue(PATH.is_file(), ".github/workflows/nightly.yml is missing")
         text = PATH.read_text(encoding="utf-8")
-        # коментарі не повинні задовольняти перевірки
+        # comments must not satisfy the checks
         self.text = re.sub(r"(?m)^\s*#.*\n", "", text)
 
     def test_triggers_are_schedule_and_manual_only(self):
@@ -44,12 +44,12 @@ class NightlyTest(unittest.TestCase):
 
     def test_job_and_first_run_have_timeouts(self):
         self.assertRegex(self.text, r"(?m)^    timeout-minutes: \d+$")
-        # SC-001: перший запуск до 30 хвилин, повторний до 10
+        # SC-001: first run within 30 minutes, repeated within 10
         self.assertRegex(self.text, r"(?m)^        timeout-minutes: 30\n        run: make local$")
         self.assertRegex(self.text, r"(?m)^        timeout-minutes: 10\n        run: make local$")
 
     def test_repeated_run_has_a_lower_disk_threshold(self):
-        # doctor перевіряє диск і для вже запущеного кластера, а місця після першого запуску менше
+        # doctor checks the disk for an already running cluster too, with less free space after the first run
         step = re.search(r"- name: Run make local again\n(?:        .*\n)+", self.text).group(0)
         first = int(re.search(r'(?m)^      AIP_MIN_DISK_GB: "(\d+)"', self.text).group(1))
         again = re.search(r'AIP_MIN_DISK_GB: "(\d+)"', step)

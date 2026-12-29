@@ -24,26 +24,26 @@
   "axes": [
     {
       "name": "batching",
-      "title": "Пакетна обробка",
+      "title": "Batching",
       "param": "concurrency",
       "values": [1, 4, 8, 16, 32]
     },
     {
       "name": "prefix-cache",
-      "title": "Кеш префікса",
+      "title": "Prefix cache",
       "param": "prefix_cache",
       "values": [false, true],
       "fixed": {"prefix_len": 1536, "input_len": 256}
     },
     {
       "name": "context",
-      "title": "Довжина контексту",
+      "title": "Context length",
       "param": "input_len",
       "values": [512, 2048, 8192]
     },
     {
       "name": "quantization",
-      "title": "Квантизація",
+      "title": "Quantization",
       "param": "model",
       "values": ["float16", "awq"]
     }

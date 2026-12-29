@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє fetch.sh на малих файлах із сервером на 127.0.0.1, без зовнішньої мережі."""
+"""Checks fetch.sh on small files with a server on 127.0.0.1, without external network."""
 
 import hashlib
 import http.server
@@ -25,7 +25,7 @@ def sums(files):
 
 
 class Source(http.server.BaseHTTPRequestHandler):
-    """Віддає файли з пам'яті; вміє Range і обрив передачі посередині."""
+    """Serves files from memory; supports Range and a broken transfer midway."""
 
     def do_GET(self):
         source = self.server
@@ -205,9 +205,9 @@ class FetchTest(unittest.TestCase):
         self.assert_ok(self.fetch(attempts=2))
 
 
-@unittest.skipUnless(os.path.exists("/usr/bin/busybox"), "немає busybox")
+@unittest.skipUnless(os.path.exists("/usr/bin/busybox"), "busybox is missing")
 class BusyboxFetchTest(FetchTest):
-    """Той самий набір з ash і утилітами busybox, curl із хоста."""
+    """The same suite with ash and busybox utilities, curl from the host."""
 
     shell = ["/usr/bin/busybox", "sh"]
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Матриця замірів, формат результатів і звіт поверх `vllm bench serve`."""
+"""Benchmark matrix, result format and report on top of `vllm bench serve`."""
 
 import argparse
 import json
@@ -109,24 +109,24 @@ def validate(matrix, case, record):
 
     try:
         gpu, cache, bench = record["gpu"], record["prefix_cache"], record["bench"]
-        require(record["case"] == name, "запис іншого випадку")
-        require(record["vllm"] == matrix["vllm"], "інша версія vLLM")
-        require(record["revision"] == matrix["models"][case["model"]]["revision"], "інша ревізія моделі")
-        require(record["config"] == {key: case[key] for key in PARAMS}, "параметри не з матриці")
-        require(gpu["name"] and gpu["driver"], "немає назви картки чи драйвера")
+        require(record["case"] == name, "record of another case")
+        require(record["vllm"] == matrix["vllm"], "different vLLM version")
+        require(record["revision"] == matrix["models"][case["model"]]["revision"], "different model revision")
+        require(record["config"] == {key: case[key] for key in PARAMS}, "parameters are not from the matrix")
+        require(gpu["name"] and gpu["driver"], "card or driver name is missing")
         for key in GPU_NUMBERS:
-            require(is_number(gpu[key]) and gpu[key] > 0, f"gpu.{key} має бути додатним числом")
+            require(is_number(gpu[key]) and gpu[key] > 0, f"gpu.{key} must be a positive number")
         for key in BENCH_POSITIVE:
-            require(is_number(bench[key]) and bench[key] > 0, f"bench.{key} має бути додатним числом")
-        require(bench["failed"] == 0, "є невдалі запити")
-        require(bench["completed"] == matrix["workload"]["num_prompts"], "виконано не всі запити")
-        require(bench["max_concurrency"] == case["concurrency"], "інша паралельність")
+            require(is_number(bench[key]) and bench[key] > 0, f"bench.{key} must be a positive number")
+        require(bench["failed"] == 0, "there are failed requests")
+        require(bench["completed"] == matrix["workload"]["num_prompts"], "not all requests completed")
+        require(bench["max_concurrency"] == case["concurrency"], "different concurrency")
         if case["prefix_cache"]:
-            require(cache["hits"] > 0, "кеш увімкнено, але влучань немає")
+            require(cache["hits"] > 0, "cache is on but there are no hits")
         else:
-            require(cache["hits"] == 0, "кеш вимкнено, але є влучання")
+            require(cache["hits"] == 0, "cache is off but there are hits")
     except (KeyError, TypeError) as error:
-        raise ResultError(f"{name}: немає поля або хибний тип: {error}") from error
+        raise ResultError(f"{name}: missing field or wrong type: {error}") from error
 
 
 def load_records(matrix, directory):
@@ -136,7 +136,7 @@ def load_records(matrix, directory):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
-            raise ResultError(f"{case['id']}: не прочитано результат: {error}") from error
+            raise ResultError(f"{case['id']}: could not read the result: {error}") from error
         validate(matrix, case, record)
         records[case["id"]] = record
     return records
@@ -145,7 +145,7 @@ def load_records(matrix, directory):
 def price_per_million(tokens_per_second, hour_price):
     for value in (tokens_per_second, hour_price):
         if not is_number(value) or value <= 0:
-            raise ResultError("швидкість і ціна години мають бути додатними числами")
+            raise ResultError("throughput and hourly price must be positive numbers")
     return hour_price / (tokens_per_second * 3600) * 1_000_000
 
 
@@ -153,24 +153,24 @@ def render(matrix, records, hour_price, currency):
     first = next(iter(records.values()))["gpu"]
     workload = matrix["workload"]
     lines = [
-        "# Заміри vLLM на одній картці",
+        "# vLLM benchmarks on a single card",
         "",
-        f"Картка: {first['name']}, драйвер {first['driver']}, vLLM {matrix['vllm']}.",
-        f"Ціна години картки (задана, не виміряна): {hour_price} {currency}.",
-        f"Запитів на випадок: {workload['num_prompts']}, вихід {workload['output_len']} токенів, один прогін.",
+        f"Card: {first['name']}, driver {first['driver']}, vLLM {matrix['vllm']}.",
+        f"Card price per hour (set, not measured): {hour_price} {currency}.",
+        f"Requests per case: {workload['num_prompts']}, output {workload['output_len']} tokens, single run.",
         "",
     ]
     lines += [f"- `{name}`: {m['repo']}@{m['revision']}" for name, m in matrix["models"].items()]
     header = (
-        "Значення", "TTFT сер., мс", "TTFT p95, мс", "TPOT сер., мс", "Вихідні ток/с", "Усі ток/с",
-        "Пам'ять GPU, МіБ", "Ваги, ГіБ", "KV-кеш, ГіБ",
-        f"1 млн вихідних, {currency}", f"1 млн усіх, {currency}",
+        "Value", "TTFT mean, ms", "TTFT p95, ms", "TPOT mean, ms", "Output tok/s", "Total tok/s",
+        "GPU memory, MiB", "Weights, GiB", "KV cache, GiB",
+        f"1M output, {currency}", f"1M total, {currency}",
     )
     for axis in matrix["axes"]:
         lines += ["", f"## {axis['title']}", ""]
         fixed = {**matrix["baseline"], **axis.get("fixed", {})}
         del fixed[axis["param"]]
-        lines += ["Незмінні: " + ", ".join(f"{k}={label(v)}" for k, v in fixed.items()) + ".", ""]
+        lines += ["Fixed: " + ", ".join(f"{k}={label(v)}" for k, v in fixed.items()) + ".", ""]
         lines.append("| " + " | ".join(header) + " |")
         lines.append("|" + " --- |" * len(header))
         for case in cases(matrix):
@@ -194,12 +194,12 @@ def render(matrix, records, hour_price, currency):
             lines.append("| " + " | ".join(row) + " |")
     lines += [
         "",
-        "## Як читати",
+        "## How to read",
         "",
-        "- Пам'ять GPU vLLM займає наперед за `gpu_memory_utilization`, тому квантизацію видно за вагами й KV-кешем.",
-        "- «Усі ток/с» рахують вхідні й вихідні токени, зокрема вхідні, взяті з кешу префікса.",
-        "- Ціна припускає безперервне завантаження картки таким самим навантаженням.",
-        "- Числа з T4 показують напрямок впливу параметрів, а не швидкість іншої картки.",
+        "- vLLM preallocates GPU memory per `gpu_memory_utilization`, so quantization shows in weights and KV cache.",
+        "- \"Total tok/s\" counts input and output tokens, including inputs taken from the prefix cache.",
+        "- The price assumes the card is continuously loaded with the same workload.",
+        "- T4 numbers show the direction of parameter effects, not the speed of another card.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -215,7 +215,7 @@ def main(argv=None):
         records = load_records(matrix, args.results)
         print(render(matrix, records, args.hour_price, args.currency), end="")
     except ResultError as error:
-        print(f"Звіт не складено: {error}", file=sys.stderr)
+        print(f"Report was not generated: {error}", file=sys.stderr)
         return 1
     return 0
 

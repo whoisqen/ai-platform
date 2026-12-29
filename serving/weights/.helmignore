@@ -1,4 +1,4 @@
-# тести чарту ваг не входять до пакунка
+# weights chart tests are not packaged
 *_test.py
 __pycache__/
 README.md

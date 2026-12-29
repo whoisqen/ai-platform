@@ -1,27 +1,27 @@
-{{- $name := toString (required "name: обов'язкове поле запису каталогу" .Values.name) }}
+{{- $name := toString (required "name: required catalog record field" .Values.name) }}
 {{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" $name) }}
-{{- fail "name: недозволена назва моделі" }}
+{{- fail "name: forbidden model name" }}
 {{- end }}
 {{- if eq (toString .Values.engine) "simulator" }}
-{{- fail "engine: simulator не має ваг" }}
+{{- fail "engine: simulator has no weights" }}
 {{- end }}
-{{- $revision := toString (required "revision: обов'язкове поле запису каталогу" .Values.revision) }}
+{{- $revision := toString (required "revision: required catalog record field" .Values.revision) }}
 {{- if not (regexMatch "^[0-9a-f]{40}$" $revision) }}
-{{- fail "revision: потрібен коміт ваг із 40 символів" }}
+{{- fail "revision: a 40-character weights commit is required" }}
 {{- end }}
-{{- $sums := required "sums: передайте SHA256SUMS через --set-file" .Values.sums }}
-{{- $sha := toString (required "sha256: обов'язкове поле запису каталогу" .Values.sha256) }}
+{{- $sums := required "sums: pass SHA256SUMS via --set-file" .Values.sums }}
+{{- $sha := toString (required "sha256: required catalog record field" .Values.sha256) }}
 {{- if ne (sha256sum $sums) $sha }}
-{{- fail "sha256: не є сумою переданого SHA256SUMS" }}
+{{- fail "sha256: is not the checksum of the passed SHA256SUMS" }}
 {{- end }}
-{{- $repo := toString (required "sourceRepo: обов'язкове поле" .Values.sourceRepo) }}
+{{- $repo := toString (required "sourceRepo: required field" .Values.sourceRepo) }}
 {{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$" $repo) }}
-{{- fail "sourceRepo: потрібен формат <організація>/<назва>" }}
+{{- fail "sourceRepo: the format must be <organization>/<name>" }}
 {{- end }}
 {{- if not (hasPrefix "https://" .Values.endpoint) }}
-{{- fail "endpoint: дозволено лише https://" }}
+{{- fail "endpoint: only https:// is allowed" }}
 {{- end }}
-{{- $claim := required "claimName: без тому ваг завдання не потрібне" .Values.claimName }}
+{{- $claim := required "claimName: the job is pointless without a weights volume" .Values.claimName }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -38,7 +38,7 @@ spec:
       restartPolicy: Never
       automountServiceAccountToken: false
       enableServiceLinks: false
-      # той самий UID, під яким сервер моделі читає ваги
+      # the same UID under which the model server reads the weights
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -65,7 +65,7 @@ spec:
               drop: [ALL]
           volumeMounts:
             - {name: job, mountPath: /job, readOnly: true}
-            # корінь тому без subPath, щоб каталоги створював скрипт, а не kubelet
+            # volume root without subPath so that the script, not kubelet, creates the directories
             - {name: weights, mountPath: /weights}
       volumes:
         - name: job

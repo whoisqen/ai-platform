@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Рендерить чарт завдання ваг і перевіряє Job, ConfigMap та мережеві правила."""
+"""Renders the weights job chart and checks the Job, ConfigMap and network rules."""
 
 import base64
 import copy

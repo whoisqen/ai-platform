@@ -1,5 +1,5 @@
-# Порт API-сервера (6443) не обмежений за адресою: вузли не задаються ipBlock у Cilium.
-# OpenBao (003/T006) і Prometheus: простори, мітки й порти є припущенням.
+# The API server port (6443) is not restricted by address: Cilium cannot select nodes with ipBlock.
+# OpenBao (003/T006) and Prometheus: namespaces, labels and ports are assumptions.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє, що симулятор і vLLM називають метрики однаково (006 T004)."""
+"""Checks that the simulator and vLLM name metrics identically (006 T004)."""
 
 import json
 import os
@@ -16,14 +16,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 VALUES = ROOT / "serving" / "chart" / "values.yaml"
 OBSERVABILITY = ROOT / "observability"
 
-# Переліки виписано з коду тегів; зміна тега образу вимагає звірити їх знову.
+# Lists copied from the code of the tags; changing an image tag requires rechecking them.
 # https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py
 VLLM_TAG = "v0.36.0"
 # https://github.com/llm-d/llm-d-inference-sim/blob/v1.1.0/pkg/engine/vllm/metrics.go
 # https://github.com/llm-d/llm-d-inference-sim/blob/v1.1.0/docs/metrics.md
 SIMULATOR_TAG = "v1.1.0"
 
-# Назва в /metrics: (тип, мітки); None означає мітки з конфігурації.
+# Name in /metrics: (type, labels); None means labels from configuration.
 VLLM = {
     "vllm:admission_rejections_total": ("counter", ("model_name", "reason")),
     "vllm:cache_config_info": ("gauge", None),
@@ -98,9 +98,9 @@ SIMULATOR = {
     "vllm:time_to_first_token_seconds": ("histogram", ("model_name",)),
 }
 
-# Є лише в симуляторі, тому в панелях і правилах ці назви заборонені.
+# Exist only in the simulator, so these names are forbidden in panels and rules.
 SIMULATOR_ONLY = {
-    # У loggers.py v0.36.0 її немає: є request_time_per_output_token_seconds та inter_token_latency_seconds.
+    # loggers.py v0.36.0 does not have it: there are request_time_per_output_token_seconds and inter_token_latency_seconds.
     "vllm:time_per_output_token_seconds",
 }
 
@@ -110,12 +110,12 @@ NAME = re.compile(r"vllm:[a-z0-9_]+")
 
 def image(key):
     found = re.search(rf"^  {key}: (\S+:(?:server-)?(v[\d.]+)@sha256:[0-9a-f]{{64}})$", VALUES.read_text(encoding="utf-8"), re.M)
-    assert found, f"{VALUES}: образ {key} без тега й digest"
+    assert found, f"{VALUES}: image {key} has no tag and digest"
     return found.group(1), found.group(2)
 
 
 def family(name, known):
-    """Назва сімейства для ряду: суфікси гістограми відкидаються лише в гістограм."""
+    """Family name of a series: histogram suffixes are stripped only for histograms."""
     for suffix in SUFFIXES:
         base = name.removesuffix(suffix)
         if base != name and known.get(base, ("",))[0] == "histogram":
@@ -124,7 +124,7 @@ def family(name, known):
 
 
 def queries():
-    """Тексти файлів, у яких живуть запити PromQL."""
+    """Texts of files that contain PromQL queries."""
     paths = [*OBSERVABILITY.glob("dashboards/*.json"), *OBSERVABILITY.glob("alerts/*.yaml")]
     paths += (ROOT / "serving" / "chart" / "templates").glob("*.yaml")
     for path in sorted(paths):
@@ -137,9 +137,9 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(image("simulator")[1], SIMULATOR_TAG)
 
     def test_simulator_names_and_types_exist_in_vllm(self):
-        self.assertTrue(SIMULATOR, "перелік симулятора порожній")
+        self.assertTrue(SIMULATOR, "simulator list is empty")
         missing = sorted(set(SIMULATOR) - set(VLLM) - set(SIMULATOR_ONLY))
-        self.assertEqual(missing, [], "є в симуляторі, немає у vLLM")
+        self.assertEqual(missing, [], "in the simulator but not in vLLM")
         for name in set(SIMULATOR) & set(VLLM):
             with self.subTest(name):
                 self.assertEqual(SIMULATOR[name][0], VLLM[name][0])
@@ -162,13 +162,13 @@ class SourcesTest(unittest.TestCase):
         rows = [line.split("|") for line in text.split("## Моделі")[1].split("llama.cpp у")[0].splitlines() if line.startswith("| `model.")]
         names = set()
         for row in rows:
-            # «так» може мати уточнення після коми
+            # the yes value may have a qualification after a comma
             if row[3].strip().split(",")[0] in ("так", "чисельник"):
                 names.update(NAME.findall(row[2]))
-        self.assertGreaterEqual(len(names), 9, "таблицю моделей не прочитано")
+        self.assertGreaterEqual(len(names), 9, "model table was not read")
         self.assertLessEqual({"vllm:prefix_cache_hits_total", "vllm:prefix_cache_queries_total"}, names)
-        self.assertEqual(sorted(names - set(VLLM)), [], "немає у vLLM")
-        self.assertEqual(sorted(names - set(SIMULATOR)), [], "немає в симуляторі")
+        self.assertEqual(sorted(names - set(VLLM)), [], "missing in vLLM")
+        self.assertEqual(sorted(names - set(SIMULATOR)), [], "missing in the simulator")
 
     def test_queries_use_only_shared_names(self):
         seen = set()
@@ -179,10 +179,10 @@ class SourcesTest(unittest.TestCase):
                     seen.add(base)
                     self.assertIn(base, VLLM)
                     self.assertIn(base, SIMULATOR)
-        self.assertTrue(seen, "жодного запиту з метриками моделей не знайдено")
+        self.assertTrue(seen, "no query with model metrics found")
 
     def test_queries_do_not_depend_on_the_engine_label(self):
-        # Симулятор не має мітки engine.
+        # The simulator has no engine label.
         used = re.compile(r"\{[^{}\n]*\bengine\s*[=!]|\b(?:by|without|on|ignoring|group_left|group_right)\s*\([^)]*\bengine\b|\{\{\s*engine\s*\}\}")
         for path, text in queries():
             if "vllm:" in text:
@@ -190,9 +190,9 @@ class SourcesTest(unittest.TestCase):
                     self.assertIsNone(used.search(text))
 
 
-@unittest.skipUnless(os.environ.get("SIMULATOR_LIVE") == "1", "живий симулятор: SIMULATOR_LIVE=1, потрібен Docker")
+@unittest.skipUnless(os.environ.get("SIMULATOR_LIVE") == "1", "live simulator: SIMULATOR_LIVE=1, Docker is required")
 class LiveSimulatorTest(unittest.TestCase):
-    """Запускає образ із чарту й порівнює /metrics із переліком."""
+    """Runs the image from the chart and compares /metrics with the list."""
 
     @classmethod
     def setUpClass(cls):
@@ -203,7 +203,7 @@ class LiveSimulatorTest(unittest.TestCase):
              "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65532:65532",
              "--tmpfs", "/tmp", "-e", "HOME=/tmp", "-e", "POD_IP=127.0.0.1", "-p", "127.0.0.1::8000", image("simulator")[0],
              "--model", "example-chat", "--served-model-name", "example-chat", "--port", "8000",
-             # без KV-кешу симулятор не віддає метрик prefix_cache; чарт вмикає його лише через extraArgs
+             # without KV cache the simulator exposes no prefix_cache metrics; the chart enables it only via extraArgs
              "--max-model-len", "4096", "--enable-kvcache"],
             check=True, capture_output=True, timeout=300,
         )
@@ -217,9 +217,9 @@ class LiveSimulatorTest(unittest.TestCase):
             except (urllib.error.URLError, ConnectionError, TimeoutError):
                 if time.monotonic() > deadline:
                     logs = subprocess.run(["docker", "logs", "--tail", "20", cls.container], capture_output=True, text=True)
-                    raise AssertionError("симулятор не готовий:\n" + logs.stdout + logs.stderr)
+                    raise AssertionError("simulator is not ready:\n" + logs.stdout + logs.stderr)
                 time.sleep(0.5)
-        # без ignore_eos відповідь може мати один токен, і гістограми між токенами не з'являться
+        # without ignore_eos the answer may have one token and inter-token histograms would not appear
         body = json.dumps({"model": "example-chat", "max_tokens": 8, "ignore_eos": True, "messages": [{"role": "user", "content": "hi"}]})
         request = urllib.request.Request(cls.url + "/v1/chat/completions", body.encode(), {"Content-Type": "application/json"})
         urllib.request.urlopen(request, timeout=30).close()
@@ -229,7 +229,7 @@ class LiveSimulatorTest(unittest.TestCase):
 
     def test_exposed_names_and_types_match_the_list(self):
         exposed = dict(re.findall(r"^# TYPE (vllm:\S+) (\S+)$", self.exposition, re.M))
-        # lora_requests_info з'являється лише з налаштованими LoRA.
+        # lora_requests_info appears only with configured LoRA.
         expected = {name: kind for name, (kind, _) in SIMULATOR.items() if name != "vllm:lora_requests_info"}
         self.assertEqual(exposed, expected)
 
