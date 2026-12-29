@@ -12,7 +12,7 @@ fail() {
 apps=clusters/local/apps
 root=clusters/local/root.yaml
 argocd=platform/delivery/argocd
-for file in "$root" "$argocd/values-local.yaml" "$argocd/waves.md" "$apps"/{prometheus,keda,ingress,agent-router,local-chat,local-simulator,example,gateway}.yaml; do
+for file in "$root" "$argocd/values-local.yaml" "$argocd/waves.md" "$apps"/{prometheus,keda,ingress,agent-router,local-chat,local-simulator,example,gateway,kyverno,postgres,external-secrets,openbao,loki,grafana}.yaml; do
   [[ -f "$file" ]] || fail "$file: file is missing"
 done
 

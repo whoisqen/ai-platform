@@ -25,7 +25,7 @@ spec:
         weights: {claimName: ""}
         images:
           # the tag is the hash of images/local-model/Dockerfile, checked by tests/gitops/drift_test.sh
-          llamacpp: 10.5.0.230:5000/local-model:df-fb67ea12f977
+          llamacpp: 10.5.0.230:5000/local-model:df-181fe0fd37d5
         llamacpp: {modelPath: /models/chat.gguf, threads: 2}
         extraArgs: ["--jinja", "--reasoning", "off"]
         # sized from the measurements in images/local-model/README.md
