@@ -52,7 +52,7 @@ kubectl -n openbao create secret generic openbao-unseal --from-file=unseal.key
 
 ### Rotating the static key (prod)
 
-Once a year or after an incident. The seal takes the new key and keeps the old one as `previous_key`; on start OpenBao encrypts its root key again with the new one.
+Once a year or after an incident. Rotation does not undo a leak: whoever has the old key and an older snapshot can still decrypt it, so after a leak the stored secrets must be reissued too. The seal takes the new key and keeps the old one as `previous_key`; on start OpenBao encrypts its root key again with the new one.
 
 1. Make `unseal-2.key` as above and take the current `unseal.key` from the root key store. Put both into the Secret:
 
