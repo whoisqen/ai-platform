@@ -60,7 +60,7 @@ kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l 
 - Межі ресурсів не вимірювалися.
 - Чарт не дає задати `enableServiceLinks: false`.
 - Підтримку Kubernetes 1.37 (його ставить `local`) у Kyverno 1.20 не підтверджено.
-- Вразливості (перевірено 2026-12-29): у 15 записах, які повернув GitHub advisory репозиторію `kyverno/kyverno`, v1.20.0 не названо вразливою.
+- Вразливості повністю не перевірено: частина записів GitHub advisory `kyverno/kyverno` не має верхньої межі версії, тому формально охоплює v1.20.0.
 
 ## Перевірка
 
