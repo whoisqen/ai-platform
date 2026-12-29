@@ -22,7 +22,7 @@ done
 ## Права й мережа
 
 - Ролі беруться з чартів. Контролер Agent Router читає й змінює `Secret`, `Service`, `Pod` і `Deployment` в усіх просторах: свідоме відхилення від найменших прав.
-- Prometheus читає метрики сайдкара Agent Router на порту 1064 подів Envoy через headless Service `model-gateway-metrics`.
+- Prometheus scrapes the Agent Router sidecar on port 1064 of the Envoy pods through the headless Service `model-gateway-metrics`.
 - Дозволені DNS, порт 6443, xDS 18000 від Envoy, 1063 між контролерами та вхід вебхука 9443.
 
 ## Перевірка

@@ -104,7 +104,7 @@ prometheus:
               port: 8000
           relabel_configs:
             - {target_label: namespace, replacement: models}
-        # Agent Router sidecar of the gateway Envoy pods (platform/network/agent-router)
+        # Agent Router sidecar of the gateway Envoy pods; the job name is an exception, the Deployment name is generated
         - job_name: model-gateway
           scrape_interval: 15s
           dns_sd_configs:

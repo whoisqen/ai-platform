@@ -263,7 +263,7 @@
       "id": 6,
       "type": "stat",
       "title": "GPU cost per hour (estimate)",
-      "description": "Indicator: gateway.cost. Method: ready model replicas times the on-demand GPU-hour price in serving/prices.yaml, one GPU per replica assumed (replicas with more GPUs are undercounted). An estimate, not an invoice; disks and taxes excluded. Without GPUs (local) it shows what the replicas would cost on Nebius.",
+      "description": "Indicator: gateway.cost. All models; the dashboard filters do not apply. Method: ready model replicas times the on-demand GPU-hour price in serving/prices.yaml, one GPU per replica assumed (replicas with more GPUs are undercounted). An estimate, not an invoice; disks and taxes excluded. Without GPUs (local) it shows what the replicas would cost on Nebius.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
