@@ -364,10 +364,11 @@ class LiveTest(unittest.TestCase):
         self.users.append(user)
         return user
 
-    def session(self, service, user, browser=None):
+    def session(self, service, user, browser=None, signed_in=False):
         tokens, asked = self.keycloak.login(self.clients[service], user, browser)
         self.assertIsNotNone(tokens, f"{user['username']} cannot log in to {service}")
-        self.assertEqual(asked, self.SECOND_FACTOR, "second factor differs from AIP_SECOND_FACTOR")
+        # A signed in browser gets the next service without any login page.
+        self.assertEqual(asked, self.SECOND_FACTOR and not signed_in, "second factor differs from AIP_SECOND_FACTOR")
         return tokens
 
     def check(self, token, service):
@@ -375,10 +376,10 @@ class LiveTest(unittest.TestCase):
 
     def test_every_group_against_every_service(self):
         for group in [*sorted(contract_groups()), None]:
-            user = self.user(group)
-            for service in self.matrix:
+            user, browser = self.user(group), Browser()
+            for number, service in enumerate(self.matrix):
                 with self.subTest(group=group, service=service):
-                    token = self.session(service, user)["access_token"]
+                    token = self.session(service, user, browser, signed_in=number > 0)["access_token"]
                     claims = self.check(token, service)
                     self.assertEqual(claims.get("groups", []), [group] if group else [])
                     self.assertLessEqual(claims["exp"] - claims["iat"], ACCESS_TOKEN_SECONDS)
