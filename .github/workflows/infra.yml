@@ -1,8 +1,8 @@
 name: infra
 
-# Перевірки OpenTofu без хмари: секрети, формат, тести з імітацією, політики.
+# OpenTofu checks without the cloud: secrets, format, mocked tests, policies.
 on:
-  # без фільтра paths: пропущений обов'язковий check залишив би pull request у очікуванні
+  # no paths filter: a skipped required check would leave the pull request pending
   pull_request:
   push:
     branches: [main]
@@ -19,11 +19,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      # лише інструменти з install_args, решта mise.toml не довстановлюється
+      # only the tools from install_args, the rest of mise.toml is not installed on demand
       MISE_AUTO_INSTALL: "false"
       MISE_EXEC_AUTO_INSTALL: "false"
       MISE_NOT_FOUND_AUTO_INSTALL: "false"
-      # лише URL і контрольні суми з mise.lock
+      # only URLs and checksums from mise.lock
       MISE_LOCKED: "1"
     steps:
       - name: Checkout
@@ -38,10 +38,10 @@ jobs:
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
           install_args: python opentofu trivy gitleaks
 
-      # до tofu init, щоб не сканувати завантажені провайдери
+      # before tofu init, so that downloaded providers are not scanned
       - name: Scan infrastructure code for secrets
         run: gitleaks dir --redact --no-banner --verbose infra
 
-      # плани не зберігаються й не друкуються: хмарних ключів тут немає
+      # plans are neither saved nor printed: there are no cloud keys here
       - name: Check format, run tests and policies
         run: make infra-test

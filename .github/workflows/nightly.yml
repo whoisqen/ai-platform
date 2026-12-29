@@ -1,6 +1,6 @@
 name: nightly
 
-# Щонічний запуск профілю local на чистій машині; після етапу 003 тут буде local-lite на більшому запускачі.
+# Nightly run of the local profile on a clean machine; after stage 003 this will be local-lite on a larger runner.
 on:
   schedule:
     - cron: "17 2 * * *"
@@ -19,13 +19,13 @@ jobs:
     timeout-minutes: 90
     env:
       PROFILE: local
-      # запускач гарантує 14 ГБ диска, а кластер займає близько 5 ГБ (docs/local-resources.md), тому поріг doctor знижено
+      # the runner guarantees 14 GB of disk and the cluster takes about 5 GB (docs/local-resources.md), so the doctor threshold is lowered
       AIP_MIN_DISK_GB: "10"
-      # лише інструменти з install_args, решта mise.toml не довстановлюється
+      # only the tools from install_args, the rest of mise.toml is not installed on demand
       MISE_AUTO_INSTALL: "false"
       MISE_EXEC_AUTO_INSTALL: "false"
       MISE_NOT_FOUND_AUTO_INSTALL: "false"
-      # лише URL і контрольні суми з mise.lock
+      # only URLs and checksums from mise.lock
       MISE_LOCKED: "1"
     steps:
       - name: Checkout
@@ -47,7 +47,7 @@ jobs:
           free -h
           df -h /
 
-      # SC-001: перший запуск до 30 хвилин
+      # SC-001: first run within 30 minutes
       - name: Create local cluster
         timeout-minutes: 30
         run: make local
@@ -59,15 +59,15 @@ jobs:
           ready=$(mise exec -- kubectl get nodes --no-headers | awk '$2 == "Ready"' | wc -l)
           [ "$ready" -eq 3 ] || { echo "Ready nodes: $ready, expected 3" >&2; exit 1; }
 
-      # SC-001: повторний запуск до 10 хвилин
+      # SC-001: repeated run within 10 minutes
       - name: Run make local again
-        # кластер уже займає диск, а doctor перевіряє вільне місце й при повторному запуску
+        # the cluster already occupies disk and doctor checks free space on a repeated run too
         env:
           AIP_MIN_DISK_GB: "3"
         timeout-minutes: 10
         run: make local
 
-      # тестовий кластер бере ту саму підмережу, тому спочатку видаляємо основний
+      # the test cluster takes the same subnet, so the main one is removed first
       - name: Remove local cluster
         run: make local-down
 
@@ -75,7 +75,7 @@ jobs:
         timeout-minutes: 40
         run: make test-cluster
 
-      # .local не вивантажується артефактом: там ключі кластера
+      # .local is not uploaded as an artifact: it holds cluster keys
       - name: Show diagnostics
         if: failure()
         run: |
