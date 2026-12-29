@@ -26,7 +26,7 @@ WORKLOADS = {"Pod", "Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job
 SKIPPED_KINDS = ("CustomResourceDefinition",)
 # Without an Application and own values these profiles of a chart use values-local.yaml.
 FOLLOWS_LOCAL = {"platform/security/openbao": ("local-lite", "ci")}
-# Values that only let this check render a profile that cannot be deployed yet; OpenBao rejects the seal (003/T007).
+# Values that only let this check render a profile that cannot be deployed yet (003/T007).
 CHECK_ONLY = {("platform/security/openbao", "prod"): 'seal:\n  config: seal "check-only" {}\n'}
 SCHEMAS = (
     "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936/"
@@ -195,9 +195,10 @@ class Checker:
                 if profile in deployed:
                     continue
                 base = []
-                # Goes first, so any value of the chart itself overrides it.
+                # Goes first, so shared and profile values override it.
+                check_only = []
                 if (chart, profile) in CHECK_ONLY:
-                    base.append(("--values", CHECK_ONLY[chart, profile]))
+                    check_only.append(("--values", CHECK_ONLY[chart, profile]))
                     self.check_only.add((chart, profile))
                 override = self.root / chart / f"values-{profile}.yaml"
                 if not override.is_file() and profile in FOLLOWS_LOCAL.get(chart, ()):
@@ -206,7 +207,7 @@ class Checker:
                     base.append(("--values", override.read_text(encoding="utf-8")))
                 for shared in sorted(self.shared.get(chart, {()})):
                     for extra in self.release_values(chart, profile):
-                        self.render(chart, profile, name, name, [*shared, *base, *extra])
+                        self.render(chart, profile, name, name, [*check_only, *shared, *base, *extra])
 
     def check_application(self, app, file, profile):
         spec = app.get("spec") or {}
