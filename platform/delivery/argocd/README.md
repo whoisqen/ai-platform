@@ -46,6 +46,12 @@ CRD `applicationsets` більший за межу анотації клієнт
 mise exec -- make test-drift
 ```
 
-На живому кластері той самий скрипт із `AIP_LIVE=1` і `KUBECONFIG` перевіряє стан Synced, повернення ручної зміни. Масштабування перевіряє `make demo`.
+The same script checks the Synced state and the revert of a manual change on a live cluster. Run `make test-drift` once to create its environment, set `KUBECONFIG`, then:
+
+```bash
+mise exec -- bash -c 'AIP_LIVE=1 PATH="$PWD/.local/venv-drift/bin:$PATH" tests/gitops/drift_test.sh'
+```
+
+Scaling is checked by `make demo`.
 
 Наживо в `local` перевірено встановлення, синхронізацію всіх застосунків і повернення ручної зміни (`make demo`). Заборонні напрямки мережевих політик і межі ресурсів під тривалим навантаженням не перевірялись.
