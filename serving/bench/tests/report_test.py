@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Формат результатів замірів, матриця та ціна мільйона токенів."""
+"""Benchmark result format, matrix and price per million tokens."""
 
 import copy
 import json
@@ -18,7 +18,7 @@ import run  # noqa: E402
 
 
 def record(case):
-    """Вигаданий запис одного випадку: числа не є вимірюваннями."""
+    """Made-up record of one case: the numbers are not measurements."""
     cached = case["prefix_cache"]
     return {
         "case": case["id"],
@@ -192,7 +192,7 @@ class PriceTest(unittest.TestCase):
 
 
 class ServerOutputTest(unittest.TestCase):
-    """Рядки журналу й метрик скорочені з формату vLLM, числа вигадані."""
+    """Log and metric lines shortened from the vLLM format, numbers are made up."""
 
     def test_memory_from_log(self):
         log = (
@@ -228,7 +228,7 @@ class ReportTest(unittest.TestCase):
         for axis in MATRIX["axes"]:
             self.assertIn(f"## {axis['title']}", text)
         self.assertIn("3.6 USD", text)
-        # 1000 і 4000 токенів за секунду при 3.6 за годину
+        # 1000 and 4000 tokens per second at 3.6 per hour
         self.assertIn("| 1.000 | 0.250 |", text)
 
     def test_missing_case_fails(self):

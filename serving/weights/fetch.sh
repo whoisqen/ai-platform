@@ -1,5 +1,5 @@
 #!/bin/sh
-# Завантажує файли з SHA256SUMS, звіряє суми й лише тоді ставить позначку версії .verified.
+# Downloads the files from SHA256SUMS, verifies checksums and only then writes the .verified version marker.
 set -eu
 
 : "${SUMS_FILE:?}" "${SUMS_SHA256:?}" "${SOURCE_URL:?}" "${TARGET_DIR:?}"
@@ -18,17 +18,17 @@ matches() {
   [ -f "$1" ] && [ "$(sha256sum < "$1")" = "$2  -" ]
 }
 
-# список перевіряється повністю до першого запиту
-matches "$SUMS_FILE" "$SUMS_SHA256" || die "сума SHA256SUMS не збігається з каталогом"
+# the list is validated completely before the first request
+matches "$SUMS_FILE" "$SUMS_SHA256" || die "SHA256SUMS checksum does not match the catalog"
 if grep -qvE '^[0-9a-f]{64}  [A-Za-z0-9._/-]+$' "$SUMS_FILE"; then
-  die "SHA256SUMS: рядок не у форматі sha256sum або з недозволеними символами"
+  die "SHA256SUMS: line is not in sha256sum format or has forbidden characters"
 fi
 listed=$(sed 's/^.\{66\}//' "$SUMS_FILE")
-[ -n "$listed" ] || die "SHA256SUMS порожній"
+[ -n "$listed" ] || die "SHA256SUMS is empty"
 if printf '%s\n' "$listed" | grep -qE '(^|/)(\.|\.\.)?(/|$)|(^|/)\.verified|\.part(/|$)'; then
-  die "SHA256SUMS: недозволений шлях"
+  die "SHA256SUMS: forbidden path"
 fi
-[ -z "$(printf '%s\n' "$listed" | sort | uniq -d)" ] || die "SHA256SUMS: повторний шлях"
+[ -z "$(printf '%s\n' "$listed" | sort | uniq -d)" ] || die "SHA256SUMS: duplicate path"
 
 mkdir -p "$TARGET_DIR"
 rm -f "${marker:?}.tmp"
@@ -52,19 +52,19 @@ download() {
         return 0
       fi
       rm -f "${part:?}"
-      # без докачування хибна сума означає хибне джерело, повтор не допоможе
-      [ -n "$resumed" ] || die "$file: сума не збігається"
+      # without resume a wrong checksum means a wrong source, retrying will not help
+      [ -n "$resumed" ] || die "$file: checksum mismatch"
     elif [ "$code" -eq 33 ]; then
-      # сервер не підтримує Range
+      # the server does not support Range
       rm -f "${part:?}"
     fi
-    [ "$attempt" -lt "$ATTEMPTS" ] || die "$file: не завантажено за $ATTEMPTS спроб"
+    [ "$attempt" -lt "$ATTEMPTS" ] || die "$file: not downloaded after $ATTEMPTS attempts"
     attempt=$((attempt + 1))
     sleep "$RETRY_DELAY"
   done
 }
 
-# читання з дескриптора 3, щоб команди в циклі не з'їли список
+# read from descriptor 3 so that commands in the loop do not consume the list
 sum=
 while read -r sum file <&3 || [ -n "$sum" ]; do
   if matches "$TARGET_DIR/$file" "$sum"; then
@@ -77,16 +77,16 @@ while read -r sum file <&3 || [ -n "$sum" ]; do
   sum=
 done 3< "$SUMS_FILE"
 
-# сервер моделі читає весь каталог, тому зайвих файлів у ньому бути не може
+# the model server reads the whole directory, so it must not contain extra files
 extra=$(cd "$TARGET_DIR" && find . ! -type d ! -path ./.verified | sed 's|^\./||' |
   while read -r found; do
     printf '%s\n' "$listed" | grep -qxF -- "$found" || printf '%s ' "$found"
   done)
 if [ -n "$extra" ]; then
   rm -f "${marker:?}"
-  die "файли поза SHA256SUMS: $extra"
+  die "files not listed in SHA256SUMS: $extra"
 fi
 
 printf '%s\n' "$SUMS_SHA256" > "$marker.tmp"
 mv -f "$marker.tmp" "$marker"
-echo "fetch: ваги перевірено, позначку записано"
+echo "fetch: weights verified, marker written"

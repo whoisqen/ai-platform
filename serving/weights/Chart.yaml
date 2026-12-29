@@ -1,5 +1,5 @@
 apiVersion: v2
 name: model-weights
-description: Завдання, що завантажує ваги однієї моделі, звіряє суми й ставить позначку версії.
+description: Job that downloads the weights of one model, verifies checksums and writes a version marker.
 type: application
 version: 0.1.0

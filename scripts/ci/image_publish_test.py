@@ -1,4 +1,4 @@
-"""Виконує кроки збірки, smoke-тесту та публікації з image.yml із заглушками."""
+"""Runs the build, smoke test and publish steps from image.yml with stubs."""
 
 import os
 import pathlib
@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 """,
-    # перечитування тегу могло б повернути чужий digest
+    # re-reading the tag could return someone else's digest
     "crane": """
 echo "crane $*" >>"$LOG"
 if [ "$1" = digest ]; then echo sha256:other; fi
@@ -34,7 +34,7 @@ if [ "$1" = digest ]; then echo sha256:other; fi
 
 BUILD = WORKFLOW[WORKFLOW.index("\n  build:\n") : WORKFLOW.index("\n  publish:\n")]
 
-# docker buildx build падає задану кількість разів, далі проходить
+# docker buildx build fails the given number of times, then succeeds
 BUILD_STUBS = {
     "docker": """
 echo "docker $*" >>"$LOG"
@@ -78,7 +78,7 @@ def run_step(script, work, env):
         "GITHUB_SHA": "0" * 40,
         **env,
     }
-    # ті самі прапорці, що й у кроці GitHub Actions без shell
+    # the same flags as in a GitHub Actions step without shell
     return subprocess.run(
         ["bash", "-e", "-c", script], cwd=work, env=env, capture_output=True, text=True, check=False
     )

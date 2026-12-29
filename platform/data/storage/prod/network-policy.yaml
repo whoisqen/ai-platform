@@ -1,4 +1,4 @@
-# Драйверу потрібен лише Kubernetes API; проби здоров'я надходять із вузла.
+# The driver needs only the Kubernetes API; health probes come from the node.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

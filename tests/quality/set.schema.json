@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Набір питань випуску",
-  "description": "Один файл у sets/ описує один набір: роль, питання, очікуваний результат і правило оцінки. Правила виконує grading.py.",
+  "title": "Release question set",
+  "description": "One file in sets/ describes one set: role, questions, expected result and grading rule. The rules are executed by grading.py.",
   "type": "object",
   "additionalProperties": false,
   "required": ["set", "role", "instruction", "questions"],
   "properties": {
     "set": { "$ref": "#/$defs/text" },
     "role": { "$ref": "#/$defs/text" },
-    "instruction": { "description": "Додається до кожного питання набору", "$ref": "#/$defs/text" },
+    "instruction": { "description": "Appended to every question of the set", "$ref": "#/$defs/text" },
     "questions": {
       "type": "array",
       "minItems": 1,
@@ -19,8 +19,8 @@
         "oneOf": [{ "required": ["ref"] }, { "required": ["prompt"] }],
         "properties": {
           "id": { "$ref": "#/$defs/text" },
-          "ref": { "description": "id питання з images/demo-data/questions/questions.json", "$ref": "#/$defs/text" },
-          "prompt": { "description": "Вигадане завдання з усіма вхідними даними", "$ref": "#/$defs/text" },
+          "ref": { "description": "id of a question from images/demo-data/questions/questions.json", "$ref": "#/$defs/text" },
+          "prompt": { "description": "Made-up task with all input data", "$ref": "#/$defs/text" },
           "rule": {
             "oneOf": [
               {
@@ -53,8 +53,8 @@
               }
             ]
           },
-          "good": { "description": "Приклади відповідей, які мають пройти", "$ref": "#/$defs/fragments" },
-          "bad": { "description": "Приклади відповідей, які мають не пройти", "$ref": "#/$defs/fragments" }
+          "good": { "description": "Sample answers that must pass", "$ref": "#/$defs/fragments" },
+          "bad": { "description": "Sample answers that must fail", "$ref": "#/$defs/fragments" }
         }
       }
     }

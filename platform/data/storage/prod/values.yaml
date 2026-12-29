@@ -1,12 +1,12 @@
 csi-mounted-fs-path:
   fullnameOverride: csi-mounted-fs-path
-  # Каталог на спільній файловій системі, яку Talos монтує з mount tag weights.
+  # Directory on the shared filesystem that Talos mounts with the mount tag weights.
   dataDir: /var/mnt/weights/csi-mounted-fs-path-data/
   tolerations:
     - operator: Exists
   image:
     tag: "0.1.10@sha256:0f85d52a5d0f46ea9e183320a6f8695727eb1a918cb7ed79497a2e7e008e9719"
-  # Ті самі версії, що в чарті, але з registry.k8s.io замість дзеркала.
+  # Same versions as in the chart, but from registry.k8s.io instead of the mirror.
   sidecars:
     externalHealthMonitorController:
       image:

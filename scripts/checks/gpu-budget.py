@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє, що пам'ять моделей каталогу на одній картці не перевищує межі (005 SC-006)."""
+"""Checks that the memory of catalog models on one card does not exceed the limit (005 SC-006)."""
 
 import importlib.util
 import math
@@ -10,10 +10,10 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIMIT_GIB = 90
-# лише на цьому пулі картка ділиться time-slicing; в інших под займає картки повністю
+# the card is time-sliced only on this pool; in others a pod takes whole cards
 SHARED = "shared"
 
-# читання й схема ті самі, що в перевірці каталогу
+# reading and schema are the same as in the catalog check
 _spec = importlib.util.spec_from_file_location(
     "catalog_test", ROOT / "serving" / "catalog" / "tests" / "catalog_test.py"
 )
@@ -22,22 +22,22 @@ _spec.loader.exec_module(catalog_test)
 
 
 def over(memory):
-    # заперечення, щоб .nan не пройшов порівняння
+    # negated so that .nan does not pass the comparison
     return not round(math.fsum(memory), 6) <= LIMIT_GIB
 
 
 def check(profile, records):
-    """Повертає порушення одного профілю; кожна модель рахується один раз, репліки не множаться."""
+    """Returns violations of one profile; each model counts once, replicas do not multiply."""
     found, shared = [], []
     for stem, record in records.items():
         errors = catalog_test.schema_errors(record)
         if errors:
             found += [f"{profile}/{stem}: {error}" for error in errors]
             continue
-        # без gpu чарт не запитує карту
+        # without gpu the chart does not request a card
         if "gpu" not in record:
             continue
-        # memoryGiB задано на одну картку, тому gpu.count не враховується
+        # memoryGiB is set per card, so gpu.count is ignored
         memory = record["gpu"]["memoryGiB"]
         if record["pool"] == SHARED:
             shared.append(memory)
@@ -54,7 +54,7 @@ def main(catalog):
         if not catalog.is_dir():
             raise ValueError(f"немає каталогу {catalog}")
         for profile in catalog_test.PROFILES:
-            # каталог профілю з'являється разом із першим записом
+            # a profile directory appears together with its first record
             records = catalog_test.read_profile(catalog / profile)
             count += len(records)
             found += check(profile, records)
