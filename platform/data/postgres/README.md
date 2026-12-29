@@ -46,3 +46,36 @@ CRD `clusters` і `poolers` більші за межу анотації кліє
 Без кластера (потрібен доступ до репозиторію чарта): `mise exec -- tests/gitops/postgres_test.sh`.
 
 Встановлення, вебхуки, мережеві напрямки й межі ресурсів на живому кластері не перевірено.
+
+## Logical backups (004, T020)
+
+`backup.yaml` is one `pg_dump --format=custom` CronJob, rendered by `templates/backup.yaml` three times per database in `backup.databases`. There is no write-ahead log archive. The list is empty until a `Cluster` exists (003/T013), so nothing is rendered now.
+
+| CronJob | Schedule (UTC) | Object key |
+| --- | --- | --- |
+| `<name>-backup` | every 6 hours | `6h/postgres/<name>/<time>-<pod>.dump` |
+| `<name>-backup-daily` | 01:30 | `daily/postgres/<name>/...` |
+| `<name>-backup-weekly` | Sunday 02:30 | `weekly/postgres/<name>/...` |
+
+The names follow the alert `backup.job_last_success`. Each dump has a `.sha256` file next to it. A failed dump stops the pod before the upload.
+
+A database is added like this; the basic-auth `Secret` is the one the `Cluster` uses:
+
+```yaml
+backup:
+  databases:
+    - {name: keycloak, database: keycloak, secretName: keycloak-app}
+  s3:
+    cidrs: [192.0.2.10/32]  # address of the storage
+    port: 443
+```
+
+Needed outside this chart:
+
+- `Secret` `backup-s3` in namespace `postgres` with `endpoint`, `bucket`, `access-key-id`, `secret-access-key` (S11 in [secrets.md](../../../docs/secrets.md)). The key must be able to write and not delete; lifecycle rules for the three prefixes are 004/T022.
+- The network policy of the database must allow 5432 from pods labelled `app.kubernetes.io/name: postgres-backup`.
+- Roles and other global objects are not dumped: the `Cluster` recreates them from Git.
+
+The rendered scripts were run once in local containers with the pod's user, a read-only root and no capabilities: PostgreSQL 19 dump (trust authentication, no TLS), upload with rclone to `rclone serve s3`, `pg_restore`. Not verified: a cluster, the real storage and its permissions, network policies, the S3 region (none is set), resource limits and `scratchSize`.
+
+Check: `mise exec -- python3 -B tests/gitops/postgres_backup_test.py` (needs PyYAML from `scripts/ci/requirements.txt`, helm and kyverno).

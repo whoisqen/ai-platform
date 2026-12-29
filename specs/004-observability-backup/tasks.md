@@ -36,7 +36,7 @@
 **Independent Test**: Зупинити сервіс і перевірити, що надійшов один алерт із посиланням.
 
 - [x] T011 [US2] Написати тести правил алертів у `observability/alerts/tests/`
-- [ ] T012 [US2] Описати цілі доступності 99% у робочий час і затримок у `observability/slo/`
+- [x] T012 [US2] Описати цілі доступності 99% у робочий час і затримок у `observability/slo/`
 - [x] T013 [US2] Описати правила алертів Prometheus у `observability/alerts/platform.yaml`
 - [ ] T014 [US2] Налаштувати Alertmanager: у робочий час черговому, уночі лише GPU без потреби, решта задачею в Jira, групування за сервісом, тестовий отримувач у local, у `platform/monitoring/alertmanager/`
 - [x] T015 [US2] Описати ті самі алерти для Datadog у `infra/modules/datadog/`

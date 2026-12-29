@@ -1,0 +1,25 @@
+images:
+  # Same image as the server in platform/security/openbao.
+  openbao: quay.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+  upload: docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+
+openbao:
+  # Kubernetes auth role; platform/security/openbao must define it.
+  role: openbao-backup
+  host: openbao.openbao.svc
+
+tls:
+  enabled: true
+  # Secret with the key ca.crt, created outside Git in this namespace.
+  caSecretName: openbao-ca
+
+schedule: "15 */6 * * *"
+# Assumption: not measured; one snapshot must fit.
+scratchSize: 2Gi
+
+s3:
+  # Secret created outside Git with keys endpoint, bucket, access-key-id and secret-access-key.
+  secretName: backup-s3
+  # Storage addresses differ per profile; empty means no traffic to storage.
+  cidrs: []
+  port: 443

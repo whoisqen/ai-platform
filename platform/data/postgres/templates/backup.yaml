@@ -1,0 +1,55 @@
+{{- with .Values.backup.databases }}
+{{- /* the alert treats names without daily and weekly as six-hour jobs */}}
+{{- $tiers := list
+  (dict "suffix" "-backup" "prefix" "6h" "schedule" "0 */6 * * *")
+  (dict "suffix" "-backup-daily" "prefix" "daily" "schedule" "30 1 * * *")
+  (dict "suffix" "-backup-weekly" "prefix" "weekly" "schedule" "30 2 * * 0") }}
+{{- range $db := . }}
+{{- $_ := required "backup.databases[].database is required" $db.database }}
+{{- $_ := required "backup.databases[].secretName is required" $db.secretName }}
+{{- range $tier := $tiers }}
+{{- $job := printf "%s%s" (required "backup.databases[].name is required" $db.name) $tier.suffix }}
+{{- if gt (len $job) 52 }}
+{{- fail (printf "backup: CronJob name %s is longer than 52 characters" $job) }}
+{{- end }}
+---
+{{ tpl ($.Files.Get "backup.yaml") (dict "job" $job "host" ($db.host | default (printf "%s-rw" $db.name)) "db" $db "prefix" $tier.prefix "schedule" $tier.schedule "backup" $.Values.backup "Template" $.Template) }}
+{{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-backup
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-backup
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/podRole: instance
+      ports:
+        - {protocol: TCP, port: 5432}
+    {{- with $.Values.backup.s3.cidrs }}
+    - to:
+        {{- range . }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: {{ int $.Values.backup.s3.port }}}
+    {{- end }}
+{{- end }}
