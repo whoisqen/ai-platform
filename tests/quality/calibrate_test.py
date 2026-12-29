@@ -56,6 +56,15 @@ class AnswersTest(unittest.TestCase):
                 for passage in e["passages"]:
                     self.assertTrue(any(passage in d for d in documents), passage)
 
+    def test_table_rows_come_with_their_header(self):
+        headers = {"| P": "| Пріоритет | Коли | Перша відповідь |"}
+        headers |= dict.fromkeys(("| Старт", "| Команда", "| Бізнес"), "| Тариф | Користувачів | Ціна за місяць |")
+        for e in self.entries:
+            for start, header in headers.items():
+                if any(p.startswith(start) for p in e["passages"]):
+                    with self.subTest(e["id"]):
+                        self.assertIn(header, e["passages"])
+
     def test_labels_have_enough_of_both_values(self):
         for criterion in judge.CRITERIA:
             with self.subTest(criterion):
@@ -136,16 +145,24 @@ class CommandTest(unittest.TestCase):
         self.assertNotIn(judge.MODEL, done.stdout)
 
     def test_model_call_is_plugged_in_by_name(self):
-        done = self.run_script("--judge", "calibrate_test:yes_judge")
+        done = self.run_script("--judge", "calibrate_test:yes_judge", "--model", "some-judge", "--version", "7")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn(judge.MODEL, done.stdout)
+        self.assertIn("some-judge, version 7", done.stdout)
         self.assertNotIn("SIMULATED", done.stdout)
 
     def test_unusable_reply_is_an_error_without_the_reply_text(self):
-        done = self.run_script("--judge", "calibrate_test:broken_judge")
+        done = self.run_script("--judge", "calibrate_test:broken_judge", "--model", "some-judge", "--version", "7")
         self.assertEqual(done.returncode, 2)
         self.assertNotIn("CANARY-REPLY", done.stdout + done.stderr)
         self.assertNotIn("Traceback", done.stderr)
+
+    def test_a_plugged_in_judge_must_be_named(self):
+        for extra in ((), ("--model", "some-judge"), ("--version", "7")):
+            with self.subTest(extra):
+                done = self.run_script("--judge", "calibrate_test:yes_judge", *extra)
+                self.assertEqual(done.returncode, 2)
+                self.assertEqual(done.stdout, "")
+        self.assertEqual(self.run_script("--simulated", "--model", "some-judge", "--version", "7").returncode, 2)
 
     def test_a_judge_must_be_chosen(self):
         self.assertEqual(self.run_script().returncode, 2)

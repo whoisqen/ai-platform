@@ -66,10 +66,10 @@ A few answers would already fail the rules and never reach the judge in a releas
 
 ```sh
 python3 tests/quality/calibrate.py --simulated
-PYTHONPATH=<directory> python3 tests/quality/calibrate.py --judge <module>:<function>
+PYTHONPATH=<directory> python3 tests/quality/calibrate.py --judge <module>:<function> --model <name> --version <version>
 ```
 
-`<function>` is `ask(messages) -> reply text` at temperature 0; the model client is not part of the repository. Without `--model` and `--version` the report names the configured judge. The report has counts and answer ids only. The simulated judge says "yes" to everything and measures nothing. No real judge has been run.
+`<function>` is `ask(messages) -> reply text` at temperature 0; the model client is not part of the repository. `--model` and `--version` are required with `--judge`, so the report cannot name a judge that was not run. The report has counts and answer ids only. The simulated judge says "yes" to everything and measures nothing. No real judge has been run.
 
 ## Result and comparison
 

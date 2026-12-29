@@ -63,18 +63,21 @@ def main():
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument("--judge", metavar="MODULE:FUNCTION", help="importable ask(messages) -> reply text, at temperature 0")
     choice.add_argument("--simulated", action="store_true", help="answer yes to everything, to try the script")
-    parser.add_argument("--model", help="name of the judge behind --judge, the configured judge by default")
-    parser.add_argument("--version", help="version of that judge")
+    parser.add_argument("--model", help="name of the judge behind --judge, required with it")
+    parser.add_argument("--version", help="version of that judge, required with --judge")
     args = parser.parse_args()
-    if bool(args.model) != bool(args.version):
-        parser.error("--model and --version go together")
+    named = (args.model, args.version)
+    if args.judge and not all(named):
+        parser.error("--judge needs --model and --version")
+    if args.simulated and any(named):
+        parser.error("--model and --version describe --judge, not the simulated judge")
 
     if args.simulated:
         ask, identity = judge.simulated(), judge.identity("simulated-judge", "1")
     else:
         module, _, name = args.judge.partition(":")
         ask = getattr(importlib.import_module(module), name)
-        identity = judge.identity(args.model, args.version) if args.model else judge.identity()
+        identity = judge.identity(args.model, args.version)
 
     data = load(ANSWERS)
     try:
