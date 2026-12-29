@@ -6,8 +6,8 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
-DOCKER_TESTS := test-local-services
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets
+DOCKER_TESTS := test-local-services test-indexer-postgres
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -49,6 +49,13 @@ test-assistants:
 test-bench:
 	python3 -B serving/bench/tests/report_test.py
 
+# Offline part only; the live part needs AIP_LIVE=1 and a running Keycloak (see platform/security/keycloak/README.md).
+test-groups:
+	AIP_LIVE= python3 -B tests/access/groups_test.py
+
+test-keycloak:
+	tests/gitops/keycloak_test.sh
+
 test-users:
 	python3 clusters/local/users_test.py
 
@@ -76,6 +83,9 @@ test-fork-secrets:
 	python3 -m venv .local/venv-manifests
 	.local/venv-manifests/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	.local/venv-manifests/bin/python -B tests/ci/fork_secrets_test.py
+
+test-workflow-targets:
+	python3 -B tests/ci/workflow_targets_test.py
 
 PROFILE ?= local
 
@@ -149,6 +159,35 @@ test-external-secrets:
 # Downloads charts from charts.jetstack.io and helm.cilium.io and CRDs from GitHub, so it is a network test.
 test-ingress:
 	tests/gitops/ingress_test.sh
+
+ACCESS_VENV := .local/venv-access
+
+test-agent-access:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/access/agent_role_test.py
+
+test-priorities:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/scaling/priorities_test.py
+
+test-alert-routing:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/observability/alertmanager_routing_test.py
+
+# Downloads the chart and amtool from github.com, so it is a network test.
+test-alertmanager:
+	python3 -m venv $(MONITORING_VENV)
+	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/observability/alertmanager_test.sh
+
+# Downloads the chart from helm.ngc.nvidia.com, so it is a network test.
+test-gpu-operator:
+	python3 -m venv $(MONITORING_VENV)
+	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/gitops/gpu_operator_test.sh
 
 # Downloads the OpenBao chart from github.com; AIP_CONTAINER=1 and AIP_LIVE=1 add container and cluster checks.
 test-secrets:
@@ -232,6 +271,27 @@ test-alerts:
 	$(ALERTS_VENV)/bin/python -B observability/alerts/tests/alerts_test.py
 	$(ALERTS_VENV)/bin/python -B observability/slo/slo_test.py
 
+test-indexer:
+	go -C apps/indexer vet -tags postgres ./...
+	out="$$(gofmt -l apps/indexer)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
+	go -C apps/indexer test -race ./...
+
+# Same major version as platform/data/postgres; the image has no entrypoint, so the server is started by hand.
+INDEXER_TEST_POSTGRES := ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:d4d779d419b39affea1877ef054e387c2738eef11e22d87ef8f0658b9fa48cf0
+
+# Stops only the container it started; --rm then discards it.
+test-indexer-postgres:
+	set -eu; \
+	id=$$(docker run -d --rm -p 127.0.0.1::5432 $(INDEXER_TEST_POSTGRES) \
+		bash -c 'initdb -D /tmp/db -U postgres -A trust --encoding=UTF8 --locale=C && echo "host all all all trust" >> /tmp/db/pg_hba.conf && exec postgres -D /tmp/db -h "*" -k /tmp'); \
+	trap 'docker stop "$$id" >/dev/null' EXIT; \
+	n=0; until docker exec "$$id" pg_isready -q -h 127.0.0.1; do \
+		n=$$((n+1)); [ $$n -lt 60 ] || { docker logs "$$id"; exit 1; }; sleep 1; \
+	done; \
+	port=$$(docker port "$$id" 5432/tcp | sed -n '1s/.*://p'); \
+	INDEXER_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:$$port/postgres?sslmode=disable" \
+		go -C apps/indexer test -race -count=1 -p 1 -tags postgres ./internal/queue/ ./internal/pipeline/
+
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
 	out="$$(gofmt -l apps/mcp-servers)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
@@ -250,6 +310,14 @@ test-infra:
 		tofu -chdir="$$module" validate -no-color; \
 		tofu -chdir="$$module" test -no-color; \
 	done
+
+# The local services root; the module itself is covered by test-infra.
+test-infra-keycloak: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-keycloak:
+	mkdir -p "$$TF_PLUGIN_CACHE_DIR"
+	tofu -chdir=infra/envs/local/services init -backend=false -input=false -lockfile=readonly -no-color
+	tofu -chdir=infra/envs/local/services validate -no-color
+	tofu -chdir=infra/envs/local/services test -no-color
 
 test-infra-policy: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
 test-infra-policy:

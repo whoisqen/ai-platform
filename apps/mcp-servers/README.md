@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструментів поки немає.
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки має лише `calc`.
 
 ## Перевірка токена
 
@@ -13,6 +13,56 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 
 `infra` приймає `developers` і `platform-admins`, решта серверів будь-яку групу з переліку. Права на окремі інструменти перевіряє сам інструмент: особу дає `auth.IdentityFrom(request.Extra.TokenInfo)`.
 
+## calc tools
+
+Code does the arithmetic, not the model. Fractions are exact; a result that does not terminate is rounded to 12 places and has `exact: false`.
+
+| Tool | Arguments | Response |
+| --- | --- | --- |
+| `calculate` | `expression`: `+ - * / ( )`, `sum`, `avg`, `min`, `max`, `abs`, `round(x, places)`, `pow(x, n)` | `result`, `exact`, `inputs` |
+| `read_table` | `file`: name of a `.csv` or `.xlsx` file; `query`: optional | sheets, row counts, sum, minimum, maximum and average per column, groups |
+
+`query` is a list of clauses separated by `;`: `sheet=Name`, `columns=A,B`, `where=Column>=10` (`= != > >= < <=`, repeatable), `group=Column`. Ordering comparisons take numbers only. Column names containing `;` or `,` cannot be used in `query`.
+
+### What is counted
+
+- The first non-empty row is the header. Cells that are not numbers are left out of the totals and counted in `skipped`.
+- `unreadable_rows` counts rows where a numeric `where=` met a value that is not a number. `ignored_cells` counts values to the right of the header.
+- CSV must be UTF-8, with `,`, `;` or tab as the delimiter. A file whose first line has no delimiter is one column.
+- Decimal commas: in a `;` file the comma is always decimal, and `1.234` is ambiguous (skipped). In tab and one-column files `2,5` is read and `1,234` is skipped. In a `,` file a comma is never decimal. In `.xlsx` only number cells are summed; a text cell such as `2,5` is skipped.
+- In `.xlsx` a number counts only when its displayed text agrees with the stored value, so dates, booleans and hidden or abbreviated values are `skipped`.
+- A workbook with a formula that has no saved value is rejected. Some writers save a placeholder `0` for a formula they have not computed; it cannot be told apart from a real zero.
+- `.xls` and password-protected workbooks are not read.
+
+### Limits
+
+| Limit | Value |
+| --- | --- |
+| File | 100 MB |
+| Columns | 200; a value further right rejects the file |
+| CSV record | 1 MB |
+| Groups | 100, and at most 2000 cells in all groups |
+| Sheet names returned | 50 (`sheet_count` has the total) |
+| `.xlsx` unpacked | 1 GB; 2000 parts |
+| `.xlsx` part other than a worksheet or shared strings (including images) | 4 MB, 32 MB together |
+| `.xlsx` string | 256 KB; 6 million tags in shared strings |
+| `.xlsx` structure | rows and cells in ascending order, no XML comments |
+| One read | 2 minutes, one file at a time; it stops when the client disconnects |
+
+### Files and access
+
+`read_table` reads only `$MCP_CALC_FILES_DIR/<hex SHA-256 of sub>/<file>` (`calc.OwnerDir`). `sub` comes from the verified token. Another owner's file, a missing file, a link and a path all answer `not_found`. Whoever accepts an upload writes it there (not implemented yet). Without `MCP_CALC_FILES_DIR`, `calculate` works and `read_table` answers `not_found`.
+
+The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 GiB: up to 1 GiB of unpacked parts plus a copy of the shared strings; without it `.xlsx` answers `unavailable`) and a 1.5 GiB memory limit. Parts over 64 KiB are unpacked to `/tmp`. Measured peak memory and time on a busy developer machine, under a 1.5 GiB cgroup cap:
+
+| File | Peak memory | Time |
+| --- | --- | --- |
+| `.xlsx` 75 MB, a million rows, shared strings, 4 MB of styles | 421 MB | 24 s |
+| `.xlsx` 67 MB, 1000 sheets of 0.9 MB, 4 MB of styles | 321 MB | 48 s |
+| `.xlsx` 1900 sheets under 64 KiB, 4 MB of styles | 592 MB | 4 s |
+| `.xlsx` with shared strings at the tag limit | 704 MB | 9 s |
+| CSV 99 MB, 3.2 million rows | 24 MB | 12 s |
+
 ## Налаштування
 
 | Змінна | Значення |
@@ -21,6 +71,7 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 | `MCP_OIDC_JWKS_URL` | Адреса ключів видавця, обов'язкова |
 | `MCP_OIDC_AUDIENCE` | Очікуваний отримувач (`aud`), обов'язкова |
 | `MCP_LISTEN_ADDR` | Адреса сервера, типово `:8080` |
+| `MCP_CALC_FILES_DIR` | Каталог завантажених таблиць, лише для `calc` |
 
 ## Тести
 

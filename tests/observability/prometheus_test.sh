@@ -114,7 +114,9 @@ for role in roles.values():
 config = yaml.safe_load(kind("ConfigMap")["prometheus"]["data"]["prometheus.yml"])
 check(config["global"]["scrape_interval"] == "30s", "global scrape_interval")
 check(config["global"]["evaluation_interval"] == "30s", "evaluation_interval")
-check("alerting" not in config and "remote_write" not in config, "Alertmanager і remote_write не в T005")
+check("remote_write" not in config, "remote_write is not part of T005")
+targets = [t for a in config.get("alerting", {}).get("alertmanagers", []) for s in a.get("static_configs", []) for t in s["targets"]]
+check(targets == ["alertmanager.monitoring.svc:9093"], f"alerts are not sent to Alertmanager: {targets}")
 jobs = {j["job_name"]: j for j in config["scrape_configs"]}
 check(set(jobs) == {"prometheus", "kube-state-metrics", "keda-operator", "local-simulator"}, f"jobs: {sorted(jobs)}")
 for name, job in jobs.items():
@@ -144,6 +146,9 @@ config["rule_files"] = [str(work / name) for name in rules]
 (work / "prometheus.yml").write_text(yaml.safe_dump(config))
 
 policies = kind("NetworkPolicy")
+egress = policies.get("prometheus", {}).get("spec", {}).get("egress", [])
+to_alertmanager = {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "alertmanager"}}}
+check(any(r.get("to") == [to_alertmanager] and [p["port"] for p in r["ports"]] == [9093] for r in egress), "no egress to Alertmanager")
 check(set(policies) == {"prometheus", "kube-state-metrics"}, f"NetworkPolicy: {sorted(policies)}")
 for name, policy in policies.items():
     spec = policy["spec"]

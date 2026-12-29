@@ -1,0 +1,211 @@
+// Command indexer keeps the search index in step with document sources.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/connectors"
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/embed"
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/index"
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/pipeline"
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/queue"
+)
+
+const (
+	pollEvery = 2 * time.Minute
+	idle      = 2 * time.Second
+)
+
+// Groups from specs/003-identity-security/contracts/groups.md.
+var knownGroups = []string{"developers", "product", "support", "sales", "marketing", "hr", "accounting", "management", "gpu-operators", "platform-admins"}
+
+var sourceName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+type sourceConfig struct {
+	Name       string              `json:"name"`
+	Type       string              `json:"type"`
+	Root       string              `json:"root"`
+	URL        string              `json:"url"`
+	Branch     string              `json:"branch"`
+	Groups     []string            `json:"groups"`
+	PathGroups map[string][]string `json:"path_groups"`
+	Owner      string              `json:"owner"`
+}
+
+func loadSources(file, cacheDir string) ([]pipeline.Source, error) {
+	handle, err := os.Open(file)
+	if err != nil {
+		return nil, fmt.Errorf("open source configuration: %w", err)
+	}
+	defer handle.Close()
+	var config struct {
+		Sources []sourceConfig `json:"sources"`
+	}
+	decoder := json.NewDecoder(handle)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&config); err != nil {
+		return nil, fmt.Errorf("parse source configuration: %w", err)
+	}
+	// An empty list would purge the whole index.
+	if len(config.Sources) == 0 {
+		return nil, errors.New("no sources configured")
+	}
+	var sources []pipeline.Source
+	seen := map[string]bool{}
+	for _, c := range config.Sources {
+		if !sourceName.MatchString(c.Name) || seen[c.Name] {
+			return nil, fmt.Errorf("source name %q is invalid or repeated", c.Name)
+		}
+		seen[c.Name] = true
+		// With both, a mistyped prefix would silently fall back to the default groups.
+		if len(c.Groups) > 0 && len(c.PathGroups) > 0 {
+			return nil, fmt.Errorf("source %s: set groups or path_groups, not both", c.Name)
+		}
+		all := slices.Clone(c.Groups)
+		for prefix, groups := range c.PathGroups {
+			// Without the slash "support" would also match "support-private/".
+			if dir, ok := strings.CutSuffix(prefix, "/"); !ok || dir == "." || !fs.ValidPath(dir) {
+				return nil, fmt.Errorf("source %s: path_groups key %q must be a relative directory ending with /", c.Name, prefix)
+			}
+			all = append(all, groups...)
+		}
+		for _, group := range all {
+			if !slices.Contains(knownGroups, group) {
+				return nil, fmt.Errorf("source %s: unknown group %q", c.Name, group)
+			}
+		}
+		source := pipeline.Source{Name: c.Name, Groups: c.Groups, PathGroups: c.PathGroups, Owner: c.Owner}
+		switch {
+		case c.Type == "files" && c.Root != "":
+			source.Connector = &connectors.Files{Root: c.Root}
+		case c.Type == "git" && c.URL != "" && c.Branch != "":
+			source.Connector = &connectors.Git{URL: c.URL, Branch: c.Branch, Dir: filepath.Join(cacheDir, c.Name+".git")}
+		default:
+			return nil, fmt.Errorf("source %s: needs type files with root, or type git with url and branch", c.Name)
+		}
+		sources = append(sources, source)
+	}
+	return sources, nil
+}
+
+func env(name, fallback string) (string, error) {
+	if value := os.Getenv(name); value != "" {
+		return value, nil
+	}
+	if fallback != "" {
+		return fallback, nil
+	}
+	return "", fmt.Errorf("%s is required", name)
+}
+
+func run(ctx context.Context, log *slog.Logger) error {
+	var missing []error
+	need := func(name, fallback string) string {
+		value, err := env(name, fallback)
+		missing = append(missing, err)
+		return value
+	}
+	config := need("INDEXER_CONFIG", "")
+	database := need("DATABASE_URL", "")
+	qdrant := need("QDRANT_URL", "")
+	collection := need("QDRANT_COLLECTION", "documents")
+	embeddings := need("EMBEDDINGS_URL", "")
+	model := need("EMBEDDINGS_MODEL", "")
+	version := need("EMBEDDINGS_MODEL_VERSION", "")
+	cacheDir := need("INDEXER_CACHE_DIR", filepath.Join(os.TempDir(), "indexer"))
+	if err := errors.Join(missing...); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
+		return fmt.Errorf("create cache directory: %w", err)
+	}
+	sources, err := loadSources(config, cacheDir)
+	if err != nil {
+		return err
+	}
+	pool, err := pgxpool.New(ctx, database)
+	if err != nil {
+		return errors.New("invalid DATABASE_URL")
+	}
+	defer pool.Close()
+	store, err := queue.NewPostgres(ctx, pool)
+	if err != nil {
+		return err
+	}
+	indexer := &pipeline.Indexer{
+		Sources:   sources,
+		Store:     store,
+		Index:     &index.Qdrant{URL: qdrant, APIKey: os.Getenv("QDRANT_API_KEY"), Collection: collection},
+		Model:     &embed.HTTP{BaseURL: embeddings, APIKey: os.Getenv("EMBEDDINGS_API_KEY"), ModelName: model},
+		ModelName: model, ModelVersion: version,
+		Now: time.Now, Log: log,
+		Collection: collection,
+	}
+
+	var workers sync.WaitGroup
+	// The second worker takes only urgent events, which never call the model, so removals do not wait.
+	for _, maxPriority := range []int{queue.Normal, queue.Urgent} {
+		workers.Go(func() {
+			for ctx.Err() == nil {
+				worked, err := indexer.ProcessNext(ctx, maxPriority)
+				if err != nil && ctx.Err() == nil {
+					log.Error("queue unavailable", "error", err)
+				}
+				if !worked || err != nil {
+					select {
+					case <-ctx.Done():
+					case <-time.After(idle):
+					}
+				}
+			}
+		})
+	}
+	every := func(name string, poll func(context.Context) error) {
+		workers.Go(func() {
+			ticker := time.NewTicker(pollEvery)
+			defer ticker.Stop()
+			for ctx.Err() == nil {
+				if err := poll(ctx); err != nil && ctx.Err() == nil {
+					log.Error("poll failed", "source", name, "error", err)
+				}
+				select {
+				case <-ctx.Done():
+				case <-ticker.C:
+				}
+			}
+		})
+	}
+	// Each source has its own loop, so a slow one delays only itself.
+	for _, source := range sources {
+		every(source.Name, func(ctx context.Context) error { return indexer.PollSource(ctx, source) })
+	}
+	every("removed sources", indexer.PurgeRemoved)
+	workers.Wait()
+	return nil
+}
+
+func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, log); err != nil {
+		log.Error("indexer stopped", "error", err)
+		os.Exit(1)
+	}
+}

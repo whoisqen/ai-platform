@@ -185,6 +185,36 @@ jobs:
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
+      # chart from helm.ngc.nvidia.com, so only when the GPU Operator, its test, the image policy or tool versions change
+      - name: Verify GPU Operator chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/gpu/gpu-operator tests/gitops/gpu_operator_test.sh policies/images/public-images.yaml observability/alerts/tests/requirements.txt mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "GPU Operator, image policy and tool versions unchanged, check skipped" ;;
+            1) make test-gpu-operator ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
+      # chart and amtool from github.com, so only when Alertmanager, its test, the image policy or tool versions change
+      - name: Verify Alertmanager chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/alertmanager tests/observability/alertmanager_test.sh policies/images/public-images.yaml observability/alerts/tests/requirements.txt mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Alertmanager, image policy and tool versions unchanged, check skipped" ;;
+            1) make test-alertmanager ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
   # Downloads the OpenBao chart from github.com and runs throwaway OpenBao containers.
   secrets:
     runs-on: ubuntu-24.04
