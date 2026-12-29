@@ -167,7 +167,7 @@ grep -q '^ *path "secret/data/postgres/\*"' <<<"$reader" || fail "the reader pol
 grep -q 'capabilities = \["read"\]' <<<"$reader" || fail "the reader may only read"
 writer=$(acl secrets-writer)
 grep -q 'secret/data/postgres/\*' <<<"$writer" || fail "the writer policy path"
-if grep -A1 'secret/data/' <<<"$writer" | grep -Eq '"(read|delete|sudo)"'; then fail "the writer must not read values"; fi
+if [[ $(grep -A1 'secret/data/' <<<"$writer") =~ \"(read|delete|sudo)\" ]]; then fail "the writer must not read values"; fi
 if grep -Eq 'path "(sys|auth|\*)|"sudo"' <<<"$reader$writer"; then fail "a policy reaches system paths"; fi
 
 # --- one example secret ---
@@ -181,16 +181,16 @@ done
 
 # --- no plaintext secrets in manifests ---
 plaintext() {
-  local found=0
-  if grep -HnE '^kind: *Secret *$|PRIVATE KEY-----' "$@"; then found=1; fi
+  local rc=0
+  if grep -HnE '^kind: *Secret *$|PRIVATE KEY-----' "$@"; then rc=1; fi
   if grep -HniE "(^|[^a-z])(password|passwd|client_secret|api_?key|token|current_key)[\"']? *[:=] *[\"']?[^ \"'{\$#]" "$@" |
-    grep -v 'file://'; then found=1; fi
+    grep -v 'file://'; then rc=1; fi
   awk 'FNR == 1 { name = "" }
     name != "" && /^ *value: *[^ ]/ && !/^ *value: *""/ { print FILENAME ":" FNR ": literal value of " name; bad = 1 }
     { name = "" }
     /^ *- name: *[A-Z0-9_]*(PASSWORD|PASSWD|SECRET|TOKEN|KEY|CREDENTIAL)/ { name = $NF }
-    END { exit bad }' "$@" || found=1
-  return "$found"
+    END { exit bad }' "$@" || rc=1
+  return "$rc"
 }
 # Planted values are random and exist only in the temporary directory.
 planted=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
