@@ -7,7 +7,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster
 DOCKER_TESTS := test-local-services
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-loki test-prometheus test-grafana test-external-secrets test-secrets
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-secrets
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -147,6 +147,17 @@ test-priorities:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ACCESS_VENV)/bin/python -B tests/scaling/priorities_test.py
+
+test-alert-routing:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/observability/alertmanager_routing_test.py
+
+# Downloads the chart and amtool from github.com, so it is a network test.
+test-alertmanager:
+	python3 -m venv $(MONITORING_VENV)
+	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/observability/alertmanager_test.sh
 
 # Downloads the chart from helm.ngc.nvidia.com, so it is a network test.
 test-gpu-operator:

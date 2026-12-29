@@ -1,0 +1,27 @@
+# Real receivers. Addresses are placeholders: real values belong to the private configuration repository.
+alertmanager:
+  extraSecretMounts:
+    # Created outside this chart (docs/secrets.md S14): keys oncall-url, jira-user, jira-token.
+    - name: receivers
+      mountPath: /etc/alertmanager-secrets
+      secretName: alertmanager-receivers
+      readOnly: true
+  config:
+    receivers:
+      - name: on-call
+        webhook_configs:
+          - url_file: /etc/alertmanager-secrets/oncall-url
+            send_resolved: true
+      - name: jira
+        jira_configs:
+          - api_url: https://jira.example.invalid/rest/api/2
+            project: OPS
+            issue_type: Task
+            send_resolved: true
+            http_config:
+              basic_auth:
+                username_file: /etc/alertmanager-secrets/jira-user
+                password_file: /etc/alertmanager-secrets/jira-token
+
+testReceiver:
+  enabled: false
