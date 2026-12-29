@@ -1,0 +1,69 @@
+# Kyverno
+
+Перевіряє кожен под під час створення за політиками з `policies/` (002, T020). Простір імен і реліз: `kyverno`.
+
+Чарт `kyverno/kyverno` 3.10.0 (Kyverno v1.20.0, як `kyverno` у `mise.toml`), образи з `ghcr.io` за digest, по одній репліці. Типовий реєстр чарта `reg.kyverno.io` не входить до дозволених у `policies/images/public-images.yaml`.
+
+Працює лише `admission-controller`. Контролери `background`, `cleanup` і `reports` вимкнено: політики тільки перевіряють поди й образи. Тому звітів про порушення та фонового сканування немає, а вже запущені поди повторно не перевіряються.
+
+## Залежить від
+
+- API-сервера Kubernetes і DNS кластера.
+- `ghcr.io` і Sigstore на порту 443 для перевірки підписів власних образів.
+- Argo CD: `clusters/<профіль>/apps/kyverno.yaml` ще не додано. Політики з `policies/` цей чарт не встановлює.
+
+## Встановлення
+
+Частина CRD більша за межу анотації клієнтського `kubectl apply`, тому маніфести застосовують `helm install` або `kubectl apply --server-side`, а Argo CD має `ServerSideApply=true`. Спочатку Kyverno і CRD, потім політики.
+
+Перевірку старих `ClusterPolicy` і міграцію CRD вимкнено, бо встановлення нове. Перед оновленням версії чарта треба перевірити, чи потрібна `crds.migration`.
+
+## Видалення
+
+CRD політик мають `helm.sh/resource-policy: keep`. CRD звітів, `updaterequests` і `globalcontextentries` з `kyverno.io` можуть видалятися разом із релізом.
+
+`helm uninstall` запускає Job `kyverno-scale-to-zero` і `kyverno-rm-webhooks`. Якщо вебхуки лишилися без подів Kyverno, нові поди не створюються. Тоді їх видаляють вручну:
+
+```bash
+kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l webhook.kyverno.io/managed-by=kyverno
+```
+
+Мітку звірено з кодом v1.20.0. Чи виконає ці Job Argo CD під час видалення застосунку, не перевірено.
+
+## Права
+
+`ServiceAccount` один: `kyverno-admission-controller`, його ж використовують Job видалення.
+
+На весь кластер (`ClusterRole`):
+
+- створення, зміна й видалення `ValidatingWebhookConfiguration`, `MutatingWebhookConfiguration` та admission-політик Kubernetes. Це фактично контроль над прийняттям будь-яких ресурсів;
+- повне керування політиками `policies.kyverno.io` (крім `deletingpolicies`), `updaterequests`, `globalcontextentries` та звітами; читання й статуси старих політик;
+- читання ConfigMap, просторів імен, ролей і прив'язок, CRD; створення `events`, `leases` і `subjectaccessreviews`;
+- стандартна роль `view` (прив'язка чарта): читання більшості ресурсів без Secret.
+
+У просторі `kyverno` (`Role`): читання й зміна Secret і ServiceAccount (сертифікати вебхука), leases, Deployment.
+
+Права Kyverno не додаються до стандартних ролей `admin` і `view`. Чарт створює `ClusterRole` з назвами `kyverno:rbac:*`, але ні до чого їх не прив'язує.
+
+## Поза перевіркою
+
+Вебхуки не охоплюють простори `kube-system` і `kyverno`, інакше відмова Kyverno заблокувала б мережу кластера та його власний перезапуск. Образи в цих просторах політики не перевіряють, тому право створювати там поди треба обмежувати окремо. Фільтри чарта для `kube-public` і `kube-node-lease` прибрано. Лишився типовий `excludeGroups: system:nodes`: запити від вузлів (kubelet, зокрема mirror-поди) можуть не перевірятися. Чи діють `resourceFilters` і `excludeGroups` на CEL-політики, не перевірено.
+
+Коли Kyverno недоступний, нові поди в інших просторах не створюються, а запущені працюють далі (`failurePolicy: Fail` у політиках).
+
+## Мережа
+
+Дозволено лише напрямки з `network-policy.yaml`. Порти 9443 і 6443 не обмежені за адресою. Порт 443 відкритий лише до публічних адрес, тому локальний реєстр профілю `local` ще недоступний (T023). Метрики на порту 8000 припускають Prometheus у просторі `monitoring` з міткою `app.kubernetes.io/name: prometheus`.
+
+## Обмеження
+
+- Межі ресурсів не вимірювалися.
+- Чарт не дає задати `enableServiceLinks: false`.
+- Підтримку Kubernetes 1.37 (його ставить `local`) у Kyverno 1.20 не підтверджено.
+- Вразливості повністю не перевірено: частина записів GitHub advisory `kyverno/kyverno` не має верхньої межі версії, тому формально охоплює v1.20.0.
+
+## Перевірка
+
+Без кластера (потрібні репозиторій чарта, PyPI і схеми Kubernetes): `mise exec -- tests/gitops/kyverno_test.sh`.
+
+Встановлення, реєстрацію вебхуків, відмову подам, перевірку підписів через мережеву політику, межі ресурсів і видалення на живому кластері не перевірено.
