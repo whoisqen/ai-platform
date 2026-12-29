@@ -69,7 +69,13 @@ variable "system_preset" {
 }
 
 variable "system_disk_gibibytes" {
-  type = number
+  description = "Size of a system boot disk; M3 disks come in multiples of 93 GiB."
+  type        = number
+
+  validation {
+    condition     = var.system_disk_gibibytes > 0 && var.system_disk_gibibytes % 93 == 0
+    error_message = "system_disk_gibibytes: a multiple of 93."
+  }
 }
 
 variable "talos_image_id" {

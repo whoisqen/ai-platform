@@ -14,12 +14,14 @@ resource "nebius_vpc_v1_allocation" "system" {
 resource "nebius_compute_v1_disk" "system" {
   for_each = local.system_nodes
 
-  parent_id       = var.project_id
-  region          = var.region
-  name            = "${each.key}-boot"
-  type            = "NETWORK_SSD"
+  parent_id = var.project_id
+  region    = var.region
+  name      = "${each.key}-boot"
+  # Holds the OpenBao unseal key (003/T007); Nebius encrypts only M3 and non-replicated disks on request.
+  type            = "NETWORK_SSD_IO_M3"
   size_gibibytes  = var.system_disk_gibibytes
   source_image_id = var.talos_image_id
+  disk_encryption = { type = "DISK_ENCRYPTION_MANAGED" }
 
   # Talos is upgraded with talosctl, not by recreating the disk that holds etcd.
   lifecycle {

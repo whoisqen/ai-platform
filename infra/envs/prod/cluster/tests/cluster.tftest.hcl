@@ -31,7 +31,7 @@ variables {
   system_node_addresses = ["10.10.1.11", "10.10.1.12", "10.10.1.13"]
   system_platform       = "cpu-d3"
   system_preset         = "8vcpu-32gb"
-  system_disk_gibibytes = 100
+  system_disk_gibibytes = 93
   talos_image_id        = "image-talos"
   system_user_data      = "example-config"
   vpn_platform          = "cpu-d3"

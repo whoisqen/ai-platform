@@ -32,11 +32,21 @@ Every profile must choose: `tls.enabled` and the opposite value in `openbao.glob
   - `openbao/openbao-tls` with `tls.crt`, `tls.key`, `ca.crt`; the certificate needs the names `openbao.openbao.svc`, `openbao-0.openbao-internal` and the address `127.0.0.1`;
   - `postgres/openbao-ca` with `ca.crt`, used by the `SecretStore`.
 
-OpenBao does not notice a renewed certificate by itself: restart the pod. `values-prod.yaml` has no seal yet (KMS is 003/T007), so prod does not render on its own. Nothing was applied to prod.
+OpenBao does not notice a renewed certificate by itself: restart the pod. Nothing was applied to prod.
 
 ## Unseal
 
-`local`, `local-lite` and `ci`: `seal "static"`, the key is in `.local/openbao/unseal.key` (outside Git) and in Secret `openbao-unseal`. No person is needed after a pod restart. Without `seal.config` the chart does not render.
+Every profile uses `seal "static"` with a key file from Secret `openbao-unseal`, so no person is needed after a pod restart.
+
+`prod` should unseal through Nebius KMS, but OpenBao has no seal for it and the platform has no KMS plugin (003/T007). The fallback from the research is used: the key is a file on an encrypted disk (system boot disks use Nebius managed encryption, `infra/modules/nodes`). The key in `infra/modules/kms` is not used. Unlike KMS, whoever can read the Secret can copy the key. The administrator creates it once, before the first install, and keeps a copy outside the cloud, apart from the OpenBao backups ([secrets.md](../../../docs/secrets.md), R6):
+
+```bash
+(umask 077 && head -c 32 /dev/urandom >unseal.key)
+kubectl -n openbao create secret generic openbao-unseal --from-file=unseal.key
+# Move unseal.key to the root key store, then delete the file.
+```
+
+`local`, `local-lite` and `ci`: the key is in `.local/openbao/unseal.key` (outside Git) and in Secret `openbao-unseal`. Without `seal.config` the chart does not render.
 
 Losing the key makes the data unreadable. `keys.sh` never replaces an existing key, neither in the file nor in the cluster, and does not create a new one while the Secret exists.
 
