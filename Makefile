@@ -221,6 +221,11 @@ test-infra-envs: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
 test-infra-envs:
 	./tests/cluster/infra_envs_test.sh
 
+# Plan, apply and drift pipelines on a local encrypted state, without cloud; runs in infra.yml.
+test-infra-apply: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
+test-infra-apply:
+	tests/ci/infra_apply_test.sh
+
 test-talos-prod:
 	./tests/cluster/talos_prod_test.sh
 
