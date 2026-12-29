@@ -71,19 +71,63 @@ if grep -A1 -E 'name: "?DD_DOGSTATSD_NON_LOCAL_TRAFFIC"?$' "$out" | grep true >/
 awk '/^---/ { role = 0 } /^kind: (Cluster)?Role$/ { role = 1 } role' "$out" >"$work/roles.yaml"
 if grep -E '\bsecrets\b|\bpods/(log|exec)\b|nodes/proxy|"\*"' "$work/roles.yaml"; then fail "the roles reach secrets, logs or everything"; fi
 
+# The node agent mounts these paths and nothing else: no /var/run, so no container runtime socket.
+mounts=$(grep -A1 -E '^ +- hostPath:' "$out" | sed -nE 's/^ +path: //p' | sort -u | tr '\n' ' ')
+[[ $mounts == "/etc/os-release /proc /sys/fs/cgroup " ]] || fail "unexpected host paths: $mounts"
+
+# The roles may write only what leader election and event reporting need.
+python3 -m venv "$work/venv"
+"$work/venv/bin/pip" install -q --require-hashes -r scripts/ci/requirements.txt
+"$work/venv/bin/python" - "$out" <<'PY' || fail "the roles write ConfigMaps or gateway resources"
+import sys
+
+import yaml
+
+election = {"datadog-leader-election"}
+gateway = ("gateway", "httproute", "grpcroute", "envoy", "istio", "referencegrant")
+problems = []
+for document in yaml.safe_load_all(open(sys.argv[1], encoding="utf-8")):
+    if not document or document["kind"] not in ("Role", "ClusterRole"):
+        continue
+    for rule in document.get("rules", []):
+        writes = set(rule.get("verbs", [])) - {"get", "list", "watch", "use"}
+        if not writes:
+            continue
+        resources = set(rule.get("resources", []))
+        names = set(rule.get("resourceNames", []))
+        where = f"{document['metadata']['name']}: {sorted(writes)} {rule.get('apiGroups')} {sorted(resources)}"
+        if any(word in item.lower() for item in [*rule.get("apiGroups", []), *resources] for word in gateway):
+            problems.append(where)
+        elif "*" in resources:
+            problems.append(where)
+        elif "configmaps" in resources:
+            # The chart always lets leader election create its ConfigMap, which RBAC cannot limit by name.
+            create = writes == {"create"} and resources == {"configmaps", "events"}
+            update = writes == {"update"} and names and names <= election
+            if not (create or update):
+                problems.append(where)
+print("\n".join(problems))
+sys.exit(1 if problems else 0)
+PY
+
 grep -qF 'ad_identifiers' "$out" || fail "no DCGM check"
 grep -qF 'DCGM_FI_DEV_GPU_UTIL_RATIO: gpu_utilization' "$out" || fail "the new DCGM metric name is not mapped"
 
 # Turning any collection on must stop the render.
 for flag in logs.enabled logs.containerCollectAll apm.portEnabled apm.socketEnabled apm.instrumentation.enabled \
   processAgent.processCollection processAgent.containerCollection orchestratorExplorer.enabled \
-  remoteConfiguration.enabled collectEvents discovery.enabled otlp.receiver.protocols.grpc.enabled otlp.receiver.protocols.http.enabled; do
+  remoteConfiguration.enabled collectEvents discovery.enabled otlp.receiver.protocols.grpc.enabled otlp.receiver.protocols.http.enabled \
+  networkMonitoring.enabled serviceMonitoring.enabled securityAgent.compliance.enabled securityAgent.runtime.enabled \
+  privateActionRunner.enabled dataObservability.enabled dataSecurity.enabled sbom.containerImage.enabled sbom.host.enabled \
+  processAgent.enabled dogstatsd.useHostPort dogstatsd.nonLocalTraffic containerRuntimeSupport.enabled \
+  appsec.injector.enabled appsec.injector.rbac.create; do
   if render --set "datadog.datadog.$flag=true" >"$work/rejected.log" 2>&1; then fail "renders with $flag on"; fi
   # Instrumentation is already refused by the chart without its admission controller.
-  grep -qE 'text collection|disabled the admission controller' "$work/rejected.log" ||
+  grep -qE 'text collection|disabled the admission controller|Container runtime support has to be enabled' "$work/rejected.log" ||
     fail "$flag: unexpected error: $(cat "$work/rejected.log")"
 done
-for flag in datadog.clusterAgent.admissionController.enabled datadog.remoteConfiguration.enabled; do
+for flag in datadog.clusterAgent.admissionController.enabled datadog.remoteConfiguration.enabled \
+  datadog.clusterAgent.privateActionRunner.enabled datadog.agents.useHostNetwork datadog.clusterAgent.useHostNetwork; do
   if render --set "$flag=true" >"$work/rejected.log" 2>&1; then fail "renders with $flag on"; fi
   grep -qF 'text collection' "$work/rejected.log" || fail "$flag: unexpected error: $(cat "$work/rejected.log")"
 done

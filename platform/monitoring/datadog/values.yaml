@@ -5,13 +5,22 @@ datadog:
   remoteConfiguration:
     enabled: false
 
+  # Talos has no /etc/passwd to mount.
+  providers:
+    talos: {enabled: true}
+
   datadog:
     site: datadoghq.eu
+    # No runtime socket of the host (/var/run): no monitor needs container metadata from it.
+    containerRuntimeSupport: {enabled: false}
     clusterName: ai-platform
     # Secret with key api-key, created outside Git.
     apiKeyExistingSecret: datadog-api-key
     remoteConfiguration: {enabled: false}
     logs: {enabled: false, containerCollectAll: false}
+    # Its default rules let the cluster agent write every ConfigMap and gateway resource.
+    appsec:
+      injector: {enabled: false, rbac: {create: false}}
     apm:
       portEnabled: false
       socketEnabled: false
