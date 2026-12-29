@@ -25,6 +25,11 @@ spec:
     # Only one namespace is allowed in these registries.
     - name: prefixes
       expression: "['gcr.io/distroless/', 'cr.eu-north1.nebius.cloud/mk8s/']"
+    # NVIDIA publishes the GPU Operator images only here: exact repositories, not a prefix.
+    - name: repositories
+      expression: >-
+        ['nvcr.io/nvidia/gpu-operator', 'nvcr.io/nvidia/k8s-device-plugin',
+        'nvcr.io/nvidia/k8s/dcgm-exporter', 'nvcr.io/nvidia/cloud-native/k8s-driver-manager']
   validations:
     - expression: >-
         variables.images.all(i, image(i).containsDigest())
@@ -32,5 +37,6 @@ spec:
     - expression: >-
         variables.images.all(i,
         image(i).registry() in variables.registries
-        || variables.prefixes.exists(p, (image(i).registry() + '/' + image(i).repository()).startsWith(p)))
+        || variables.prefixes.exists(p, (image(i).registry() + '/' + image(i).repository()).startsWith(p))
+        || (image(i).registry() + '/' + image(i).repository()) in variables.repositories)
       message: The image is not from an allowed registry.

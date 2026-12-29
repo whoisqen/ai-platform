@@ -1,0 +1,27 @@
+# Adds the egress of the profile's receivers to the policy of network-policy.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alertmanager-receivers
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  policyTypes: [Egress]
+  egress:
+    {{- if .Values.testReceiver.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager-test-receiver
+      ports:
+        - {protocol: TCP, port: 8080}
+    {{- else }}
+    # Jira and the on-call service are outside the cluster; narrow this to their names once they are chosen.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports:
+        - {protocol: TCP, port: 443}
+    {{- end }}

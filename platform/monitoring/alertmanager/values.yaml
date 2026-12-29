@@ -1,0 +1,82 @@
+# Shared routing of every profile; receivers here are the test receiver, values-prod.yaml replaces them.
+alertmanager:
+  fullnameOverride: alertmanager
+  # Digest of the multi-arch index of image v0.35.1.
+  image:
+    tag: v0.35.1@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
+  # No Kubernetes API access.
+  automountServiceAccountToken: false
+  serviceAccount:
+    create: false
+  # A configuration change restarts the pod, so no reloader sidecar is needed.
+  configmapReload:
+    enabled: false
+  persistence:
+    size: 1Gi
+  # Limits were not measured and must be verified on a live cluster.
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 200m, memory: 256Mi}
+
+  config:
+    global:
+      resolve_timeout: 5m
+    # A route outside its active time still matches the alert, so the order and `continue` matter.
+    route:
+      receiver: on-call
+      group_by: [service]
+      group_wait: 30s
+      group_interval: 1m
+      repeat_interval: 4h
+      routes:
+        # Money is being spent: the only alert that wakes the on-call person.
+        - receiver: on-call
+          matchers: ['night_page="true"']
+        - receiver: on-call
+          active_time_intervals: [working-hours]
+          mute_time_intervals: [holidays]
+          continue: true
+        - receiver: jira
+          active_time_intervals: [off-hours, holidays]
+    time_intervals:
+      # Assumption: the day of serving/schedule.yaml, from the first pool start to dayEnd (006 US1.3).
+      - name: working-hours
+        time_intervals:
+          - times: [{start_time: "07:00", end_time: "19:00"}]
+            weekdays: ['monday:friday']
+            location: Europe/Kyiv
+      - name: off-hours
+        time_intervals:
+          - times: [{start_time: "00:00", end_time: "07:00"}, {start_time: "19:00", end_time: "24:00"}]
+            weekdays: ['monday:friday']
+            location: Europe/Kyiv
+          - weekdays: [saturday, sunday]
+            location: Europe/Kyiv
+      # The holidays of serving/schedule.yaml; add the next year together with it.
+      - name: holidays
+        time_intervals:
+          - {years: ['2027'], months: ['1'], days_of_month: ['1'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['3'], days_of_month: ['8'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['5'], days_of_month: ['1'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['5'], days_of_month: ['2'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['5'], days_of_month: ['8'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['6'], days_of_month: ['20'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['6'], days_of_month: ['28'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['7'], days_of_month: ['15'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['8'], days_of_month: ['24'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['10'], days_of_month: ['1'], location: Europe/Kyiv}
+          - {years: ['2027'], months: ['12'], days_of_month: ['25'], location: Europe/Kyiv}
+    receivers:
+      - name: on-call
+        webhook_configs:
+          - url: http://alertmanager-test-receiver:8080/on-call
+            send_resolved: true
+      - name: jira
+        webhook_configs:
+          - url: http://alertmanager-test-receiver:8080/jira
+            send_resolved: true
+
+testReceiver:
+  enabled: true
+  # Logs every request; mendhak/http-https-echo 44.
+  image: docker.io/mendhak/http-https-echo:44@sha256:9abf3b5a73470a0d2edc3388d0122e88072af754d000ae7edfb04c5012fb6e7b

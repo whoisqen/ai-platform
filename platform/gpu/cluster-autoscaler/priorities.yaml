@@ -1,0 +1,13 @@
+# Order of node groups for --expander=priority (006 T019): the higher number wins; checked by tests/scaling/priorities_test.py.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-autoscaler-priority-expander
+data:
+  priorities: |-
+    # Temporary (preemptible) pools are named <pool>-preemptible.
+    20:
+      - ".*-preemptible$"
+    # Regular servers.
+    10:
+      - ".*"

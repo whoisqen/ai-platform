@@ -35,6 +35,12 @@ spec:
     - to:
         - podSelector:
             matchLabels:
+              app.kubernetes.io/name: alertmanager
+      ports:
+        - {protocol: TCP, port: 9093}
+    - to:
+        - podSelector:
+            matchLabels:
               app.kubernetes.io/name: kube-state-metrics
       ports:
         - {protocol: TCP, port: 8080}
