@@ -2,6 +2,7 @@
 # Prometheus keeps 24 hours, so the 30-day window needs long-term storage (Datadog in prod); nothing computes it yet.
 # Assumptions: the 30-day window and the 09:00 start; days and the end of day come from serving/schedule.yaml.
 # Holidays from serving/schedule.yaml are not working days.
+# Limits: a Deployment or StatefulSet scaled to 0 on purpose counts as down, a deleted one drops out of the SLO.
 slos:
   - name: deployment-availability
     indicator: service.available_replicas
