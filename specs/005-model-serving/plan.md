@@ -116,3 +116,32 @@ contracts/model-catalog.md
 | local | Сценарії зі spec.md командами з [quickstart.md](./quickstart.md) | Звіт CI |
 | Код prod | План, схеми, політики й тести без хмари | Звіт CI |
 | Nebius | Окрема фаза в [tasks.md](./tasks.md) | `docs/verification/` |
+
+## Amendment 2026-12-30: model routes, reasoning mode and semantic cache
+
+### Approach
+
+- Routes `code` and `reasoning` point to one DeepSeek V4.1 Flash deployment; `general` points to Qwen4-35B-A3B. Department pools stay as they are; in addition, DeepSeek is open only to `developers`.
+- All DeepSeek replicas are identical. The gateway sets `chat_template_kwargs` per request: `thinking: true` on `reasoning`, `false` on `code`.
+- One DeepSeek replica is a whole 8 x H200 server; any replica serves either mode, so no capacity is reserved per mode.
+- One Deployment named `deepseek` remains, so existing alerts, the schedule and the Datadog monitor stay valid.
+- Conversation affinity (T022) applies unchanged. `code` priority is added on top of fair queuing between departments (T021).
+- Fallback is one-way, DeepSeek to Qwen. The catalog contract allows mutual fallback; that does not apply to this pair.
+- Reasoning limits are gateway limits on load, not per-employee quotas (FR-007): requests over the concurrency limit wait.
+- The semantic cache is a separate, optional step in front of `general`. It is disabled by default and fails closed.
+
+### Additional paths
+
+```text
+apps/gateway/semantic-cache.yaml      # to be added to docs/structure.md with T047
+docs/verification/semantic-cache.md
+tests/gateway/reasoning_mode_test.py
+tests/gateway/semantic_cache_test.py
+tests/quality/sets/semantic-cache.jsonl
+```
+
+### Constitution Check
+
+- III. Denied by default: the semantic cache is off until measured, and unknown eligibility bypasses it.
+- IV. Data: entries are separated by department, stay inside the cluster and are not written to logs or metrics.
+- VII. Own code: a ready component is preferred; vLLM Semantic Router is evaluated first (T044).

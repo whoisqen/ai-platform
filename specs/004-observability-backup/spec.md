@@ -110,3 +110,33 @@
 
 - У local замість Datadog працюють Prometheus, Grafana і Loki.
 - Qdrant і Neo4j можна перебудувати з джерел.
+
+## Amendment 2026-12-30: model gateway usage
+
+### User Story 4 - Model usage and estimated cost are visible (Priority: P2)
+
+The team sees requests, errors, latency, tokens, time to first token and estimated cost by department.
+
+**Independent Test**: Send requests with tokens of two departments on the demo cluster and see them separately on the dashboard.
+
+**Acceptance Scenarios**:
+
+1. **Given** the gateway serves requests, **When** the dashboard is opened, **Then** requests, errors, latency, tokens and time to first token are shown per route and model.
+2. **Given** requests from two departments, **When** the dashboard is filtered by department, **Then** their usage and cost are shown separately.
+3. **Given** a cost panel, **When** it is read, **Then** its title says that the value is an estimate and its description states the method.
+4. **Given** a panel queries a metric that does not exist, **When** CI runs, **Then** the merge is blocked.
+
+### Functional Requirements
+
+- **FR-012**: The gateway dashboard MUST show requests, errors, latency, tokens, time to first token and cost by department.
+- **FR-013**: Cost MUST be labelled as an estimate.
+- **FR-014**: Dashboards MUST be stored as code in `observability/dashboards/`, with consistent titles, units, layout and department, route and model filters.
+- **FR-015**: CI MUST reject a panel that queries a metric which no platform component exposes.
+- **FR-016**: Department labels MUST come from the verified token group (005 T012) and MUST NOT identify an employee.
+
+### Success Criteria
+
+**Local**
+
+- **SC-009**: After a test load on the demo cluster, every panel of the gateway dashboard returns data.
+- **SC-010**: A panel with a non-existent metric fails CI.

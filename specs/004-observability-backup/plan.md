@@ -111,3 +111,26 @@ tasks.md
 | local | Сценарії зі spec.md командами з [quickstart.md](./quickstart.md) | Звіт CI |
 | Код prod | План, схеми, політики й тести без хмари | Звіт CI |
 | Nebius | Окрема фаза в [tasks.md](./tasks.md) | `docs/verification/` |
+
+## Amendment 2026-12-30: model gateway usage
+
+### Approach
+
+- One dashboard, `observability/dashboards/model-gateway.json`, built on the Agent Router `gen_ai_*` metrics.
+- The existing `dashboards_test.py` checks queries against `observability/README.md`. It is extended for the new indicators and labels, not replaced.
+- A second CI check compares panel metrics with a snapshot of names captured from the running components, so that a documented but absent metric is detected.
+- Cost is an estimate: GPU-hour prices from `serving/prices.yaml` times running replicas, apportioned to departments by token share (proposed method). It is not an invoice and does not replace the report of 009 T012.
+- Department panels depend on 005 T012. The rest of the dashboard does not.
+
+### Additional paths
+
+```text
+observability/
+  alerts/cost-estimate.yaml            # recording rules
+  dashboards/model-gateway.json
+  dashboards/metric-names.txt          # snapshot of exposed metric names
+scripts/checks/dashboard_metrics.py
+tests/observability/gateway_dashboard_test.sh
+```
+
+The recording rules of T033 also have to pass `observability/alerts/tests/alerts_test.py`: new labels are added to its allowed query labels, and the recorded names are listed in `observability/README.md`.
