@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -72,11 +73,15 @@ func loadSources(file, cacheDir string) ([]pipeline.Source, error) {
 			return nil, fmt.Errorf("source name %q is invalid or repeated", c.Name)
 		}
 		seen[c.Name] = true
+		// With both, a mistyped prefix would silently fall back to the default groups.
+		if len(c.Groups) > 0 && len(c.PathGroups) > 0 {
+			return nil, fmt.Errorf("source %s: set groups or path_groups, not both", c.Name)
+		}
 		all := slices.Clone(c.Groups)
 		for prefix, groups := range c.PathGroups {
 			// Without the slash "support" would also match "support-private/".
-			if !strings.HasSuffix(prefix, "/") {
-				return nil, fmt.Errorf("source %s: path_groups key %q must end with /", c.Name, prefix)
+			if dir, ok := strings.CutSuffix(prefix, "/"); !ok || dir == "." || !fs.ValidPath(dir) {
+				return nil, fmt.Errorf("source %s: path_groups key %q must be a relative directory ending with /", c.Name, prefix)
 			}
 			all = append(all, groups...)
 		}
@@ -154,7 +159,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 
 	var workers sync.WaitGroup
-	// The second worker takes only deletions and revoked access, so a long document cannot delay them.
+	// The second worker takes only urgent events, which never call the model, so removals do not wait.
 	for _, maxPriority := range []int{queue.Normal, queue.Urgent} {
 		workers.Go(func() {
 			for ctx.Err() == nil {

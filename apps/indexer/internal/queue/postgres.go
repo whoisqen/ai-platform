@@ -117,12 +117,12 @@ WHERE id = (
 	ORDER BY priority, available_at, id
 	FOR UPDATE SKIP LOCKED LIMIT 1
 )
-RETURNING id, source, path, generation, attempts`
+RETURNING id, source, path, generation, attempts, priority`
 
 // Claim leases the next ready event.
 func (p *Postgres) Claim(ctx context.Context, lease time.Duration, maxPriority int) (*Event, error) {
 	var e Event
-	err := p.pool.QueryRow(ctx, claim, lease.Seconds(), maxPriority).Scan(&e.ID, &e.Source, &e.Path, &e.Generation, &e.Attempts)
+	err := p.pool.QueryRow(ctx, claim, lease.Seconds(), maxPriority).Scan(&e.ID, &e.Source, &e.Path, &e.Generation, &e.Attempts, &e.Priority)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -132,6 +132,38 @@ func (p *Postgres) Claim(ctx context.Context, lease time.Duration, maxPriority i
 	return &e, nil
 }
 
+const saveState = `INSERT INTO indexer_documents (source, path, fingerprint, groups) VALUES ($1, $2, $3, $4)
+	ON CONFLICT (source, path) DO UPDATE SET fingerprint = excluded.fingerprint, groups = excluded.groups`
+
+// SaveState writes one document record.
+func (p *Postgres) SaveState(ctx context.Context, source, path string, state State) error {
+	if _, err := p.pool.Exec(ctx, saveState, source, path, state.Fingerprint, append([]string{}, state.Groups...)); err != nil {
+		return fmt.Errorf("save document: %w", err)
+	}
+	return nil
+}
+
+// Demote releases the event at normal priority.
+func (p *Postgres) Demote(ctx context.Context, e Event) error {
+	_, err := p.pool.Exec(ctx, `UPDATE indexer_events SET locked_until = NULL,
+		priority = CASE WHEN generation = $2 THEN $3 ELSE priority END,
+		attempts = CASE WHEN generation = $2 THEN 0 ELSE attempts END WHERE id = $1`, e.ID, e.Generation, Normal)
+	if err != nil {
+		return fmt.Errorf("demote event: %w", err)
+	}
+	return nil
+}
+
+// Superseded compares the generation.
+func (p *Postgres) Superseded(ctx context.Context, e Event) (bool, error) {
+	var current bool
+	err := p.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM indexer_events WHERE id = $1 AND generation = $2)", e.ID, e.Generation).Scan(&current)
+	if err != nil {
+		return false, fmt.Errorf("check event: %w", err)
+	}
+	return !current, nil
+}
+
 // Done saves the state and removes the event in one transaction.
 func (p *Postgres) Done(ctx context.Context, e Event, state *State) error {
 	err := pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
@@ -139,9 +171,7 @@ func (p *Postgres) Done(ctx context.Context, e Event, state *State) error {
 		if state == nil {
 			_, err = tx.Exec(ctx, "DELETE FROM indexer_documents WHERE source = $1 AND path = $2", e.Source, e.Path)
 		} else {
-			_, err = tx.Exec(ctx, `INSERT INTO indexer_documents (source, path, fingerprint, groups) VALUES ($1, $2, $3, $4)
-				ON CONFLICT (source, path) DO UPDATE SET fingerprint = excluded.fingerprint, groups = excluded.groups`,
-				e.Source, e.Path, state.Fingerprint, append([]string{}, state.Groups...))
+			_, err = tx.Exec(ctx, saveState, e.Source, e.Path, state.Fingerprint, append([]string{}, state.Groups...))
 		}
 		if err != nil {
 			return err

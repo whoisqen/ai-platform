@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/chunk"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/connectors"
@@ -26,6 +27,8 @@ const (
 	eventTimeout = 14 * time.Minute
 	staleMonths  = 12
 	listTimeout  = 10 * time.Minute // long enough for a first clone
+	checkEvery   = 5 * time.Second
+	urgentRetry  = time.Minute // keeps removals inside the five minute target after an outage
 )
 
 // Source is a connector with the access rules of its documents.
@@ -61,8 +64,17 @@ type Indexer struct {
 	// Collection names the index the state describes.
 	Collection  string
 	ListTimeout time.Duration
-	Now         func() time.Time
-	Log         *slog.Logger
+	// CheckEvery is how often running work looks for a newer change.
+	CheckEvery time.Duration
+	Now        func() time.Time
+	Log        *slog.Logger
+}
+
+var errSuperseded = errors.New("a newer revision arrived")
+
+// revokes reports whether some old group is not among the new ones.
+func revokes(old, groups []string) bool {
+	return slices.ContainsFunc(old, func(g string) bool { return !slices.Contains(groups, g) })
 }
 
 func (ix *Indexer) stale(modified time.Time) bool {
@@ -118,26 +130,39 @@ func (ix *Indexer) PollSource(ctx context.Context, source Source) error {
 }
 
 func (ix *Indexer) pollSource(ctx context.Context, source Source) error {
-	// A failed listing returns here, so it is never read as deletion.
+	known, err := ix.Store.Documents(ctx, source.Name)
+	if err != nil {
+		return err
+	}
+	// Revocation comes first: it needs only stored state and configuration, not the source.
+	revoked := ix.revoke(ctx, source, known)
+
 	timeout := ix.ListTimeout
 	if timeout <= 0 {
 		timeout = listTimeout
 	}
 	listing, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	metas, err := source.Connector.List(listing)
+	// A failed listing returns here, so it is never read as deletion.
+	found, err := source.Connector.List(listing)
 	if err != nil {
-		return err
+		return errors.Join(revoked, err)
 	}
-	known, err := ix.Store.Documents(ctx, source.Name)
-	if err != nil {
-		return err
+	for _, name := range found.Skipped {
+		ix.Log.Warn("skipped: name is not valid UTF-8", "source", source.Name, "path", strconv.QuoteToASCII(name))
+	}
+	for _, name := range found.Unreadable {
+		ix.Log.Warn("unreadable, its documents are kept", "source", source.Name, "path", strconv.QuoteToASCII(name))
 	}
 	var changes []queue.Change
 	present := map[string]bool{}
-	for _, meta := range metas {
+	for _, meta := range found.Documents {
 		groups := source.groupsFor(meta.Path)
 		if len(groups) == 0 {
+			continue
+		}
+		if !utf8.ValidString(meta.Path) {
+			ix.Log.Warn("skipped: name is not valid UTF-8", "source", source.Name, "path", strconv.QuoteToASCII(meta.Path))
 			continue
 		}
 		present[meta.Path] = true
@@ -146,20 +171,59 @@ func (ix *Indexer) pollSource(ctx context.Context, source Source) error {
 		if indexed && state.Fingerprint == target {
 			continue
 		}
+		// A change to something already indexed may have to remove text, so it goes first.
 		priority := queue.Normal
-		for _, group := range state.Groups {
-			if !slices.Contains(groups, group) {
-				priority = queue.Urgent
-			}
+		if indexed {
+			priority = queue.Urgent
 		}
 		changes = append(changes, queue.Change{Source: source.Name, Path: meta.Path, Target: target, Priority: priority})
 	}
 	for path := range known {
-		if !present[path] {
+		kept := len(source.groupsFor(path)) > 0 && slices.ContainsFunc(found.Unreadable, func(u string) bool {
+			return path == u || strings.HasSuffix(u, "/") && strings.HasPrefix(path, u)
+		})
+		if !present[path] && !kept {
 			changes = append(changes, queue.Change{Source: source.Name, Path: path, Target: gone, Priority: queue.Urgent})
 		}
 	}
-	return ix.Store.Enqueue(ctx, changes)
+	if len(found.Unreadable) == 0 {
+		ix.warnUnused(source, found.Documents)
+	}
+	return errors.Join(revoked, ix.Store.Enqueue(ctx, changes))
+}
+
+// warnUnused reports path rules that match nothing, which usually means a typo.
+func (ix *Indexer) warnUnused(source Source, documents []connectors.Meta) {
+	for prefix := range source.PathGroups {
+		if !slices.ContainsFunc(documents, func(m connectors.Meta) bool { return strings.HasPrefix(m.Path, prefix) }) {
+			ix.Log.Warn("path_groups prefix matches no document", "source", source.Name, "prefix", prefix)
+		}
+	}
+}
+
+// revoke takes lost groups off indexed chunks and queues documents that no group may read.
+func (ix *Indexer) revoke(ctx context.Context, source Source, known map[string]queue.State) error {
+	var changes []queue.Change
+	var failures []error
+	for path, state := range known {
+		groups := source.groupsFor(path)
+		switch {
+		case len(groups) == 0:
+			changes = append(changes, queue.Change{Source: source.Name, Path: path, Target: gone, Priority: queue.Urgent})
+		case revokes(state.Groups, groups):
+			if err := ix.Index.SetGroups(ctx, source.Name+"/"+path, groups); err != nil {
+				failures = append(failures, err)
+				continue
+			}
+			state.Groups = groups
+			if err := ix.Store.SaveState(ctx, source.Name, path, state); err != nil {
+				failures = append(failures, err)
+				continue
+			}
+			known[path] = state
+		}
+	}
+	return errors.Join(append(failures, ix.Store.Enqueue(ctx, changes))...)
 }
 
 // ProcessNext handles one event; a failed one is delayed and reported in the log, not returned.
@@ -168,18 +232,56 @@ func (ix *Indexer) ProcessNext(ctx context.Context, maxPriority int) (bool, erro
 	if err != nil || event == nil {
 		return false, err
 	}
-	work, cancel := context.WithTimeout(ctx, eventTimeout)
+	limited, cancel := context.WithTimeout(ctx, eventTimeout)
 	defer cancel()
-	state, err := ix.apply(work, *event)
+	work, abort := context.WithCancelCause(limited)
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		ix.watch(work, *event, abort)
+	}()
+	state, cleaned, err := ix.apply(work, *event)
+	superseded := errors.Is(err, errSuperseded) || err != nil && errors.Is(context.Cause(work), errSuperseded)
+	abort(nil)
+	<-watched
 	// The result is recorded even during shutdown, so the lease does not stay until it expires.
 	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer stop()
-	if err != nil {
+	switch {
+	case superseded:
+		return true, ix.Store.Fail(ctx, *event, 0, errSuperseded.Error())
+	case err != nil:
 		retry := min(10*time.Second<<min(event.Attempts, 10), 10*time.Minute)
+		if event.Priority == queue.Urgent {
+			retry = min(retry, urgentRetry)
+		}
 		ix.Log.Error("indexing failed", "source", event.Source, "path", event.Path, "attempt", event.Attempts, "error", err)
 		return true, ix.Store.Fail(ctx, *event, retry, err.Error())
+	case cleaned:
+		return true, ix.Store.Demote(ctx, *event)
 	}
 	return true, ix.Store.Done(ctx, *event, state)
+}
+
+// watch cancels the work when a newer change of the same document is queued.
+func (ix *Indexer) watch(ctx context.Context, event queue.Event, abort context.CancelCauseFunc) {
+	every := ix.CheckEvery
+	if every <= 0 {
+		every = checkEvery
+	}
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if newer, err := ix.Store.Superseded(ctx, event); err == nil && newer {
+				abort(errSuperseded)
+				return
+			}
+		}
+	}
 }
 
 func (ix *Indexer) source(name string) (Source, bool) {
@@ -192,9 +294,10 @@ func (ix *Indexer) source(name string) (Source, bool) {
 }
 
 // apply makes the index match the current document and returns the state to remember.
-func (ix *Indexer) apply(ctx context.Context, event queue.Event) (*queue.State, error) {
+// An urgent event only removes and regroups chunks, without the model, and reports cleaned.
+func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State, cleaned bool, _ error) {
 	docID := event.Source + "/" + event.Path
-	remove := func() (*queue.State, error) { return nil, ix.Index.DeleteExcept(ctx, docID, nil) }
+	remove := func() (*queue.State, bool, error) { return nil, false, ix.Index.DeleteExcept(ctx, docID, nil) }
 	source, ok := ix.source(event.Source)
 	if !ok {
 		return remove()
@@ -203,18 +306,22 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (*queue.State, 
 	if len(groups) == 0 {
 		return remove()
 	}
+	// Groups are applied before the source is read, so a broken source cannot keep them.
+	if err := ix.Index.SetGroups(ctx, docID, groups); err != nil {
+		return nil, false, err
+	}
 	document, err := source.Connector.Read(ctx, event.Path)
 	rejected := errors.Is(err, connectors.ErrRejected)
 	switch {
 	case errors.Is(err, connectors.ErrNotFound):
 		return remove()
 	case err != nil && !rejected:
-		return nil, fmt.Errorf("read document: %w", err)
+		return nil, false, fmt.Errorf("read document: %w", err)
 	}
 	state := &queue.State{Fingerprint: ix.fingerprint(source, document.Meta, groups), Groups: groups}
 	if rejected {
 		ix.Log.Warn("document rejected: too large or not text", "source", event.Source, "path", event.Path)
-		return state, ix.Index.DeleteExcept(ctx, docID, nil)
+		return state, false, ix.Index.DeleteExcept(ctx, docID, nil)
 	}
 
 	markdown, _ := connectors.Supported(event.Path)
@@ -236,25 +343,45 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (*queue.State, 
 			Model: ix.ModelName, ModelVersion: ix.ModelVersion,
 		}})
 	}
-	// Removed text and revoked groups take effect before the model is needed.
-	if err := ix.Index.DeleteExcept(ctx, docID, ids); err != nil {
-		return nil, err
+	// The record is written first, so even a half indexed document can later be deleted or revoked.
+	if err := ix.Store.SaveState(ctx, event.Source, event.Path, queue.State{Groups: groups}); err != nil {
+		return nil, false, err
 	}
-	if err := ix.Index.SetGroups(ctx, docID, groups); err != nil {
-		return nil, err
+	// Removed text takes effect before the model is needed.
+	if err := ix.Index.DeleteExcept(ctx, docID, ids); err != nil {
+		return nil, false, err
+	}
+	switch {
+	case len(points) == 0:
+		return state, false, nil
+	case event.Priority == queue.Urgent:
+		return nil, true, nil
 	}
 	cached := embed.Cached{Model: ix.Model, Cache: ix.Store, Name: ix.ModelName, Version: ix.ModelVersion}
 	vectors, err := cached.Embed(ctx, texts)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for i := range points {
 		points[i].Vector = vectors[i]
 	}
-	if err := ix.Index.Upsert(ctx, points); err != nil {
-		return nil, err
+	// Embedding can take minutes: the document may be gone or different by now.
+	current, err := source.Connector.Read(ctx, event.Path)
+	switch {
+	case errors.Is(err, connectors.ErrNotFound):
+		return remove()
+	case err != nil && !errors.Is(err, connectors.ErrRejected):
+		return nil, false, fmt.Errorf("read document again: %w", err)
+	case current.Version != document.Version:
+		return nil, false, errSuperseded
 	}
-	return state, nil
+	if newer, err := ix.Store.Superseded(ctx, event); err != nil || newer {
+		return nil, false, errors.Join(err, errSuperseded)
+	}
+	if err := ix.Index.Upsert(ctx, points); err != nil {
+		return nil, false, err
+	}
+	return state, false, nil
 }
 
 // pointID is a stable UUID for the n-th occurrence of a text in one document.

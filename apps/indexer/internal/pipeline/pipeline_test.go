@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +21,8 @@ import (
 var now = time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
 
 type fakeSource struct {
+	mu       sync.Mutex
+	readErr  error
 	docs     map[string]string
 	modified map[string]time.Time
 	revision map[string]int
@@ -31,26 +34,41 @@ func newSource() *fakeSource {
 }
 
 func (f *fakeSource) put(path, text string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.docs[path], f.modified[path] = text, now
 	f.revision[path]++
+}
+
+func (f *fakeSource) remove(path string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.docs, path)
 }
 
 func (f *fakeSource) meta(path string) connectors.Meta {
 	return connectors.Meta{Path: path, Version: strconv.Itoa(f.revision[path]), ModifiedAt: f.modified[path]}
 }
 
-func (f *fakeSource) List(context.Context) ([]connectors.Meta, error) {
+func (f *fakeSource) List(context.Context) (connectors.Listing, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.listErr != nil {
-		return nil, f.listErr
+		return connectors.Listing{}, f.listErr
 	}
-	var out []connectors.Meta
+	var out connectors.Listing
 	for path := range f.docs {
-		out = append(out, f.meta(path))
+		out.Documents = append(out.Documents, f.meta(path))
 	}
 	return out, nil
 }
 
 func (f *fakeSource) Read(_ context.Context, path string) (connectors.Document, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.readErr != nil {
+		return connectors.Document{}, f.readErr
+	}
 	text, ok := f.docs[path]
 	switch {
 	case !ok:
@@ -62,11 +80,21 @@ func (f *fakeSource) Read(_ context.Context, path string) (connectors.Document, 
 }
 
 type fakeModel struct {
+	mu    sync.Mutex
 	calls []string
 	err   error
+	// hook runs before the model answers and may block.
+	hook func(ctx context.Context, texts []string) error
 }
 
-func (f *fakeModel) Embed(_ context.Context, texts []string) ([][]float32, error) {
+func (f *fakeModel) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	if f.hook != nil {
+		if err := f.hook(ctx, texts); err != nil {
+			return nil, err
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -78,21 +106,32 @@ func (f *fakeModel) Embed(_ context.Context, texts []string) ([][]float32, error
 	return out, nil
 }
 
-type fakeIndex struct{ points map[string]index.Point }
+type fakeIndex struct {
+	mu     sync.Mutex
+	points map[string]index.Point
+	// failUpsert stores the points and still reports an error.
+	failUpsert error
+}
 
 func (f *fakeIndex) Upsert(_ context.Context, points []index.Point) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, p := range points {
 		f.points[p.ID] = p
 	}
-	return nil
+	return f.failUpsert
 }
 
 func (f *fakeIndex) DeleteExcept(_ context.Context, docID string, keep []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	maps.DeleteFunc(f.points, func(id string, p index.Point) bool { return p.Payload.DocID == docID && !slices.Contains(keep, id) })
 	return nil
 }
 
 func (f *fakeIndex) SetGroups(_ context.Context, docID string, groups []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for id, p := range f.points {
 		if p.Payload.DocID == docID {
 			p.Payload.Groups = groups
@@ -103,6 +142,8 @@ func (f *fakeIndex) SetGroups(_ context.Context, docID string, groups []string) 
 }
 
 func (f *fakeIndex) texts() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	out := []string{}
 	for _, p := range f.points {
 		out = append(out, p.Payload.Text)
@@ -350,9 +391,9 @@ func TestNewCollectionIndexesAgain(t *testing.T) {
 
 type hungSource struct{ *fakeSource }
 
-func (h hungSource) List(ctx context.Context) ([]connectors.Meta, error) {
+func (h hungSource) List(ctx context.Context) (connectors.Listing, error) {
 	<-ctx.Done()
-	return nil, ctx.Err()
+	return connectors.Listing{}, ctx.Err()
 }
 
 func TestHungSourceDoesNotStopTheOthers(t *testing.T) {

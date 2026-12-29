@@ -226,18 +226,18 @@ test-indexer:
 # Same major version as platform/data/postgres; the image has no entrypoint, so the server is started by hand.
 INDEXER_TEST_POSTGRES := ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:d4d779d419b39affea1877ef054e387c2738eef11e22d87ef8f0658b9fa48cf0
 
-# Removes only the container it started.
+# Stops only the container it started; --rm then discards it.
 test-indexer-postgres:
 	set -eu; \
-	id=$$(docker run -d -p 127.0.0.1::5432 $(INDEXER_TEST_POSTGRES) \
-		bash -c 'initdb -D /tmp/db -U postgres -A trust && echo "host all all all trust" >> /tmp/db/pg_hba.conf && exec postgres -D /tmp/db -h "*" -k /tmp'); \
-	trap 'docker rm -f "$$id" >/dev/null' EXIT; \
+	id=$$(docker run -d --rm -p 127.0.0.1::5432 $(INDEXER_TEST_POSTGRES) \
+		bash -c 'initdb -D /tmp/db -U postgres -A trust --encoding=UTF8 --locale=C && echo "host all all all trust" >> /tmp/db/pg_hba.conf && exec postgres -D /tmp/db -h "*" -k /tmp'); \
+	trap 'docker stop "$$id" >/dev/null' EXIT; \
 	n=0; until docker exec "$$id" pg_isready -q -h 127.0.0.1; do \
 		n=$$((n+1)); [ $$n -lt 60 ] || { docker logs "$$id"; exit 1; }; sleep 1; \
 	done; \
 	port=$$(docker port "$$id" 5432/tcp | sed -n '1s/.*://p'); \
 	INDEXER_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:$$port/postgres?sslmode=disable" \
-		go -C apps/indexer test -race -count=1 -tags postgres ./internal/queue/
+		go -C apps/indexer test -race -count=1 -p 1 -tags postgres ./internal/queue/ ./internal/pipeline/
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...

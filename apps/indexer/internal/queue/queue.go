@@ -32,6 +32,7 @@ type Event struct {
 	Source, Path string
 	Generation   int64
 	Attempts     int
+	Priority     int
 }
 
 // Store holds one pending event per document; a newer change bumps its generation.
@@ -45,4 +46,10 @@ type Store interface {
 	// Done saves the state (nil removes it) and drops the event unless a newer change arrived.
 	Done(ctx context.Context, event Event, state *State) error
 	Fail(ctx context.Context, event Event, retry time.Duration, reason string) error
+	// Demote releases a cleaned up event to wait for the model; a newer change keeps its priority.
+	Demote(ctx context.Context, event Event) error
+	// Superseded reports that a newer change arrived after the event was claimed.
+	Superseded(ctx context.Context, event Event) (bool, error)
+	// SaveState records a document outside the completion of an event.
+	SaveState(ctx context.Context, source, path string, state State) error
 }

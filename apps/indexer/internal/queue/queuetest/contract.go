@@ -119,6 +119,42 @@ func Contract(t *testing.T, open func(t *testing.T) queue.Store) {
 		}
 	})
 
+	t.Run("demote superseded and state", func(t *testing.T) {
+		s := open(t)
+		superseded := func(ev queue.Event) bool {
+			got, err := s.Superseded(ctx, ev)
+			must(t, err)
+			return got
+		}
+		must(t, s.Enqueue(ctx, []queue.Change{change("a", "v1", queue.Urgent)}))
+		ev := claim(t, s, time.Minute)
+		if ev.Priority != queue.Urgent || superseded(*ev) {
+			t.Fatalf("event %+v", ev)
+		}
+		must(t, s.Demote(ctx, *ev))
+		urgent, err := s.Claim(ctx, time.Minute, queue.Urgent)
+		must(t, err)
+		if urgent != nil {
+			t.Fatal("demoted event is still urgent")
+		}
+		ev = claim(t, s, time.Minute)
+		must(t, s.Enqueue(ctx, []queue.Change{change("a", "v2", queue.Urgent)}))
+		if !superseded(*ev) {
+			t.Fatal("newer change not noticed")
+		}
+		must(t, s.Demote(ctx, *ev))
+		if ev = claim(t, s, time.Minute); ev == nil || ev.Priority != queue.Urgent {
+			t.Fatalf("newer change demoted: %+v", ev)
+		}
+		must(t, s.SaveState(ctx, "s", "a", queue.State{Groups: []string{"hr"}}))
+		must(t, s.SaveState(ctx, "s", "a", *state))
+		docs, err := s.Documents(ctx, "s")
+		must(t, err)
+		if docs["a"].Fingerprint != "f1" {
+			t.Fatalf("state %+v", docs["a"])
+		}
+	})
+
 	t.Run("vector cache is keyed by model and version", func(t *testing.T) {
 		s := open(t)
 		must(t, s.SaveVectors(ctx, "m", "1", map[string][]float32{"h": {1.5, -2}}))

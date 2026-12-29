@@ -41,6 +41,7 @@
 - [ ] T014 [US2] Розгорнути Qdrant в одному екземплярі: `platform/data/qdrant/`
 - [ ] T015 [US2] Реалізувати конектори Git і файлів за подією або опитуванням кожні 2 хвилини в `apps/indexer/internal/connectors/`
 - [ ] T016 [US2] Реалізувати індексатор: черга подій у PostgreSQL, поділ, ембединги, групи доступу, позначка застарілого документа після 12 місяців, запити працівників раніше за індексацію, у `apps/indexer/cmd/main.go` та `apps/indexer/internal/`. Ембединг фрагмента кешується за хешем тексту, назвою й версією моделі (кеш зберігає лише вектор, групи доступу лишаються на записі документа); тест спочатку: після зміни одного абзацу модель викликається лише для нього
+  - Deferred: priority of employee queries over indexing needs the gateway queue (005/T021), which does not exist yet. Until then the indexer sends small sequential batches and backs off on `429` and `503`.
 - [ ] T017 [US2] Додавати завеликий документ із чату до тимчасового індексу, доступного лише власнику, у `apps/indexer/internal/uploads/`
 - [ ] T018 [US2] Реалізувати `search_docs` за `contracts/mcp-tools.md`: пошук за змістом і словами, реранкер, без реранкера або ембедингів пошук за словами, перевірка токена, у `apps/mcp-servers/internal/search/`
 - [ ] T019 [US2] Будувати вночі зведення, підсумки звернень і чернетки щоденних звітів із групами, спільними для всіх джерел, у `apps/indexer/internal/summaries/`

@@ -7,18 +7,21 @@ Keeps the Qdrant search index in step with document sources (stage 007, T015 and
 ## How it works
 
 1. Every 2 minutes each source is listed and compared with the indexed state in PostgreSQL. Differences become events, one per document. There is no webhook.
-2. A worker takes events from the queue. A second worker takes only deletions and revoked access.
+2. A change to an already indexed document is urgent. An urgent event never calls the model: it removes outdated chunks, applies groups and then waits as a normal event to be embedded. One worker takes any event, a second one only urgent events, so removals do not wait for embedding.
+   A newer change cancels the embedding of an older revision. Before writing, the document is read again, so a document deleted meanwhile is not written.
 3. A document is split by headings and paragraphs, one chunk per paragraph, 2000 characters at most. Paragraphs are never merged, so an edit does not move other boundaries.
 4. A vector is cached by the hash of the chunk text, the model name and the model version. The cache holds only vectors.
-5. Old chunks are deleted and new access groups are applied before the model is called, so both work while the model is down. A changed paragraph is missing from the index until its vector is computed.
+5. A changed paragraph is missing from the index until its vector is computed.
 
-A failed event is retried with a growing delay, up to 10 minutes, and is never dropped. A failed listing (missing directory, unreachable repository) deletes nothing. A directory that exists but is empty, such as an unmounted volume, counts as all documents deleted; the embedding cache makes indexing them again cheap. Each source is polled on its own, with a 10 minute limit.
+A failed event is retried with a growing delay, up to 1 minute for urgent events and 10 minutes for the others, and is never dropped. A failed listing (missing directory, unreachable repository) deletes nothing. A directory that exists but is empty, such as an unmounted volume, counts as all documents deleted; the embedding cache makes indexing them again cheap. Each source is polled on its own, with a 10 minute limit.
+
+An unreadable subdirectory is logged and its indexed documents are kept; the rest of the source is processed. Names that are not valid UTF-8 are logged and skipped. Run one replica: the removal guarantees assume a single indexer.
 
 After a crash the document in progress stays leased for up to 15 minutes.
 
 ## Access
 
-Groups come from the source configuration only, never from document content. The configuration is read at startup, so a change of access needs a restart. A `path_groups` key must end with `/`. A path without groups is not indexed. Group names must match `specs/003-identity-security/contracts/groups.md`. Symbolic links and hidden files are ignored.
+Groups come from the source configuration only, never from document content. The configuration is read at startup, so a change of access needs a restart. A `path_groups` key is a relative directory ending with `/`. Lost groups are removed from chunks before the source is listed, so an unavailable source cannot keep them. A path without groups is not indexed. A source sets `groups` or `path_groups`, never both, so a mistyped prefix leaves documents out instead of giving them default groups; a prefix that matches nothing is logged. Group names must match `specs/003-identity-security/contracts/groups.md`. Symbolic links and hidden files are ignored.
 
 A document not modified for more than 12 months is marked `stale`. For files this is the modification time, for Git the date of the last commit that touched the path.
 
@@ -62,5 +65,5 @@ Removing a source from the list removes its documents from the index. An empty l
 
 ```sh
 make test-indexer           # fakes for Qdrant and the model, no Docker
-make test-indexer-postgres  # queue and cache against PostgreSQL in a throwaway container
+make test-indexer-postgres  # queue, cache and file names against PostgreSQL in a throwaway container
 ```

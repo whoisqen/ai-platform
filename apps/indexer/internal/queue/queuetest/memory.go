@@ -106,6 +106,7 @@ func (m *Memory) Claim(_ context.Context, lease time.Duration, maxPriority int) 
 	best.lockedTo = now.Add(lease)
 	best.Attempts++
 	claimed := best.Event
+	claimed.Priority = best.priority
 	return &claimed, nil
 }
 
@@ -137,6 +138,32 @@ func (m *Memory) Fail(_ context.Context, ev queue.Event, retry time.Duration, _ 
 		}
 	}
 	return nil
+}
+
+func (m *Memory) SaveState(_ context.Context, source, path string, state queue.State) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.docs[[2]string{source, path}] = state
+	return nil
+}
+
+func (m *Memory) Demote(_ context.Context, ev queue.Event) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if e, ok := m.events[[2]string{ev.Source, ev.Path}]; ok {
+		e.lockedTo = time.Time{}
+		if e.Generation == ev.Generation {
+			e.priority, e.Attempts = queue.Normal, 0
+		}
+	}
+	return nil
+}
+
+func (m *Memory) Superseded(_ context.Context, ev queue.Event) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.events[[2]string{ev.Source, ev.Path}]
+	return !ok || e.Generation != ev.Generation, nil
 }
 
 func (m *Memory) Vectors(_ context.Context, model, version string, hashes []string) (map[string][]float32, error) {

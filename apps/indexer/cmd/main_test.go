@@ -28,17 +28,22 @@ func TestLoadSources(t *testing.T) {
 		t.Fatalf("%v %v", names, err)
 	}
 	for name, text := range map[string]string{
-		"no sources":      `{"sources":[]}`,
-		"prefix no slash": `{"sources":[{"name":"a","type":"files","root":"/d","path_groups":{"support":["support"]}}]}`,
-		"unknown group":   `{"sources":[{"name":"a","type":"files","root":"/d","groups":["suport"]}]}`,
-		"slash group":     `{"sources":[{"name":"a","type":"files","root":"/d","path_groups":{"x/":["/hr"]}}]}`,
-		"slash name":      `{"sources":[{"name":"a/b","type":"files","root":"/d"}]}`,
-		"duplicate":       `{"sources":[{"name":"a","type":"files","root":"/d"},{"name":"a","type":"files","root":"/e"}]}`,
-		"unknown type":    `{"sources":[{"name":"a","type":"ftp"}]}`,
-		"no root":         `{"sources":[{"name":"a","type":"files"}]}`,
-		"no branch":       `{"sources":[{"name":"a","type":"git","url":"u"}]}`,
-		"unknown field":   `{"sources":[{"name":"a","type":"files","root":"/d","group":["hr"]}]}`,
-		"not valid JSON":  `{`,
+		"no sources":        `{"sources":[]}`,
+		"leading slash":     `{"sources":[{"name":"a","type":"files","root":"/d","path_groups":{"/hr/":["hr"]}}]}`,
+		"dot prefix":        `{"sources":[{"name":"a","type":"files","root":"/d","path_groups":{"./hr/":["hr"]}}]}`,
+		"parent prefix":     `{"sources":[{"name":"a","type":"files","root":"/d","path_groups":{"../":["hr"]}}]}`,
+		"double slash":      `{"sources":[{"name":"a","type":"files","root":"/d","path_groups":{"a//b/":["hr"]}}]}`,
+		"default and rules": `{"sources":[{"name":"a","type":"files","root":"/d","groups":["support"],"path_groups":{"HR/":["hr"]}}]}`,
+		"prefix no slash":   `{"sources":[{"name":"a","type":"files","root":"/d","path_groups":{"support":["support"]}}]}`,
+		"unknown group":     `{"sources":[{"name":"a","type":"files","root":"/d","groups":["suport"]}]}`,
+		"slash group":       `{"sources":[{"name":"a","type":"files","root":"/d","path_groups":{"x/":["/hr"]}}]}`,
+		"slash name":        `{"sources":[{"name":"a/b","type":"files","root":"/d"}]}`,
+		"duplicate":         `{"sources":[{"name":"a","type":"files","root":"/d"},{"name":"a","type":"files","root":"/e"}]}`,
+		"unknown type":      `{"sources":[{"name":"a","type":"ftp"}]}`,
+		"no root":           `{"sources":[{"name":"a","type":"files"}]}`,
+		"no branch":         `{"sources":[{"name":"a","type":"git","url":"u"}]}`,
+		"unknown field":     `{"sources":[{"name":"a","type":"files","root":"/d","group":["hr"]}]}`,
+		"not valid JSON":    `{`,
 	} {
 		if _, err := load(t, text); err == nil {
 			t.Errorf("%s accepted", name)
