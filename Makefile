@@ -242,3 +242,25 @@ test-storage-prod:
 	./tests/cluster/storage_prod_test.sh
 
 infra-test: $(INFRA_TESTS)
+
+# Offline: renovate.json covers every pinned chart, image and provider.
+.PHONY: renovate-validate
+test-renovate:
+	python3 -B tests/ci/renovate_test.py
+
+# Needs the npm registry, so it is not part of make test. Node comes from mise.toml.
+RENOVATE_VERSION := 45.57.0
+
+renovate-validate:
+	npm_config_cache="$(CURDIR)/.local/npm-cache" mise exec node -- npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
+
+# Recorded GitHub responses, no network.
+test-dora:
+	python3 -B scripts/reports/dora_test.py
+
+# Reads the GitHub API; GITHUB_TOKEN raises the rate limit.
+DORA_REPO ?= whoisqen/ai-platform
+.PHONY: dora-report
+
+dora-report:
+	python3 -B scripts/reports/dora.py --repo "$(DORA_REPO)"
