@@ -8,12 +8,12 @@
 
 Повний перелік для принципу I. Людина створює, отримує або переносить:
 
-- кореневі ключі й облікові записи: R1, R2, R3, R4, R6 (запасний файловий ключ), R8 (очікується);
-- облікові записи й ключі сервісів і зовнішніх систем: S7, S11, S13, S17, S19, S22;
+- кореневі ключі й облікові записи: R1, R2, R3, R4, R6 (файловий ключ розпечатування);
+- облікові записи й ключі сервісів і зовнішніх систем: S7, S9 (секрети сервера NetBird), S11, S13, S17, S19, S22;
 - перенесення в OpenBao вже згенерованого значення: S8 (очікується), S23;
 - доступи CI та приватної конфігурації: C1, C2, C3, C4.
 
-Рядки R7, S5, S6, S9, S10, S14, S18, S20 можуть потребувати ручного кроку, але спосіб створення не визначений. R5, D1, D2 генерують команди, які запускає людина. Рядки зі станом «Очікується» є непідтвердженими: задача має або підтвердити ручне створення, або автоматизувати його.
+Рядки R7, S5, S6, S10, S14, S18, S20 можуть потребувати ручного кроку, але спосіб створення не визначений. R5, D1, D2 генерують команди, які запускає людина. Рядки зі станом «Очікується» є непідтвердженими: задача має або підтвердити ручне створення, або автоматизувати його.
 
 ## Як читати
 
@@ -35,9 +35,9 @@
 | R3 | Ключі доступу облікового запису `state-transfer` (копія стану в інший регіон). Секретну частину передає `TF_VAR_state_replication_secrets` | Адміністратор; обліковий запис створює OpenTofu, ключ людина вручну | Секрет передається write-only і не потрапляє в стан (ID ключів потрапляють). Постійне місце не визначене | Кожні 90 днів або після інциденту. Після заміни збільшити `secrets_version` | Новий ключ, новий `apply` | Код: [infra/envs](../infra/envs/README.md), [replication.tf](../infra/modules/storage/replication.tf) |
 | R4 | Доступ адміністратора й CI до API Nebius для `tofu` і `nebius` CLI (провайдер без параметрів у коді). До OpenBao | Адміністратор; людина | Спосіб автентифікації не визначений | Кожні 90 днів або після інциденту | Вхід власним обліковим записом Nebius (не перевірено) | Код: [versions.tf](../infra/envs/prod/cluster/versions.tf) |
 | R5 | Ключі кластера Talos (`secrets.yaml`). До OpenBao | Адміністратор; `talos/prod/generate.sh` під час першого запуску | `.local/talos/prod/` поза Git і сховище кореневих ключів | Раз на рік або після інциденту | Лише з копії. Без нього не можна додати вузол | Код: [talos/prod](../talos/prod/README.md), [generate.sh](../talos/prod/generate.sh) |
-| R6 | Ключ розпечатування OpenBao у prod: KMS Nebius. Запасний варіант: ключ у файлі на зашифрованому диску. До OpenBao | Адміністратор; KMS описує 003/T007 | KMS; для запасного варіанта файл. Ключ і копію OpenBao тримають дві різні людини | Раз на рік або після інциденту | Не визначено. Без ключа копія OpenBao марна | План: [research](../specs/003-identity-security/research.md), [spec](../specs/003-identity-security/spec.md), 003/T007. Підтримка KMS Nebius не перевірена |
+| R6 | OpenBao unseal key in prod: 32 bytes in a file (`seal "static"`), because OpenBao has no seal for Nebius KMS. Needed before OpenBao | Administrator; a person, by hand | `Secret` `openbao-unseal` (node disks are encrypted) and a copy in the root key store. The key and the OpenBao backup are held by two different people | Once a year or after an incident: [rotation](../platform/security/openbao/README.md). Keep the old key while snapshots made with it exist (14 days) | Create the `Secret` from the copy of the key. Without the key the OpenBao backup is useless | Code: [values-prod.yaml](../platform/security/openbao/values-prod.yaml), 003/T007; not applied to prod |
 | R7 | Recovery-ключі й root-токен OpenBao | Не зберігаються: self-init відкликає root-токен; змінами ролей і політик займається вхід `openbao-admin` (токен на 10 хвилин) | Немає | Немає | Немає | 003/T006; перевірено в контейнері, не в кластері |
-| R8 | Облікові дані, якими OpenBao звертається до KMS. До OpenBao | Адміністратор; не визначено | Поза OpenBao; місце не визначене | Кожні 90 днів або після інциденту | Не визначено | Очікується: 003/T006, T007. Спосіб автентифікації не визначений; окремий секрет може не знадобитися |
+| R8 | OpenBao credentials for KMS | Not needed: prod does not use KMS (R6) | None | None | None | 003/T007 |
 | R9 | TLS-сертифікат і приватний ключ OpenBao у prod (`Secret` `openbao-tls`, CA `openbao-ca`). До OpenBao | Адміністратор; спосіб випуску не визначений | Kubernetes `Secret` | До закінчення строку дії, не рідше ніж раз на рік | Не визначено | Очікується: видавця сертифікатів на платформі ще немає |
 
 ### Похідні від ключів кластера
@@ -68,7 +68,7 @@
 | S6 | Ключ і сертифікати взаємного TLS між autoscaler та адаптером (`tls.crt`, `tls.key`, `ca.crt`) | Адміністратор; хто випускає, не визначено | У prod файли в поді; походження не визначене | До закінчення строку дії, не рідше ніж раз на рік | Випустити знову (спосіб не визначений) | Код приймає файли: [адаптер](../apps/nebius-autoscaler/README.md). План: 006/T018 |
 | S7 | Ключ облікового запису `autoscaler` (`--credentials-file`) або тимчасовий `NEBIUS_IAM_TOKEN`. Роль `editor` на проєкт | Адміністратор; обліковий запис створює OpenTofu, ключ людина вручну | Не визначено; очікується OpenBao | Кожні 90 днів або після інциденту; токен тимчасовий | Новий ключ у Nebius | Код: [iam](../infra/envs/prod/cluster/main.tf), [адаптер](../apps/nebius-autoscaler/README.md) |
 | S8 | Конфігурація вузла пулу для autoscaler (містить ключі кластера) | Адміністратор; `generate.sh`, у OpenBao переносить людина (очікується) | OpenBao, монтується файлом | Як у R5 | З R5 або OpenBao | План: [контракт](../specs/001-cluster-foundation/contracts/autoscaler.md), п. 3 |
-| S9 | NetBird: ключі сервера, секрети його входу, ключі приєднання пристроїв | Адміністратор; `infra/modules/netbird/` | Cloud-init VPN потрапляє в зашифрований стан; решта не визначена. Аварійний вхід адміністратора не має залежати від цих ключів (FR-007). Секрети з cloud-init потрібні до OpenBao, тому не можуть лежати лише в ньому | Кожні 90 днів або після інциденту | Новий сервер із коду, база з копії кожні 6 годин | План: 003/T021, T023; [змінна `vpn_user_data`](../infra/envs/prod/cluster/variables.tf) |
+| S9 | NetBird: `store_encryption_key`, a separate `backup_passphrase`, `relay_secret`, `session_cookie_key`, local administrator password, router setup key, device keys | Administrator; a person generates the server secrets by hand, `infra/modules/netbird/rules/` creates the router key | VPN cloud-init (encrypted state) and the root key store. The emergency administrator login must not depend on these keys (FR-007). The cloud-init secrets are needed before OpenBao, so they cannot live only there | Encryption keys once a year, the rest every 90 days, all after an incident; replacing the encryption keys is not described. Router key: one use, 7 days ([replacement](../infra/modules/netbird/README.md)) | A new server from code and the database from the 6-hourly copy; needs the `store_encryption_key` and `backup_passphrase` in use when the copy was made | Code: [netbird](../infra/modules/netbird/README.md), 003/T021; not applied to prod. Device keys: planned, 003/T023 |
 | S10 | Ключ CI для входу у VPN під час застосування | Адміністратор; не визначено | GitHub environment (очікується) | Кожні 90 днів або після інциденту | Видати новий | План: 002/T029 |
 
 ### Копії, спостереження, асистенти
@@ -125,7 +125,7 @@
 
 Порядок нижче складений за залежностями й **не перевірявся** запуском. Повну інструкцію мають дати 009/T008 і 003/T023.
 
-1. Зібрати те, що потрібне до OpenBao: R1, R2 (або новий), R4, R5, R6, R8, S11 (читання копій), секрети cloud-init VPN із S9, C2.
+1. Зібрати те, що потрібне до OpenBao: R1, R2 (або новий), R4, R5, R6, S11 (читання копій), секрети cloud-init VPN із S9, C2.
 2. Відновити стан OpenTofu: попередня версія об'єкта в бакеті (90 днів) або копія в іншому регіоні; кроки в [infra/envs](../infra/envs/README.md). Репліка відстає приблизно на 15 хвилин.
 3. Відновити вузли з R5 ([talos/prod](../talos/prod/README.md)).
 4. Відкрити мережевий доступ до вузлів: VPN або тимчасовий доступ (003/T022).
@@ -155,7 +155,6 @@
 | Друга особа з доступом до R6 та копії OpenBao | Людина |
 | Сховище кореневих ключів і порядок доступу до нього | Людина |
 | Ініціалізація OpenBao: R7, шляхи секретів і політики читання | 003/T006, T008 |
-| Заміна ключа розпечатування й поведінка без KMS | 003/T007 |
 | Автентифікація `tofu` в Nebius, ключі R2 та C1 | 002/T029 |
 | Відновлення OpenBao в тимчасовому кластері щотижневої перевірки без розкриття R6 | 004/T023 |
 | Порядок заміни секретів | Задача відповідного сервісу |

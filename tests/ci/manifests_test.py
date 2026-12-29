@@ -136,7 +136,7 @@ class OpenBaoTest(unittest.TestCase):
         code, output = self.check()
         self.assertEqual(code, 0, output)
         self.assertIn(f"Rendered {OPENBAO}: local,local-lite,ci,prod", output)
-        self.assertIn(f"Check-only values, not deployable: {OPENBAO} [prod]", output)
+        self.assertNotIn("Check-only values", output)
 
     def test_tls_choice_is_still_required(self):
         self.edit("values-local.yaml", "tls:\n  enabled: false\n", "")
@@ -146,23 +146,21 @@ class OpenBaoTest(unittest.TestCase):
         for profile in ("local", "local-lite", "ci", "prod"):
             self.assertTrue(self.failed(output, profile, NO_TLS), output)
 
-    def test_application_gets_no_check_only_values(self):
+    def test_prod_application_renders_with_its_own_seal(self):
         apps = self.root / "clusters" / "prod" / "apps"
         apps.mkdir(parents=True)
         (apps / "openbao.yaml").write_text(PROD_APPLICATION, encoding="utf-8")
         code, output = self.check()
-        self.assertEqual(code, 1, output)
-        self.assertTrue(self.failed(output, "prod", NO_SEAL), output)
-        self.assertNotIn("Check-only values", output)
+        self.assertEqual(code, 0, output)
 
-    def test_profile_values_override_check_only_values(self):
-        self.edit("values-prod.yaml", "tls:\n", 'seal:\n  config: ""\ntls:\n')
+    def test_prod_without_a_seal_is_refused(self):
+        self.edit("values-prod.yaml", "seal:\n  config: |\n", 'seal:\n  config: ""\n  unused: |\n')
         code, output = self.check()
         self.assertEqual(code, 1, output)
         self.assertTrue(self.failed(output, "prod", NO_SEAL), output)
 
 
-class CheckOnlyValuesTest(unittest.TestCase):
+class ProfileValuesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         spec = importlib.util.spec_from_file_location("manifests", CHECKER)
@@ -171,14 +169,8 @@ class CheckOnlyValuesTest(unittest.TestCase):
 
     def test_lists_are_explicit(self):
         self.assertEqual(self.checker.FOLLOWS_LOCAL, {OPENBAO: ("local-lite", "ci")})
-        self.assertEqual(self.checker.CHECK_ONLY, {(OPENBAO, "prod"): 'seal:\n  config: seal "check-only" {}\n'})
-
-    def test_placeholder_is_still_needed_and_never_deployed(self):
-        # Once 003/T007 sets the prod seal, the CHECK_ONLY entry has to be removed.
-        self.assertNotIn("seal:", (REPO / OPENBAO / "values-prod.yaml").read_text(encoding="utf-8"))
-        for top in ("platform", "apps", "serving", "clusters"):
-            for path in (REPO / top).glob("**/*.y*ml"):
-                self.assertNotIn('"check-only"', path.read_text(encoding="utf-8"), path)
+        # No chart may pass the check with values that are never deployed.
+        self.assertFalse(hasattr(self.checker, "CHECK_ONLY"))
 
 
 if __name__ == "__main__":

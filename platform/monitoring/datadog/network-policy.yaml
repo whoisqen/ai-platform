@@ -1,0 +1,83 @@
+# Egress is limited by DNS name: a plain NetworkPolicy cannot do that.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: datadog-agent
+spec:
+  endpointSelector:
+    matchLabels:
+      app: datadog
+  # Nothing connects to the agent: DogStatsD stays inside the pod.
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities: [host, remote-node]
+      toPorts:
+        - ports:
+            - {port: "10250", protocol: TCP}
+    - toEndpoints:
+        - matchLabels:
+            app: datadog-cluster-agent
+      toPorts:
+        - ports:
+            - {port: "5005", protocol: TCP}
+    # The cluster agent hands the Kubernetes state check to a node agent.
+    - toEntities: [kube-apiserver]
+    - toEndpoints:
+        - matchExpressions:
+            - {key: k8s:io.kubernetes.pod.namespace, operator: Exists}
+          matchLabels:
+            app: nvidia-dcgm-exporter
+      toPorts:
+        - ports:
+            - {port: "9400", protocol: TCP}
+    - toFQDNs:
+        - matchPattern: "*.datadoghq.eu"
+        - matchPattern: "*.agent.datadoghq.eu"
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: datadog-cluster-agent
+spec:
+  endpointSelector:
+    matchLabels:
+      app: datadog-cluster-agent
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app: datadog
+      toPorts:
+        - ports:
+            - {port: "5005", protocol: TCP}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities: [kube-apiserver]
+    - toFQDNs:
+        - matchPattern: "*.datadoghq.eu"
+        - matchPattern: "*.agent.datadoghq.eu"
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}

@@ -26,8 +26,6 @@ WORKLOADS = {"Pod", "Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job
 SKIPPED_KINDS = ("CustomResourceDefinition",)
 # Without an Application and own values these profiles of a chart use values-local.yaml.
 FOLLOWS_LOCAL = {"platform/security/openbao": ("local-lite", "ci")}
-# Values that only let this check render a profile that cannot be deployed yet (003/T007).
-CHECK_ONLY = {("platform/security/openbao", "prod"): 'seal:\n  config: seal "check-only" {}\n'}
 SCHEMAS = (
     "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936/"
     "{{ .NormalizedKubernetesVersion }}-standalone{{ .StrictSuffix }}/{{ .ResourceKind }}{{ .KindSuffix }}.json",
@@ -75,7 +73,6 @@ class Checker:
         # chart path -> sets of value files that its Applications share between profiles
         self.shared = {}
         self.covered = {}
-        self.check_only = set()
         self.failures = []
         # document text -> {file: set of profiles}
         self.documents = {}
@@ -195,11 +192,6 @@ class Checker:
                 if profile in deployed:
                     continue
                 base = []
-                # Goes first, so shared and profile values override it.
-                check_only = []
-                if (chart, profile) in CHECK_ONLY:
-                    check_only.append(("--values", CHECK_ONLY[chart, profile]))
-                    self.check_only.add((chart, profile))
                 override = self.root / chart / f"values-{profile}.yaml"
                 if not override.is_file() and profile in FOLLOWS_LOCAL.get(chart, ()):
                     override = self.root / chart / "values-local.yaml"
@@ -207,7 +199,7 @@ class Checker:
                     base.append(("--values", override.read_text(encoding="utf-8")))
                 for shared in sorted(self.shared.get(chart, {()})):
                     for extra in self.release_values(chart, profile):
-                        self.render(chart, profile, name, name, [*check_only, *shared, *base, *extra])
+                        self.render(chart, profile, name, name, [*shared, *base, *extra])
 
     def check_application(self, app, file, profile):
         spec = app.get("spec") or {}
@@ -408,8 +400,6 @@ def main():
         return 1
     for chart, profiles in sorted(checker.covered.items()):
         print(f"Rendered {chart}: {','.join(p for p in PROFILES if p in profiles)}")
-    for chart, profile in sorted(checker.check_only):
-        print(f"Check-only values, not deployable: {chart} [{profile}]")
     charts = sum(1 for copy in checker.prepared.values() if copy)
     print(f"Charts: {charts}, renders: {len(checker.renders)}, unique documents: {len(checker.documents)}")
     if checker.failures:

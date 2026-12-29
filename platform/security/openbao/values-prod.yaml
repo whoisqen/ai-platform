@@ -1,5 +1,5 @@
 # TLS from Secret openbao-tls (tls.crt, tls.key, ca.crt), created outside Git.
-# The seal is not set yet (003/T007, KMS), so this profile does not render on its own.
+# No OpenBao seal supports Nebius KMS: the key is a file from Secret openbao-unseal, created outside Git.
 openbao:
   server:
     extraVolumes:
@@ -9,3 +9,10 @@ openbao:
 
 tls:
   enabled: true
+
+seal:
+  config: |
+    seal "static" {
+      current_key_id = "prod-1"
+      current_key = "file:///openbao/unseal/unseal.key"
+    }

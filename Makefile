@@ -7,7 +7,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
 DOCKER_TESTS := test-local-services test-indexer-postgres
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -159,6 +159,14 @@ test-external-secrets:
 # Downloads charts from charts.jetstack.io and helm.cilium.io and CRDs from GitHub, so it is a network test.
 test-ingress:
 	tests/gitops/ingress_test.sh
+
+# Downloads the Datadog charts, so it is one of the network tests.
+test-datadog:
+	bash tests/cluster/datadog_test.sh
+
+# Offline: the backup scripts against a directory in place of S3; needs gpg.
+test-netbird-backup:
+	bash tests/backup/netbird_backup_test.sh
 
 ACCESS_VENV := .local/venv-access
 

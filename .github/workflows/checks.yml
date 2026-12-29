@@ -185,6 +185,21 @@ jobs:
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
+      # Charts from helm.datadoghq.com, so only when the chart, its test, the policies or tool versions change.
+      - name: Verify Datadog chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/datadog tests/cluster/datadog_test.sh policies scripts/local/up.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Datadog, policies, up.sh and tool versions are unchanged, check skipped" ;;
+            1) make test-datadog ;;
+            *) echo "git diff failed with code $changed" >&2; exit "$changed" ;;
+          esac
+
       # chart from helm.ngc.nvidia.com, so only when the GPU Operator, its test, the image policy or tool versions change
       - name: Verify GPU Operator chart
         env:
