@@ -126,10 +126,26 @@ kyverno apply "$policy" --resource "$server" >"$work/allowed.log" 2>&1 || fail "
 grep -Eq 'pass: 1, fail: 0, warn: 0, error: 0, skip: 0' "$work/allowed.log" ||
   fail "the image policy did not check the image: $(cat "$work/allowed.log")"
 
+# The admission policies of the cluster accept the manifests and reject a literal secret in env.
+for rules in policies/pods/*.yaml policies/secrets/*.yaml; do
+  kyverno apply "$rules" --resource "$out" >"$work/admission.log" 2>&1 || fail "$rules: $(cat "$work/admission.log")"
+  grep -Eq 'pass: [1-9][0-9]*, fail: 0, warn: 0, error: 0' "$work/admission.log" ||
+    fail "$rules checked nothing: $(cat "$work/admission.log")"
+done
+sed 's/^\( *\)- name: HOST_IP$/\1- name: DB_PASSWORD\n\1  value: planted\n&/' "$server" >"$work/open-secret.yaml"
+if kyverno apply policies/secrets/secrets-in-env.yaml --resource "$work/open-secret.yaml" >"$work/admission.log" 2>&1; then
+  fail "a literal secret in env is admitted"
+fi
+grep -Eq 'fail: [1-9]' "$work/admission.log" || fail "rejection is not from the policy: $(cat "$work/admission.log")"
+
 mapfile -t cluster_roles < <(docs ClusterRole)
 ((${#cluster_roles[@]} == 0)) || fail "own ClusterRole is not expected"
 binding=$(one ClusterRoleBinding)
 grep -qx '  name: system:auth-delegator' "$binding" || fail "only system:auth-delegator may be bound cluster-wide"
+
+# The raft address is the pod's headless name, which must resolve before the pod is unsealed and Ready.
+grep -A12 '^  name: openbao-internal$' "$out" | grep -x '  publishNotReadyAddresses: true' >/dev/null ||
+  fail "openbao-internal must publish addresses of sealed pods"
 
 netpol=$(one NetworkPolicy)
 grep -q 'policyTypes: \[Ingress, Egress\]' "$netpol" || fail "network policy must restrict both directions"
