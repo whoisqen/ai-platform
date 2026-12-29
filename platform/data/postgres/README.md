@@ -76,6 +76,6 @@ Needed outside this chart:
 - The network policy of the database must allow 5432 from pods labelled `app.kubernetes.io/name: postgres-backup`.
 - Roles and other global objects are not dumped: the `Cluster` recreates them from Git.
 
-The rendered scripts were run once in local containers (PostgreSQL 19 dump, upload with rclone to `rclone serve s3`, `pg_restore`). Not verified: a cluster, the real storage and its permissions, network policies, resource limits and `scratchSize`.
+The rendered scripts were run once in local containers with the pod's user, a read-only root and no capabilities: PostgreSQL 19 dump (trust authentication, no TLS), upload with rclone to `rclone serve s3`, `pg_restore`. Not verified: a cluster, the real storage and its permissions, network policies, the S3 region (none is set), resource limits and `scratchSize`.
 
 Check: `mise exec -- python3 -B tests/gitops/postgres_backup_test.py` (needs PyYAML from `scripts/ci/requirements.txt`, helm and kyverno).

@@ -41,4 +41,4 @@ No Argo CD Application is added yet.
 
 `mise exec -- python3 -B tests/gitops/openbao_backup_test.py` (needs PyYAML from `scripts/ci/requirements.txt`, helm and kyverno).
 
-In a throwaway container, a token with only the policy above saved a snapshot and could not list mounts. Not verified: the Kubernetes login, a cluster, the upload to real storage, network policies, restore, resource limits and `scratchSize`.
+In throwaway containers with the pod's user, a read-only root and no capabilities, the rendered snapshot script (its login line replaced by a token with only the policy above) saved a snapshot, and the upload script sent it to `rclone serve s3` with matching checksum. A token with only that policy could not list mounts. Not verified: the Kubernetes login, a cluster, the upload to real storage, network policies, the S3 region (none is set), restore, resource limits and `scratchSize`.
