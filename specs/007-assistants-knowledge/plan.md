@@ -161,4 +161,5 @@ tests/agent/audit_test.py                 acceptance tests
 - The collector is in `apps/mcp-servers/` because Go `internal/` packages, including `redact`, cannot be imported from outside that tree.
 - The collector offers append only. Its database role can insert and nothing else. The archive job has a separate role. The agent holds neither.
 - The starter comes from the verified token; other fields are reported by the plugin.
+- Collector unavailable: reads continue. Changes and commands proceed only if their record enters a bounded local queue, delivered when the collector returns; a full or unwritable queue blocks them. The queue is held outside the agent's write access and stores only masked records, so masking also has to run before queuing, with the same T035 rules.
 - Retention: a record is removed from PostgreSQL only after its archive upload is verified. The S3 lifecycle rule counts from upload, so its age is set to keep the total within 12 months of the action. Rules live next to those of 004 T022.

@@ -88,6 +88,9 @@
 7. **Given** a command carries a secret, **When** the action is recorded, **Then** only the masked command is ever stored.
 8. **Given** the agent tries to change or delete a record, **When** it uses anything available in its container, **Then** the attempt is refused and the record stays.
 9. **Given** a record is older than 30 days, **When** the archive job has run, **Then** it is no longer searchable and exists only in the compressed archive, which is deleted automatically by the time the record is 12 months old.
+10. **Given** the collector is unavailable, **When** the agent reads a file, **Then** the read is allowed.
+11. **Given** the collector is unavailable and the local queue has room, **When** the agent changes a file or runs a command, **Then** the record is queued, the action proceeds and the record is delivered later.
+12. **Given** the collector is unavailable and the local queue is full or unwritable, **When** the agent tries to change a file or run a command, **Then** the action is blocked.
 
 ### User Story 6 - Дії в робочих системах (Priority: P3)
 
@@ -131,6 +134,7 @@
 - **FR-014**: Secrets in commands and paths MUST be masked before anything is written. If masking fails, the raw value MUST NOT be stored.
 - **FR-015**: The action log MUST be append-only: the agent MUST NOT be able to alter or delete records.
 - **FR-016**: Records MUST stay searchable for 30 days, then be kept as a zstd-compressed archive in S3 and be deleted automatically no later than 12 months after the action, matching the access log retention in 004 FR-011.
+- **FR-017**: When the collector is unavailable, the agent MAY still read files. Changes and commands MUST be blocked unless their record is queued locally for later delivery. The queue MUST be bounded; when it is full or unwritable, they MUST be blocked. Queued records MUST be masked before they are written (FR-014), and the agent MUST NOT be able to alter or delete them (FR-015).
 
 ### Key Entities
 

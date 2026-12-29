@@ -84,4 +84,6 @@
 
 **Unverified**: Whether OpenCode plugin hooks see every action, including denied ones and subagents, and can block an action that cannot be recorded. Whether S3 can deny deletion (see 004 research); with object versions as the fallback, old versions must expire too.
 
-**Open question**: Whether the agent stops or continues when the collector is unavailable. The draft assumption is that it stops.
+**Owner decision**: When the collector is unavailable, reads continue; changes and commands need a record in a bounded local queue, otherwise they are blocked. Stopping everything would halt work on a short outage; continuing without records would leave gaps.
+
+**Unverified**: Where the queue runs so that the agent cannot write to it, for example a separate process next to the agent container, and how it reuses the Go `redact` package.
