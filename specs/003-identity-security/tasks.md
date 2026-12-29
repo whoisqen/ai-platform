@@ -24,7 +24,7 @@
 - [x] T004 [US1] Написати тест: сховище розпечатується, секрет оновлюється, відкритий секрет у маніфесті відхиляється, у `tests/secrets/unseal_test.sh`
 - [x] T005 [US1] Генерувати ключ розпечатування для local поза Git у `scripts/local/keys.sh`
 - [ ] T006 [US1] Розгорнути OpenBao з автоматичним розпечатуванням у `platform/security/openbao/`
-- [ ] T007 [US1] Описати розпечатування через KMS для prod у `infra/modules/kms/`
+- [x] T007 [US1] Описати розпечатування через KMS для prod у `infra/modules/kms/`
 - [ ] T008 [US1] Розгорнути External Secrets й автоматичний перезапуск подів після зміни секрету в `platform/security/external-secrets/`
 - [ ] T009 [US1] Генерувати початкові паролі в OpenBao; `make local` наприкінці показує адреси й тестові облікові записи, у `scripts/local/bootstrap-secrets.sh`
 - [ ] T010 [P] [US1] Додати пошук секретів у комітах у `.github/workflows/checks.yml`
@@ -60,7 +60,7 @@
 **Independent Test**: Вимкнути Keycloak і пройти інструкцію входу адміністратора.
 
 - [ ] T020 [US4] Перевірити в local вхід до API без Keycloak: `tests/access/admin_access_test.sh`
-- [ ] T021 [US4] Описати сервер NetBird, його встановлення, правила й копію бази в S3 кожні 6 годин із самого сервера в `infra/modules/netbird/`
+- [x] T021 [US4] Описати сервер NetBird, його встановлення, правила й копію бази в S3 кожні 6 годин із самого сервера в `infra/modules/netbird/`
 - [ ] T022 [US4] Додати змінну тимчасового доступу з однієї адреси зі строком дії в `infra/modules/network/`
 - [ ] T023 [US4] Написати інструкцію входу без Keycloak і відновлення VPN у `docs/runbooks/admin-access.md`
 - [ ] T024 [US4] Видавати права адміністратора на годину із записом дії: `platform/security/admin-access/`
