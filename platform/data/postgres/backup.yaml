@@ -49,11 +49,11 @@ spec:
                 - {name: HOME, value: /tmp}
                 - {name: PGHOST, value: "{{ .host }}"}
                 - {name: PGPORT, value: "5432"}
-                - {name: PGDATABASE, value: "{{ required "backup.databases[].database is required" .db.database }}"}
+                - {name: PGDATABASE, value: "{{ .db.database }}"}
                 - {name: PGSSLMODE, value: "{{ .backup.sslmode }}"}
                 - name: PGUSER
                   valueFrom:
-                    secretKeyRef: {name: "{{ required "backup.databases[].secretName is required" .db.secretName }}", key: username}
+                    secretKeyRef: {name: "{{ .db.secretName }}", key: username}
                 - name: PGPASSWORD
                   valueFrom:
                     secretKeyRef: {name: "{{ .db.secretName }}", key: password}
