@@ -96,11 +96,15 @@
 
 **Independent Test**: Send a request to each route and check the model and the mode that reached the backend.
 
-- [ ] T038 [US5] Write tests of the three routes, the explicit mode on every DeepSeek request and both modes served by any replica in `tests/gateway/reasoning_mode_test.py`
+- [ ] T038 [US5] Write tests of the three routes, the explicit mode on every DeepSeek request and both modes served by any replica, the `developers`-only rule, one-way fallback, reasoning limits and `code` priority in `tests/gateway/reasoning_mode_test.py`
 - [ ] T039 [US5] Set separate min/max replicas per model in `serving/catalog/`
 - [ ] T040 [US5] Verify `chat_template_kwargs` and `reasoning_effort` on vLLM 0.31.0 or later with `DeepSeek-V4.1-Flash-1214`, and request body rewriting in Agent Router; record in `research.md`
-- [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`reasoning` on, `code` off) in `apps/gateway/routes.yaml`
+- [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`reasoning` on, `code` off, `general` as requested) in `apps/gateway/routes.yaml`
 - [ ] T043 [US5] Reconcile the DeepSeek pool platform, region and price with 8 x H200 (`eu-north1` or `eu-west1`, as in `infra/envs`) in `serving/prices.yaml` and `research.md`
+- [ ] T050 [US5] Verify the thinking mode of Qwen4-35B-A3B on the pinned vLLM version and how a request switches it; record in `research.md`
+- [ ] T051 [US5] Allow DeepSeek only to the `developers` token group in `apps/gateway/auth.yaml`
+- [ ] T052 [US5] Make fallback one-way, DeepSeek to Qwen for developers, in `apps/gateway/fallback.yaml`
+- [ ] T053 [US5] Limit concurrent reasoning requests and reasoning length in `apps/gateway/limits.yaml`, and give `code` higher queue priority in `apps/gateway/queue.yaml`
 
 ## Phase 11: User Story 6 - Narrow semantic cache (P3)
 
@@ -129,7 +133,8 @@
 Dependencies of User Stories 5 and 6 (amendment 2026-12-30):
 
 - T038 depends on T010. T040 depends on T011. T039 depends on T008 and T040.
-- T041 depends on T012, T013, T038 and T040. T043 has no dependencies. T042 is withdrawn: replicas are not split by mode.
+- T050 has no dependencies. T051 depends on T012 and T038. T052 depends on T020 and T038. T053 depends on T014, T021, T038 and T041.
+- T041 depends on T012, T013, T038, T040 and T050. T043 has no dependencies. T042 is withdrawn: replicas are not split by mode.
 - T044 has no dependencies. T046 depends on T044 and T045.
 - T047 depends on T012, T041 and T046. T048 depends on T047 and on the reindex event of the stage 007 indexer.
 - T049 depends on T045, T047 and T048. The cache is enabled only after T049.

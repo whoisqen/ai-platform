@@ -140,7 +140,9 @@ Where this amendment differs from the text above, the amendment applies.
 | --- | --- | --- |
 | `code` | DeepSeek V4.1 Flash (checkpoint `DeepSeek-V4.1-Flash-1214`, MIT) | Normal (`thinking: false`), set on every request |
 | `reasoning` | The same DeepSeek V4.1 Flash deployment | Reasoning (`thinking: true`), set on every request |
-| `general` | Qwen4-35B-A3B | Set by the model entry |
+| `general` | Qwen4-35B-A3B | Set on every request; thinking on for requests that ask for reasoning |
+
+DeepSeek serves only the `developers` group, on both `code` and `reasoning`; the gateway rejects other groups by the group claim of the token. Other employees get reasoning from the thinking mode of Qwen4-35B-A3B on `general`.
 
 There is no separate reasoning model. A route does not widen access: the department's group still selects the pool, and a request for a closed-pool model from a group without that right is still refused with 403.
 
@@ -157,6 +159,11 @@ A client chooses `code`, `reasoning` or `general`, and the gateway selects the m
 3. **Given** a request on `reasoning`, **When** it reaches a replica, **Then** thinking is on; on `code` it is off.
 4. **Given** one DeepSeek replica is unavailable, **When** requests of both modes arrive, **Then** the remaining replicas serve them.
 5. **Given** each model has its own minimum and maximum replica count, **When** one model scales, **Then** the other models' replica counts do not change.
+6. **Given** a token without the `developers` group, **When** it calls `code` or `reasoning`, **Then** the gateway answers 403.
+7. **Given** an employee outside `developers` asks for reasoning on `general`, **When** the request reaches Qwen, **Then** thinking is on.
+8. **Given** DeepSeek is unavailable, **When** a developer sends a request, **Then** Qwen answers with the same thinking setting and its name in the response; an unavailable Qwen is never replaced by DeepSeek.
+9. **Given** the limit of concurrent reasoning requests is reached, **When** another one arrives, **Then** it waits in the queue.
+10. **Given** `code` and other requests wait, **When** capacity frees up, **Then** `code` requests are served first.
 
 ### User Story 6 - Narrow semantic cache for repeated general questions (Priority: P3)
 
@@ -182,6 +189,10 @@ A repeated general question on `general` is answered from the cache of the same 
 - **FR-012**: The gateway MUST set the DeepSeek thinking mode explicitly on every request.
 - **FR-013**: DeepSeek replicas MUST be identical; the reasoning mode MUST NOT determine which replica can serve a request.
 - **FR-014**: Each model MUST have its own minimum and maximum replica count.
+- **FR-019**: DeepSeek MUST serve only the `developers` group, decided by the token group claim.
+- **FR-020**: Other groups MUST get reasoning from Qwen4-35B-A3B with thinking on.
+- **FR-021**: Fallback between DeepSeek and Qwen MUST be one-way, from DeepSeek to Qwen, and only for developers' requests.
+- **FR-022**: The gateway MUST limit concurrent reasoning requests and reasoning length, and MUST give `code` requests higher queue priority.
 - **FR-015**: The semantic cache MUST apply only to repeated general questions on `general`, and MUST bypass any request whose eligibility is unknown.
 - **FR-016**: The semantic cache MUST NOT serve `code`, `reasoning`, agent tool calls, or answers that use access-restricted documents or personal data.
 - **FR-017**: Semantic cache entries MUST be separated by department, expire by TTL and be invalidated on reindex.

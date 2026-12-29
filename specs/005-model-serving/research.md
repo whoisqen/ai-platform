@@ -83,6 +83,14 @@
 
 **Alternatives considered**: A default mode per replica with overflow. It adds routing rules and constrains scaling.
 
+### DeepSeek for developers only
+
+**Decision** (owner): DeepSeek serves only `developers`; other groups get reasoning from Qwen4-35B-A3B thinking mode; fallback goes only from DeepSeek to Qwen.
+
+**Not verified**: The thinking mode of Qwen4-35B-A3B on the pinned vLLM version and its request parameter (T050).
+
+**Open**: Values of the reasoning limits; how a client asks for reasoning on `general`.
+
 ### Semantic cache
 
 **Decision** (owner): Narrow scope, per department, TTL, invalidation on reindex, high similarity threshold, measured before enabling.

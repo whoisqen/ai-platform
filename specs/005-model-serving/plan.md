@@ -121,11 +121,13 @@ contracts/model-catalog.md
 
 ### Approach
 
-- Routes `code` and `reasoning` point to one DeepSeek V4.1 Flash deployment; `general` points to Qwen4-35B-A3B. Department pools and access rules stay as they are.
+- Routes `code` and `reasoning` point to one DeepSeek V4.1 Flash deployment; `general` points to Qwen4-35B-A3B. Department pools stay as they are; in addition, DeepSeek is open only to `developers`.
 - All DeepSeek replicas are identical. The gateway sets `chat_template_kwargs` per request: `thinking: true` on `reasoning`, `false` on `code`.
 - One DeepSeek replica is a whole 8 x H200 server; any replica serves either mode, so no capacity is reserved per mode.
 - One Deployment named `deepseek` remains, so existing alerts, the schedule and the Datadog monitor stay valid.
-- Conversation affinity (T022) and fair queuing (T021) apply unchanged.
+- Conversation affinity (T022) applies unchanged. `code` priority is added on top of fair queuing between departments (T021).
+- Fallback is one-way, DeepSeek to Qwen. The catalog contract allows mutual fallback; that does not apply to this pair.
+- Reasoning limits are gateway limits on load, not per-employee quotas (FR-007): requests over the concurrency limit wait.
 - The semantic cache is a separate, optional step in front of `general`. It is disabled by default and fails closed.
 
 ### Additional paths
