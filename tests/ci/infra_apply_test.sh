@@ -115,6 +115,7 @@ export GITHUB_REPOSITORY=example-owner/platform GITHUB_RUN_ID=100
 export CONFIG_REPO="$repo" ISSUE_TOKEN=issue-token RUN_URL=https://github.com/example-owner/platform/actions/runs/100
 encryption='key_provider "pbkdf2" "test" {
   passphrase = "not-a-real-passphrase-for-tests"
+  iterations = 200000
 }
 method "aes_gcm" "test" {
   keys = key_provider.pbkdf2.test
@@ -266,6 +267,7 @@ printf 'terraform {\n  backend "local" {}\n}\nvariable "marker" {}\nresource "te
 echo "path = \"$tmp/plain.tfstate\"" >"$tmp/config/cluster.tfbackend"
 plain_encryption='key_provider "pbkdf2" "test" {
   passphrase = "not-a-real-passphrase-for-tests"
+  iterations = 200000
 }'
 : >"$tmp/calls"
 if STACKS_DIR="$tmp/plain" TF_ENCRYPTION="$plain_encryption" PLAN_ID=105-1 run plan cluster; then fail "uploaded an unencrypted plan"; fi
