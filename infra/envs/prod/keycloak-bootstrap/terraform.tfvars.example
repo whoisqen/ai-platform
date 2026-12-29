@@ -1,0 +1,2 @@
+# Made-up value; the real one lives in the private ai-platform-config.
+keycloak_url = "https://sso-admin.example.test"

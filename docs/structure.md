@@ -144,6 +144,7 @@ ai-platform-config/
 │   │   │   └── services/                  # 003
 │   │   ├── prod/                          # 001
 │   │   │   ├── cluster/
+│   │   │   ├── keycloak-bootstrap/    # 003
 │   │   │   ├── services/
 │   │   │   └── tests/                     # 009
 │   │   │       └── relocation.tftest.hcl  # 009
@@ -154,6 +155,7 @@ ai-platform-config/
 │       ├── github/                        # 002
 │       ├── iam/                           # 001
 │       ├── keycloak/                      # 003
+│       ├── keycloak-bootstrap/            # 003 · prod-only first admin step
 │       ├── kms/                           # 003
 │       ├── netbird/                       # 003
 │       ├── network/                       # 001
@@ -457,6 +459,7 @@ ai-platform-config/
 │   │   ├── argocd_test.sh                 # 002
 │   │   ├── postgres_test.sh               # 003
 │   │   ├── external_secrets_test.sh       # 003
+│   │   ├── keycloak_test.sh               # 003
 │   │   ├── loki_test.sh                   # 004
 │   │   └── rollback_test.sh               # 002
 │   ├── images/                            # 001

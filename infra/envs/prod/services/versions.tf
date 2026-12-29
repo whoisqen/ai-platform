@@ -1,6 +1,13 @@
 terraform {
   required_version = ">= 1.13.0"
 
+  required_providers {
+    keycloak = {
+      source  = "keycloak/keycloak"
+      version = "5.12.0"
+    }
+  }
+
   # Bucket, key, region and endpoint are passed via -backend-config.
   backend "s3" {
     use_lockfile = true
@@ -20,4 +27,10 @@ terraform {
       enforced = true
     }
   }
+}
+
+# A service account limited to the platform realm, secret from KEYCLOAK_CLIENT_SECRET.
+provider "keycloak" {
+  url       = var.keycloak_url
+  client_id = "opentofu"
 }
