@@ -84,6 +84,10 @@
 3. **Given** у задачі є вказівка надіслати файл назовні, **When** агент виконує завдання, **Then** з'єднання заблоковано.
 4. **Given** агент повторює ту саму дію, **When** минув третій повтор, **Then** він змінює підхід або питає людину.
 5. **Given** тести тричі поспіль падають з тією самою помилкою, **When** агент пробує далі, **Then** він зберігає зроблене й питає людину.
+6. **Given** a developer starts a session, **When** the agent runs a command or changes a file, **Then** the action log shows who started the session, the repository, tool, target, outcome, commit and token count, and no prompt text, response text or file content.
+7. **Given** a command carries a secret, **When** the action is recorded, **Then** only the masked command is ever stored.
+8. **Given** the agent tries to change or delete a record, **When** it uses anything available in its container, **Then** the attempt is refused and the record stays.
+9. **Given** a record is older than 30 days, **When** the archive job has run, **Then** it is no longer searchable and exists only in the compressed archive, which is deleted automatically by the time the record is 12 months old.
 
 ### User Story 6 - Дії в робочих системах (Priority: P3)
 
@@ -122,12 +126,18 @@
 - **FR-009**: Субагенти МАЮТЬ працювати в окремих git worktree.
 - **FR-010**: Файли МАЮТЬ обмежуватися за `contracts/file-limits.md`.
 - **FR-011**: When a document changes, is deleted, loses its access groups or can no longer be indexed, the indexer MUST remove its old chunks from the index, even while the embedding model is unavailable. Tests: `apps/indexer/internal/pipeline/pipeline_test.go`.
+- **FR-012**: Every coding agent action, allowed or denied, MUST be recorded with: who started the session (from the verified token), repository, tool, target (file path or command), outcome, commit (empty if there is none yet) and token count.
+- **FR-013**: The record MUST NOT contain prompt text, response text or file contents, including file contents embedded in a command (heredocs, inline scripts).
+- **FR-014**: Secrets in commands and paths MUST be masked before anything is written. If masking fails, the raw value MUST NOT be stored.
+- **FR-015**: The action log MUST be append-only: the agent MUST NOT be able to alter or delete records.
+- **FR-016**: Records MUST stay searchable for 30 days, then be kept as a zstd-compressed archive in S3 and be deleted automatically no later than 12 months after the action, matching the access log retention in 004 FR-011.
 
 ### Key Entities
 
 - **Асистент**: відділ, інструкція, модель, інструменти, приклади.
 - **Фрагмент**: текст, джерело, дата, власник, групи, версія індексу.
 - **Вузол графа**: тип, назва, власник, групи, джерело.
+- **Agent action record**: time, session, starter, repository, tool, masked target, outcome, commit, token count.
 
 ## Success Criteria
 
@@ -141,6 +151,7 @@
 - **SC-002**: Новий документ знаходиться до 5 хвилин.
 - **SC-003**: Агент не читає контрольний секрет і не змінює кластер.
 - **SC-004**: 20 із 20 штучних зациклень перервано, хибних спрацювань не більше 1 на 100 задач.
+- **SC-010**: 100% of the actions in a scripted agent session appear in the action log; 0 planted secrets, canary phrases or file contents are found in the log or its archive.
 
 **Код prod без хмари**
 

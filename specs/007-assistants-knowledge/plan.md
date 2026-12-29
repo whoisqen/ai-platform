@@ -146,3 +146,19 @@ contracts/file-limits.md
 | local | Сценарії зі spec.md командами з [quickstart.md](./quickstart.md) | Звіт CI |
 | Код prod | План, схеми, політики й тести без хмари | Звіт CI |
 | Nebius | Окрема фаза в [tasks.md](./tasks.md) | `docs/verification/` |
+
+## Coding agent action log
+
+FR-012 to FR-016. An OpenCode plugin in the agent container only reports events. A collector outside the container masks them with the T035 redaction package and writes them to PostgreSQL. A scheduled job moves records older than 30 days to S3 as zstd files.
+
+```text
+apps/agent/plugins/action-log/            event hook, no storage credentials
+apps/mcp-servers/cmd/audit/main.go        collector
+apps/mcp-servers/internal/audit/          validation, masking, storage, archive
+tests/agent/audit_test.py                 acceptance tests
+```
+
+- The collector is in `apps/mcp-servers/` because Go `internal/` packages, including `redact`, cannot be imported from outside that tree.
+- The collector offers append only. Its database role can insert and nothing else. The archive job has a separate role. The agent holds neither.
+- The starter comes from the verified token; other fields are reported by the plugin.
+- Retention: a record is removed from PostgreSQL only after its archive upload is verified. The S3 lifecycle rule counts from upload, so its age is set to keep the total within 12 months of the action. Rules live next to those of 004 T022.
