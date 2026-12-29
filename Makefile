@@ -228,3 +228,14 @@ test-storage-prod:
 	./tests/cluster/storage_prod_test.sh
 
 infra-test: $(INFRA_TESTS)
+
+# Offline: renovate.json covers every pinned chart, image and provider.
+.PHONY: renovate-validate
+test-renovate:
+	python3 -B tests/ci/renovate_test.py
+
+# Needs the npm registry, so it is not part of make test.
+RENOVATE_VERSION := 45.57.0
+
+renovate-validate:
+	npm_config_cache="$(CURDIR)/.local/npm-cache" npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict

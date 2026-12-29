@@ -1,0 +1,219 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "rangeStrategy": "pin",
+  "helm-values": {
+    "enabled": false
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Full references: registry/repository:tag@sha256",
+      "managerFilePatterns": [
+        "/^scripts/local/[^/]+\\.sh$/",
+        "/^(platform|serving)/.+/values[^/]*\\.yaml$/",
+        "/^clusters/.+\\.yaml$/",
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "(?<depName>(?:[a-z0-9-]+\\.)+[a-z]{2,}/[a-z0-9._/-]+):(?<currentValue>[A-Za-z0-9_][A-Za-z0-9._-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Chart values with a repository line followed by tag@sha256",
+      "managerFilePatterns": ["/^platform/.+/values[^/]*\\.yaml$/"],
+      "matchStrings": [
+        "repository:\\s*(?<depName>[a-z0-9._/-]+)\\s+tag:\\s*\"?(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/delivery/argocd/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/argoproj/argocd",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/data/postgres/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/cloudnative-pg/cloudnative-pg",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/data/storage/prod/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*\"?(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/loki/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/grafana/loki",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/keda/values\\.yaml$/"],
+      "matchStrings": ["\\bkeda:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kedacore/keda",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/keda/values\\.yaml$/"],
+      "matchStrings": ["metricsApiServer:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kedacore/keda-metrics-apiserver",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/keda/values\\.yaml$/"],
+      "matchStrings": ["webhooks:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kedacore/keda-admission-webhooks",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/external-secrets/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+podSpecExtra:"],
+      "depNameTemplate": "ghcr.io/external-secrets/external-secrets",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/external-secrets/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+reloader:"],
+      "depNameTemplate": "ghcr.io/stakater/reloader",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Digest-only pin: the version lives in the comment above it",
+      "managerFilePatterns": ["/^platform/monitoring/prometheus/values\\.yaml$/"],
+      "matchStrings": ["of image (?<currentValue>v[0-9.]*[0-9])\\.\\n    image:\\n      digest: (?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/prometheus/prometheus",
+      "datasourceTemplate": "docker",
+      "autoReplaceStringTemplate": "of image {{{newValue}}}.\n    image:\n      digest: {{{newDigest}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "BuildKit builder image has no registry host",
+      "managerFilePatterns": ["/^\\.github/workflows/image\\.yml$/"],
+      "matchStrings": [
+        "image=(?<depName>[a-z0-9._/-]+):(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^scripts/local/up\\.sh$/"],
+      "matchStrings": ["\\nkubernetes_version=(?<currentValue>[0-9.]+)"],
+      "depNameTemplate": "kubernetes/kubernetes",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Nebius and HashiCorp-style providers are locked from the OpenTofu registry",
+      "matchDatasources": ["terraform-provider"],
+      "registryUrls": ["https://registry.opentofu.org"]
+    },
+    {
+      "description": "required_version is a minimum, not a pin",
+      "matchDepTypes": ["required_version"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["ghcr.io/ggml-org/llama.cpp"],
+      "versioning": "regex:^server-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchFileNames": ["platform/data/postgres/**"],
+      "groupName": "postgres"
+    },
+    {
+      "matchFileNames": ["platform/data/storage/prod/**"],
+      "groupName": "storage-prod"
+    },
+    {
+      "matchFileNames": ["platform/delivery/argocd/**"],
+      "groupName": "argocd"
+    },
+    {
+      "matchFileNames": ["platform/gpu/keda/**"],
+      "groupName": "keda"
+    },
+    {
+      "matchFileNames": ["platform/monitoring/grafana/**"],
+      "groupName": "grafana",
+      "prBodyNotes": ["Update the Grafana image digest in values.yaml by hand: Renovate cannot rewrite a digest without the sha256 prefix."]
+    },
+    {
+      "matchFileNames": ["platform/monitoring/loki/**"],
+      "groupName": "loki"
+    },
+    {
+      "matchFileNames": ["platform/monitoring/prometheus/**"],
+      "groupName": "prometheus",
+      "prBodyNotes": ["Update the kube-state-metrics image digest in values.yaml by hand: Renovate cannot rewrite a digest without the sha256 prefix."]
+    },
+    {
+      "matchFileNames": ["platform/network/cilium/**"],
+      "groupName": "cilium"
+    },
+    {
+      "matchFileNames": ["platform/security/external-secrets/**"],
+      "groupName": "external-secrets"
+    },
+    {
+      "description": "The local Git server runs the same image as Argo CD",
+      "matchDepNames": ["quay.io/argoproj/argocd"],
+      "groupName": "argocd"
+    },
+    {
+      "description": "The Talos node image must match talosctl from mise.toml",
+      "matchDepNames": ["talosctl", "ghcr.io/siderolabs/talos"],
+      "groupName": "talos"
+    },
+    {
+      "matchDepNames": [
+        "kubectl",
+        "kubernetes/kubernetes",
+        "ghcr.io/siderolabs/kubelet",
+        "registry.k8s.io/kube-apiserver",
+        "registry.k8s.io/kube-controller-manager",
+        "registry.k8s.io/kube-scheduler"
+      ],
+      "groupName": "kubernetes"
+    },
+    {
+      "description": "Versions of these images follow the Talos release, only digests are updated",
+      "matchFileNames": ["scripts/local/up.sh"],
+      "matchDepNames": [
+        "registry.k8s.io/etcd",
+        "registry.k8s.io/coredns/coredns",
+        "registry.k8s.io/pause"
+      ],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "enabled": false
+    },
+    {
+      "description": "CSI sidecar versions follow the Nebius chart, only digests are updated",
+      "matchFileNames": ["platform/data/storage/prod/values.yaml"],
+      "matchDepNames": ["registry.k8s.io/sig-storage/**"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "enabled": false
+    }
+  ]
+}
