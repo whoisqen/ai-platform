@@ -485,6 +485,8 @@ ai-platform-config/
 │   │   ├── sets/                              # 008 · набори питань
 │   │   ├── grading.py                         # 008
 │   │   ├── grading_test.py                    # 008
+│   │   ├── judge.py                           # 008
+│   │   ├── judge_test.py                      # 008
 │   │   ├── set.schema.json                    # 008
 │   │   ├── sets_test.py                       # 008
 │   │   └── result.schema.json             # 008
