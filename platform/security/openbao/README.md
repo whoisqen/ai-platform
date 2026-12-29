@@ -50,6 +50,34 @@ kubectl -n openbao create secret generic openbao-unseal --from-file=unseal.key
 
 `local`, `local-lite` and `ci`: the key is in `.local/openbao/unseal.key` (outside Git) and in Secret `openbao-unseal`. Without `seal.config` the chart does not render.
 
+### Rotating the static key (prod)
+
+Once a year or after an incident. The seal takes the new key and keeps the old one as `previous_key`; on start OpenBao encrypts its root key again with the new one.
+
+1. Make `unseal-2.key` as above and take the current `unseal.key` from the root key store. Put both into the Secret:
+
+   ```bash
+   kubectl -n openbao create secret generic openbao-unseal \
+     --from-file=unseal.key --from-file=unseal-2.key --dry-run=client -o yaml |
+     kubectl -n openbao replace -f -
+   ```
+
+2. In Git set in `values-prod.yaml` (and the expected values in `tests/secrets/unseal_test.sh`):
+
+   ```hcl
+   seal "static" {
+     current_key_id  = "prod-2"
+     current_key     = "file:///openbao/unseal/unseal-2.key"
+     previous_key_id = "prod-1"
+     previous_key    = "file:///openbao/unseal/unseal.key"
+   }
+   ```
+
+3. After the change is applied, restart the server (`kubectl -n openbao delete pod openbao-0`) and check `bao status`: `Sealed false`.
+4. Keep `previous_key` and the old key for as long as snapshots made with it are kept (14 days, 004/T021): restoring one needs it. Then remove `previous_key_id`, `previous_key` and `unseal.key` from the Secret, restart and check again.
+
+The next rotation uses `prod-3` and `unseal-3.key`. The key replacement and restart were tried once in a throwaway container with `bao operator init`; not tried: the cluster, and restoring an old snapshot with `previous_key`.
+
 Losing the key makes the data unreadable. `keys.sh` never replaces an existing key, neither in the file nor in the cluster, and does not create a new one while the Secret exists.
 
 ## Initial configuration
