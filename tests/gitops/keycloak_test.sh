@@ -43,7 +43,7 @@ for want in 'readOnlyRootFilesystem: true' 'allowPrivilegeEscalation: false' 'dr
   (($(grep -Ec -- "$want" "$deployment") == 2)) || fail "Deployment: expected twice: $want"
 done
 for name in KC_DB_USERNAME KC_DB_PASSWORD KC_BOOTSTRAP_ADMIN_USERNAME KC_BOOTSTRAP_ADMIN_PASSWORD; do
-  grep -A2 -x " *- name: $name" "$deployment" | grep -q 'secretKeyRef:' || fail "$name is not taken from a Secret"
+  grep -q 'secretKeyRef:' < <(grep -A2 -x " *- name: $name" "$deployment") || fail "$name is not taken from a Secret"
 done
 [[ -z "$(docs Secret)" ]] || fail "the chart creates a Secret"
 
@@ -63,7 +63,7 @@ done
 grep -lx '  namespace: postgres' "${policies[@]}" >/dev/null || fail "no policy for the database pods"
 
 # Admission policies of the repository accept the pod and reject a tag without a digest.
-for doc in "$deployment"; do cat "$doc"; done >"$work/deployment.yaml"
+cp "$deployment" "$work/deployment.yaml"
 for policy in policies/images/public-images.yaml policies/pods/*.yaml policies/secrets/secrets-in-env.yaml; do
   kyverno apply "$policy" --resource "$work/deployment.yaml" >"$work/kyverno.log" 2>&1 ||
     fail "$policy rejects Keycloak: $(cat "$work/kyverno.log")"
