@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks with a Trivy policy the access rules created by mocked OpenTofu tests."""
+"""Checks with a Trivy policy the access rules of mocked OpenTofu tests, or the JSON of a plan."""
 
 import json
 import os
@@ -17,7 +17,9 @@ RULE_TYPE = "nebius_vpc_v1_security_rule"
 DECLARATION = re.compile(rf'^\s*resource\s+"{RULE_TYPE}"\s+"([^"]+)"', re.MULTILINE)
 # Tests see only default values, so new variables in rules are forbidden.
 ALLOWED_VARIABLES = {"vpn_public_ports"}
-RULE_BLOCK = re.compile(rf'^[ \t]*(?:locals|resource\s+"{RULE_TYPE}"\s+"[^"]+")\s*\{{.*$', re.M)
+RULE_BLOCK = re.compile(
+    rf'^[ \t]*(?:locals|resource\s+"{RULE_TYPE}"\s+"[^"]+")\s*\{{.*$', re.M
+)
 OUTSIDE = re.compile(
     r"(?<![.\w-])(?:var\.[\w-]+|(?:module|data|terraform)\.[\w-]+|[a-z0-9]+_\w+(?=\.[a-z]))"
 )
@@ -28,16 +30,27 @@ class CheckError(Exception):
 
 
 def run(command, **kwargs):
-    return subprocess.run(command, capture_output=True, text=True, check=False, **kwargs)
+    return subprocess.run(
+        command, capture_output=True, text=True, check=False, **kwargs
+    )
 
 
-def evaluate(rules):
+def evaluate(rules, resource_changes=()):
     """Returns violation messages; a Trivy error is not treated as success."""
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(tmp)
         (work / "input").mkdir()
+        # Only type, address and actions of a change: its values may be secret.
+        changes = [
+            {
+                "address": c["address"],
+                "type": c["type"],
+                "actions": c["change"]["actions"],
+            }
+            for c in resource_changes
+        ]
         (work / "input" / "rules.json").write_text(
-            json.dumps({"rules": rules}), encoding="utf-8"
+            json.dumps({"rules": rules, "resource_changes": changes}), encoding="utf-8"
         )
         # cwd outside the repository so that trivy.yaml or .trivyignore cannot disable the check.
         result = run(
@@ -198,20 +211,42 @@ def check(infra):
     return problems + (evaluate(rules) if rules else []), len(rules)
 
 
+def check_plan(path):
+    """Violations of one plan, given as the output of `tofu show -json <planfile>`."""
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(plan, dict) or "format_version" not in plan:
+        raise CheckError(f"{path.name} is not the JSON of an OpenTofu plan")
+    return evaluate([], plan.get("resource_changes", []))
+
+
+def report(problems, passed):
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"Violations: {len(problems)}")
+        return 1
+    print(f"Policies passed: {passed}")
+    return 0
+
+
 def main():
+    if sys.argv[1:2] == ["--plan"]:
+        if len(sys.argv) != 3:
+            print("Policy check did not run: usage: infra_policy.py --plan <plan.json>")
+            return 1
+        try:
+            problems = check_plan(pathlib.Path(sys.argv[2]))
+        except (OSError, CheckError, json.JSONDecodeError) as error:
+            print(f"Policy check did not run: {error}")
+            return 1
+        return report(problems, "checked the plan")
     infra = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "infra").resolve()
     try:
         problems, count = check(infra)
     except (OSError, CheckError, json.JSONDecodeError) as error:
         print(f"Policy check did not run: {error}")
         return 1
-    for problem in problems:
-        print(problem)
-    if problems:
-        print(f"Violations: {len(problems)}")
-        return 1
-    print(f"Policies passed: checked {count} access rule states")
-    return 0
+    return report(problems, f"checked {count} access rule states")
 
 
 if __name__ == "__main__":
