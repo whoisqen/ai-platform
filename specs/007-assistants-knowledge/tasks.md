@@ -28,7 +28,7 @@
 - [ ] T008 [US1] Налаштувати ліміти за `contracts/file-limits.md`, ліміт тексту 200 000 токенів і стиснення історії в `apps/librechat/config.yaml`
 - [ ] T009 [US1] Перевіряти на шлюзі ліміти, яких не підтримує LibreChat, у `apps/gateway/file-limits/`
 - [ ] T010 [P] [US1] Підключити розшифрування аудіо зі згодою учасників і видаленням запису, у local на записаній відповіді, у `apps/librechat/audio.yaml`
-- [ ] T011 [US1] Додати калькулятор і читання таблиць кодом у `apps/mcp-servers/internal/calc/`
+- [x] T011 [US1] Додати калькулятор і читання таблиць кодом у `apps/mcp-servers/internal/calc/`
 - [ ] T012 [US1] Повторити перевірку контрольної фрази через чат у `tests/observability/no_prompts_chat_test.py`
 
 ## Phase 4: User Story 2 - Пошук із правами (P1)
