@@ -396,6 +396,7 @@ ai-platform-config/
 │   │   ├── image_publish_test.py          # 001
 │   │   ├── nightly_test.py                # 001
 │   │   ├── deploy.sh                      # 002
+│   │   ├── infra.sh                       # 002
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
