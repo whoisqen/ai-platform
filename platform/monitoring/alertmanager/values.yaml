@@ -39,15 +39,15 @@ alertmanager:
         - receiver: jira
           active_time_intervals: [off-hours, holidays]
     time_intervals:
-      # Start from specs/006 (work from 09:00), end and workdays from serving/schedule.yaml.
+      # Assumption: the day of serving/schedule.yaml, from the first pool start to dayEnd (006 US1.3).
       - name: working-hours
         time_intervals:
-          - times: [{start_time: "09:00", end_time: "19:00"}]
+          - times: [{start_time: "07:00", end_time: "19:00"}]
             weekdays: ['monday:friday']
             location: Europe/Kyiv
       - name: off-hours
         time_intervals:
-          - times: [{start_time: "00:00", end_time: "09:00"}, {start_time: "19:00", end_time: "24:00"}]
+          - times: [{start_time: "00:00", end_time: "07:00"}, {start_time: "19:00", end_time: "24:00"}]
             weekdays: ['monday:friday']
             location: Europe/Kyiv
           - weekdays: [saturday, sunday]

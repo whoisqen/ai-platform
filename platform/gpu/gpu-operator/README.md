@@ -2,7 +2,7 @@
 
 Makes GPUs of Talos nodes schedulable and slices the card of the shared pool into four (005 T016, US3). Namespace and release: `gpu-operator`.
 
-Chart `nvidia/gpu-operator` v26.7.3 with Node Feature Discovery v0.20.1. Images are pinned by digest and come from `nvcr.io/nvidia/`, which `policies/images/public-images.yaml` allows for this service.
+Chart `nvidia/gpu-operator` v26.7.3 with Node Feature Discovery v0.20.1. Images are pinned by digest. NVIDIA images come from `nvcr.io/nvidia/`, which `policies/images/public-images.yaml` allows for this service; Node Feature Discovery comes from `registry.k8s.io`.
 
 ## Talos
 

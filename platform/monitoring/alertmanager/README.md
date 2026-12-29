@@ -11,10 +11,10 @@ Alerts are grouped by `service`. Hours are Europe/Kyiv.
 | When | Alert | Receiver |
 | --- | --- | --- |
 | any time | `night_page="true"` (GPU running idle) | `on-call` |
-| working hours: Monday to Friday 09:00-19:00, not a holiday | all others | `on-call` |
+| working hours: Monday to Friday 07:00-19:00, not a holiday | all others | `on-call` |
 | the rest | all others | `jira` |
 
-- The end of the day, the workdays and the holidays come from [serving/schedule.yaml](../../../serving/schedule.yaml), the start from specs/006 (work from 09:00). `make test-alert-routing` fails when the calendars differ. The calendar ends with 2027.
+- No specification defines on-call hours. Assumption: the day of [serving/schedule.yaml](../../../serving/schedule.yaml), from the first pool start to `dayEnd`, so that a model not ready at 07:50 reaches `on-call` (006 US1.3). Workdays and holidays come from the same file. `make test-alert-routing` fails when the calendars differ. The calendar ends with 2027.
 - An alert that is still firing when a period starts is sent to the receiver of that period, so a failure of the night reaches `on-call` in the morning.
 - A resolved notification is sent only while the route is active. A Jira task is not closed during working hours.
 

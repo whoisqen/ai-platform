@@ -103,13 +103,13 @@ class RoutingTest(unittest.TestCase):
 
     def test_working_hours_go_to_on_call(self):
         # Wednesday in winter time, Monday in summer time, both edges.
-        when = ["2027-01-13T09:00", "2027-01-13T18:59", "2027-07-05T12:00"]
+        when = ["2027-01-13T07:00", "2027-01-13T07:50", "2027-01-13T18:59", "2027-07-05T12:00"]
         for labels in (DOWN, BACKUP):
             self.assert_notified(labels, when, "on-call")
 
     def test_outside_working_hours_becomes_a_jira_task(self):
         # Night, both edges, weekend, holidays on a weekday.
-        when = ["2027-01-13T03:00", "2027-01-13T08:59", "2027-01-13T19:00", "2027-01-16T12:00",
+        when = ["2027-01-13T03:00", "2027-01-13T06:59", "2027-01-13T19:00", "2027-01-16T12:00",
                 "2027-01-17T12:00", "2027-01-01T12:00", "2027-03-08T12:00"]
         for labels in (DOWN, BACKUP):
             self.assert_notified(labels, when, "jira")
@@ -133,7 +133,9 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(working["location"], self.schedule["timezone"])
         self.assertEqual(working["weekdays"], ["monday:friday"])
         self.assertEqual([d[:3] for d in DAYS[:5]], self.schedule["workdays"])
-        self.assertEqual(working["times"], [{"start_time": "09:00", "end_time": self.schedule["dayEnd"]}])
+        # On-call must see a model that is not ready at 07:50 (006 US1.3), so the day starts with the first pool.
+        first = min(s["at"] for pool in self.schedule["pools"].values() for s in pool.get("starts", []))
+        self.assertEqual(working["times"], [{"start_time": first, "end_time": self.schedule["dayEnd"]}])
         holidays = sorted(
             datetime.date(int(i["years"][0]), int(i["months"][0]), int(i["days_of_month"][0])).isoformat()
             for i in intervals["holidays"]
