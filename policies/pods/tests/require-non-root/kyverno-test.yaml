@@ -1,0 +1,54 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-non-root
+policies:
+  - ../../require-non-root.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-non-root
+    isValidatingPolicy: true
+    kind: Pod
+    result: pass
+    resources:
+      - pod-level
+      - container-level
+      - image-user
+  - policy: require-non-root
+    isValidatingPolicy: true
+    kind: Deployment
+    result: pass
+    resources:
+      - deploy-non-root
+  - policy: require-non-root
+    isValidatingPolicy: true
+    kind: CronJob
+    result: pass
+    resources:
+      - cron-non-root
+  - policy: require-non-root
+    isValidatingPolicy: true
+    kind: Pod
+    result: fail
+    resources:
+      - nothing-set
+      - uid-without-flag
+      - pod-uid-zero
+      - container-uid-zero
+      - container-overrides-flag
+      - second-container
+      - init-root
+      - ephemeral-root
+  - policy: require-non-root
+    isValidatingPolicy: true
+    kind: Deployment
+    result: fail
+    resources:
+      - deploy-root
+  - policy: require-non-root
+    isValidatingPolicy: true
+    kind: CronJob
+    result: fail
+    resources:
+      - cron-root
