@@ -42,7 +42,7 @@ run "main_is_protected" {
 
   assert {
     condition = (
-      toset([for c in github_repository_ruleset.main.rules[0].required_status_checks[0].required_check : c.context]) == toset(["checks", "infra", "models"]) &&
+      toset([for c in github_repository_ruleset.main.rules[0].required_status_checks[0].required_check : c.context]) == toset(["checks", "infra", "manifests", "models", "secrets"]) &&
       alltrue([for c in github_repository_ruleset.main.rules[0].required_status_checks[0].required_check : c.integration_id == 15368]) &&
       github_repository_ruleset.main.rules[0].required_status_checks[0].strict_required_status_checks_policy
     )

@@ -1,5 +1,5 @@
 # METADATA
-# title: Database port open to the internet
+# title: Database port open to the internet or Keycloak realm deletion
 # custom:
 #   id: USR-INFRA-0001
 #   severity: CRITICAL
@@ -28,6 +28,14 @@ deny contains res if {
 	some port in ports(rule.values.ingress)
 	port in database_ports
 	res := {"msg": sprintf("%s: database port %d is open to the internet", [rule.address, port])}
+}
+
+# A replace also contains "delete"; the realm takes all its users with it.
+deny contains res if {
+	some change in input.resource_changes
+	change.type == "keycloak_realm"
+	"delete" in change.actions
+	res := {"msg": sprintf("%s: the plan deletes a Keycloak realm with all its users", [change.address])}
 }
 
 # Anything that is not an explicit DENY counts as allow; ICMP has no ports.

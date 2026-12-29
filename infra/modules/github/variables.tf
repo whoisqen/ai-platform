@@ -7,7 +7,7 @@ variable "repository" {
 variable "required_checks" {
   description = "Job names of GitHub Actions checks that must pass before a merge into main."
   type        = set(string)
-  default     = ["checks", "infra", "models"]
+  default     = ["checks", "infra", "manifests", "models", "secrets"]
 
   validation {
     condition     = length(var.required_checks) > 0

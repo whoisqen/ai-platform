@@ -68,6 +68,15 @@ s3() {
 
 sha256() { sha256sum "$1" | cut -d' ' -f1; }
 
+# The plan JSON holds values and the check prints addresses, so both stay out of the public log.
+check_plan() {
+  local status=0
+  tofu -chdir="$dir" show -json "$planfile" >"$work/plan.json" 2>>"$log" || failed "tofu show" "$?"
+  private python3 -B "$root/scripts/checks/infra_policy.py" --plan "$work/plan.json" || status=$?
+  ((status == 0)) ||
+    die "the policy check rejected the plan or did not run; details are not printed in the public log"
+}
+
 cmd_plan() {
   need PLAN_BUCKET PLAN_S3_ENDPOINT PLAN_ID
   [[ "$PLAN_ID" =~ ^[0-9]+-[0-9]+$ ]] || die "PLAN_ID must be <run id>-<attempt>"
@@ -76,6 +85,7 @@ cmd_plan() {
   make_plan
   # An unencrypted OpenTofu plan is a zip archive; it must not leave the runner.
   [[ "$(head -c 2 "$planfile")" != PK ]] || die "the plan is not encrypted, check TF_ENCRYPTION"
+  check_plan
   s3 cp "$planfile" "s3://$PLAN_BUCKET/$key"
   local hash
   hash="$(sha256 "$planfile")"

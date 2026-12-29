@@ -69,7 +69,21 @@ case "$1 $2" in
   *) exit 2 ;;
 esac
 EOF
-chmod +x "$tmp/bin/aws" "$tmp/bin/gh"
+# passes through to the real tofu; FAKE_PLAN changes what "show" reports, as a realm delete needs a live server
+real_tofu="$(command -v tofu)"
+export real_tofu
+cat >"$tmp/bin/tofu" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -n "${FAKE_PLAN:-}" && " $* " == *" show -json "* ]]; then
+  [[ "$FAKE_PLAN" == delete-realm ]] || exit 1
+  "$real_tofu" "$@" | jq '.resource_changes += [{address: "keycloak_realm.zz_private_resource",
+    type: "keycloak_realm", change: {actions: ["delete"]}}]'
+  exit
+fi
+exec "$real_tofu" "$@"
+EOF
+chmod +x "$tmp/bin/aws" "$tmp/bin/gh" "$tmp/bin/tofu"
 
 cat >"$tmp/stacks/cluster/main.tf" <<EOF
 terraform {
@@ -166,6 +180,17 @@ if grep -aqF "$marker" "$stored"; then fail "stored plan contains plain values";
 grep -qF "$PLAN_SHA256" "$tmp/out" || fail "the reviewer cannot see the plan hash"
 [[ ! -f "$tmp/state.tfstate" ]] || fail "plan must not apply"
 if grep -qF "$bucket" "$tmp/github_output"; then fail "bucket name in job outputs"; fi
+
+echo "== a plan that the policy rejects, or cannot check, is not uploaded"
+for fake in delete-realm broken-show; do
+  : >"$tmp/calls"
+  : >"$tmp/github_output"
+  if FAKE_PLAN="$fake" PLAN_ID=106-1 GITHUB_OUTPUT="$tmp/github_output" run plan cluster; then fail "$fake: plan accepted"; fi
+  quiet
+  grep -q 'policy check\|tofu show failed' "$tmp/out" || fail "$fake: no reason for refusal"
+  if grep -q '^aws ' "$tmp/calls"; then fail "$fake: plan reached S3"; fi
+  [[ ! -s "$tmp/github_output" ]] || fail "$fake: plan outputs were set"
+done
 
 echo "== apply without approval stops"
 for response in '[]' \
@@ -420,6 +445,8 @@ for name, text in (("infra-apply.yml", apply), ("infra-drift.yml", drift)):
 
 check(triggers(apply) == {"workflow_dispatch"}, "apply must be manual only")
 plan_job, apply_job = job(apply, "plan"), job(apply, "apply")
+tools = re.search(r"install_args: (.*)", plan_job)
+check(tools and {"python", "opentofu", "trivy"} <= set(tools.group(1).split()), "plan job lacks the policy check tools")
 check("environment: prod-plan\n" in plan_job, "plan needs the prod-plan environment")
 check(re.search(r"environment: prod\n", apply_job), "apply needs the protected prod environment")
 check(re.search(r"needs: plan\n", apply_job), "apply must follow plan")
