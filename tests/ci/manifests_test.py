@@ -48,6 +48,9 @@ class FileTest(unittest.TestCase):
     def test_image_without_digest(self):
         self.rejected("tag-only-image.yaml", "policy public-images")
 
+    def test_local_registry_outside_the_local_profile(self):
+        self.rejected("local-registry-image.yaml", "policy public-images")
+
 
 class RepositoryTest(unittest.TestCase):
     @classmethod
@@ -64,6 +67,9 @@ class RepositoryTest(unittest.TestCase):
 
     def test_application_with_a_missing_path(self):
         self.failures("clusters/local/apps/missing.yaml", "platform/demo/absent")
+
+    def test_application_values_and_local_registry_are_accepted(self):
+        self.assertNotIn("routed", self.output)
 
 
 if __name__ == "__main__":

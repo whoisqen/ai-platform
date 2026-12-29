@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ required "a route is required" .Values.route }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ required "a route is required" .Values.route }}
+  template:
+    metadata:
+      labels:
+        app: {{ required "a route is required" .Values.route }}
+    spec:
+      containers:
+        - name: app
+          image: {{ .Values.image }}

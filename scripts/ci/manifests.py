@@ -32,6 +32,10 @@ SCHEMAS = (
 )
 
 
+# scripts/local/registry.sh serves images at this host number of the local subnet.
+LOCAL_REGISTRY = ".230:5000/"
+
+
 class CheckError(Exception):
     pass
 
@@ -48,11 +52,11 @@ def one_line(text):
     return " ".join(text.split())
 
 
-def kubernetes_version():
+def cluster_setting(name):
     text = (REPO / "scripts" / "local" / "up.sh").read_text(encoding="utf-8")
-    match = re.search(r"^kubernetes_version=(\S+)$", text, re.MULTILINE)
+    match = re.search(rf"^{name}=(\S+)$", text, re.MULTILINE)
     if not match:
-        raise CheckError("scripts/local/up.sh: kubernetes_version is not set")
+        raise CheckError(f"scripts/local/up.sh: {name} is not set")
     return match.group(1)
 
 
@@ -60,7 +64,10 @@ class Checker:
     def __init__(self, root, work):
         self.root = root
         self.work = work
-        self.kube = kubernetes_version()
+        self.kube = cluster_setting("kubernetes_version")
+        self.local_registry = cluster_setting("subnet").removesuffix(".0/24") + LOCAL_REGISTRY
+        # chart path -> profiles in which an Application renders it
+        self.deployed = {}
         self.failures = []
         # document text -> {file: set of profiles}
         self.documents = {}
@@ -174,9 +181,14 @@ class Checker:
         for chart in charts:
             name = pathlib.PurePosixPath(chart).name
             # A directory named after a profile is a variant for that profile only.
+            deployed = self.deployed.get(chart, set())
             for profile in [name] if name in PROFILES else PROFILES:
                 base = []
                 override = self.root / chart / f"values-{profile}.yaml"
+                # An Application knows the values of its profile; a deployed chart may not render without them.
+                per_model = chart.startswith("serving/")
+                if profile in deployed or (deployed and not override.is_file() and not per_model):
+                    continue
                 if override.is_file():
                     base.append(("--values", override.read_text(encoding="utf-8")))
                 for extra in self.release_values(chart, profile):
@@ -231,6 +243,7 @@ class Checker:
         for parameter in helm.get("parameters", []):
             flag = "--set-string" if parameter.get("forceString") else "--set"
             options.append((flag, f"{parameter['name']}={parameter.get('value', '')}"))
+        self.deployed.setdefault(path, set()).add(profile)
         self.render(path, profile, helm.get("releaseName", name), namespace, options, source=file)
 
     def check_clusters(self):
@@ -265,7 +278,7 @@ class Checker:
         directory = self.work / "documents"
         directory.mkdir()
         labels = {}
-        workloads = []
+        workloads = {}
         for number, (text, files) in enumerate(self.documents.items()):
             path = directory / f"{number:05}.yaml"
             path.write_text(text, encoding="utf-8")
@@ -275,7 +288,8 @@ class Checker:
             ]
             kind = re.search(r"^kind: [\"']?(\w+)", text, re.MULTILINE)
             if kind and kind.group(1) in WORKLOADS:
-                workloads.append(path)
+                # The local registry is allowed in documents that only the local profile uses.
+                workloads[path] = set().union(*files.values()) == {"local"}
         self.check_schemas(directory, labels)
         self.check_images(workloads, labels)
 
@@ -305,6 +319,12 @@ class Checker:
             resources = self.work / "workloads.yaml"
             resources.write_text("---\n".join(p.read_text(encoding="utf-8") for p in paths), encoding="utf-8")
             return run(["kyverno", "apply", str(POLICY), "--resource", str(resources)])
+
+        placeholder = f"docker.io/library/local-registry@sha256:{'0' * 64}"
+        for path, local_only in workloads.items():
+            if local_only:
+                pattern = rf"{re.escape(self.local_registry)}[^\s\"']+"
+                path.write_text(re.sub(pattern, placeholder, path.read_text(encoding="utf-8")), encoding="utf-8")
 
         # kyverno apply crashes on two resources with one name, so each batch holds a name only once.
         batches = []
@@ -352,8 +372,9 @@ def main():
                 for top in COPIED:
                     if (checker.root / top).is_dir():
                         shutil.copytree(checker.root / top, checker.work / "repo" / top, symlinks=True)
-                checker.check_charts()
+                # Applications go first: they decide which charts are rendered without them.
                 checker.check_clusters()
+                checker.check_charts()
                 checker.check_raw_manifests()
             checker.check_documents()
     except (CheckError, OSError, yaml.YAMLError) as error:
