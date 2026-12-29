@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: leaky
+spec:
+  project: default
+  source:
+    repoURL: https://example.invalid/repo.git
+    targetRevision: main
+    path: platform/demo/leaky
+    helm:
+      valuesObject:
+        image: registry.k8s.io/pause:3.10@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo

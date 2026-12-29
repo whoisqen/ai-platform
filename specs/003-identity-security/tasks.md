@@ -21,8 +21,8 @@
 
 **Independent Test**: Перезапустити OpenBao й перевірити, що сервіс отримує новий секрет.
 
-- [ ] T004 [US1] Написати тест: сховище розпечатується, секрет оновлюється, відкритий секрет у маніфесті відхиляється, у `tests/secrets/unseal_test.sh`
-- [ ] T005 [US1] Генерувати ключ розпечатування для local поза Git у `scripts/local/keys.sh`
+- [x] T004 [US1] Написати тест: сховище розпечатується, секрет оновлюється, відкритий секрет у маніфесті відхиляється, у `tests/secrets/unseal_test.sh`
+- [x] T005 [US1] Генерувати ключ розпечатування для local поза Git у `scripts/local/keys.sh`
 - [ ] T006 [US1] Розгорнути OpenBao з автоматичним розпечатуванням у `platform/security/openbao/`
 - [ ] T007 [US1] Описати розпечатування через KMS для prod у `infra/modules/kms/`
 - [ ] T008 [US1] Розгорнути External Secrets й автоматичний перезапуск подів після зміни секрету в `platform/security/external-secrets/`

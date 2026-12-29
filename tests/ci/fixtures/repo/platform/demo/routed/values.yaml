@@ -1,0 +1,3 @@
+# Routes come from ../routes.yaml.
+route: ""
+image: registry.k8s.io/pause:3.10@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
