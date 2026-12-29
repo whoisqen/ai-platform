@@ -43,6 +43,10 @@ AIP_KEYS_DIR=$key_dir "$keys" >/dev/null 2>&1 || fail "second run of keys.sh fai
 git check-ignore -q .local/openbao/unseal.key || fail "the key location is not ignored by Git"
 if AIP_KEYS_DIR=/nonexistent/plain "$keys" >/dev/null 2>"$work/plain.log"; then fail "keys.sh wrote a key outside .local"; fi
 grep -q 'inside a .local directory' "$work/plain.log" || fail "keys.sh: unexpected refusal: $(cat "$work/plain.log")"
+if AIP_KEYS_DIR=/nonexistent/.local/../escaped "$keys" >/dev/null 2>"$work/escaped.log"; then
+  fail "keys.sh accepted a path that leaves .local"
+fi
+grep -q 'inside a .local directory' "$work/escaped.log" || fail "keys.sh: unexpected refusal: $(cat "$work/escaped.log")"
 mkdir -p "$work/.local/short"
 printf short >"$work/.local/short/unseal.key"
 if AIP_KEYS_DIR=$work/.local/short "$keys" >/dev/null 2>&1; then fail "keys.sh accepted a truncated key"; fi
@@ -53,6 +57,7 @@ mkdir -p "$work/bin" "$work/.local/cluster"
 cat >"$work/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
+[[ -z ${STUB_FAIL:-} ]] || exit 1
 case "$*" in
   *"get namespace"*) exit 0 ;;
   *"get secret"*) [[ ! -f $STUB_SECRET ]] || cat "$STUB_SECRET" ;;
@@ -73,6 +78,10 @@ printf other >"$work/secret"
 if apply >/dev/null 2>&1; then fail "keys.sh apply ignored a different key in the cluster"; fi
 [[ $(cat "$work/secret") == other ]] || fail "keys.sh apply replaced the key in the cluster"
 if PROFILE=prod apply >/dev/null 2>&1; then fail "keys.sh apply accepted the prod profile"; fi
+if key_dir=$work/.local/lost apply >"$work/lost.log" 2>&1; then fail "keys.sh apply made a new key for an existing Secret"; fi
+[[ ! -e $work/.local/lost/unseal.key ]] || fail "keys.sh apply left a new key file behind: $(cat "$work/lost.log")"
+if STUB_FAIL=1 key_dir=$work/.local/offline apply >/dev/null 2>&1; then fail "keys.sh apply ignored an unreachable cluster"; fi
+[[ ! -e $work/.local/offline/unseal.key ]] || fail "keys.sh apply created a key without checking the cluster"
 
 # --- chart ---
 chart_version=0.30.9
@@ -96,7 +105,35 @@ render() {
 }
 out=$work/rendered.yaml
 render -f "$work/chart/values-local.yaml" >"$out" || fail "helm template failed"
-if render >/dev/null 2>&1; then fail "renders without a seal, OpenBao would need a manual unseal"; fi
+# rejected <reason> <helm arguments>: rendering must fail with that reason
+rejected() {
+  local reason=$1
+  shift
+  if render "$@" >"$work/rejected.log" 2>&1; then fail "renders although $reason expected: $*"; fi
+  grep -qF "$reason" "$work/rejected.log" || fail "$*: expected '$reason': $(cat "$work/rejected.log")"
+}
+printf 'seal:\n  config: seal "test" {}\n' >"$work/test-seal.yaml"
+prod=(-f "$work/chart/values-prod.yaml" -f "$work/test-seal.yaml")
+rejected 'tls.enabled is required' -f "$work/test-seal.yaml"
+rejected 'seal.config is required' -f "$work/chart/values-prod.yaml"
+for flag in openbao.global.tlsDisable=true global.tlsDisable=true tls.enabled=false; do
+  rejected 'must be the opposite' "${prod[@]}" --set "$flag"
+done
+rejected 'tls.enabled is required' "${prod[@]}" --set-string tls.enabled=false
+rejected 'must be the opposite' "${prod[@]}" --set-string openbao.global.tlsDisable=false
+[[ $(grep -lE 'tlsDisable: true|enabled: false$' "$chart"/values-*.yaml) == "$chart/values-local.yaml" ]] ||
+  fail "only the local profile may turn TLS off"
+grep -qE 'tls_disable *=|^ *listener ' "$chart/values.yaml" && fail "shared values must not configure the listener"
+
+# prod: TLS from a referenced Secret
+render "${prod[@]}" --set example.enabled=true >"$work/prod.yaml" || fail "prod does not render"
+kubeconform -strict -ignore-missing-schemas -kubernetes-version "$kube" "$work/prod.yaml" || fail "prod: Kubernetes schemas"
+for want in 'tls_cert_file = "/openbao/userconfig/openbao-tls/tls.crt"' 'tls_key_file = "/openbao/userconfig/openbao-tls/tls.key"' \
+  'secretName: openbao-tls' 'value: "https://127.0.0.1:8200"' 'server: https://openbao.openbao.svc:8200' 'caProvider:' \
+  'name: openbao-ca'; do
+  grep -qF -- "$want" "$work/prod.yaml" || fail "prod: no $want"
+done
+if grep -E 'tls_disable|value: "?http://|server: http://|^kind: Secret$' "$work/prod.yaml"; then fail "prod: plain HTTP or a Secret"; fi
 kubeconform -strict -kubernetes-version "$kube" "$out" || fail "Kubernetes schemas"
 
 awk -v dir="$work/docs" '/^---/ { n++; next } { print > (dir "/" n+0) }' "$out"
@@ -158,19 +195,22 @@ block() {
 }
 mapfile -t configmaps < <(docs ConfigMap)
 for doc in "${configmaps[@]}"; do
-  for key in extraconfig-from-values bootstrap seal; do
+  for key in extraconfig-from-values bootstrap seal listener; do
     content=$(block "$doc" "$key.hcl")
     [[ -z $content ]] || printf '%s\n' "$content" >"$work/$key.hcl"
   done
 done
-for key in extraconfig-from-values bootstrap seal; do
+for key in extraconfig-from-values bootstrap seal listener; do
   [[ -s $work/$key.hcl ]] || fail "rendered config $key.hcl not found"
 done
+grep -q 'tls_disable = 1' "$work/listener.hcl" || fail "local must turn TLS off explicitly"
+grep -qF 'value: "http://127.0.0.1:8200"' "$server" || fail "local: the CLI address must be http"
 grep -q 'seal "static"' "$work/seal.hcl" || fail "no static seal for local"
 grep -q 'current_key *= *"file:///openbao/unseal/unseal.key"' "$work/seal.hcl" || fail "the seal key must come from a file"
 grep -q 'storage "raft"' "$work/extraconfig-from-values.hcl" || fail "raft storage expected"
 for want in '^audit "file" "stdout"' 'path += "sys/mounts/secret"' 'path += "auth/kubernetes/role/external-secrets-postgres"' \
-  'path += "auth/kubernetes/role/secrets-writer"' 'audience += "openbao"'; do
+  'path += "auth/kubernetes/role/secrets-writer"' \
+  'path += "auth/kubernetes/role/openbao-admin"' 'audience += "openbao"'; do
   grep -Eq -- "$want" "$work/bootstrap.hcl" || fail "bootstrap config: no $want"
 done
 # acl <policy>: prints the policy text from the self-init block
@@ -186,6 +226,13 @@ writer=$(acl secrets-writer)
 grep -q 'secret/data/postgres/\*' <<<"$writer" || fail "the writer policy path"
 if [[ $(grep -A1 'secret/data/' <<<"$writer") =~ \"(read|delete|sudo)\" ]]; then fail "the writer must not read values"; fi
 if grep -Eq 'path "(sys|auth|\*)|"sudo"' <<<"$reader$writer"; then fail "a policy reaches system paths"; fi
+
+admin=$(acl openbao-admin)
+[[ -n $admin ]] || fail "no admin policy"
+if grep '^ *path ' <<<"$admin" | grep -vE '"(sys/policies/acl|auth/kubernetes/role)(/[a-z*-]+)?"'; then
+  fail "the admin policy reaches more than policies and auth roles"
+fi
+grep -qx '  name: openbao-admin' "$work"/docs/* || fail "no ServiceAccount openbao-admin"
 
 # --- one example secret ---
 if grep -Eq '^kind: (SecretStore|ExternalSecret)$' "$out"; then fail "the example must be off by default"; fi
@@ -224,7 +271,11 @@ plaintext "${manifests[@]}" "$out" "$work/example.yaml" || fail "plaintext secre
 gitleaks dir --redact --no-banner --log-level error "$chart" || fail "gitleaks: $chart"
 gitleaks dir --redact --no-banner --log-level error "$out" || fail "gitleaks: rendered manifests"
 
-for want in external-secrets-postgres secrets-writer openbao-writer audit keys.sh; do
+grep -qx '        key: postgres/example' platform/security/external-secrets/README.md ||
+  fail "the External Secrets example reads a path the reader policy denies"
+grep -qF 'make test-secrets' .github/workflows/checks.yml || fail "CI does not run make test-secrets"
+grep -qF 'helm repo add openbao https://openbao.github.io/openbao-helm' "$chart/README.md" || fail "README: no helm repo add"
+for want in external-secrets-postgres secrets-writer openbao-writer openbao-admin audit keys.sh; do
   grep -q "$want" "$chart/README.md" || fail "README does not describe $want"
 done
 echo "PASS: unseal key, chart and manifests"
@@ -234,7 +285,7 @@ if [[ ${AIP_CONTAINER:-} == 1 ]]; then
   run=$work/run
   mkdir -p "$run/config" "$run/extra" "$run/unseal" "$run/sa"
   cp "$work/extraconfig-from-values.hcl" "$run/config/"
-  cp "$work/bootstrap.hcl" "$work/seal.hcl" "$run/extra/"
+  cp "$work/bootstrap.hcl" "$work/seal.hcl" "$work/listener.hcl" "$run/extra/"
   cp "$path" "$run/unseal/unseal.key"
   # Kubernetes auth is only configured here, so a self-signed CA and a dummy token are enough.
   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=test -keyout "$work/ca.key" -out "$run/sa/ca.crt" 2>/dev/null
@@ -273,6 +324,18 @@ initialize "test-logins" {
       token_policies = ["secrets-writer"]
     }
   }
+  request "admin" {
+    operation = "update"
+    path = "auth/userpass/users/admin"
+    data = {
+      password = {
+        eval_type = "string"
+        eval_source = "env"
+        env_var = "TEST_ADMIN_LOGIN"
+      }
+      token_policies = ["openbao-admin"]
+    }
+  }
 }
 HCL
   # The container user is uid 100 with the host group, so mounted files stay private to them.
@@ -281,7 +344,8 @@ HCL
   random() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
   TEST_READER_LOGIN=$(random)
   TEST_WRITER_LOGIN=$(random)
-  export TEST_READER_LOGIN TEST_WRITER_LOGIN
+  TEST_ADMIN_LOGIN=$(random)
+  export TEST_READER_LOGIN TEST_WRITER_LOGIN TEST_ADMIN_LOGIN
 
   started=1
   docker volume create --label aip.test=openbao "$volume" >/dev/null
@@ -290,7 +354,7 @@ HCL
     --add-host openbao-0.openbao-internal:127.0.0.1 --user "100:$(id -g)" \
     --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp \
     -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_API_ADDR=http://127.0.0.1:8200 -e BAO_CLUSTER_ADDR=https://openbao-0.openbao-internal:8201 \
-    -e SKIP_CHOWN=true -e SKIP_SETCAP=true -e TEST_READER_LOGIN -e TEST_WRITER_LOGIN \
+    -e SKIP_CHOWN=true -e SKIP_SETCAP=true -e TEST_READER_LOGIN -e TEST_WRITER_LOGIN -e TEST_ADMIN_LOGIN \
     -v "$volume:/openbao/data" -v "$run/config:/openbao/config:ro" -v "$run/extra:/openbao/extra:ro" \
     -v "$run/unseal:/openbao/unseal:ro" -v "$run/sa:/var/run/secrets/kubernetes.io/serviceaccount:ro" \
     "$image" bao server -config=/openbao/config -config=/openbao/extra >/dev/null
@@ -342,6 +406,29 @@ HCL
   denied "$writer_token" "changing policies by the writer" policy write secrets-writer /dev/null
   echo "PASS: self-init, policies and secret update"
 
+  admin_token=$(login admin "$TEST_ADMIN_LOGIN")
+  rule='path "secret/metadata/app/*" { capabilities = ["list"] }'
+  printf '%s' "$rule" | as "$admin_token" policy write app-test - >/dev/null || fail "the admin cannot write a policy"
+  as "$admin_token" write auth/kubernetes/role/app-test bound_service_account_names=app \
+    bound_service_account_namespaces=app audience=openbao token_policies=app-test >/dev/null ||
+    fail "the admin cannot write an auth role"
+  as "$admin_token" read auth/kubernetes/role/external-secrets-postgres >/dev/null || fail "the admin cannot read a role"
+  denied "$admin_token" "reading a value by the admin" read secret/data/postgres/example
+  denied "$admin_token" "listing secrets by the admin" list secret/metadata/postgres
+  denied "$admin_token" "writing a value by the admin" write secret/data/postgres/example data=x
+  denied "$admin_token" "mounting by the admin" secrets enable -path=other kv
+  denied "$admin_token" "enabling auth by the admin" auth enable approle
+  denied "$admin_token" "disabling audit by the admin" delete sys/audit/stdout
+  denied "$admin_token" "creating tokens by the admin" token create -policy=external-secrets-postgres
+  for name in openbao-admin OpenBao-Admin default; do
+    denied "$admin_token" "changing policy $name by the admin" write "sys/policies/acl/$name" policy="$rule"
+  done
+  denied "$admin_token" "deleting its policy by the admin" delete sys/policies/acl/openbao-admin
+  for name in openbao-admin OpenBao-Admin; do
+    denied "$admin_token" "changing role $name by the admin" write "auth/kubernetes/role/$name" token_policies=app-test
+  done
+  echo "PASS: the admin manages policies and roles only"
+
   docker restart "$container" >/dev/null
   wait_unsealed
   reader_token=$(login reader "$TEST_READER_LOGIN")
@@ -354,6 +441,29 @@ HCL
     if grep -qF "$value" "$work/server.log"; then fail "a plaintext secret is in the log"; fi
   done
   echo "PASS: audit log without plaintext values"
+
+  # The prod listener with a throwaway certificate; the data and the seal stay local.
+  docker rm -f "$container" >/dev/null
+  mkdir -p "$run/tls"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=openbao -addext subjectAltName=IP:127.0.0.1 \
+    -keyout "$run/tls/tls.key" -out "$run/tls/tls.crt" 2>/dev/null
+  block "$work/prod.yaml" listener.hcl >"$run/extra/listener.hcl"
+  chmod -R u=rwX,g=rX,o= "$run"
+  docker run -d --name "$container" --label aip.test=openbao --network none --memory 512m \
+    --add-host openbao-0.openbao-internal:127.0.0.1 --user "100:$(id -g)" \
+    --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp \
+    -e BAO_ADDR=https://127.0.0.1:8200 -e BAO_CACERT=/openbao/userconfig/openbao-tls/tls.crt \
+    -e BAO_API_ADDR=https://127.0.0.1:8200 -e BAO_CLUSTER_ADDR=https://openbao-0.openbao-internal:8201 \
+    -e SKIP_CHOWN=true -e SKIP_SETCAP=true -e TEST_READER_LOGIN -e TEST_WRITER_LOGIN -e TEST_ADMIN_LOGIN \
+    -v "$volume:/openbao/data" -v "$run/config:/openbao/config:ro" -v "$run/extra:/openbao/extra:ro" \
+    -v "$run/unseal:/openbao/unseal:ro" -v "$run/sa:/var/run/secrets/kubernetes.io/serviceaccount:ro" \
+    -v "$run/tls:/openbao/userconfig/openbao-tls:ro" \
+    "$image" bao server -config=/openbao/config -config=/openbao/extra >/dev/null
+  wait_unsealed
+  if docker exec -e BAO_ADDR=http://127.0.0.1:8200 "$container" bao status >/dev/null 2>&1; then
+    fail "the TLS listener answers plain HTTP"
+  fi
+  echo "PASS: TLS listener"
 fi
 
 # --- live cluster: needs installed OpenBao, External Secrets and the example ---
