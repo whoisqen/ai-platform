@@ -66,9 +66,11 @@ datadog:
     rbac: {create: true, flareAdditionalPermissions: false}
     # Secret with key token, created outside Git; otherwise every render makes a new one.
     tokenExistingSecret: datadog-cluster-agent-token
+    # Repository, then tag@digest: the form Renovate reads.
     image:
-      tag: 7.86.3
-      digest: sha256:84532f862850faf3225ac0c14c5a8c258db37a3e9080830fb6de721c712d7011
+      repository: docker.io/datadog/cluster-agent
+      tag: 7.86.3@sha256:84532f862850faf3225ac0c14c5a8c258db37a3e9080830fb6de721c712d7011
+      doNotCheckTag: true
     env:
       - {name: DD_AGENT_TELEMETRY_ENABLED, value: "false"}
     # Limits were not measured and must be checked on a live cluster.
@@ -91,8 +93,9 @@ datadog:
 
   agents:
     image:
-      tag: 7.86.3
-      digest: sha256:812f79018cac95a50f9975b5e91731da40b173f31a26df05c785acb47b83d628
+      repository: docker.io/datadog/agent
+      tag: 7.86.3@sha256:812f79018cac95a50f9975b5e91731da40b173f31a26df05c785acb47b83d628
+      doNotCheckTag: true
     containers:
       agent:
         resources:
