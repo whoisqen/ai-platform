@@ -1,0 +1,8 @@
+name: called
+on:
+  workflow_call:
+jobs:
+  job:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo ok

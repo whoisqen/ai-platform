@@ -1,0 +1,10 @@
+name: bad
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  job:
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/called.yml

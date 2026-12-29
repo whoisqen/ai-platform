@@ -1,0 +1,36 @@
+# Every pod image: only from an allowed registry and by digest.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: public-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+  variables:
+    - name: images
+      expression: >-
+        (object.spec.containers
+        + object.spec.?initContainers.orValue([])
+        + object.spec.?ephemeralContainers.orValue([])).map(c, c.image)
+        + object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)
+    # Whole vendor registries.
+    - name: registries
+      expression: "['index.docker.io', 'ghcr.io', 'quay.io', 'registry.k8s.io']"
+    # Only one namespace is allowed in these registries.
+    - name: prefixes
+      expression: "['gcr.io/distroless/', 'cr.eu-north1.nebius.cloud/mk8s/']"
+  validations:
+    - expression: >-
+        variables.images.all(i, image(i).containsDigest())
+      message: The image must be pinned by digest.
+    - expression: >-
+        variables.images.all(i,
+        image(i).registry() in variables.registries
+        || variables.prefixes.exists(p, (image(i).registry() + '/' + image(i).repository()).startsWith(p)))
+      message: The image is not from an allowed registry.
