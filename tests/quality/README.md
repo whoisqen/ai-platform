@@ -59,10 +59,10 @@ Only enumerated reason codes (`judge.REASONS`) leave the judge. Anything else in
 Labelling convention:
 
 - `grounded`: "no" if any statement is not in the passages of the entry, even when it is true elsewhere.
-- `correct`: "no" if the asked fact gets another value or condition. An added detail that was not asked about only affects `grounded`.
+- `correct`: "no" if the answer contradicts the reference; an unsupported addition that does not contradict it only affects `grounded`.
 - `complete`: "no" if part of the reference is missing or replaced.
 
-A few partial answers would already fail the rules and never reach the judge in a release run; they are kept to test `complete`.
+A few answers would already fail the rules and never reach the judge in a release run; they are kept to test the criteria.
 
 ```sh
 python3 tests/quality/calibrate.py --simulated

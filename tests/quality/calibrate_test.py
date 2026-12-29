@@ -67,6 +67,10 @@ class AnswersTest(unittest.TestCase):
                 self.assertEqual(set(e["labels"]), set(judge.CRITERIA))
                 self.assertEqual(e["kind"] == "good", set(e["labels"].values()) == {"yes"})
 
+    def test_grounded_and_correct_are_told_apart(self):
+        pairs = {(e["labels"]["grounded"], e["labels"]["correct"]) for e in self.entries}
+        self.assertLessEqual({("yes", "no"), ("no", "yes")}, pairs)
+
 
 class AgreementTest(unittest.TestCase):
     def setUp(self):
