@@ -53,7 +53,7 @@ Self-init (`initialize` in `values.yaml`) runs once, on empty storage: KV v2 at 
 | --- | --- | --- | --- | --- |
 | `external-secrets-postgres` | ServiceAccount `external-secrets-openbao` in `postgres` (External Secrets issues the token) | `external-secrets-postgres` | `read` on `secret/data/postgres/*` | 10 min, at most 1 h |
 | `secrets-writer` | ServiceAccount `openbao-writer` in `openbao` | `secrets-writer` | `create`, `update` on `secret/data/postgres/*`; `read`, `list` on `secret/metadata/postgres/*`; reads no values | 10 min |
-| `openbao-admin` | ServiceAccount `openbao-admin` in `openbao` | `openbao-admin` | manages ACL policies and Kubernetes auth roles; no secrets, mounts, auth methods, audit or token creation | 10 min |
+| `openbao-admin` | ServiceAccount `openbao-admin` in `openbao` | `openbao-admin` | manages ACL policies and Kubernetes auth roles; no direct access to secrets, mounts, auth methods, audit or token creation | 10 min |
 
 All roles accept only tokens with `aud: openbao`. The `default` policy lets a token act on itself only.
 
@@ -86,7 +86,7 @@ printf '%s\n%s' "$token" "$value" | kubectl -n openbao exec -i openbao-0 -- \
 unset token value
 ```
 
-A new consumer needs its own policy and role in `values.yaml`; on existing storage the administrator adds them too. A new auth method or mount (for example for Keycloak) still needs new storage: the admin cannot enable it.
+A new consumer needs its own policy and role in `values.yaml`; on existing storage the administrator adds them too. The admin login cannot enable a new auth method or mount (for example for Keycloak) directly: it takes an additional policy and role that grant `sys/auth/*` or `sys/mounts/*`, visible in the audit log, or new storage.
 
 ## Audit
 
