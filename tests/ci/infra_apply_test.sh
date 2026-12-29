@@ -39,7 +39,7 @@ path() { case "$1" in s3://*) echo "$FAKE_DIR/s3/${1#s3://}" ;; *) echo "$1" ;; 
 echo "aws: ${args[*]}"
 case "${args[1]}" in
   cp) mkdir -p "$(dirname "$(path "${args[3]}")")"; cp "$(path "${args[2]}")" "$(path "${args[3]}")" ;;
-  rm) rm -f "$(path "${args[2]}")" ;;
+  rm) [[ -z "${FAKE_RM_BROKEN:-}" ]] || exit 1; rm -f "$(path "${args[2]}")" ;;
   *) exit 2 ;;
 esac
 EOF
@@ -156,6 +156,7 @@ stored="$tmp/s3/$bucket/$PLAN_KEY"
 [[ "$(head -c 2 "$stored")" != PK ]] || fail "stored plan is not encrypted"
 if grep -aqF "$marker" "$stored"; then fail "stored plan contains plain values"; fi
 [[ "$PLAN_SHA256" == "$(sha256sum "$stored" | cut -d' ' -f1)" ]] || fail "wrong plan hash"
+grep -qF "$PLAN_SHA256" "$tmp/out" || fail "the reviewer cannot see the plan hash"
 [[ ! -f "$tmp/state.tfstate" ]] || fail "plan must not apply"
 if grep -qF "$bucket" "$tmp/github_output"; then fail "bucket name in job outputs"; fi
 
@@ -188,6 +189,15 @@ quiet
 [[ -f "$tmp/state.tfstate" ]] || fail "state was not written"
 if grep -aqF "$marker" "$tmp/state.tfstate"; then fail "state is not encrypted"; fi
 [[ ! -f "$stored" ]] || fail "applied plan was not removed"
+
+echo "== a failed cleanup does not look like a failed apply"
+tfvars "$marker-1"
+plan 100-2
+FAKE_RM_BROKEN=1 run apply cluster && fail "cleanup failure ignored"
+quiet
+grep -q '^apply: done$' "$tmp/out" || fail "a finished apply is not reported"
+grep -q 'was applied' "$tmp/out" || fail "cleanup failure is not explained"
+tfvars "$marker-2"
 
 echo "== drift reports the unapplied difference in the private repository only"
 echo '[]' >"$tmp/issues"
@@ -313,7 +323,10 @@ for text in (plan_job, apply_job):
     check("github.ref == 'refs/heads/main'" in text, "only main may run")
 check("infra.sh plan" in plan_job and "infra.sh apply" in apply_job, "jobs must call the script")
 check("needs.plan.outputs.plan_sha256" in apply_job and "needs.plan.outputs.plan_key" in apply_job, "apply must take the saved plan")
-check("needs.plan.outputs.config_sha" in apply_job, "apply must use the same configuration")
+check(not re.search(r"(?m)^\s+ref:", apply + drift), "a ref checkout prints the private commit subject")
+for name in ("infra-apply.yml", "infra-drift.yml"):
+    raw = (root / ".github/workflows" / name).read_text(encoding="utf-8")
+    check(not re.search(r"[\u0400-\u04FF]", raw), f"{name}: comments must be in English")
 check("cancel-in-progress: false" in apply, "an apply must not be cancelled")
 
 check(triggers(drift) == {"schedule", "workflow_dispatch"}, "drift runs daily")

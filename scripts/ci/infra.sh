@@ -77,11 +77,14 @@ cmd_plan() {
   # An unencrypted OpenTofu plan is a zip archive; it must not leave the runner.
   [[ "$(head -c 2 "$planfile")" != PK ]] || die "the plan is not encrypted, check TF_ENCRYPTION"
   s3 cp "$planfile" "s3://$PLAN_BUCKET/$key"
+  local hash
+  hash="$(sha256 "$planfile")"
   if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    printf 'plan_key=%s\nplan_sha256=%s\n' "$key" "$(sha256 "$planfile")" >>"$GITHUB_OUTPUT"
+    printf 'plan_key=%s\nplan_sha256=%s\n' "$key" "$hash" >>"$GITHUB_OUTPUT"
   fi
   echo "changes: $changes"
   echo "plan: $key (encrypted, in the plan bucket)"
+  echo "sha256: $hash"
 }
 
 # GitHub creates a missing environment without protection, so the approval itself is checked.
@@ -104,8 +107,9 @@ cmd_apply() {
   local status=0
   private tofu -chdir="$dir" apply -input=false -no-color -lock-timeout=10m "$planfile" || status=$?
   ((status == 0)) || failed "tofu apply" "$status"
-  s3 rm "s3://$PLAN_BUCKET/$PLAN_KEY"
   echo "apply: done"
+  private aws --endpoint-url "$PLAN_S3_ENDPOINT" s3 rm "s3://$PLAN_BUCKET/$PLAN_KEY" --only-show-errors ||
+    die "the plan was applied, but it could not be removed from the plan bucket"
 }
 
 # Only resource addresses and actions go into the issue, never values.

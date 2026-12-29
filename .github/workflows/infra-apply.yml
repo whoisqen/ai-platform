@@ -1,6 +1,6 @@
 name: infra-apply
 
-# Застосування стану prod: зашифрований план у S3, потім схвалення людиною в середовищі prod.
+# Applies a prod state: an encrypted plan goes to S3, then a person approves it in the prod environment.
 on:
   workflow_dispatch:
     inputs:
@@ -13,20 +13,20 @@ on:
 permissions:
   contents: read
 
-# перерваний apply лишає стан заблокованим
+# a cancelled apply would leave the state locked
 concurrency:
   group: infra-apply
   cancel-in-progress: false
 
 env:
-  # лише інструменти з install_args, решта mise.toml не довстановлюється
+  # only the tools from install_args, the rest of mise.toml is not installed
   MISE_AUTO_INSTALL: "false"
   MISE_EXEC_AUTO_INSTALL: "false"
   MISE_NOT_FOUND_AUTO_INSTALL: "false"
-  # лише URL і контрольні суми з mise.lock
+  # only URLs and checksums from mise.lock
   MISE_LOCKED: "1"
   STACK: ${{ inputs.stack }}
-  # S3 Nebius не приймає типові контрольні суми AWS SDK
+  # a precaution: checksum compatibility of Nebius S3 with the AWS SDK is not verified
   AWS_REQUEST_CHECKSUM_CALCULATION: when_required
   AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
 
@@ -35,12 +35,11 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # середовище з секретами без рецензентів, лише для гілки main
+    # secrets without reviewers; the environment is limited to main
     environment: prod-plan
     outputs:
       plan_key: ${{ steps.plan.outputs.plan_key }}
       plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}
-      config_sha: ${{ steps.config.outputs.config_sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,10 +54,6 @@ jobs:
           path: config
           persist-credentials: false
 
-      - name: Remember configuration revision
-        id: config
-        run: echo "config_sha=$(git -C config rev-parse HEAD)" >>"$GITHUB_OUTPUT"
-
       - name: Install tools
         uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
@@ -67,7 +62,7 @@ jobs:
           install_args: opentofu
           cache: false
 
-      # ключ VPN для CI (S10) підключається після етапу 003
+      # the CI VPN key (S10) is connected after stage 003
 
       - name: Plan and store the encrypted plan
         id: plan
@@ -91,7 +86,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # обов'язкові рецензенти; сам факт схвалення ще раз перевіряє скрипт
+    # required reviewers; the script checks the approval itself once more
     environment: prod
     permissions:
       contents: read
@@ -102,12 +97,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # no ref: a detached checkout would print the private commit subject to the public log
       - name: Checkout private configuration
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ secrets.CONFIG_REPO }}
           token: ${{ secrets.CONFIG_REPO_TOKEN }}
-          ref: ${{ needs.plan.outputs.config_sha }}
           path: config
           persist-credentials: false
 

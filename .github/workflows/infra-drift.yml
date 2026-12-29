@@ -1,6 +1,6 @@
 name: infra-drift
 
-# Щоденний план prod: у публічному журналі лише «є» чи «немає», деталі йдуть у приватний репозиторій.
+# Daily prod plan: the public log only says present or none, details go to the private repository.
 on:
   schedule:
     - cron: "43 4 * * *"
@@ -14,19 +14,19 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # лише інструменти з install_args, решта mise.toml не довстановлюється
+  # only the tools from install_args, the rest of mise.toml is not installed
   MISE_AUTO_INSTALL: "false"
   MISE_EXEC_AUTO_INSTALL: "false"
   MISE_NOT_FOUND_AUTO_INSTALL: "false"
-  # лише URL і контрольні суми з mise.lock
+  # only URLs and checksums from mise.lock
   MISE_LOCKED: "1"
-  # S3 Nebius не приймає типові контрольні суми AWS SDK
+  # a precaution: checksum compatibility of Nebius S3 with the AWS SDK is not verified
   AWS_REQUEST_CHECKSUM_CALCULATION: when_required
   AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
 
 jobs:
   drift:
-    # вимкнено, доки людина не налаштує середовище й секрети
+    # disabled until a person sets up the environment and secrets
     if: github.ref == 'refs/heads/main' && vars.INFRA_PIPELINES == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
