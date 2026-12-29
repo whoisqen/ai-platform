@@ -86,6 +86,11 @@
 {{- $_ := set $resources.limits "nvidia.com/gpu" (int .Values.gpu.count) }}
 {{- end }}
 {{- $selector := dict "app.kubernetes.io/name" "model-server" "app.kubernetes.io/instance" $name }}
+{{- $count := int (required "replicas.min: обов'язкове поле" $replicas.min) }}
+{{- /* a previous release must stay warm while its successor is in canary */}}
+{{- if .Values.canaryHold }}
+{{- $count = max $count 1 }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -93,7 +98,7 @@ metadata:
   labels:
     {{- toYaml $selector | nindent 4 }}
 spec:
-  replicas: {{ int (required "replicas.min: обов'язкове поле" $replicas.min) }}
+  replicas: {{ $count }}
   selector:
     matchLabels:
       {{- toYaml $selector | nindent 6 }}

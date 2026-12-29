@@ -23,6 +23,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 - Том ваг: PVC `weights.claimName`, каталог `<name>/<revision>`, лише читання. Для ваг в образі `llamacpp` задають `weights.claimName: ""`.
 - `extraArgs` доповнює аргументи, зокрема `--embedding` чи `--runner pooling` для ембедингів і реранкера. Прапорці, які задає чарт, заборонені.
+- `canaryHold` (008 T015, default `false`): set it on the release of the previous version while its successor is in canary and remove it after canary ends. It keeps at least one replica even when `replicas.min` is 0. The new version is a separate release, so the previous pods are not replaced. Nothing sets the value yet (008 T011, T014).
 - `cardMemoryGiB` (типово 96) змінюють для пулу з іншою карткою.
 - Вхідний трафік заборонено, доки не задано `network.ingressFrom`; вихідний заборонено повністю.
 - Межі CPU і пам'яті у `values.yaml` є припущеннями, вимірювань ще немає.

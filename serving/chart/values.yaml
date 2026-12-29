@@ -35,6 +35,9 @@ resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {cpu: "1", memory: 512Mi}
 
+# set on the previous release while its successor is in canary: at least one replica stays
+canaryHold: false
+
 shmSizeLimit: 8Gi
 # 10 секунд на спробу: 360 спроб дають годину на завантаження ваг
 startupFailureThreshold: 360
