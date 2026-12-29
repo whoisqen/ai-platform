@@ -25,7 +25,22 @@ func Handler(name string, cfg Config, server *mcp.Server) (http.Handler, error) 
 		func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true},
 	)
-	return protect(streamable), nil
+	return protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		streamable.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestKey{}, r.Context())))
+	})), nil
+}
+
+type requestKey struct{}
+
+// BindToRequest cancels a tool's context when its HTTP request ends; the SDK does not for older protocols.
+func BindToRequest(ctx context.Context) (context.Context, context.CancelFunc) {
+	bound, cancel := context.WithCancel(ctx)
+	request, ok := ctx.Value(requestKey{}).(context.Context)
+	if !ok {
+		return bound, cancel
+	}
+	stop := context.AfterFunc(request, cancel)
+	return bound, func() { stop(); cancel() }
 }
 
 // Main runs the program of a single MCP server and exits the process on error.

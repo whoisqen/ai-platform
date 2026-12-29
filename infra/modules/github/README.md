@@ -6,7 +6,7 @@
 
 ## Обов'язкові перевірки
 
-`checks`, `infra`, `models`: завдання, які запускаються на кожному pull request. `tofu test` звіряє ці назви з `.github/workflows/`. Новий такий workflow додає назву завдання в `required_checks`.
+`checks`, `infra`, `manifests`, `models`, `secrets`: завдання, які запускаються на кожному pull request. `tofu test` звіряє ці назви з `.github/workflows/`. Новий такий workflow додає назву завдання в `required_checks`.
 
 Збірки образів (`images-changed.yml`) не обов'язкові: їхні назви залежать від зміненого образу, тому невдала збірка злиття не блокує.
 
