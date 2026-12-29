@@ -20,3 +20,18 @@ variable "state_endpoint" {
     error_message = "state_endpoint: https only."
   }
 }
+
+variable "keycloak_url" {
+  description = "Admin address of Keycloak, reachable through the VPN."
+  type        = string
+
+  validation {
+    condition     = startswith(var.keycloak_url, "https://")
+    error_message = "keycloak_url: https only."
+  }
+}
+
+variable "redirect_uris" {
+  description = "Allowed redirect URIs of every service."
+  type        = map(list(string))
+}

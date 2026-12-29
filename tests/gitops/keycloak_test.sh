@@ -10,7 +10,7 @@ fail() {
 }
 
 chart=platform/security/keycloak
-for file in "$chart"/{Chart.yaml,values.yaml,values-local.yaml,network-policy.yaml,README.md} \
+for file in "$chart"/{Chart.yaml,values.yaml,values-local.yaml,values-local-lite.yaml,values-ci.yaml,values-prod.yaml,network-policy.yaml,README.md} \
   "$chart"/templates/{deployment,service,database,network-policy}.yaml; do
   [[ -f "$file" ]] || fail "$file: missing chart file"
 done
@@ -74,5 +74,21 @@ sed -E 's/@sha256:[0-9a-f]{64}//' "$work/deployment.yaml" >"$work/tag-only.yaml"
 if kyverno apply policies/images/public-images.yaml --resource "$work/tag-only.yaml" >"$work/denied.log" 2>&1; then
   fail "an image without a digest is accepted"
 fi
+
+# Every profile renders; only prod bootstraps a service account for OpenTofu, because prod refuses password grants.
+for profile in local local-lite ci prod; do
+  helm template keycloak "$chart" --namespace keycloak -f "$chart/values-$profile.yaml" >"$work/$profile.yaml" ||
+    fail "profile $profile does not render"
+  if [[ "$profile" == prod ]]; then
+    grep -q 'value: "https://[a-z-]*\.example\.test"' "$work/$profile.yaml" || fail "prod: the address must be invented and use TLS"
+    grep -q 'value: "opentofu"' < <(grep -A1 -x ' *- name: KC_BOOTSTRAP_ADMIN_CLIENT_ID' "$work/$profile.yaml") ||
+      fail "prod: no bootstrap service account"
+    grep -q 'secretKeyRef:' < <(grep -A2 -x ' *- name: KC_BOOTSTRAP_ADMIN_CLIENT_SECRET' "$work/$profile.yaml") ||
+      fail "prod: the client secret is not taken from a Secret"
+    grep -q '^kind: NetworkPolicy$' "$work/$profile.yaml" || fail "prod: no network policy"
+  elif grep -q 'KC_BOOTSTRAP_ADMIN_CLIENT' "$work/$profile.yaml"; then
+    fail "$profile: unexpected bootstrap service account"
+  fi
+done
 
 echo "PASS: Keycloak chart"

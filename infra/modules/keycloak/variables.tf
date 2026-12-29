@@ -4,7 +4,7 @@ variable "realm_name" {
 }
 
 variable "require_second_factor" {
-  description = "Require a one-time code at every login (FR-001); only test environments turn it off."
+  description = "Require a one-time code at every login, in the master realm too (FR-001); only local turns it off."
   type        = bool
   default     = true
 }
@@ -21,8 +21,8 @@ variable "redirect_uris" {
   }
 
   validation {
-    condition     = alltrue([for uri in flatten(values(var.redirect_uris)) : uri != "*" && uri != "+"])
-    error_message = "A wildcard redirect URI would send codes to any address."
+    condition     = alltrue([for uri in flatten(values(var.redirect_uris)) : !strcontains(uri, "*") && uri != "+"])
+    error_message = "Redirect URIs must be exact: a wildcard sends codes to addresses nobody listed."
   }
 }
 

@@ -1,4 +1,4 @@
-# Service resources arrive in later stages; for now the state only reads the cluster outputs.
+# Service resources of the running cluster: its outputs are read from the cluster state.
 data "terraform_remote_state" "cluster" {
   backend = "s3"
 
@@ -13,4 +13,12 @@ data "terraform_remote_state" "cluster" {
     skip_requesting_account_id  = true
     skip_metadata_api_check     = true
   }
+}
+
+# The second factor stays at its default, required, in the platform and master realms.
+module "keycloak" {
+  source = "../../../modules/keycloak"
+
+  realm_name    = "platform"
+  redirect_uris = var.redirect_uris
 }

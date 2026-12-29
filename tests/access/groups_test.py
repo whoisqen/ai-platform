@@ -241,9 +241,15 @@ class Keycloak:
         self.oidc = f"{self.issuer}/protocol/openid-connect"
         user = os.environ.get("AIP_KEYCLOAK_ADMIN_USER")
         password = os.environ.get("AIP_KEYCLOAK_ADMIN_PASSWORD")
-        if not user or not password:
-            raise RuntimeError("set AIP_KEYCLOAK_ADMIN_USER and AIP_KEYCLOAK_ADMIN_PASSWORD")
-        self.credentials = {"grant_type": "password", "client_id": "admin-cli", "username": user, "password": password}
+        client = os.environ.get("AIP_KEYCLOAK_ADMIN_CLIENT_ID")
+        secret = os.environ.get("AIP_KEYCLOAK_ADMIN_CLIENT_SECRET")
+        self.administrator = {"username": user, "password": password} if user and password else None
+        if client and secret:
+            self.credentials = {"grant_type": "client_credentials", "client_id": client, "client_secret": secret}
+        elif self.administrator:
+            self.credentials = {"grant_type": "password", "client_id": "admin-cli"} | self.administrator
+        else:
+            raise RuntimeError("set AIP_KEYCLOAK_ADMIN_CLIENT_ID and _SECRET, or AIP_KEYCLOAK_ADMIN_USER and _PASSWORD")
         keys = json.loads(http(f"{self.oidc}/certs")[2])["keys"]
         self.keys = {
             k["kid"]: tuple(int.from_bytes(unb64url(k[part]), "big") for part in ("n", "e"))
@@ -330,6 +336,24 @@ class Keycloak:
                 return None, asked
         return None, asked
 
+    def master_login(self):
+        """Sends only the password of the administrator; returns (status, redirect, page)."""
+        browser = Browser()
+        query = urllib.parse.urlencode({
+            "client_id": "security-admin-console", "response_type": "code", "scope": "openid",
+            "redirect_uri": f"{self.url}/admin/master/console/",
+            "code_challenge": b64url(hashlib.sha256(secrets.token_bytes(32)).digest()), "code_challenge_method": "S256",
+        })
+        _, _, body = browser.send(f"{self.url}/realms/master/protocol/openid-connect/auth?{query}")
+        page = FormParser()
+        page.feed(body)
+        fields = {"username": self.administrator["username"], "password": self.administrator["password"], "credentialId": ""}
+        status, location, body = browser.send(page.forms["kc-form-login"]["action"], fields)
+        # The set up of a generator is a redirect away; the console redirect itself carries the code.
+        while status in (302, 303) and "/login-actions/" in location:
+            status, location, body = browser.send(location)
+        return status, location, body
+
     def token(self, client, code=None, verifier=None, refresh=None):
         fields = {"client_id": client["clientId"]}
         if "secret" in client:
@@ -407,6 +431,20 @@ class LiveTest(unittest.TestCase):
                 fields["client_secret"] = client["secret"]
             status, _, _ = form(f"{self.keycloak.oidc}/token", fields)
             self.assertGreaterEqual(status, 400, client["clientId"])
+
+    def test_master_realm_administrator(self):
+        if not self.keycloak.administrator:
+            self.skipTest("set AIP_KEYCLOAK_ADMIN_USER and AIP_KEYCLOAK_ADMIN_PASSWORD")
+        status, location, body = self.keycloak.master_login()
+        page = FormParser()
+        page.feed(body)
+        asked = bool({"kc-totp-settings-form", "kc-otp-login-form"} & page.forms.keys())
+        # The code is never submitted: the test must not enrol the real administrator.
+        self.assertEqual(asked, self.SECOND_FACTOR, f"status {status}")
+        self.assertEqual("code=" in location, not self.SECOND_FACTOR)
+        fields = {"grant_type": "password", "client_id": "admin-cli"} | self.keycloak.administrator
+        status, _, _ = form(f"{self.keycloak.url}/realms/master/protocol/openid-connect/token", fields)
+        self.assertEqual(status >= 400, self.SECOND_FACTOR, f"password grant returned {status}")
 
     def test_disabled_employee_loses_access_within_15_minutes(self):
         user = self.user("developers")

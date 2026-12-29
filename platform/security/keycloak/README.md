@@ -17,25 +17,26 @@ Keycloak publishes no Helm chart. The official operator brings cluster-wide CRDs
 | --- | --- | --- |
 | `keycloak-db` (type `kubernetes.io/basic-auth`) | `postgres` and `keycloak` | `username` (must be `keycloak`), `password` |
 | `keycloak-admin` | `keycloak` | `username`, `password` |
+| `keycloak-admin-client` (prod only) | `keycloak` | `client-secret` |
 
   They are meant to come from OpenBao through External Secrets (003/T009). The current External Secrets instance serves `postgres` only, so `keycloak` needs its own instance or another agreed way.
 - Argo CD: `clusters/<profile>/apps/keycloak.yaml` is not added yet; release and namespace are `keycloak`.
 
 ## Profiles
 
-A profile sets `hostname`. `values-local.yaml` serves `http://localhost:8080`:
+A profile sets `hostname`. `local`, `local-lite` and `ci` serve `http://localhost:8080`:
 
 ```bash
 kubectl -n keycloak port-forward svc/keycloak 8080:8080
 ```
 
-For prod the address comes from the private configuration, TLS ends at the ingress, and `hostnameAdmin` keeps the admin console off the public address (SC-005). The ingress must also not publish `/admin` and `/realms/master`.
+`values-prod.yaml` holds invented addresses; the real ones come from the private configuration, TLS ends at the ingress, and `hostnameAdmin` keeps the admin console off the public address (SC-005). The ingress must also not publish `/admin` and `/realms/master`.
 
 ## Hardening
 
 The root filesystem is read-only. `start` without a prebuilt image writes build output into `lib`, so an init container copies `lib` to a volume. Every start therefore takes longer than with an optimized own image.
 
-The bootstrap administrator is temporary by design: after installation create a permanent one and delete it. It has no second factor.
+The bootstrap administrator is temporary by design: after installation create a permanent one and delete it. In prod `infra/modules/keycloak/` then requires a second factor in the `master` realm, and the profile adds the service account `opentofu` for OpenTofu (see the module README for what stays manual).
 
 ## Network
 
@@ -53,6 +54,6 @@ Without a cluster: `make test-keycloak`. Login and access against a running Keyc
 AIP_LIVE=1 AIP_KEYCLOAK_ADMIN_USER=... AIP_KEYCLOAK_ADMIN_PASSWORD=... python3 tests/access/groups_test.py
 ```
 
-`AIP_KEYCLOAK_URL` defaults to `http://localhost:8080`, `AIP_SECOND_FACTOR=1` expects a one-time code at login.
+`AIP_KEYCLOAK_URL` defaults to `http://localhost:8080`, `AIP_SECOND_FACTOR=1` expects a one-time code at login, in the `master` realm too. There the test logs in to the admin API with `AIP_KEYCLOAK_ADMIN_CLIENT_ID` and `AIP_KEYCLOAK_ADMIN_CLIENT_SECRET`; the user variables then only serve the checks of the administrator.
 
 Installation in a cluster, the operator creating the database, network policies and resource limits are not verified on a live cluster.

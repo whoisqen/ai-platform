@@ -1,0 +1,8 @@
+# Invented addresses; the real ones live in the private configuration. TLS ends at the ingress.
+hostname: https://sso.example.test
+hostnameAdmin: https://sso-admin.example.test
+
+# The master realm refuses password grants, so OpenTofu gets its own service account at the first start.
+adminClient:
+  id: opentofu
+  secret: keycloak-admin-client

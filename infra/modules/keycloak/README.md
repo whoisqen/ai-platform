@@ -12,7 +12,20 @@ The contract names no clients, redirect URIs or session lengths, so these are as
 - Login session: 1 hour idle, 10 hours at most. Access tokens live 15 minutes, as the contract requires.
 - `platform-admins` gets no Keycloak administration role: time-limited rights are task T024.
 
-The second factor is a one-time code (TOTP), required by default; a user without a generator sets one up at the first login. Password grants are refused for every client. The `master` realm is not managed here.
+The second factor is a one-time code (TOTP), required by default; a user without a generator sets one up at the first login. The platform realm refuses password grants for every client.
+
+## Master realm
+
+With `require_second_factor` (the default, used by `infra/envs/prod/services`) the module also binds the login flows of the `master` realm: administrators need a one-time code and password grants are refused. Local turns it off and keeps the built-in `master` flows.
+
+After that binding OpenTofu cannot log in with a user name and password, so prod uses the service account `opentofu`, which `platform/security/keycloak/` creates at the first start from the Secret `keycloak-admin-client`. The secret is read from `KEYCLOAK_CLIENT_SECRET`.
+
+What stays manual:
+
+- Between the first start and the first `tofu apply` the bootstrap administrator has a password only. Do not publish the server in that window.
+- The bootstrap administrator has to enrol a code generator at its first console login. Keycloak marks the bootstrap accounts as temporary: replace them with permanent ones.
+- On a server whose `master` realm already exists the service account is not created; add it by hand before the first apply.
+- A flow chosen for a single client overrides the realm; none is set here, and none may be added without the second factor.
 
 ## Apply locally
 

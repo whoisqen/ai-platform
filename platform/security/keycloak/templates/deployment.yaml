@@ -62,6 +62,13 @@ spec:
             - name: KC_BOOTSTRAP_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef: {name: "{{ .Values.secrets.admin }}", key: password}
+            {{- if .Values.adminClient.id }}
+            - name: KC_BOOTSTRAP_ADMIN_CLIENT_ID
+              value: "{{ .Values.adminClient.id }}"
+            - name: KC_BOOTSTRAP_ADMIN_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: "{{ required "adminClient.secret is required" .Values.adminClient.secret }}", key: client-secret}
+            {{- end }}
             - name: KC_HOSTNAME
               value: "{{ required "hostname must be set by the profile" .Values.hostname }}"
             {{- with .Values.hostnameAdmin }}

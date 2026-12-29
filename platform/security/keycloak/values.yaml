@@ -25,6 +25,12 @@ database:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {cpu: "1", memory: 512Mi}
 
+# Service account created at the first start for OpenTofu; empty id means none.
+adminClient:
+  id: ""
+  # Secret with the key client-secret, in the Keycloak namespace.
+  secret: ""
+
 # Secrets that must exist before installation, see README.md.
 secrets:
   # Keys username and password, in the Keycloak namespace and in the database namespace.
