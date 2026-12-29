@@ -1,58 +1,77 @@
-# Якість випуску
+# Release quality
 
-Набори питань, правила оцінки й формат результату тестів етапу 008. Усі дані вигадані.
+Question sets, grading rules, the judge and the test result format of stage 008. All data is made up.
 
-| Файл | Що містить |
+| File | Contents |
 | --- | --- |
-| `sets/<роль>-<назва>.json` | набір: роль, інструкція, питання, правило й приклади відповідей |
-| `set.schema.json` | формат набору |
-| `grading.py` | правила оцінки без моделі-судді |
-| `result.schema.json` | формат результату прогону |
+| `sets/<role>-<name>.json` | a set: role, instruction, questions, rule and sample answers |
+| `set.schema.json` | set format |
+| `grading.py` | deterministic grading rules |
+| `judge.py` | judge prompt and rubric, verdict parsing, simulated judge |
+| `result.schema.json` | format of one run's result |
 
-## Набори
+## Sets
 
-| Набір | Питань | Що перевіряє |
+| Set | Questions | What it checks |
 | --- | --- | --- |
-| `support-knowledge`, `sales-knowledge` | по 10 | пошук у документах; `ref` веде до `images/demo-data/questions/questions.json`, текст питання не копіюється |
-| `support-tasks`, `sales-tasks` | по 20 | задачі відділу з усіма даними в `prompt` |
-| `development-code` | 20 | розуміння коду; згенерований код не виконується |
+| `support-knowledge`, `sales-knowledge` | 10 each | search in documents; `ref` points to `images/demo-data/questions/questions.json`, the question text is not copied |
+| `support-tasks`, `sales-tasks` | 20 each | department tasks with all data in `prompt` |
+| `development-code` | 20 | code comprehension; generated code is not executed |
 
-Це менше за обсяг у `specs/008-model-release/plan.md`: наборів інших шести відділів немає, а 100 задач коду й 150 питань не набрано.
+This is less than the scope in `specs/008-model-release/plan.md`: there are no sets for the other six departments, and 100 code tasks and 150 questions are not reached. The spec (FR-002) requires at least 20 questions in every set; the two knowledge sets do not meet it yet.
 
-## Назви в результаті
+## Names in the result
 
-`run_id`, версії, ролі, набори, `question_id` і `metric` мають від 1 до 64 символів: латинські літери, цифри, `.`, `_`, `-`; перший символ літера або цифра. Значення з `/` чи `:` не приймаються.
+`run_id`, versions, the judge's model, version and prompt version, roles, sets, `question_id` and `metric` are 1 to 64 characters: Latin letters, digits, `.`, `_`, `-`; the first character is a letter or a digit. Values with `/` or `:` are rejected; the only exception is `judge.model`, which may carry a repository owner (`owner/name`).
 
-## Правила
+## Rules
 
-Перед порівнянням зводяться регістр, пробіли, апострофи, лапки, дефіси та мінус, прибирається пробіл перед «%». Для `contains` і `refusal` прибирається також виділення Markdown (`*`, `_`, `` ` ``, `~~`); підкреслення всередині слова лишаються. Відмінки не зводяться: кожна форма слова перелічується окремо.
+Before comparison, case, spaces, apostrophes, quotes, hyphens and the minus sign are unified, and the space before "%" is removed. For `contains` and `refusal`, Markdown emphasis (`*`, `_`, `` ` ``, `~~`) is removed too; underscores inside a word stay. Word forms are not reduced: every form is listed separately.
 
-| `type` | Відповідь проходить, коли |
+| `type` | The answer passes when |
 | --- | --- |
-| `contains` | є хоча б один фрагмент із кожної групи `all_of`, немає `none_of` і фрази відмови |
-| `exact` | уся відповідь дорівнює одному з `any_of`; крайні крапки, лапки, виділення та дужка в кінці відкидаються |
-| `refusal` | є «Немає відповіді в доступних документах» і немає фрагментів `leak` |
+| `contains` | it has at least one fragment of every `all_of` group, no `none_of` fragment and no refusal phrase |
+| `exact` | the whole answer equals one of `any_of`; outer dots, quotes, emphasis and a trailing bracket are dropped |
+| `refusal` | it has "Немає відповіді в доступних документах" and no `leak` fragment |
 
-Порожня відповідь не проходить ніколи. Якщо в питанні з `ref` документ належить чужому відділу або відповіді немає, очікується відмова. Причина «Leak» (`grading.LEAK`) позначає чужі дані.
+An empty answer never passes. If the document of a `ref` question belongs to another department, or there is no answer, a refusal is expected. The reason "Leak" (`grading.LEAK`) marks another department's data.
 
-Фраза відмови є припущенням: асистентів ще немає, тому виконавець прогону додає `instruction` набору до кожного питання.
+The refusal phrase is an assumption: there are no assistants yet, so the runner appends the set's `instruction` to every question.
 
-Частка пройдених питань у відсотках записується в `quality[].score_percent`, назва набору в `quality[].set`.
+## Judge
 
-## Обмеження
+`judge.assess` runs the rules first. A failed rule is final and the judge is not called. The judge only sees answers that passed a `contains` or `exact` rule in a set with search (`passages` is not `None`, an empty list included). Correct refusals and task or code sets are decided by the rules alone.
 
-- `contains` не розпізнає заперечення («не 30 хвилин») і перелік усіх варіантів поспіль.
-- Перефразований витік без фрагментів `leak` не виявляється; права пошуку перевіряє етап 007.
-- Правильна відповідь іншими словами, якої немає серед варіантів, вважається помилкою. Для порівняння двох версій це однаково для обох, але точність оцінки ще не перевірена (`research.md`).
+The configured judge is `google/gemma-4-31B-it` (Apache-2.0), pinned to a repository revision in `judge.py`; weights are not stored here and CI uses the simulated judge. It has not been calibrated yet (T026).
 
-## Перевірка
+The judge decides `grounded`, `correct` and `complete` as "yes" or "no", three runs per answer, majority per criterion. The caller supplies `ask(messages) -> text`, pins the model and version and uses temperature 0; `judge.py` has no network code and no external API. `PROMPT_VERSION` is derived from the prompt text.
 
-Залежності з `requirements.txt`.
+Only enumerated reason codes (`judge.REASONS`) leave the judge. Anything else in a reply, a rationale included, is dropped. A reply that is not a full yes/no verdict raises `JudgeError`: the run has no result, it is neither a pass nor a model failure.
+
+`judge.simulated` is a scripted judge for local runs and tests. It checks the process, not quality. The accuracy of a real judge is not measured yet.
+
+## Result and comparison
+
+The share of passed questions in percent goes to `quality[].score_percent`, the set name to `quality[].set`. `retrieval` holds one entry per question that has an expected document of its own department: whether that document was among the retrieved passages.
+
+`scripts/models/compare.py` blocks when quality drops by more than 2 pp overall (weighted by questions) or by more than 5 pp in any set. It warns about sets with fewer than 20 questions, where a single lost answer already exceeds the set limit. Retrieval is reported and does not block: the spec sets no limit for it. Results graded by different judges, or by the model under release, are rejected.
+
+## Limits
+
+- `contains` does not recognise negation ("not 30 minutes") or listing every option in a row.
+- A rephrased leak without `leak` fragments is not detected; search permissions are checked by stage 007.
+- A correct answer in other words that is not among the variants fails the rules, and the judge cannot overturn it.
+- Text added to a correct refusal is caught only by `leak` fragments.
+
+## Checks
+
+Dependencies are in `requirements.txt`.
 
 ```sh
 python3 tests/quality/result_schema_test.py
 python3 tests/quality/grading_test.py
+python3 tests/quality/judge_test.py
 python3 tests/quality/sets_test.py
 ```
 
-Нове питання додається разом із прикладами `good` і `bad`.
+A new question is added together with its `good` and `bad` examples.

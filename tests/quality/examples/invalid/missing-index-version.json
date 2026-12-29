@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "run_id": "example-run-001",
   "finished_at": "2026-12-28T12:00:00Z",
   "change": "model",
@@ -7,8 +7,14 @@
     "model": "example-model-v2",
     "prompt": "example-prompt-v1"
   },
+  "judge": {
+    "model": "example-judge",
+    "version": "example-judge-v1",
+    "prompt_version": "example-rubric-v1"
+  },
   "thresholds": {
-    "max_quality_drop_pp": 2
+    "max_quality_drop_pp": 2,
+    "max_set_quality_drop_pp": 5
   },
   "quality": [
     {
@@ -23,6 +29,13 @@
       "question_id": "support-007",
       "role": "support",
       "reason": "Answer does not match the expected result"
+    }
+  ],
+  "retrieval": [
+    {
+      "question_id": "support-001",
+      "set": "support-knowledge",
+      "found": true
     }
   ],
   "latency": [

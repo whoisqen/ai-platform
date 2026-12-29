@@ -61,14 +61,16 @@ def build_result(name):
         total = len(data["questions"])
         quality.append({"role": data["role"], "set": data["set"], "questions": total, "score_percent": round(100 * passed / total, 2)})
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": f"fixture-{name}",
         "finished_at": "2026-12-29T00:00:00Z",
         "change": fixture["change"],
         "versions": fixture["versions"],
-        "thresholds": {"max_quality_drop_pp": 2},
+        "judge": {"model": "simulated-judge", "version": "1", "prompt_version": "fixture-rubric"},
+        "thresholds": {"max_quality_drop_pp": 2, "max_set_quality_drop_pp": 5},
         "quality": quality,
         "failures": failures,
+        "retrieval": [],
         "latency": fixture["latency"],
     }
 
