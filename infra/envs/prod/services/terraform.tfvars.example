@@ -3,3 +3,11 @@ state_bucket   = "example-state"
 state_key      = "prod/cluster.tfstate"
 state_region   = "eu-north1"
 state_endpoint = "https://storage.eu-north1.nebius.cloud"
+keycloak_url   = "https://sso-admin.example.test"
+redirect_uris = {
+  chat        = ["https://chat.example.test/oauth/openid/callback"]
+  agent-api   = ["http://127.0.0.1:8765/callback"]
+  argocd      = ["https://argocd.example.test/auth/callback"]
+  grafana     = ["https://grafana.example.test/login/generic_oauth"]
+  night-shift = ["https://workflows.example.test/oauth2/callback"]
+}

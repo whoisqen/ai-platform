@@ -1,0 +1,39 @@
+# Digest of the multi-arch index of image 26.8.4.
+image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+
+# Public address of the login page; every profile has to set it.
+hostname: ""
+# Separate address of the admin console; empty means the same as hostname.
+hostnameAdmin: ""
+# Header style of the proxy that terminates TLS; empty without a proxy.
+proxyHeaders: xforwarded
+
+# Limits were not measured and must be checked on a live cluster.
+resources:
+  requests: {cpu: 250m, memory: 1Gi}
+  limits: {cpu: "2", memory: 1536Mi}
+
+database:
+  # The CloudNativePG operator watches this namespace only.
+  namespace: postgres
+  name: keycloak-db
+  # Upstream Keycloak 26.8 tests against PostgreSQL 18; the operator default 19 is not verified.
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie@sha256:2c01920338218c98ca3187ab7a7af35e2398dce8cfda934c37defffbb602843c
+  size: 5Gi
+  # Limits were not measured and must be checked on a live cluster.
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+# Temporary service account created at the first start; empty id means none.
+adminClient:
+  id: ""
+  # Secret with the key client-secret, in the Keycloak namespace.
+  secret: ""
+
+# Secrets that must exist before installation, see README.md.
+secrets:
+  # Keys username and password, in the Keycloak namespace and in the database namespace.
+  database: keycloak-db
+  # Keys username and password of the temporary bootstrap administrator.
+  admin: keycloak-admin
