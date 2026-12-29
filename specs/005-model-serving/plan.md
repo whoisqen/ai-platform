@@ -122,7 +122,7 @@ contracts/model-catalog.md
 ### Approach
 
 - Routes `code` and `reasoning` point to one DeepSeek V4.1 Flash deployment; `general` points to Qwen4-35B-A3B. Department pools stay as they are; in addition, DeepSeek is open only to `developers`.
-- All DeepSeek replicas are identical. The gateway sets `chat_template_kwargs` per request: `thinking: true` on `reasoning`, `false` on `code`.
+- All DeepSeek replicas are identical. The gateway sets `chat_template_kwargs` per request: `thinking: true` on both routes, with `reasoning_effort` `high` on `code` and `max` on `reasoning`. The limits on reasoning requests apply to the `reasoning` route only.
 - One DeepSeek replica is a whole 8 x H200 server; any replica serves either mode, so no capacity is reserved per mode.
 - One Deployment named `deepseek` remains, so existing alerts, the schedule and the Datadog monitor stay valid.
 - Conversation affinity (T022) applies unchanged. `code` priority is added on top of fair queuing between departments (T021).

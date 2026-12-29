@@ -138,7 +138,7 @@ Where this amendment differs from the text above, the amendment applies.
 
 | Route | Model | Mode |
 | --- | --- | --- |
-| `code` | DeepSeek V4.1 Flash (checkpoint `DeepSeek-V4.1-Flash-1214`, MIT) | Normal (`thinking: false`), set on every request |
+| `code` | DeepSeek V4.1 Flash (checkpoint `DeepSeek-V4.1-Flash-1214`, MIT) | Thinking on (`thinking: true`, `reasoning_effort: high`), set on every request |
 | `reasoning` | The same DeepSeek V4.1 Flash deployment | Reasoning (`thinking: true`), set on every request |
 | `general` | Qwen4-35B-A3B | Set on every request; thinking on for requests that ask for reasoning |
 
@@ -156,7 +156,7 @@ A client chooses `code`, `reasoning` or `general`, and the gateway selects the m
 
 1. **Given** a request to any DeepSeek route, **When** the gateway forwards it, **Then** the thinking mode is set explicitly in the request, whatever the client sent.
 2. **Given** several DeepSeek replicas run, **When** requests of either mode arrive, **Then** any replica serves them; all replicas are identical.
-3. **Given** a request on `reasoning`, **When** it reaches a replica, **Then** thinking is on; on `code` it is off.
+3. **Given** a request on `reasoning`, **When** it reaches a replica, **Then** thinking is on with effort `max`; on `code` it is on with effort `high`.
 4. **Given** one DeepSeek replica is unavailable, **When** requests of both modes arrive, **Then** the remaining replicas serve them.
 5. **Given** each model has its own minimum and maximum replica count, **When** one model scales, **Then** the other models' replica counts do not change.
 6. **Given** a token without the `developers` group, **When** it calls `code` or `reasoning`, **Then** the gateway answers 403.
