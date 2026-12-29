@@ -35,7 +35,7 @@ resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {cpu: "1", memory: 512Mi}
 
-# set on the previous release while its successor is in canary: at least one replica stays
+# minimum of one replica for the previous release during canary; it does not stop a rolling update of the same release
 canaryHold: false
 
 shmSizeLimit: 8Gi

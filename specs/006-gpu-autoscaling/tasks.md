@@ -25,7 +25,7 @@
 
 - [ ] T006 [US1] Написати тести розкладу, свят, літнього часу й заборони трафіку до прогріву в `tests/scaling/schedule_test.py`
 - [x] T007 [US1] Описати робочі години й свята в `serving/schedule.yaml`
-- [ ] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`
+- [ ] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`. While `canaryHold` is set on a release (008 T015), its minimum is one replica, also in night schedules
 - [ ] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
 - [ ] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`
 
@@ -36,7 +36,7 @@
 **Independent Test**: Подати навантаження на симулятор: 0 → N → 0 без втрачених запитів.
 
 - [ ] T011 [US2] Написати тест навантаження 0 → N → 0, роботи без Datadog і нічних запитів до закритого пулу, DeepSeek і `qwen-code` у `tests/scaling/scale_test.js`
-- [ ] T012 [US2] Додати правила черги, зайнятих місць, KV-кешу й поведінку без Prometheus у `serving/chart/templates/scaledobject.yaml`
+- [ ] T012 [US2] Додати правила черги, зайнятих місць, KV-кешу й поведінку без Prometheus у `serving/chart/templates/scaledobject.yaml`. While `canaryHold` is set on a release (008 T015), its minimum is one replica, also in night schedules
 - [ ] T013 [US2] Рахувати запити до вимкненої моделі на шлюзі в `apps/gateway/metrics.yaml`
 - [ ] T014 [US2] Якщо в закритому пулі або пулі коду немає готових реплік, направляти їхні запити на `qwen-shared`; уночі ця модель є запасною й для DeepSeek; у `apps/gateway/night-routes.yaml`
 - [ ] T015 [US2] Задати межі: 4 репліки Qwen на пул і 4 DeepSeek у `serving/catalog/`
