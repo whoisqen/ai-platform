@@ -27,7 +27,7 @@
 - [x] T007 [US1] Описати робочі години й свята в `serving/schedule.yaml`
 - [ ] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`
 - [ ] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
-- [ ] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`
+- [x] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`
 
 ## Phase 4: User Story 2 - Нуль, пік і повернення (P1)
 

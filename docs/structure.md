@@ -368,6 +368,7 @@ ai-platform-config/
 │   │   │   ├── backup_test.yaml               # 004
 │   │   │   ├── platform_test.yaml             # 004
 │   │   │   ├── requirements.txt               # 004
+│   │   │   ├── model_not_ready_test.yaml      # 006
 │   │   │   └── cost_test.yaml             # 009
 │   │   ├── backup.yaml                    # 004
 │   │   ├── cache.yaml                     # 005
@@ -521,6 +522,7 @@ ai-platform-config/
 │   │   ├── gpu-pools.md                   # 006
 │   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001
+│   │   ├── model-not-ready.md             # 006
 │   │   ├── model-rollback.md              # 008
 │   │   ├── packages.md                    # 001
 │   │   ├── quality-feedback.md            # 008
