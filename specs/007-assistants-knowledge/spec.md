@@ -54,6 +54,7 @@
 1. **Given** документ змінено, **When** минуло до 5 хвилин, **Then** пошук повертає новий текст.
 2. **Given** будується нова версія індексу, **When** надходять запити, **Then** вони йдуть до попередньої версії.
 3. **Given** нова версія відповідає гірше, **When** завершилася перевірка, **Then** перемикання не відбувається.
+4. **Given** an indexed document, **When** it is changed or deleted, **Then** within 5 minutes its old chunks are no longer in the index.
 
 ### User Story 4 - Граф зв'язків (Priority: P3)
 
@@ -120,6 +121,7 @@
 - **FR-008**: З контейнера агента МАЮТЬ бути відкриті лише дозволені адреси.
 - **FR-009**: Субагенти МАЮТЬ працювати в окремих git worktree.
 - **FR-010**: Файли МАЮТЬ обмежуватися за `contracts/file-limits.md`.
+- **FR-011**: When a document changes, is deleted, loses its access groups or can no longer be indexed, the indexer MUST remove its old chunks from the index, even while the embedding model is unavailable. Tests: `apps/indexer/internal/pipeline/pipeline_test.go`.
 
 ### Key Entities
 
