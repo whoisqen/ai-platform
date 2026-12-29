@@ -2,7 +2,7 @@
 
 Single sign-on of the platform (003, T013) with its own PostgreSQL database. Realm, groups and clients are described by `infra/modules/keycloak/` (T014).
 
-Keycloak 26.8.4 and PostgreSQL 18.7 by digest, one replica each. Keycloak 26.8 supports PostgreSQL up to 18, so the database sets its image instead of the operator default 19.
+Keycloak 26.8.4 and PostgreSQL 18.7 by digest, one replica each. Upstream Keycloak 26.8.4 tests against PostgreSQL 18 and the operator default 19 is not verified, so the database sets its image.
 
 ## Own templates instead of a chart
 
@@ -43,7 +43,7 @@ Only the directions of `network-policy.yaml` are allowed.
 
 ## Vulnerabilities
 
-Checked on 2026-12-29: [GHSA-6qm4-x97f-55fh](https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh) does not affect 26.8.4. Images were not scanned.
+Checked on 2026-12-29: the latest [advisories](https://github.com/keycloak/keycloak/security/advisories), including GHSA-6qm4-x97f-55fh (critical), GHSA-xpwp-2pcm-8xq3, GHSA-95cx-vmr5-3cmr and GHSA-j97h-3f8r-mrjr, list affected ranges below 26.8.4. Images were not scanned.
 
 ## Checks
 
