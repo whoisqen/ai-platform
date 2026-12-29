@@ -103,6 +103,34 @@
     },
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/kyverno/values\\.yaml$/"],
+      "matchStrings": ["initContainer:\\s+image:\\s+defaultRegistry: ghcr\\.io\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kyverno/kyvernopre",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/kyverno/values\\.yaml$/"],
+      "matchStrings": ["\\bcontainer:\\s+image:\\s+defaultRegistry: ghcr\\.io\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kyverno/kyverno",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/kyverno/values\\.yaml$/"],
+      "matchStrings": ["\\n    image:\\n      defaultRegistry: ghcr\\.io\\n      tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kyverno/readiness-checker",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/kyverno/values\\.yaml$/"],
+      "matchStrings": ["test:\\s+image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kyverno/readiness-checker",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "description": "Digest-only pin: the version lives in the comment above it",
       "managerFilePatterns": ["/^platform/monitoring/prometheus/values\\.yaml$/"],
       "matchStrings": ["of image (?<currentValue>v[0-9.]*[0-9])\\.\\n    image:\\n      digest: (?<currentDigest>sha256:[a-f0-9]{64})"],
@@ -188,6 +216,17 @@
     {
       "matchFileNames": ["platform/security/external-secrets/**"],
       "groupName": "external-secrets",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/security/kyverno/**"],
+      "groupName": "kyverno",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "The kyverno CLI from mise.toml must match the chart images",
+      "matchDepNames": ["kyverno"],
+      "groupName": "kyverno",
       "separateMajorMinor": false
     },
     {

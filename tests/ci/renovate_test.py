@@ -31,6 +31,9 @@ CUSTOM_PINS = {
     ("platform/monitoring/prometheus/values.yaml", "quay.io/prometheus/prometheus"),
     ("platform/security/external-secrets/values.yaml", "ghcr.io/external-secrets/external-secrets"),
     ("platform/security/external-secrets/values.yaml", "ghcr.io/stakater/reloader"),
+    ("platform/security/kyverno/values.yaml", "ghcr.io/kyverno/kyvernopre"),
+    ("platform/security/kyverno/values.yaml", "ghcr.io/kyverno/kyverno"),
+    ("platform/security/kyverno/values.yaml", "ghcr.io/kyverno/readiness-checker"),
     ("platform/delivery/example/values.yaml", "docker.io/library/busybox"),
     ("serving/chart/values.yaml", "docker.io/vllm/vllm-openai"),
     ("serving/chart/values.yaml", "ghcr.io/ggml-org/llama.cpp"),
@@ -93,7 +96,8 @@ def extract(config, paths):
                     groups = match.groupdict()
                     name = groups.get("depName") or manager["depNameTemplate"]
                     digest = groups.get("currentDigest") or ""
-                    found.append((path, name, groups["currentValue"], digest[-64:]))
+                    position = match.start("currentValue")
+                    found.append((path, name, groups["currentValue"], digest[-64:], position))
     return found
 
 
@@ -130,14 +134,14 @@ class RenovateConfigTest(unittest.TestCase):
                 self.assertIsNone(re.search(r"\(\?<?[=!]|\\[1-9]", expression), expression)
 
     def test_custom_managers_extract_the_known_pins(self):
-        self.assertLessEqual(CUSTOM_PINS, {(path, name) for path, name, _, _ in self.found})
+        self.assertLessEqual(CUSTOM_PINS, {(path, name) for path, name, *_ in self.found})
 
     def test_no_pin_is_extracted_twice(self):
-        digests = [(path, name, value, digest) for path, name, value, digest in self.found if digest]
-        self.assertEqual(len(digests), len(set(digests)))
+        places = [(path, position) for path, _, _, digest, position in self.found if digest]
+        self.assertEqual(len(places), len(set(places)))
 
     def test_every_image_digest_is_covered(self):
-        covered = {(path, digest) for path, _, _, digest in self.found}
+        covered = {(path, digest) for path, _, _, digest, _ in self.found}
         scope = re.compile(r"^(platform|serving|clusters)/.*\.ya?ml$|^scripts/.*\.sh$|^\.github/workflows/")
         for path in self.paths:
             if fixture(path) or not scope.search(path):
@@ -159,6 +163,10 @@ class RenovateConfigTest(unittest.TestCase):
         for chart in charts:
             self.assertIn(f"{chart}/**", groups)
         self.assertEqual(len(set(groups.values())), len(groups), "one pull request per chart")
+
+    def test_kyverno_cli_moves_with_the_chart(self):
+        rule = self.rules(matchDepNames=["kyverno"])[0]
+        self.assertEqual(rule["groupName"], "kyverno")
 
     def test_providers_come_from_the_opentofu_registry(self):
         rule = self.rules(matchDatasources=["terraform-provider"])
