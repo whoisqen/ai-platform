@@ -1,0 +1,297 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "rangeStrategy": "pin",
+  "enabledManagers": [
+    "helmv3",
+    "dockerfile",
+    "terraform",
+    "github-actions",
+    "mise",
+    "custom.regex"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Full references: registry/repository:tag@sha256",
+      "managerFilePatterns": [
+        "/^scripts/local/[^/]+\\.sh$/",
+        "/^(platform|serving)/.+/values[^/]*\\.yaml$/",
+        "/^clusters/.+\\.yaml$/",
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "(?<depName>(?:[a-z0-9-]+\\.)+[a-z]{2,}/[a-z0-9._/-]+):(?<currentValue>[A-Za-z0-9_][A-Za-z0-9._-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Chart values with a repository line followed by tag@sha256",
+      "managerFilePatterns": ["/^platform/.+/values[^/]*\\.yaml$/"],
+      "matchStrings": [
+        "repository:\\s*(?<depName>[a-z0-9._/-]+)\\s+tag:\\s*\"?(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/delivery/argocd/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/argoproj/argocd",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/data/postgres/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/cloudnative-pg/cloudnative-pg",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/data/storage/prod/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*\"?(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/loki/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/grafana/loki",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/keda/values\\.yaml$/"],
+      "matchStrings": ["\\bkeda:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kedacore/keda",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/keda/values\\.yaml$/"],
+      "matchStrings": ["metricsApiServer:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kedacore/keda-metrics-apiserver",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/keda/values\\.yaml$/"],
+      "matchStrings": ["webhooks:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kedacore/keda-admission-webhooks",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/external-secrets/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+podSpecExtra:"],
+      "depNameTemplate": "ghcr.io/external-secrets/external-secrets",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/external-secrets/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+reloader:"],
+      "depNameTemplate": "ghcr.io/stakater/reloader",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/kyverno/values\\.yaml$/"],
+      "matchStrings": ["initContainer:\\s+image:\\s+defaultRegistry: ghcr\\.io\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kyverno/kyvernopre",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/kyverno/values\\.yaml$/"],
+      "matchStrings": ["\\bcontainer:\\s+image:\\s+defaultRegistry: ghcr\\.io\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kyverno/kyverno",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/kyverno/values\\.yaml$/"],
+      "matchStrings": ["\\n    image:\\n      defaultRegistry: ghcr\\.io\\n      tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kyverno/readiness-checker",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/kyverno/values\\.yaml$/"],
+      "matchStrings": ["test:\\s+image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "ghcr.io/kyverno/readiness-checker",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/grafana/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/grafana/grafana",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/prometheus/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+automountServiceAccountToken:"],
+      "depNameTemplate": "quay.io/prometheus/prometheus",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/prometheus/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+(?:#[^\\n]*\\s+)?collectors:"],
+      "depNameTemplate": "registry.k8s.io/kube-state-metrics/kube-state-metrics",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/openbao/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/openbao/openbao",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "BuildKit builder image has no registry host",
+      "managerFilePatterns": ["/^\\.github/workflows/image\\.yml$/"],
+      "matchStrings": [
+        "image=(?<depName>[a-z0-9._/-]+):(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^scripts/local/up\\.sh$/"],
+      "matchStrings": ["\\nkubernetes_version=(?<currentValue>[0-9.]+)"],
+      "depNameTemplate": "kubernetes/kubernetes",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Nebius and HashiCorp-style providers are locked from the OpenTofu registry",
+      "matchDatasources": ["terraform-provider"],
+      "registryUrls": ["https://registry.opentofu.org"]
+    },
+    {
+      "description": "required_version is a minimum, not a pin",
+      "matchDepTypes": ["required_version"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["ghcr.io/ggml-org/llama.cpp"],
+      "versioning": "regex:^server-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchFileNames": ["platform/data/postgres/**"],
+      "groupName": "postgres",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/data/storage/prod/**"],
+      "groupName": "storage-prod",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/delivery/argocd/**"],
+      "groupName": "argocd",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/gpu/keda/**"],
+      "groupName": "keda",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/monitoring/grafana/**"],
+      "groupName": "grafana",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/monitoring/loki/**"],
+      "groupName": "loki",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/monitoring/prometheus/**"],
+      "groupName": "prometheus",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/network/cilium/**"],
+      "groupName": "cilium",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/security/openbao/**"],
+      "groupName": "openbao",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/security/external-secrets/**"],
+      "groupName": "external-secrets",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/security/kyverno/**"],
+      "groupName": "kyverno",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "The kyverno CLI from mise.toml must match the chart images",
+      "matchDepNames": ["kyverno"],
+      "groupName": "kyverno",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "The local Git server runs the same image as Argo CD",
+      "matchDepNames": ["quay.io/argoproj/argocd"],
+      "groupName": "argocd",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "The Talos node image must match talosctl from mise.toml",
+      "matchDepNames": ["talosctl", "ghcr.io/siderolabs/talos"],
+      "groupName": "talos",
+      "separateMajorMinor": false
+    },
+    {
+      "matchDepNames": [
+        "kubectl",
+        "kubernetes/kubernetes",
+        "ghcr.io/siderolabs/kubelet",
+        "registry.k8s.io/kube-apiserver",
+        "registry.k8s.io/kube-controller-manager",
+        "registry.k8s.io/kube-scheduler"
+      ],
+      "groupName": "kubernetes",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Versions of these images follow the Talos release, only digests are updated",
+      "matchFileNames": ["scripts/local/up.sh"],
+      "matchDepNames": [
+        "registry.k8s.io/etcd",
+        "registry.k8s.io/coredns/coredns",
+        "registry.k8s.io/pause"
+      ],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "enabled": false
+    },
+    {
+      "description": "CSI sidecar versions follow the Nebius chart, only digests are updated",
+      "matchFileNames": ["platform/data/storage/prod/values.yaml"],
+      "matchDepNames": ["registry.k8s.io/sig-storage/**"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "enabled": false
+    }
+  ]
+}
