@@ -13,33 +13,54 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 
 `infra` приймає `developers` і `platform-admins`, решта серверів будь-яку групу з переліку. Права на окремі інструменти перевіряє сам інструмент: особу дає `auth.IdentityFrom(request.Extra.TokenInfo)`.
 
-## Інструменти calc
+## calc tools
 
-Обчислення виконує код, а не модель. Дроби рахуються точно; нескінченний результат округлюється до 12 знаків і має `exact: false`.
+Code does the arithmetic, not the model. Fractions are exact; a result that does not terminate is rounded to 12 places and has `exact: false`.
 
-| Інструмент | Аргументи | Відповідь |
+| Tool | Arguments | Response |
 | --- | --- | --- |
-| `calculate` | `expression`: `+ - * / ( )`, `sum`, `avg`, `min`, `max`, `abs`, `round(x, знаки)`, `pow(x, n)` | `result`, `exact`, `inputs` |
-| `read_table` | `file`: ім'я `.csv` або `.xlsx`; `query`: необов'язковий | аркуші, кількість рядків, для стовпців сума, мінімум, максимум, середнє, групи |
+| `calculate` | `expression`: `+ - * / ( )`, `sum`, `avg`, `min`, `max`, `abs`, `round(x, places)`, `pow(x, n)` | `result`, `exact`, `inputs` |
+| `read_table` | `file`: name of a `.csv` or `.xlsx` file; `query`: optional | sheets, row counts, sum, minimum, maximum and average per column, groups |
 
-`query` складається з частин через `;`: `sheet=Name`, `columns=A,B`, `where=Column>=10` (`= != > >= < <=`, кілька разів), `group=Column`. Порядкові порівняння лише для чисел. Назви стовпців із `;` або `,` у `query` не підтримуються.
+`query` is a list of clauses separated by `;`: `sheet=Name`, `columns=A,B`, `where=Column>=10` (`= != > >= < <=`, repeatable), `group=Column`. Ordering comparisons take numbers only. Column names containing `;` or `,` cannot be used in `query`.
 
-- Перший непорожній рядок є заголовком. Нечислові клітинки в сумах не враховуються, їх кількість у `skipped`.
-- CSV лише в UTF-8, розділювач `,`, `;` або табуляція. У файлі з `;` кома завжди десяткова. У файлі з табуляцією та в `.xlsx` `1,234` неоднозначне й не вважається числом, `2,5` читається. У файлі з комами десяткова кома не читається.
-- З `.xlsx` беруться збережені значення формул. Число враховується, лише коли показаний текст збігається зі збереженим значенням, тому дати, логічні значення та приховані чи скорочені форматом числа потрапляють у `skipped`. `.xls` і захищені паролем книги не читаються.
-- Ліміти: 100 МБ файл, 1 ГБ розпакована книга, 200 стовпців, 100 груп (і не більше 2000 клітинок у групах), один файл одночасно.
+### What is counted
 
-### Файли й права
+- The first non-empty row is the header. Cells that are not numbers are left out of the totals and counted in `skipped`.
+- `unreadable_rows` counts rows where a numeric `where=` met a value that is not a number. `ignored_cells` counts values to the right of the header.
+- CSV must be UTF-8, with `,`, `;` or tab as the delimiter. A file whose first line has no delimiter is one column.
+- Decimal commas: in a `;` file the comma is always decimal, and `1.234` is ambiguous (skipped). In tab and one-column files `2,5` is read and `1,234` is skipped. In a `,` file a comma is never decimal. In `.xlsx` only number cells are summed; a text cell such as `2,5` is skipped.
+- In `.xlsx` a number counts only when its displayed text agrees with the stored value, so dates, booleans and hidden or abbreviated values are `skipped`.
+- A workbook with a formula that has no saved value is rejected. `.xls` and password-protected workbooks are not read.
 
-`read_table` читає лише `$MCP_CALC_FILES_DIR/<SHA-256 від sub у hex>/<file>` (`calc.OwnerDir`). `sub` береться з перевіреного токена. Чужий, відсутній файл, посилання чи шлях дають однакову відповідь `not_found`. Хто приймає завантаження, той записує файл у цей каталог (ще не реалізовано). Без `MCP_CALC_FILES_DIR` `calculate` працює, а `read_table` відповідає `not_found`.
+### Limits
 
-Маніфесту потрібні: том із файлами лише для читання, записуваний `/tmp` (`emptyDir`, 1 ГіБ) і ліміт пам'яті 1,5 ГіБ. Аркуші та спільні рядки понад 1 МіБ розпаковуються в `/tmp`, решта в пам'ять. Заміри пікової пам'яті:
+| Limit | Value |
+| --- | --- |
+| File | 100 MB |
+| Columns | 200; a value further right rejects the file |
+| CSV record | 1 MB |
+| Groups | 100, and at most 2000 cells in all groups |
+| Sheet names returned | 50 (`sheet_count` has the total) |
+| `.xlsx` unpacked | 1 GB; 2000 parts |
+| `.xlsx` part other than a worksheet or shared strings (including images) | 4 MB, 32 MB together |
+| `.xlsx` string | 256 KB; 6 million tags in shared strings |
+| `.xlsx` structure | rows and cells in ascending order, no XML comments |
+| One read | 2 minutes, one file at a time; it stops when the client disconnects |
 
-| Файл | З `/tmp` | Без `/tmp` | Час |
-| --- | --- | --- | --- |
-| 85 МБ, мільйон рядків, спільні рядки | 201 МБ | 1,09 ГБ | 25 с |
-| 94 МБ, 900 аркушів по 0,9 МБ | 908 МБ | 908 МБ | 2 с (читається один аркуш) |
-| CSV 99 МБ, 3,2 млн рядків | 22 МБ | 22 МБ | 13 с |
+### Files and access
+
+`read_table` reads only `$MCP_CALC_FILES_DIR/<hex SHA-256 of sub>/<file>` (`calc.OwnerDir`). `sub` comes from the verified token. Another owner's file, a missing file, a link and a path all answer `not_found`. Whoever accepts an upload writes it there (not implemented yet). Without `MCP_CALC_FILES_DIR`, `calculate` works and `read_table` answers `not_found`.
+
+The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 1 GiB; without it `.xlsx` answers `unavailable`) and a 1.5 GiB memory limit. Measured peak memory and time on a busy developer machine:
+
+| File | Peak memory | Time |
+| --- | --- | --- |
+| `.xlsx` 85 MB, a million rows, shared strings | 324 MB | 32 s |
+| `.xlsx` 94 MB, 900 sheets of 0.9 MB | 911 MB | 46 s |
+| `.xlsx` with shared strings at the tag limit | 704 MB | 9 s |
+| `.xlsx` with 4 MB of styles | 343 MB | 1 s |
+| CSV 99 MB, 3.2 million rows | 24 MB | 12 s |
 
 ## Налаштування
 

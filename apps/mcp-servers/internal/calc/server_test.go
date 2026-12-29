@@ -25,8 +25,8 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-// start runs the calc server behind real token verification and returns a connector per subject.
-func start(t *testing.T, filesDir string) func(subject string) *mcp.ClientSession {
+// serve runs the calc server behind real token verification and returns a token per subject.
+func serve(t *testing.T, tables *Tables) (*httptest.Server, func(subject string) string) {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -39,7 +39,7 @@ func start(t *testing.T, filesDir string) func(subject string) *mcp.ClientSessio
 	t.Cleanup(issuer.Close)
 
 	server := auth.NewServer("calc")
-	Register(server, filesDir)
+	register(server, tables)
 	handler, err := auth.Handler("calc", auth.Config{Issuer: issuer.URL, JWKSURL: issuer.URL, Audience: "mcp"}, server)
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func start(t *testing.T, filesDir string) func(subject string) *mcp.ClientSessio
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func(subject string) *mcp.ClientSession {
+	return web, func(subject string) string {
 		payload, _ := json.Marshal(map[string]any{
 			"iss": issuer.URL, "aud": "mcp", "sub": subject,
 			"exp": time.Now().Add(time.Minute).Unix(), "groups": []string{"sales"},
@@ -64,9 +64,18 @@ func start(t *testing.T, filesDir string) func(subject string) *mcp.ClientSessio
 		if err != nil {
 			t.Fatal(err)
 		}
+		return token
+	}
+}
+
+// start returns a connector per subject.
+func start(t *testing.T, filesDir string) func(subject string) *mcp.ClientSession {
+	t.Helper()
+	web, token := serve(t, NewTables(filesDir))
+	return func(subject string) *mcp.ClientSession {
 		client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 		session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{
-			Endpoint: web.URL, HTTPClient: &http.Client{Transport: bearer(token)}, DisableStandaloneSSE: true,
+			Endpoint: web.URL, HTTPClient: &http.Client{Transport: bearer(token(subject))}, DisableStandaloneSSE: true,
 		}, nil)
 		if err != nil {
 			t.Fatal(err)

@@ -2,6 +2,7 @@ package calc
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/csv"
 	"errors"
@@ -24,10 +25,9 @@ const (
 	maxUnzip  = 1 << 30
 	// Larger sheets and shared strings are unpacked to disk.
 	maxInMemory = 1 << 20
-	checkRows   = 1000
 )
 
-// delimiter picks the separator that is most frequent outside quotes in the first non-empty line.
+// delimiter picks the most frequent separator outside quotes in the first non-empty line, or 0.
 func delimiter(sample string) rune {
 	line, _, _ := strings.Cut(strings.TrimLeft(sample, "\r\n"), "\n")
 	counts := map[rune]int{}
@@ -39,13 +39,41 @@ func delimiter(sample string) rune {
 			counts[r]++
 		}
 	}
-	best := ','
-	for _, r := range []rune{';', '\t'} {
+	var best rune
+	for _, r := range []rune{',', ';', '\t'} {
 		if counts[r] > counts[best] {
 			best = r
 		}
 	}
 	return best
+}
+
+// boundedCSV stops a record before the CSV reader builds it, if it is too long or too wide.
+type boundedCSV struct {
+	source       io.Reader
+	comma        byte
+	size, fields int
+	quoted       bool
+}
+
+func (b *boundedCSV) Read(p []byte) (int, error) {
+	n, err := b.source.Read(p)
+	for _, c := range p[:n] {
+		b.size++
+		switch {
+		case c == '"':
+			b.quoted = !b.quoted
+		case b.quoted:
+		case c == b.comma:
+			b.fields++
+		case c == '\n':
+			b.size, b.fields = 0, 0
+		}
+		if b.size > maxRecord || b.fields >= maxColumns {
+			return 0, ErrTooLarge
+		}
+	}
+	return n, err
 }
 
 func readCSV(ctx context.Context, data io.Reader, plan query) (Table, error) {
@@ -57,8 +85,13 @@ func readCSV(ctx context.Context, data io.Reader, plan query) (Table, error) {
 		_, _ = buffered.Discard(3)
 	}
 	sample, _ := buffered.Peek(sniffSize)
-	reader := csv.NewReader(buffered)
-	reader.Comma = delimiter(string(sample))
+	separator := delimiter(string(sample))
+	// One column: a comma in it is a decimal comma, not a delimiter.
+	if separator == 0 {
+		separator = '\t'
+	}
+	reader := csv.NewReader(&boundedCSV{source: buffered, comma: byte(separator)})
+	reader.Comma = separator
 	reader.FieldsPerRecord = -1
 	reader.ReuseRecord = true
 	// "1,234" may mean a thousand or a fraction: only a semicolon file settles that.
@@ -71,13 +104,16 @@ func readCSV(ctx context.Context, data io.Reader, plan query) (Table, error) {
 	}
 	s := &summary{plan: plan}
 	var cells []cell
-	for n := 0; ; n++ {
-		if n%checkRows == 0 && ctx.Err() != nil {
+	for {
+		if ctx.Err() != nil {
 			return Table{}, ctx.Err()
 		}
 		record, err := reader.Read()
 		if errors.Is(err, io.EOF) {
 			return s.table()
+		}
+		if errors.Is(err, ErrTooLarge) {
+			return Table{}, fmt.Errorf("%w: a row is longer than 1 MB or has more than %d fields", ErrTooLarge, maxColumns)
 		}
 		if err != nil {
 			return Table{}, fmt.Errorf("%w: broken CSV", ErrFormat)
@@ -155,14 +191,22 @@ func workbookCell(raw, shown string) cell {
 }
 
 func readWorkbook(ctx context.Context, data io.Reader, plan query) (Table, error) {
-	broken := fmt.Errorf("%w: not a readable .xlsx workbook (protected, legacy or too large when unpacked)", ErrFormat)
-	// Unpacked parts go to a directory of this call, which is removed even if opening fails.
-	options := excelize.Options{UnzipSizeLimit: maxUnzip, UnzipXMLSizeLimit: maxInMemory}
-	if directory, err := os.MkdirTemp("", "table-"); err == nil {
-		defer func() { _ = os.RemoveAll(directory) }()
-		options.TmpDir = directory
+	broken := fmt.Errorf("%w: not a readable .xlsx workbook", ErrFormat)
+	content, err := io.ReadAll(data)
+	if err != nil {
+		return Table{}, broken
 	}
-	book, err := excelize.OpenReader(data, options)
+	if err := inspect(ctx, content); err != nil {
+		return Table{}, err
+	}
+	// Large parts are unpacked here; without it they would stay in memory.
+	directory, err := os.MkdirTemp("", "table-")
+	if err != nil {
+		return Table{}, fmt.Errorf("%w: no temporary directory", ErrUnavailable)
+	}
+	// Removed even if opening fails.
+	defer func() { _ = os.RemoveAll(directory) }()
+	book, err := excelize.OpenReader(bytes.NewReader(content), excelize.Options{UnzipSizeLimit: maxUnzip, UnzipXMLSizeLimit: maxInMemory, TmpDir: directory})
 	if err != nil {
 		return Table{}, broken
 	}
@@ -188,8 +232,8 @@ func readWorkbook(ctx context.Context, data io.Reader, plan query) (Table, error
 	defer func() { _ = shown.Close() }()
 	s := &summary{plan: plan}
 	var cells []cell
-	for n := 0; raw.Next() && shown.Next(); n++ {
-		if n%checkRows == 0 && ctx.Err() != nil {
+	for raw.Next() && shown.Next() {
+		if ctx.Err() != nil {
 			return Table{}, ctx.Err()
 		}
 		values, err := raw.Columns(excelize.Options{RawCellValue: true})
@@ -220,6 +264,9 @@ func readWorkbook(ctx context.Context, data io.Reader, plan query) (Table, error
 		return Table{}, broken
 	}
 	table, err := s.table()
-	table.Sheets, table.Sheet = sheets, sheet
+	for _, name := range sheets[:min(len(sheets), maxSheets)] {
+		table.Sheets = append(table.Sheets, shorten(name))
+	}
+	table.SheetCount, table.Sheet = len(sheets), sheet
 	return table, err
 }

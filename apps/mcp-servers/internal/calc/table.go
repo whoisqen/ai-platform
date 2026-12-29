@@ -15,14 +15,17 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // Errors returned to the caller; none of them carries file contents.
 var (
-	ErrNotFound = errors.New("not_found")
-	ErrQuery    = errors.New("invalid_query")
-	ErrFormat   = errors.New("unsupported_format")
-	ErrTooLarge = errors.New("file_too_large")
+	ErrNotFound    = errors.New("not_found")
+	ErrQuery       = errors.New("invalid_query")
+	ErrFormat      = errors.New("unsupported_format")
+	ErrTooLarge    = errors.New("file_too_large")
+	ErrTimeout     = errors.New("timeout")
+	ErrUnavailable = errors.New("unavailable")
 )
 
 const (
@@ -33,7 +36,12 @@ const (
 	maxGroups  = 100
 	maxCells   = 2000
 	maxName    = 100
+	maxSheets  = 50
 	parallel   = 1
+	// A read that takes longer frees the slot with a timeout.
+	deadline = 2 * time.Minute
+	// maxRecord bounds one CSV record before it is parsed.
+	maxRecord = 1 << 20
 )
 
 // Column holds the totals of one column.
@@ -57,24 +65,27 @@ type Group struct {
 
 // Table is the structure and totals of a sheet.
 type Table struct {
-	Sheets       []string `json:"sheets,omitempty"`
-	Sheet        string   `json:"sheet,omitempty"`
-	Rows         int      `json:"rows"`
-	MatchedRows  int      `json:"matched_rows"`
-	IgnoredCells int      `json:"ignored_cells,omitempty" jsonschema:"non-empty cells to the right of the header"`
-	Columns      []Column `json:"columns"`
-	Groups       []Group  `json:"groups,omitempty"`
+	Sheets         []string `json:"sheets,omitempty"`
+	SheetCount     int      `json:"sheet_count,omitempty"`
+	Sheet          string   `json:"sheet,omitempty"`
+	Rows           int      `json:"rows"`
+	MatchedRows    int      `json:"matched_rows"`
+	UnreadableRows int      `json:"unreadable_rows,omitempty" jsonschema:"rows where a numeric condition met a value that is not a number, so matched_rows and totals may be incomplete"`
+	IgnoredCells   int      `json:"ignored_cells,omitempty" jsonschema:"non-empty cells to the right of the header"`
+	Columns        []Column `json:"columns"`
+	Groups         []Group  `json:"groups,omitempty"`
 }
 
 // Tables reads the files that employees uploaded.
 type Tables struct {
-	root  string
-	slots chan struct{}
+	timeout time.Duration
+	root    string
+	slots   chan struct{}
 }
 
 // NewTables reads from root, where each owner has the directory OwnerDir(subject).
 func NewTables(root string) *Tables {
-	return &Tables{root: root, slots: make(chan struct{}, parallel)}
+	return &Tables{root: root, timeout: deadline, slots: make(chan struct{}, parallel)}
 }
 
 // OwnerDir is the directory of the files of the token subject.
@@ -86,6 +97,13 @@ func OwnerDir(subject string) string {
 // Read summarises a file of the subject; any other file is ErrNotFound.
 func (t *Tables) Read(ctx context.Context, subject, file, query string) (table Table, err error) {
 	plan, planErr := parseQuery(query)
+	ctx, cancel := context.WithTimeout(ctx, t.timeout)
+	defer cancel()
+	defer func() {
+		if errors.Is(err, context.DeadlineExceeded) {
+			err = fmt.Errorf("%w: reading took too long", ErrTimeout)
+		}
+	}()
 	select {
 	case t.slots <- struct{}{}:
 		defer func() { <-t.slots }()
@@ -210,7 +228,7 @@ func parseCondition(text string) (condition, error) {
 				continue
 			}
 			c := condition{strings.TrimSpace(text[:i]), operator, strings.TrimSpace(text[i+len(operator):])}
-			if operator != "=" && operator != "!=" && parseNumber(c.value, anyComma) == nil {
+			if operator != "=" && operator != "!=" && parseNumber(c.value, noComma) == nil && parseNumber(c.value, anyComma) == nil {
 				return c, badQuery("%s compares numbers only", operator)
 			}
 			return c, nil
@@ -231,14 +249,17 @@ const (
 	anyComma
 )
 
-var thousands = regexp.MustCompile(`^[+-]?[1-9]\d{0,2},\d{3}$`)
+var (
+	thousands    = regexp.MustCompile(`^[+-]?[1-9]\d{0,2},\d{3}$`)
+	dotThousands = regexp.MustCompile(`^[+-]?[1-9]\d{0,2}\.\d{3}$`)
+)
 
 // parseNumber reads a plain decimal.
 func parseNumber(text string, comma commaRule) *big.Rat {
 	if len(text) == 0 || len(text) > maxLiteral {
 		return nil
 	}
-	if comma == safeComma && thousands.MatchString(text) {
+	if comma == safeComma && thousands.MatchString(text) || comma == anyComma && dotThousands.MatchString(text) {
 		return nil
 	}
 	digits := strings.TrimLeft(text, "+-")
@@ -320,30 +341,32 @@ type group struct {
 
 // summary consumes the rows of a sheet one by one, the first non-empty row being the header.
 type summary struct {
-	plan    query
-	names   []string
-	chosen  []int
-	filters []int
-	groupBy int
-	all     group
-	groups  map[string]*group
-	rows    int
-	ignored int
+	plan       query
+	names      []string
+	chosen     []int
+	filters    []int
+	groupBy    int
+	all        group
+	groups     map[string]*group
+	rows       int
+	ignored    int
+	unreadable int
 }
 
 func (s *summary) header(cells []cell) error {
 	if len(cells) > maxColumns {
 		return fmt.Errorf("%w: more than %d columns", ErrTooLarge, maxColumns)
 	}
-	seen := map[string]int{}
+	used := map[string]bool{}
 	for i, c := range cells {
 		name := shorten(c.text)
 		if name == "" {
 			name = "column_" + strconv.Itoa(i+1)
 		}
-		if seen[name]++; seen[name] > 1 {
-			name += "_" + strconv.Itoa(seen[name])
+		for base, n := name, 2; used[name]; n++ {
+			name = base + "_" + strconv.Itoa(n)
 		}
+		used[name] = true
 		s.names = append(s.names, name)
 	}
 	find := func(name string) (int, error) {
@@ -407,6 +430,12 @@ func (s *summary) add(cells []cell, comma commaRule) error {
 			return cells[i]
 		}
 		return cell{}
+	}
+	for i, c := range s.plan.where {
+		if found := at(s.filters[i]); found.number == nil && found.text != "" && found.text != c.value && parseNumber(c.value, comma) != nil {
+			s.unreadable++
+			break
+		}
 	}
 	for i, c := range s.plan.where {
 		if !matches(at(s.filters[i]), c, comma) {
@@ -486,7 +515,7 @@ func (s *summary) table() (Table, error) {
 	if s.names == nil {
 		return Table{}, fmt.Errorf("%w: the table is empty", ErrFormat)
 	}
-	table := Table{Rows: s.rows, MatchedRows: s.all.rows, IgnoredCells: s.ignored, Columns: s.columns(s.all.columns)}
+	table := Table{Rows: s.rows, MatchedRows: s.all.rows, IgnoredCells: s.ignored, UnreadableRows: s.unreadable, Columns: s.columns(s.all.columns)}
 	keys := make([]string, 0, len(s.groups))
 	for key := range s.groups {
 		keys = append(keys, key)

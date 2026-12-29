@@ -20,7 +20,10 @@ type readTableInput struct {
 
 // Register adds calculate and read_table; an empty filesDir means that no file can be read.
 func Register(server *mcp.Server, filesDir string) {
-	tables := NewTables(filesDir)
+	register(server, NewTables(filesDir))
+}
+
+func register(server *mcp.Server, tables *Tables) {
 	mcp.AddTool(server, &mcp.Tool{Name: "calculate", Description: "Computes an arithmetic expression exactly."},
 		func(_ context.Context, _ *mcp.CallToolRequest, in calculateInput) (*mcp.CallToolResult, Result, error) {
 			result, err := Calculate(in.Expression)
@@ -36,6 +39,9 @@ func Register(server *mcp.Server, filesDir string) {
 			if !ok {
 				return nil, Table{}, ErrNotFound
 			}
+			// A client that goes away must not keep the reading slot.
+			ctx, cancel := auth.BindToRequest(ctx)
+			defer cancel()
 			table, err := tables.Read(ctx, identity.Subject, in.File, in.Query)
 			if err != nil {
 				slog.Info("table not read", "subject", identity.Subject)

@@ -144,7 +144,7 @@ func TestNoTemporaryFilesAfterFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sheet.Write(bytes.Repeat([]byte(" "), 17<<20)); err != nil {
+	if _, err := sheet.Write(bytes.Repeat([]byte("<a/>    "), 17<<17)); err != nil {
 		t.Fatal(err)
 	}
 	damaged, err := archive.CreateRaw(&zip.FileHeader{Name: "xl/styles.xml", Method: zip.Deflate, CompressedSize64: 4, UncompressedSize64: 100})
