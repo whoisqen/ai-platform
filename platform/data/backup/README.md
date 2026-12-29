@@ -2,8 +2,6 @@
 
 Backups of data that belongs to no database chart. Now: a raft snapshot of OpenBao (004, T021). PostgreSQL copies are in [postgres](../postgres/README.md); MongoDB copies are added by stage 007. Release and namespace: `backup`.
 
-**Not functional yet:** OpenBao does not allow the job to log in or connect until the three changes below are made.
-
 ## What runs
 
 CronJob `openbao-backup`, every 6 hours: log in with a 10-minute ServiceAccount token (audience `openbao`), `bao operator raft snapshot save`, upload to `openbao/<time>-<pod>.snap` with a `.sha256` file next to it. The retention of the prefix `openbao/` (14 days, FR-006) is 004/T022.
@@ -15,25 +13,15 @@ The namespace is not `openbao` on purpose: the job never has the unseal key, and
 - `Secret` `backup-s3` in namespace `backup` with `endpoint`, `bucket`, `access-key-id`, `secret-access-key` (S11). The key must be able to write and not delete.
 - With TLS (all profiles except local): `Secret` `openbao-ca` with `ca.crt` in namespace `backup`. `local`, `local-lite` and `ci` install with `values-local.yaml`.
 - `s3.cidrs` and `s3.port`: the address of the storage; empty means no traffic to it.
-- In `platform/security/openbao`: a policy, an auth role and an ingress rule.
+- From [openbao](../../security/openbao/README.md): the policy and auth role `openbao-backup` and the ingress rule for these pods.
 
-```hcl
-path "sys/storage/raft/snapshot" {
-  capabilities = ["read"]
-}
+Self-init runs only on empty storage. On an existing OpenBao its administrator (`openbao-admin`) writes the policy and role:
+
+```bash
+printf 'path "sys/storage/raft/snapshot" { capabilities = ["read"] }\n' | bao policy write openbao-backup -
+bao write auth/kubernetes/role/openbao-backup bound_service_account_names=openbao-backup \
+  bound_service_account_namespaces=backup audience=openbao token_policies=openbao-backup token_ttl=10m token_max_ttl=10m
 ```
-
-Role `auth/kubernetes/role/openbao-backup`: `bound_service_account_names = ["openbao-backup"]`, `bound_service_account_namespaces = ["backup"]`, `audience = "openbao"`, that policy, `token_ttl` and `token_max_ttl` of 10 minutes.
-
-```yaml
-- from:
-    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: backup}}
-      podSelector: {matchLabels: {app.kubernetes.io/name: openbao-backup}}
-  ports:
-    - {protocol: TCP, port: 8200}
-```
-
-Self-init runs only on empty storage, so an existing OpenBao needs the policy and role added by its administrator.
 
 No Argo CD Application is added yet.
 

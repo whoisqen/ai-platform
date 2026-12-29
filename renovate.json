@@ -236,6 +236,12 @@
       "separateMajorMinor": false
     },
     {
+      "description": "The snapshot job runs the same image as the OpenBao server",
+      "matchDepNames": ["quay.io/openbao/openbao"],
+      "groupName": "openbao",
+      "separateMajorMinor": false
+    },
+    {
       "matchFileNames": ["platform/security/external-secrets/**"],
       "groupName": "external-secrets",
       "separateMajorMinor": false

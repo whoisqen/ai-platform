@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """OpenBao raft snapshot backups (004 T021): offline render, policies and script behaviour."""
 
+import json
 import os
 import pathlib
 import subprocess
@@ -119,6 +120,59 @@ class RenderTest(unittest.TestCase):
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(f"pass: {len(POLICIES)}, fail: 0", result.stdout)
+
+
+class OpenBaoSideTest(unittest.TestCase):
+    """What platform/security/openbao must grant so that the job can work."""
+
+    @classmethod
+    def setUpClass(cls):
+        chart = REPO / "platform" / "security" / "openbao"
+        values = yaml.safe_load((chart / "values.yaml").read_text(encoding="utf-8"))
+        cls.bootstrap = values["bootstrap"]["config"]
+        cls.network = yaml.safe_load((chart / "network-policy.yaml").read_text(encoding="utf-8"))
+        cls.docs = render()
+
+    def block(self, start):
+        """Returns one request of the self-init configuration up to the next one."""
+        self.assertIn(start, self.bootstrap)
+        return self.bootstrap.split(start, 1)[1].split('request "', 1)[0]
+
+    def test_policy_allows_only_reading_a_snapshot(self):
+        policy = self.block('path = "sys/policies/acl/openbao-backup"').split("<<EOT", 1)[1].split("EOT", 1)[0]
+        self.assertEqual(
+            [line.strip() for line in policy.splitlines() if line.strip()],
+            ['path "sys/storage/raft/snapshot" {', 'capabilities = ["read"]', "}"],
+        )
+
+    def test_auth_role_is_bound_to_the_job_identity(self):
+        (snapshot,) = pod(self.docs)["spec"]["initContainers"]
+        role = environment(snapshot)["ROLE"]
+        account = only(self.docs, "ServiceAccount")["metadata"]["name"]
+        request = self.block(f'path = "auth/kubernetes/role/{role}"')
+        for line in (
+            f'bound_service_account_names = ["{account}"]',
+            'bound_service_account_namespaces = ["backup"]',
+            'audience = "openbao"',
+            'token_policies = ["openbao-backup"]',
+            'token_ttl = "10m"',
+            'token_max_ttl = "10m"',
+        ):
+            self.assertIn(line, request)
+
+    def test_server_accepts_the_backup_pods(self):
+        peer = {
+            "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "backup"}},
+            "podSelector": {"matchLabels": {"app.kubernetes.io/name": "openbao-backup"}},
+        }
+        rules = [r for r in self.network["spec"]["ingress"] if peer in r["from"]]
+        self.assertEqual(rules, [{"from": [peer], "ports": [{"protocol": "TCP", "port": 8200}]}])
+        self.assertLessEqual(peer["podSelector"]["matchLabels"].items(), pod(self.docs)["metadata"]["labels"].items())
+
+    def test_renovate_updates_both_openbao_pins_together(self):
+        config = json.loads((REPO / "renovate.json").read_text(encoding="utf-8"))
+        rules = [r for r in config["packageRules"] if r.get("matchDepNames") == ["quay.io/openbao/openbao"]]
+        self.assertEqual([r.get("groupName") for r in rules], ["openbao"])
 
 
 class ScriptTest(unittest.TestCase):
