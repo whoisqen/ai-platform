@@ -134,6 +134,21 @@ run "gpu_pages_outside_working_hours" {
   }
 }
 
+run "model_alert_only_on_working_days" {
+  command = plan
+
+  assert {
+    condition = { for name, d in datadog_downtime_schedule.model_off_hours :
+      name => "${d.recurring_schedule.recurrence[0].rrule} ${substr(d.recurring_schedule.recurrence[0].start, 11, 5)} ${d.recurring_schedule.recurrence[0].duration}"
+      } == {
+      morning = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR 00:00 470m"
+      evening = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR 19:00 300m"
+      weekend = "FREQ=WEEKLY;BYDAY=SA,SU 00:00 1d"
+    }
+    error_message = "The model monitor is muted outside 07:50-19:00 on working days."
+  }
+}
+
 run "rejects_target_without_at" {
   command = plan
 

@@ -47,6 +47,22 @@ locals {
       summary = "GPU {{gpu.name}} on {{host.name}} is running idle outside the schedule"
       runbook = "gpu-idle.md"
     }
+    scale_model_not_ready = {
+      name     = "scale.model_not_ready"
+      signal   = "model"
+      critical = "0"
+      # same assumption as in models.yaml: Deployment names equal the catalog model names
+      query   = "max(last_5m):max:kubernetes_state.deployment.replicas_ready{kube_deployment IN (deepseek,qwen-shared,qwen-closed,qwen-code)} by {kube_namespace,kube_deployment} <= 0"
+      summary = "Model {{kube_deployment.name}} ({{kube_namespace.name}}) is not ready for the working day"
+      runbook = "model-not-ready.md"
+    }
+  }
+
+  # windows outside 07:50-19:00 on working days; holidays are not known here
+  model_off_hours = {
+    morning = { days = "MO,TU,WE,TH,FR", start = "00:00", duration = "470m" }
+    evening = { days = "MO,TU,WE,TH,FR", start = "19:00", duration = "300m" }
+    weekend = { days = "SA,SU", start = "00:00", duration = "1d" }
   }
 }
 
@@ -87,6 +103,30 @@ resource "datadog_downtime_schedule" "gpu_day" {
       rrule    = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
       start    = "2026-12-28T07:00:00"
       duration = "750m"
+    }
+  }
+
+  display_timezone  = "Europe/Kyiv"
+  notify_end_states = ["alert"]
+  notify_end_types  = ["expired"]
+}
+
+resource "datadog_downtime_schedule" "model_off_hours" {
+  for_each = local.model_off_hours
+
+  scope = "*"
+
+  monitor_identifier {
+    monitor_id = tonumber(datadog_monitor.this["scale_model_not_ready"].id)
+  }
+
+  recurring_schedule {
+    timezone = "Europe/Kyiv"
+
+    recurrence {
+      rrule    = "FREQ=WEEKLY;BYDAY=${each.value.days}"
+      start    = "2026-12-28T${each.value.start}:00"
+      duration = each.value.duration
     }
   }
 

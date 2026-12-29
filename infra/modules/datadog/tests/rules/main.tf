@@ -15,6 +15,7 @@ locals {
     "service.up"              = "\\) == (\\d+)"
     "backup.job_last_success" = "> (\\d+)"
     "gpu.idle_at_night"       = "gpu:utilization:ratio\\) == (\\d+)"
+    "scale.model_not_ready"   = "\\) == (\\d+)"
   }
 
   expr = { for rule in local.rules : rule.alert => rule.expr }

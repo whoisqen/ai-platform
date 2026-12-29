@@ -1,0 +1,167 @@
+rule_files:
+  # platform.yaml records kyiv:timestamp_seconds
+  - ../platform.yaml
+  - ../models.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # US1.3, winter time (UTC+2): Wednesday 07:50 in Kyiv is 05:50 UTC
+  - interval: 1m
+    start_timestamp: 1799816400
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '0x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x900'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 49m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 51m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count by (service) (ALERTS{alertname="scale.model_not_ready",alertstate="firing"})'
+        eval_time: 51m
+        exp_samples: [{labels: '{service="deepseek"}', value: 1}]
+
+  # summer time (UTC+3): Wednesday 07:50 in Kyiv is 04:50 UTC
+  - interval: 1m
+    start_timestamp: 1814932800
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '0x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x900'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 49m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 51m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # all models ready
+  - interval: 1m
+    start_timestamp: 1799816400
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x900'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 2h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # Saturday
+  - interval: 1m
+    start_timestamp: 1800075600
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '0x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x900'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 2h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # US1.4: holiday (Tuesday 2027-08-24)
+  - interval: 1m
+    start_timestamp: 1819080000
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '0x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x900'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 2h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # after the end of the working day (19:10 in Kyiv)
+  - interval: 1m
+    start_timestamp: 1799860200
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '0x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x900'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 1h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # a model becomes unready during the day
+  - interval: 1m
+    start_timestamp: 1799834400
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x29 0x120'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 34m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 37m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # a scheduled model has no Deployment while others exist
+  - interval: 1m
+    start_timestamp: 1799816400
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x900'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-code"}'
+        values: '1x900'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 49m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 51m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # no model Deployments at all (local demo names): no alert
+  - interval: 1m
+    start_timestamp: 1799816400
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="local-simulator"}'
+        values: '1x900'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 2h
+        exp_samples: [{labels: '{}', value: 0}]

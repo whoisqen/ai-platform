@@ -13,6 +13,7 @@
 | `service.up` | три, з мітками `signal:deployment`, `statefulset`, `database-primary` | `kubernetes_state.deployment.replicas_available` і `replicas_desired`, `statefulset.replicas_ready` і `replicas_desired`, `pdb.pods_healthy` |
 | `backup.job_last_success` | один | `kubernetes_state.cronjob.duration_since_last_successful` |
 | `gpu.idle_at_night` | один і щоденний простій 07:00–19:30 у робочі дні | `dcgm.gpu_utilization` |
+| `scale.model_not_ready` | один і три простої поза 07:50–19:00 робочих днів | `kubernetes_state.deployment.replicas_ready` |
 
 ## Що відтворено не повністю
 
@@ -34,6 +35,12 @@
 - інтеграція DCGM знає лише `DCGM_FI_DEV_GPU_UTIL`. Нову назву `DCGM_FI_DEV_GPU_UTIL_RATIO` (dcgm-exporter 4.10.0) агент не збере без додаткового налаштування (T008), і монітор буде сліпим;
 - мітку `pool` не підтверджено; замість `instance` тут `host`;
 - свят, як і правило Prometheus, монітор не знає.
+
+`scale.model_not_ready`:
+
+- свят монітор не знає і в святковий день сповістить;
+- відсутній Deployment не видно, на відміну від правила Prometheus;
+- чи приймає Datadog фільтр `IN` і чи сповіщає після простою, не перевірено.
 
 Загалом:
 
