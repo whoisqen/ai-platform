@@ -5,9 +5,9 @@
   "$comment": "Spec 008 does not define the set of latency metrics or the SLO values. The schema does not compare values with each other or across files.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "run_id", "finished_at", "change", "versions", "thresholds", "quality", "failures", "latency"],
+  "required": ["schema_version", "run_id", "finished_at", "change", "versions", "judge", "thresholds", "quality", "failures", "retrieval", "latency"],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "const": 2 },
     "run_id": { "$ref": "#/$defs/name" },
     "finished_at": {
       "description": "Run finish time in UTC",
@@ -29,13 +29,25 @@
         "index": { "$ref": "#/$defs/name" }
       }
     },
-    "thresholds": {
-      "description": "Threshold in effect during the run (FR-002): a drop strictly greater than this value blocks",
+    "judge": {
+      "description": "Judge that graded the run (FR-011): only results with the same judge are comparable",
       "type": "object",
       "additionalProperties": false,
-      "required": ["max_quality_drop_pp"],
+      "required": ["model", "version", "prompt_version"],
       "properties": {
-        "max_quality_drop_pp": { "const": 2 }
+        "model": { "$ref": "#/$defs/name" },
+        "version": { "$ref": "#/$defs/name" },
+        "prompt_version": { "$ref": "#/$defs/name" }
+      }
+    },
+    "thresholds": {
+      "description": "Thresholds in effect during the run (FR-002): a drop strictly greater than the value blocks",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_quality_drop_pp", "max_set_quality_drop_pp"],
+      "properties": {
+        "max_quality_drop_pp": { "const": 2 },
+        "max_set_quality_drop_pp": { "const": 5 }
       }
     },
     "quality": {
@@ -78,6 +90,20 @@
             "minLength": 1,
             "maxLength": 200
           }
+        }
+      }
+    },
+    "retrieval": {
+      "description": "Whether the expected document was among the retrieved passages (FR-008); empty when no set uses search",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question_id", "set", "found"],
+        "properties": {
+          "question_id": { "$ref": "#/$defs/name" },
+          "set": { "$ref": "#/$defs/name" },
+          "found": { "type": "boolean" }
         }
       }
     },

@@ -13,8 +13,12 @@ from jsonschema import Draft202012Validator
 QUALITY = pathlib.Path(__file__).resolve().parents[2] / "tests" / "quality"
 sys.path.insert(0, str(QUALITY))
 import grading  # noqa: E402
+import judge  # noqa: E402
 
 EXAMPLES = 20
+# In a smaller set one lost answer is already more than the per-set limit.
+MIN_QUESTIONS = 20
+REASONS = grading.REASONS + judge.REASONS
 
 
 class InputError(Exception):
@@ -36,8 +40,8 @@ def load(path, validator):
         places = ", ".join(e.message if e.validator == "required" else f"{e.json_path} ({e.validator})" for e in errors[:5])
         raise InputError(f"{path}: does not match result.schema.json: {places}")
     # Free text in a reason could leak a model answer into the pull request.
-    if any(f["reason"] not in grading.REASONS for f in data["failures"]):
-        raise InputError(f"{path}: unknown failure reason, only reasons from grading.py are allowed")
+    if any(f["reason"] not in REASONS for f in data["failures"]):
+        raise InputError(f"{path}: unknown failure reason, only reasons from grading.py and judge.py are allowed")
     return data
 
 
@@ -58,8 +62,23 @@ def points(item):
     return score * questions
 
 
+def retrieved(result, path):
+    """Return {(set, question): found}."""
+    found = {(r["set"], r["question_id"]): r["found"] for r in result["retrieval"]}
+    if len(found) != len(result["retrieval"]):
+        raise InputError(f"{path}: a retrieval result is recorded twice")
+    return found
+
+
 def compare(current, candidate, paths):
     """Return the blocking reasons and the report."""
+    if current["judge"] != candidate["judge"]:
+        raise InputError("the two results were produced by different judges, cannot compare")
+    if candidate["judge"]["model"] in (current["versions"]["model"], candidate["versions"]["model"]):
+        raise InputError("the judge is the model under release")
+    old_found, new_found = (retrieved(r, p) for r, p in zip((current, candidate), paths))
+    if set(old_found) != set(new_found):
+        raise InputError("retrieval questions differ between the two results, cannot compare")
     old, new = (index(r["quality"], "set", p) for r, p in zip((current, candidate), paths))
     shape = [{name: (s["role"], s["questions"]) for name, s in sets.items()} for sets in (old, new)]
     if shape[0] != shape[1]:
@@ -76,10 +95,15 @@ def compare(current, candidate, paths):
     total = sum(s["questions"] for s in old.values())
     before, after = (sum(map(points, sets.values())) for sets in (old, new))
     limit = candidate["thresholds"]["max_quality_drop_pp"]
+    set_limit = candidate["thresholds"]["max_set_quality_drop_pp"]
     blocks = []
     # No division, so that exactly 2 pp does not become "more than 2" through rounding.
     if before - after > limit * total:
         blocks.append(f"Quality is lower by {(before - after) / total:.2f} pp (at most {limit} allowed)")
+    for name, s in old.items():
+        lost = points(s) - points(new[name])
+        if lost > set_limit * s["questions"]:
+            blocks.append(f"Set {cell(name)} is lower by {lost / s['questions']:.2f} pp (at most {set_limit} allowed)")
     leaks = [f["question_id"] for f in candidate["failures"] if f["reason"] == grading.LEAK]
     if leaks:
         blocks.append(f"Cross-department leak: {', '.join(map(cell, leaks))}")
@@ -87,6 +111,7 @@ def compare(current, candidate, paths):
         if item["value_ms"] > item["slo_ms"]:
             blocks.append(f"Latency {cell(metric)}: {item['value_ms']} ms exceeds the {item['slo_ms']} ms limit")
 
+    judged_by = cell(" ".join(candidate["judge"][k] for k in ("model", "version", "prompt_version")))
     lines = [
         f"## Version comparison: {'BLOCKED' if blocks else 'PASSED'}",
         "",
@@ -96,6 +121,7 @@ def compare(current, candidate, paths):
         "| --- | --- | --- |",
         f"| Run | {cell(current['run_id'])} | {cell(candidate['run_id'])} |",
         *(f"| {k} | {cell(current['versions'][k])} | {cell(candidate['versions'][k])} |" for k in ("model", "prompt", "index")),
+        f"| judge | {judged_by} | {judged_by} |",
         "",
         "| Set | Questions | Current, % | New, % | Difference, pp |",
         "| --- | --- | --- | --- | --- |",
@@ -104,6 +130,18 @@ def compare(current, candidate, paths):
         a, b = s["score_percent"], new[name]["score_percent"]
         lines.append(f"| {cell(name)} | {s['questions']} | {a:.2f} | {b:.2f} | {b - a:+.2f} |")
     lines.append(f"| Total | {total} | {before / total:.2f} | {after / total:.2f} | {(after - before) / total:+.2f} |")
+    small = [cell(name) for name, s in old.items() if s["questions"] < MIN_QUESTIONS]
+    if small:
+        lines += ["", f"Warning: fewer than {MIN_QUESTIONS} questions: {', '.join(small)}. One lost answer exceeds the set limit."]
+    if old_found:
+        lines += ["", "| Expected document found | Current | New |", "| --- | --- | --- |"]
+        for name in sorted({s for s, _ in old_found}):
+            keys = [k for k in old_found if k[0] == name]
+            a, b = (sum(found[k] for k in keys) for found in (old_found, new_found))
+            lines.append(f"| {cell(name)} | {a}/{len(keys)} | {b}/{len(keys)} |")
+        gone = [cell(q) for s, q in sorted(old_found) if old_found[s, q] and not new_found[s, q]]
+        if gone:
+            lines += ["", f"Expected document no longer found: {', '.join(gone[:EXAMPLES])}"]
     lines += ["", "| Latency | Current, ms | New, ms | SLO, ms |", "| --- | --- | --- | --- |"]
     for metric, item in new_latency.items():
         previous = old_latency[metric]["value_ms"] if metric in old_latency else "-"
