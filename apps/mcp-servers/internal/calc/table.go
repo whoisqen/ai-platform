@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,7 +33,7 @@ const (
 	maxGroups  = 100
 	maxCells   = 2000
 	maxName    = 100
-	parallel   = 2
+	parallel   = 1
 )
 
 // Column holds the totals of one column.
@@ -44,7 +45,7 @@ type Column struct {
 	Sum     string `json:"sum,omitempty"`
 	Min     string `json:"min,omitempty"`
 	Max     string `json:"max,omitempty"`
-	Average string `json:"average,omitempty"`
+	Average string `json:"average,omitempty" jsonschema:"rounded to 12 decimal places when it does not terminate"`
 }
 
 // Group holds the totals of the rows with one value of the grouping column.
@@ -209,7 +210,7 @@ func parseCondition(text string) (condition, error) {
 				continue
 			}
 			c := condition{strings.TrimSpace(text[:i]), operator, strings.TrimSpace(text[i+len(operator):])}
-			if operator != "=" && operator != "!=" && parseNumber(c.value, true) == nil {
+			if operator != "=" && operator != "!=" && parseNumber(c.value, anyComma) == nil {
 				return c, badQuery("%s compares numbers only", operator)
 			}
 			return c, nil
@@ -220,9 +221,24 @@ func parseCondition(text string) (condition, error) {
 
 var spaces = strings.NewReplacer("\u00a0", " ", "\u202f", " ")
 
-// parseNumber reads a plain decimal; a decimal comma is accepted only when it cannot separate thousands.
-func parseNumber(text string, decimalComma bool) *big.Rat {
+// commaRule says whether a comma is a decimal separator.
+type commaRule int
+
+const (
+	noComma commaRule = iota
+	// safeComma refuses a comma that may separate thousands, as in "1,234".
+	safeComma
+	anyComma
+)
+
+var thousands = regexp.MustCompile(`^[+-]?[1-9]\d{0,2},\d{3}$`)
+
+// parseNumber reads a plain decimal.
+func parseNumber(text string, comma commaRule) *big.Rat {
 	if len(text) == 0 || len(text) > maxLiteral {
+		return nil
+	}
+	if comma == safeComma && thousands.MatchString(text) {
 		return nil
 	}
 	digits := strings.TrimLeft(text, "+-")
@@ -230,7 +246,7 @@ func parseNumber(text string, decimalComma bool) *big.Rat {
 		return nil
 	}
 	separators := "."
-	if decimalComma {
+	if comma != noComma {
 		separators = ".,"
 	}
 	whole, fraction := digits, ""
@@ -366,12 +382,18 @@ func (s *summary) header(cells []cell) error {
 	return nil
 }
 
-// add takes a row; decimalComma says how to read the numbers written in the conditions.
-func (s *summary) add(cells []cell, decimalComma bool) error {
+// add takes a row; comma says how to read the numbers written in the conditions.
+func (s *summary) add(cells []cell, comma commaRule) error {
 	if !slices.ContainsFunc(cells, func(c cell) bool { return c.text != "" }) {
 		return nil
 	}
 	if s.names == nil {
+		// A condition that cannot be read in this format would silently match nothing.
+		for _, c := range s.plan.where {
+			if c.operator != "=" && c.operator != "!=" && parseNumber(c.value, comma) == nil {
+				return badQuery("write the number after %s with a decimal point", c.operator)
+			}
+		}
 		return s.header(cells)
 	}
 	s.rows++
@@ -387,7 +409,7 @@ func (s *summary) add(cells []cell, decimalComma bool) error {
 		return cell{}
 	}
 	for i, c := range s.plan.where {
-		if !matches(at(s.filters[i]), c, decimalComma) {
+		if !matches(at(s.filters[i]), c, comma) {
 			return nil
 		}
 	}
@@ -413,8 +435,12 @@ func (s *summary) add(cells []cell, decimalComma bool) error {
 	return nil
 }
 
-func matches(c cell, want condition, decimalComma bool) bool {
-	number := parseNumber(want.value, decimalComma)
+func matches(c cell, want condition, comma commaRule) bool {
+	// The same text is equal even when the number lost digits, as long identifiers do.
+	if c.text == want.value && (want.operator == "=" || want.operator == "!=") {
+		return want.operator == "="
+	}
+	number := parseNumber(want.value, comma)
 	if c.number != nil && number != nil {
 		order := c.number.Cmp(number)
 		switch want.operator {

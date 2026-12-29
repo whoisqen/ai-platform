@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/xuri/excelize/v2"
@@ -20,7 +22,9 @@ import (
 const (
 	sniffSize = 64 << 10
 	maxUnzip  = 1 << 30
-	checkRows = 1000
+	// Larger sheets and shared strings are unpacked to disk.
+	maxInMemory = 1 << 20
+	checkRows   = 1000
 )
 
 // delimiter picks the separator that is most frequent outside quotes in the first non-empty line.
@@ -57,8 +61,14 @@ func readCSV(ctx context.Context, data io.Reader, plan query) (Table, error) {
 	reader.Comma = delimiter(string(sample))
 	reader.FieldsPerRecord = -1
 	reader.ReuseRecord = true
-	// With a comma delimiter, "1,234" may mean a thousand or a fraction, so it is not a number.
-	decimalComma := reader.Comma != ','
+	// "1,234" may mean a thousand or a fraction: only a semicolon file settles that.
+	comma := noComma
+	switch reader.Comma {
+	case ';':
+		comma = anyComma
+	case '\t':
+		comma = safeComma
+	}
 	s := &summary{plan: plan}
 	var cells []cell
 	for n := 0; ; n++ {
@@ -78,36 +88,81 @@ func readCSV(ctx context.Context, data io.Reader, plan query) (Table, error) {
 				return Table{}, fmt.Errorf("%w: save the file as UTF-8", ErrFormat)
 			}
 			value = strings.TrimSpace(value)
-			cells = append(cells, cell{value, parseNumber(value, decimalComma)})
+			cells = append(cells, cell{value, parseNumber(value, comma)})
 		}
-		if err := s.add(cells, decimalComma); err != nil {
+		if err := s.add(cells, comma); err != nil {
 			return Table{}, err
 		}
 	}
 }
 
-// A workbook stores dates as numbers, so the displayed form tells them apart.
-var dateLike = regexp.MustCompile(`\d[/.]\d{1,2}[/.]\d|\d-\d|\d-[A-Za-z]{3}|[A-Za-z]{3}-\d|\d:\d\d`)
-
 var stored = regexp.MustCompile(`^-?\d+(\.\d+)?([Ee][+-]?\d+)?$`)
+
+// The digits of a displayed number, with its separators and a short exponent.
+var digits = regexp.MustCompile(`\d+(?:[, \x{a0}\x{202f}.]\d+)*(?:[Ee][+-]?\d{1,3})?`)
+
+var grouped = regexp.MustCompile(`^(\d+|\d{1,3}(?:[, \x{a0}\x{202f}]\d{3})+)(?:\.(\d+))?(?:[Ee]([+-]?\d+))?$`)
+
+// agrees reports whether the displayed text is the stored number; a date or a boolean is not.
+func agrees(value *big.Rat, shown string) bool {
+	found := digits.FindAllString(shown, -1)
+	if len(found) != 1 {
+		return false
+	}
+	parts := grouped.FindStringSubmatch(found[0])
+	if parts == nil {
+		return false
+	}
+	plain := strings.NewReplacer(",", "", " ", "", "\u00a0", "", "\u202f", "").Replace(found[0])
+	displayed, ok := new(big.Rat).SetString(plain)
+	if !ok {
+		return false
+	}
+	want := new(big.Rat).Abs(value)
+	if strings.Contains(shown, "%") {
+		want.Mul(want, big.NewRat(100, 1))
+	}
+	// Half of the last displayed digit is the largest rounding error.
+	exponent, _ := strconv.Atoi(parts[3])
+	step, ok := new(big.Rat).SetString("5e" + strconv.Itoa(exponent-len(parts[2])-1))
+	return ok && displayed.Sub(displayed, want).Abs(displayed).Cmp(step) <= 0
+}
 
 func workbookCell(raw, shown string) cell {
 	c := cell{text: strings.TrimSpace(shown)}
-	if !stored.MatchString(raw) || raw != shown && dateLike.MatchString(shown) {
+	// A value hidden by its format is still a value, not an empty cell.
+	if c.text == "" {
+		c.text = strings.TrimSpace(raw)
+	}
+	if !stored.MatchString(raw) {
 		return c
 	}
-	value, err := strconv.ParseFloat(raw, 64)
+	parsed, err := strconv.ParseFloat(raw, 64)
 	if err != nil {
 		return c
 	}
 	// Excel keeps 15 significant digits; the rest is binary noise.
-	c.number, _ = new(big.Rat).SetString(strconv.FormatFloat(value, 'g', 15, 64))
+	value, ok := new(big.Rat).SetString(strconv.FormatFloat(parsed, 'g', 15, 64))
+	if !ok {
+		return c
+	}
+	// An accounting format shows zero as a dash, and a format may hide it.
+	dash := value.Sign() == 0 && (shown == "" || strings.Contains(shown, "-") && !strings.ContainsFunc(shown, unicode.IsDigit))
+	if raw == shown || dash || agrees(value, shown) {
+		c.number = value
+	}
 	return c
 }
 
 func readWorkbook(ctx context.Context, data io.Reader, plan query) (Table, error) {
 	broken := fmt.Errorf("%w: not a readable .xlsx workbook (protected, legacy or too large when unpacked)", ErrFormat)
-	book, err := excelize.OpenReader(data, excelize.Options{UnzipSizeLimit: maxUnzip})
+	// Unpacked parts go to a directory of this call, which is removed even if opening fails.
+	options := excelize.Options{UnzipSizeLimit: maxUnzip, UnzipXMLSizeLimit: maxInMemory}
+	if directory, err := os.MkdirTemp("", "table-"); err == nil {
+		defer func() { _ = os.RemoveAll(directory) }()
+		options.TmpDir = directory
+	}
+	book, err := excelize.OpenReader(data, options)
 	if err != nil {
 		return Table{}, broken
 	}
@@ -142,14 +197,22 @@ func readWorkbook(ctx context.Context, data io.Reader, plan query) (Table, error
 			return Table{}, broken
 		}
 		display, err := shown.Columns()
-		if err != nil || len(display) != len(values) {
+		if err != nil {
 			return Table{}, broken
 		}
+		// Empty cells at the end of a row are dropped, separately in each form.
 		cells = cells[:0]
-		for i, value := range values {
-			cells = append(cells, workbookCell(value, display[i]))
+		for i := range max(len(values), len(display)) {
+			var value, text string
+			if i < len(values) {
+				value = values[i]
+			}
+			if i < len(display) {
+				text = display[i]
+			}
+			cells = append(cells, workbookCell(value, text))
 		}
-		if err := s.add(cells, true); err != nil {
+		if err := s.add(cells, safeComma); err != nil {
 			return Table{}, err
 		}
 	}
