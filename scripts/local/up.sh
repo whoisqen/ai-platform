@@ -171,6 +171,9 @@ else
     die "port $gateway_port is busy, free it or set AIP_GATEWAY_PORT"
   fi
   mapfile -t profile_args < <(cluster_args)
+  # kubelet settings of every node, only where the profile has them
+  kubelet_args=()
+  [[ ! -f $talos_dir/kubelet.yaml ]] || kubelet_args=(--config-patch "@$talos_dir/kubelet.yaml")
   rm -rf "${dir:?}/state"
   rm -f "$TALOSCONFIG" "$KUBECONFIG"
   resolver_patch >"$dir/resolver.yaml"
@@ -182,7 +185,7 @@ else
     --workers "$workers" --cpus-controlplanes "$(param cpus)" --cpus-workers "$(param cpus)" \
     --memory-controlplanes "$(param memory)" --memory-workers "$(param memory)" \
     --config-patch-controlplanes "@$talos_dir/cluster.yaml" --config-patch "@$dir/resolver.yaml" \
-    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" "${local_args[@]}" "${profile_args[@]}" >"$dir/create.log" 2>&1 &
+    --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" "${local_args[@]}" "${kubelet_args[@]}" "${profile_args[@]}" >"$dir/create.log" 2>&1 &
   create_pid=$!
 fi
 

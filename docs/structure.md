@@ -165,6 +165,7 @@ ai-platform-config/
 │   │   └── cluster.yaml                   # 001
 │   ├── local/                             # 001
 │   │   ├── cluster.yaml                   # 001
+│   │   ├── kubelet.yaml                   # 002
 │   │   └── registry-mirrors.yaml          # 001
 │   └── prod/                              # 001
 │       ├── README.md                          # 001

@@ -37,6 +37,6 @@ curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completion
   -d '{"model":"local-chat","messages":[{"role":"user","content":"hi"}]}'
 ```
 
-Цю команду на живому кластері не запускали.
+Наживо перевірено запитом із `tests/e2e/demo_test.sh` (порт хоста 18443) для `local-chat` і `local-simulator`.
 
 Ще немає: двох реплік, справедливої черги, `cache_salt`, запасних моделей, маршрутів відділів.

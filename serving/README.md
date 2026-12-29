@@ -36,7 +36,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 - Вхідний трафік заборонено, доки не задано `network.ingressFrom`; вихідний заборонено повністю.
 - Межі CPU і пам'яті у `values.yaml` є припущеннями, вимірювань ще немає.
 
-Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Контрольного запиту чарт ще не робить, тому под стає готовим лише за `/health`. Жоден із трьох образів із цим чартом у кластері не запускався.
+Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Контрольного запиту чарт ще не робить, тому под стає готовим лише за `/health`. У кластері `local` із цим чартом запускались симулятор і llama.cpp (образ `local-model` з вагами всередині); vLLM не запускався.
 
 ## Масштабування за чергою
 
@@ -46,7 +46,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 - headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
 - дозвіл входу від Prometheus у `NetworkPolicy`.
 
-Для `llamacpp` і для `replicas.min: 0` рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` має лише статичні цілі. На кластері масштабування не перевірено.
+Для `llamacpp` і для `replicas.min: 0` рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` знаходить так лише `local-simulator`. У `local` масштабування 1→3→1 симулятора перевіряє `make demo`.
 
 ## Перевірка
 

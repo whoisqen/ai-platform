@@ -14,7 +14,7 @@ Cilium Gateway API з одним HTTPS-слухачем `platform` і cert-manag
 - У подах `*.localhost` на Service `cilium-gateway-platform` веде CoreDNS: `files/coredns.yaml`. Це повна заміна `ConfigMap` Talos, її треба звіряти після зміни версії Talos. Файл не входить у шаблони, щоб видалення застосунку не прибрало DNS кластера.
 - Деякі клієнти самі вважають `*.localhost` петлею й не питають DNS (наприклад, `curl`): у поді потрібен `--connect-to`.
 
-`scripts/local/up.sh` поки не ставить CRD, не публікує порт і не застосовує `files/coredns.yaml`, тому адреса ще не працює.
+`scripts/local/up.sh` ставить CRD Gateway API, публікує порт і застосовує `files/coredns.yaml`; сам шлюз і cert-manager розгортає Argo CD. Якщо 8443 на комп'ютері зайнятий, `AIP_GATEWAY_PORT` задає інший порт хоста.
 
 ## Сертифікати
 
@@ -47,4 +47,6 @@ kubectl -n ingress get secret local-ca -o jsonpath='{.data.ca\.crt}' | base64 -d
 
 Без кластера (потрібна мережа): `mise exec -- tests/gitops/ingress_test.sh`.
 
-Шлюз, видачу сертифікатів, DNS подів, TPROXY у Talos у Docker і мережеві напрямки на живому кластері не перевірено.
+Наживо перевірено (`local`, порт хоста 18443, `make demo`): шлюз `platform` у стані `Programmed` із TPROXY у Talos у Docker, видача `local-ca` і `gateway`, HTTPS із перевіркою сертифіката за `local-ca` для `chat.localhost`, відповідь моделі крізь мережеві політики.
+
+Не перевірено: DNS `*.localhost` з подів, доступ із браузера на порту 8443, назви `keycloak`, `argocd` і `grafana`, заборонні напрямки мережевих політик, профілі поза `local`.

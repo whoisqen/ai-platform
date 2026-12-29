@@ -29,11 +29,27 @@ make local
 
 ## Шлюз, локальні Git і реєстр
 
-- `local` і `local-lite` публікують порт шлюзу на `127.0.0.1:8443`, а поди знаходять `*.localhost` через CoreDNS. Профіль `ci` отримує лише CRD Gateway API: без порту, слухача на мережі вузла й правила DNS.
-- `make local` не встановлює сам шлюз і сертифікати: це робить застосунок із [platform/network/ingress](../../platform/network/ingress/README.md).
-- Git-сховище має сталу адресу в мережі кластера, і з неї Argo CD лише читає. Коміт туди кладе `mise exec -- scripts/local/git.sh push`.
+- `local` і `local-lite` публікують порт шлюзу на `127.0.0.1:8443`, а поди знаходять `*.localhost` через CoreDNS. Профіль `ci` отримує CRD і контролер Gateway API: без порту, слухача на мережі вузла й правила DNS.
+- `make local` ставить Argo CD і застосовує `clusters/local/root.yaml`; шлюз і сертифікати розгортає вже Argo CD із [platform/network/ingress](../../platform/network/ingress/README.md).
+- Git-сховище має сталу адресу в мережі кластера, і з неї Argo CD лише читає. `make local` відправляє туди поточний коміт гілкою `main`; незакомічені зміни не розгортаються.
 - Реєстр образів також поза кластером: вузли читають його за адресою `scripts/local/registry.sh address`, а пишуть у нього з комп'ютера за адресою `scripts/local/registry.sh push-address`.
 - Профіль `ci` локальних Git і реєстру не запускає.
+
+## Демо
+
+```bash
+make demo
+```
+
+Ціль виконує `make local`, потім `tests/e2e/demo_test.sh`: застосунки `Synced` і `Healthy`, повернення ручної зміни, HTTPS-відповідь `local-simulator` і `local-chat` через шлюз, репліки симулятора 1→N→1 під навантаженням, алерт `model.waiting` спрацьовує й закривається. Повторно перевірити без запуску кластера: `make test-demo`.
+
+Коли порт 8443 зайнятий і вільної пам'яті менше за поріг `make doctor`:
+
+```bash
+AIP_GATEWAY_PORT=18443 AIP_MIN_MEMORY_GB=8 make demo
+```
+
+Видалення кластера: `make local-down` (кеші образів лишаються), разом із кешами `make local-purge`.
 
 ## Інструменти
 

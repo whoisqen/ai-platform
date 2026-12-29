@@ -28,4 +28,4 @@ done
 
 Без кластера (потрібні мережа та `python3` із PyYAML, наприклад venv із `observability/alerts/tests/requirements.txt`): `mise exec -- tests/gitops/agent_router_test.sh`.
 
-Роботу на живому кластері не перевірено: сумісність із CRD Gateway API 1.6.3 (проєкт перевіряє 1.6.1), сертифікат вебхука, підключення `extProc`, мережеві напрямки й межі ресурсів.
+Наживо в `local` перевірено: встановлення через Argo CD з CRD Gateway API 1.6.3, сертифікат вебхука, `extProc` у поді Envoy та маршрути за полем `model`. Заборонні напрямки мережевих політик не перевірялись.
