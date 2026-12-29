@@ -52,7 +52,7 @@
 
 - [ ] T013 [US3] Написати тест автоматичного відкату й перевірити, що сторонній коміт після нього не повертає частку, у `tests/release/rollback_test.py`
 - [ ] T014 [US3] Якщо показники порушено: вимкнути автосинхронізацію лише `model-canary`, поставити частку 0, відкрити pull request із тим самим значенням, після злиття ввімкнути синхронізацію, у `platform/automation/model-release/rollback.yaml`; кореневий застосунок ігнорує `spec.syncPolicy` лише для `model-canary`. Keep `canaryHold` on the previous release until the rollback is complete, then remove it in the same pull request
-- [ ] T015 [US3] Тримати попередню репліку до завершення canary в `serving/chart/`
+- [x] T015 [US3] Тримати попередню репліку до завершення canary в `serving/chart/`
 - [ ] T016 [US3] Описати відкат моделі в `docs/runbooks/model-rollback.md`
 
 ## Phase 6: User Story 4 - Відповідь можна пояснити (P2)
