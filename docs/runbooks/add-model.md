@@ -1,39 +1,38 @@
-# Додавання моделі
+# Adding a model
 
-Модель описується одним записом `serving/catalog/<профіль>/<назва>.yaml` (`local` або `prod`). Поля й правила: [schema.json](../../serving/catalog/schema.json) і [контракт каталогу](../../specs/005-model-serving/contracts/model-catalog.md).
+A model is described by one record, `serving/catalog/<profile>/<name>.yaml` (`local` or `prod`). Fields and rules: [schema.json](../../serving/catalog/schema.json) and the [catalog contract](../../specs/005-model-serving/contracts/model-catalog.md).
 
-## Чого ще немає
+## Not built yet
 
-- `serving/catalog/licenses.yaml`: без цього списку кожен запис відхиляється з помилкою `license не зі списку`.
-- Записів моделей у `serving/catalog/prod/` і `serving/catalog/local/` та їхніх наборів у `clusters/` (005 T008).
-- Застосунків Argo CD для моделей і маршрутів шлюзу (`apps/gateway/`, 005 T013): після злиття запису модель сама не розгортається й клієнтам не доступна.
-- PVC `model-weights` і запуску завдання ваг у кластері. Жоден образ чарту в кластері не запускався.
+- Model records in `serving/catalog/prod/` and `serving/catalog/local/` and their sets in `clusters/` (005 T008).
+- Argo CD applications for models and gateway routes (`apps/gateway/`, 005 T013): merging a record does not deploy the model or expose it to clients.
+- The `model-weights` PVC and a run of the weights job in a cluster. No chart image has been started in a cluster.
 
-## Порядок
+## Steps
 
-1. Вибрати ревізію ваг (40 символів SHA коміту) і скласти `SHA256SUMS` у форматі виводу `sha256sum`. `sha256` запису є сумою самого файлу `SHA256SUMS`.
-2. Перевірити ліцензію моделі. Ідентифікатор має бути в `serving/catalog/licenses.yaml`; якщо списку чи ідентифікатора немає, їх додає окремий pull request зі схваленням власника.
-3. Створити файл запису. `name` дорівнює назві файлу. Приклад із вигаданими значеннями: [example-chat.yaml](../../serving/catalog/tests/valid/example-chat.yaml).
-4. Для пулу `shared` сума `gpu.memoryGiB` усіх моделей не перевищує 90 ГіБ. Для інших пулів це межа для кожної моделі.
-5. Якщо задано `fallback`, цей запис має бути в тому самому профілі.
-6. Перевірити з кореня репозиторію:
+1. Pick the weights revision (the 40-character commit SHA) and write `SHA256SUMS` in the `sha256sum` output format. The record's `sha256` is the checksum of the `SHA256SUMS` file itself.
+2. Check the model license. Its identifier must be in [licenses.yaml](../../serving/catalog/licenses.yaml) (currently `Apache-2.0` and `MIT`). Adding an identifier needs a human decision, in a separate pull request.
+3. Create the record. `name` equals the file name. An example with made-up values: [example-chat.yaml](../../serving/catalog/tests/valid/example-chat.yaml).
+4. In the `shared` pool the sum of `gpu.memoryGiB` of all models must not exceed 90 GiB. In the other pools the limit applies to each model.
+5. A `fallback`, if set, must be a record in the same profile.
+6. Check from the repository root:
 
    ```sh
    mise exec -- make test-models
-   RECORD=serving/catalog/<профіль>/<назва>.yaml
-   mise exec -- helm template <назва> serving/chart -f "$RECORD"
-   mise exec -- helm template <назва> serving/weights -f "$RECORD" --set sourceRepo=<організація>/<назва> --set-file sums=<шлях>/SHA256SUMS
+   RECORD=serving/catalog/<profile>/<name>.yaml
+   mise exec -- helm template <name> serving/chart -f "$RECORD"
+   mise exec -- helm template <name> serving/weights -f "$RECORD" --set sourceRepo=<organization>/<name> --set-file sums=<path>/SHA256SUMS
    ```
 
-   Чарт моделі типово забороняє весь вхідний трафік: дозволені джерела задає `network.ingressFrom`. Симулятору ваги не потрібні, тому третя команда для нього зайва.
-7. Відкрити pull request. Перевірка [models](../../.github/workflows/models.yml) перевіряє ліцензію, схему та пам'ять карток.
+   The model chart denies all inbound traffic by default: allowed sources are set in `network.ingressFrom`. The simulator needs no weights, so skip the third command for it.
+7. Open a pull request. The [models](../../.github/workflows/models.yml) check verifies the license, the schema and the card memory.
 
-Ваги завантажує окреме завдання: [serving/weights](../../serving/weights/README.md). Під моделі стартує лише з позначкою перевірених ваг.
+A separate job downloads the weights: [serving/weights](../../serving/weights/README.md). The model pod starts only with the verified-weights marker.
 
-## Нова назва моделі для алертів
+## New model names and alerts
 
-Алерт [scale.model_not_ready](model-not-ready.md) знає лише `deepseek`, `qwen-shared`, `qwen-closed` і `qwen-code`. Модель, яка працює за розкладом під іншою назвою, треба додати в [правило](../../observability/alerts/models.yaml) та монітор [Datadog](../../infra/modules/datadog/main.tf).
+The [scale.model_not_ready](model-not-ready.md) alert knows only `deepseek`, `qwen-shared`, `qwen-closed` and `qwen-code`. A model that runs on a schedule under another name must be added to the [rule](../../observability/alerts/models.yaml) and the [Datadog](../../infra/modules/datadog/main.tf) monitor.
 
-## Відкат
+## Rollback
 
-Скасувати коміт із записом через `git revert` і pull request. Ваги на томі лишаються; їх прибирає людина.
+Revert the commit with the record using `git revert` and a pull request. The weights stay on the volume; a person removes them.
