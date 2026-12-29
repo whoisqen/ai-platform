@@ -396,6 +396,7 @@ ai-platform-config/
 │   │   ├── image_publish_test.py          # 001
 │   │   ├── nightly_test.py                # 001
 │   │   ├── deploy.sh                      # 002
+│   │   ├── infra.sh                       # 002
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
@@ -508,6 +509,7 @@ ai-platform-config/
 │   │   ├── disaster-recovery.md           # 009
 │   │   ├── gpu-idle.md                    # 004
 │   │   ├── gpu-pools.md                   # 006
+│   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001
 │   │   ├── model-rollback.md              # 008
 │   │   ├── packages.md                    # 001
