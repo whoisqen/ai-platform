@@ -102,6 +102,35 @@ class FetchTest(unittest.TestCase):
         self.assertIn(f"{dora.API}/repos/owner/repo/commits/{7:040x}/pulls", requested)
         self.assertEqual(dora.metrics(fetched, at(11), at(13))["time_to_restore_hours_median"], 120)
 
+    def test_matches_an_inner_commit_of_an_older_pull_request(self):
+        data, inner = events(), "c" + f"{11:039x}"
+        data["pulls"][-1]["body"] = ""
+        data["commits"]["8"][0]["commit"]["message"] = f"This reverts commit {inner}."
+        fake = self.fake(data, [])
+
+        def get(url):
+            if url.endswith(f"/commits/{inner}/pulls"):
+                return [data["pulls"][0]], None
+            return fake(url)
+
+        fetched = dora.fetch("owner/repo", "main", at(11), get)
+        # Pull request 1 was merged on 2026-03-02 12:00, the revert on 2026-03-12.
+        self.assertEqual(dora.metrics(fetched, at(11), at(13))["time_to_restore_hours_median"], 228)
+
+    def test_dangling_references_do_not_stop_the_report(self):
+        data = events()
+        data["pulls"][-1]["body"] = f"Reverts owner/repo#999\nThis reverts commit {'d' * 40}."
+        data["commits"]["8"][0]["commit"]["message"] = "change"
+        fake = self.fake(data, [])
+
+        def get(url):
+            if url.endswith(("/pulls/999", f"/commits/{'d' * 40}/pulls")):
+                raise urllib.error.HTTPError(url, 404 if "999" in url else 422, "missing", {}, None)
+            return fake(url)
+
+        fetched = dora.fetch("owner/repo", "main", at(11), get)
+        self.assertIsNone(dora.metrics(fetched, at(11), at(13))["time_to_restore_hours_median"])
+
 
 class CommandTest(unittest.TestCase):
     def test_reads_a_recorded_file(self):

@@ -123,6 +123,23 @@ def pages(get, url):
         yield from items
 
 
+def lookup(get, url):
+    """Items behind a reference from a pull request text, which may point to nothing."""
+    try:
+        items, following = get(url)
+    except urllib.error.HTTPError as error:
+        if error.code in (404, 422):
+            return []
+        raise
+    if not isinstance(items, list):
+        return [items]
+    return items + list(pages(get, following))
+
+
+def pull_commits(get, base, number):
+    return list(pages(get, f"{base}/pulls/{number}/commits?per_page=100"))
+
+
 def fetch(repository, branch, since, get):
     """Collects the pull requests and commits needed for the window starting at since."""
     base = f"{API}/repos/{repository}"
@@ -136,16 +153,20 @@ def fetch(repository, branch, since, get):
     commits = {}
     for number, pull in list(pulls.items()):
         if pull.get("merged_at") and when(pull["merged_at"]) >= since:
-            commits[str(number)] = list(pages(get, f"{base}/pulls/{number}/commits?per_page=100"))
+            commits[str(number)] = pull_commits(get, base, number)
     # Reverted pull requests can be older than the window.
     for number in list(commits):
         numbers, shas = revert_references(repository, pulls[int(number)], commits[number])
         for target in numbers - pulls.keys():
-            pulls[target] = get(f"{base}/pulls/{target}")[0]
+            for found in lookup(get, f"{base}/pulls/{target}"):
+                pulls[target] = found
         for sha in shas:
             if find_by_sha(sha, pulls.values(), commits) is None:
-                for pull in pages(get, f"{base}/commits/{sha}/pulls"):
-                    pulls.setdefault(pull["number"], pull)
+                for found in lookup(get, f"{base}/commits/{sha}/pulls"):
+                    pulls.setdefault(found["number"], found)
+                    # The commit may be an inner one, so the match needs the commit list.
+                    if str(found["number"]) not in commits:
+                        commits[str(found["number"])] = pull_commits(get, base, found["number"])
     return {"repository": repository, "pulls": list(pulls.values()), "commits": commits}
 
 
