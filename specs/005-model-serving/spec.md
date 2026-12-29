@@ -138,13 +138,13 @@ Where this amendment differs from the text above, the amendment applies.
 
 | Route | Model | Mode |
 | --- | --- | --- |
-| `code` | DeepSeek V4.1 Flash (checkpoint `DeepSeek-V4.1-Flash-1214`, MIT) | Set on every request; normal unless decided otherwise (open question) |
-| `reasoning` | The same DeepSeek V4.1 Flash deployment | Reasoning |
+| `code` | DeepSeek V4.1 Flash (checkpoint `DeepSeek-V4.1-Flash-1214`, MIT) | Normal (`thinking: false`), set on every request |
+| `reasoning` | The same DeepSeek V4.1 Flash deployment | Reasoning (`thinking: true`), set on every request |
 | `general` | Qwen4-35B-A3B | Set by the model entry |
 
 There is no separate reasoning model. A route does not widen access: the department's group still selects the pool, and a request for a closed-pool model from a group without that right is still refused with 403.
 
-### User Story 5 - Three routes and two DeepSeek modes (Priority: P2)
+### User Story 5 - Three routes, reasoning switched per request (Priority: P2)
 
 A client chooses `code`, `reasoning` or `general`, and the gateway selects the model and the mode.
 
@@ -153,9 +153,9 @@ A client chooses `code`, `reasoning` or `general`, and the gateway selects the m
 **Acceptance Scenarios**:
 
 1. **Given** a request to any DeepSeek route, **When** the gateway forwards it, **Then** the thinking mode is set explicitly in the request, whatever the client sent.
-2. **Given** two DeepSeek replicas run, **When** both have free capacity, **Then** one serves reasoning requests by default and the other normal requests.
-3. **Given** two DeepSeek replicas run, **When** the preferred replica is saturated or unavailable, **Then** the request goes to the other replica with its requested mode.
-4. **Given** only one DeepSeek replica runs, **When** requests of both modes arrive, **Then** it serves both.
+2. **Given** several DeepSeek replicas run, **When** requests of either mode arrive, **Then** any replica serves them; all replicas are identical.
+3. **Given** a request on `reasoning`, **When** it reaches a replica, **Then** thinking is on; on `code` it is off.
+4. **Given** one DeepSeek replica is unavailable, **When** requests of both modes arrive, **Then** the remaining replicas serve them.
 5. **Given** each model has its own minimum and maximum replica count, **When** one model scales, **Then** the other models' replica counts do not change.
 
 ### User Story 6 - Narrow semantic cache for repeated general questions (Priority: P3)
@@ -175,13 +175,12 @@ A repeated general question on `general` is answered from the cache of the same 
 ### Edge Cases
 
 - Eligibility cannot be established: the request bypasses the cache.
-- A replica restarts and two replicas run again: the default modes are split again without manual action.
 
 ### Functional Requirements
 
 - **FR-011**: The gateway MUST expose the routes `code`, `reasoning` and `general`.
 - **FR-012**: The gateway MUST set the DeepSeek thinking mode explicitly on every request.
-- **FR-013**: Splitting replicas by default mode MUST allow overflow to the other replica.
+- **FR-013**: DeepSeek replicas MUST be identical; the reasoning mode MUST NOT determine which replica can serve a request.
 - **FR-014**: Each model MUST have its own minimum and maximum replica count.
 - **FR-015**: The semantic cache MUST apply only to repeated general questions on `general`, and MUST bypass any request whose eligibility is unknown.
 - **FR-016**: The semantic cache MUST NOT serve `code`, `reasoning`, agent tool calls, or answers that use access-restricted documents or personal data.

@@ -69,13 +69,19 @@
 
 **Decision** (owner): The gateway passes `chat_template_kwargs: {"thinking": <bool>, "reasoning_effort": <value>}` on every request; vLLM 0.31.0 or later. An unset value means thinking is on.
 
-**Not verified**: The behaviour on the pinned vLLM version and checkpoint, the accepted `reasoning_effort` values, a server-side default per replica, and whether Agent Router can add these fields to the request body (T040).
+**Not verified**: The behaviour on the pinned vLLM version and checkpoint, the accepted `reasoning_effort` values, and whether Agent Router can add these fields to the request body (T040).
 
 ### DeepSeek hardware
 
-**Decision** (owner): One DeepSeek replica occupies an 8 x H200 server.
+**Decision** (owner): The DeepSeek GPU platform is 8 x H200, as in `infra/envs`; one replica occupies the whole server.
 
 **Open**: `serving/prices.yaml` prices the `deepseek` pool as 8 x RTX PRO 6000 in `eu-south1` and lists H200 only in `eu-north1` and `eu-west1`; the fallback variant named under "Неперевірене" becomes the primary one (T043).
+
+### Identical replicas
+
+**Decision** (owner): Replicas are not split by mode; the gateway switches reasoning per request.
+
+**Alternatives considered**: A default mode per replica with overflow. It adds routing rules and constrains scaling.
 
 ### Semantic cache
 
@@ -88,4 +94,3 @@
 ### Open after the route decision
 
 - `code` now targets DeepSeek, which supersedes `qwen-code` as its model. The `qwen-code` entry, the `code` pool and the `qwen-shared` fallback to it remain in the contract, schedule, alerts and Datadog; whether to retire the pool or keep it as a fallback is undecided.
-- The mode split is defined for one and two DeepSeek replicas. Stage 006 allows up to four; the split for three and four is undecided (needed by T039 and T042).

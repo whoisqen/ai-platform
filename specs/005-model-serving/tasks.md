@@ -90,18 +90,17 @@
 - [ ] T036 Записати виміряні TTFT, токени за секунду, пам'ять GPU, ціну й висновки в `docs/verification/performance-colab.md`
 - [ ] T037 [US3] Set the node label `nvidia.com/device-plugin.config: shared` on the general GPU pool in `talos/prod/`, so that time-slicing applies
 
-## Phase 10: User Story 5 - Three routes and two DeepSeek modes (P2)
+## Phase 10: User Story 5 - Three routes, reasoning switched per request (P2)
 
 **Goal**: A client chooses `code`, `reasoning` or `general`, and the gateway selects the model and the mode.
 
 **Independent Test**: Send a request to each route and check the model and the mode that reached the backend.
 
-- [ ] T038 [US5] Write tests of the three routes, the explicit mode on every DeepSeek request, one replica serving both modes and overflow in both directions in `tests/gateway/reasoning_mode_test.py`
-- [ ] T039 [US5] Add the replica default modes to `serving/catalog/schema.json` and `contracts/model-catalog.md`, and set separate min/max replicas per model in `serving/catalog/`
-- [ ] T040 [US5] Verify `chat_template_kwargs`, `reasoning_effort` and a per-replica default on vLLM 0.31.0 or later with `DeepSeek-V4.1-Flash-1214`, and request body rewriting in Agent Router; record in `research.md`
-- [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set the mode on every DeepSeek request in `apps/gateway/routes.yaml`
-- [ ] T042 [US5] Prefer the replica whose default mode matches, with overflow to the other one, in `apps/gateway/affinity.yaml` and `serving/chart/`
-- [ ] T043 [US5] Reconcile the DeepSeek pool hardware, region and price with 8 x H200 in `serving/prices.yaml` and `research.md`
+- [ ] T038 [US5] Write tests of the three routes, the explicit mode on every DeepSeek request and both modes served by any replica in `tests/gateway/reasoning_mode_test.py`
+- [ ] T039 [US5] Set separate min/max replicas per model in `serving/catalog/`
+- [ ] T040 [US5] Verify `chat_template_kwargs` and `reasoning_effort` on vLLM 0.31.0 or later with `DeepSeek-V4.1-Flash-1214`, and request body rewriting in Agent Router; record in `research.md`
+- [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`reasoning` on, `code` off) in `apps/gateway/routes.yaml`
+- [ ] T043 [US5] Reconcile the DeepSeek pool platform, region and price with 8 x H200 (`eu-north1` or `eu-west1`, as in `infra/envs`) in `serving/prices.yaml` and `research.md`
 
 ## Phase 11: User Story 6 - Narrow semantic cache (P3)
 
@@ -130,7 +129,7 @@
 Dependencies of User Stories 5 and 6 (amendment 2026-12-30):
 
 - T038 depends on T010. T040 depends on T011. T039 depends on T008 and T040.
-- T041 depends on T012, T013, T038 and T040. T042 depends on T022, T039 and T041. T043 has no dependencies.
+- T041 depends on T012, T013, T038 and T040. T043 has no dependencies. T042 is withdrawn: replicas are not split by mode.
 - T044 has no dependencies. T046 depends on T044 and T045.
 - T047 depends on T012, T041 and T046. T048 depends on T047 and on the reindex event of the stage 007 indexer.
 - T049 depends on T045, T047 and T048. The cache is enabled only after T049.
