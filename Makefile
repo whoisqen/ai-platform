@@ -68,6 +68,11 @@ test-metric-names:
 test-simulator-metrics:
 	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
 
+test-fork-secrets:
+	python3 -m venv .local/venv-manifests
+	.local/venv-manifests/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	.local/venv-manifests/bin/python -B tests/ci/fork_secrets_test.py
+
 PROFILE ?= local
 
 doctor:
@@ -220,6 +225,10 @@ test-infra-policy:
 test-infra-envs: export TF_PLUGIN_CACHE_DIR := $(TF_PLUGIN_CACHE_DIR)
 test-infra-envs:
 	./tests/cluster/infra_envs_test.sh
+
+# Plan, apply and drift pipelines on a local encrypted state, without cloud; runs in infra.yml.
+test-infra-apply:
+	tests/ci/infra_apply_test.sh
 
 test-talos-prod:
 	./tests/cluster/talos_prod_test.sh

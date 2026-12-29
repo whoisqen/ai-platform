@@ -1,0 +1,8 @@
+name: bad
+on:
+  pull_request:
+jobs:
+  job:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo ok
