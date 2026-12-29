@@ -36,7 +36,7 @@
 
 **Independent Test**: Увійти двома тестовими користувачами й порівняти доступ.
 
-- [ ] T012 [US2] Написати тести входу й заборон для кожної групи та вимкнення працівника за 15 хвилин у `tests/access/groups_test.py`
+- [x] T012 [US2] Написати тести входу й заборон для кожної групи та вимкнення працівника за 15 хвилин у `tests/access/groups_test.py`
 - [ ] T013 [US2] Розгорнути Keycloak і PostgreSQL у `platform/security/keycloak/`. Add the database to `backup.databases` in `platform/data/postgres/` with a read-only role for the dump, and allow 5432 from the backup pods
 - [ ] T014 [US2] Описати групи, клієнтів, строк сесій і другий фактор за `contracts/groups.md` у `infra/modules/keycloak/`; для local застосовувати з `infra/envs/local/services/` під час `make local`
 - [ ] T015 [P] [US2] Підключити Argo CD до Keycloak у `platform/delivery/argocd/`

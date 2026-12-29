@@ -1,0 +1,3 @@
+# Local without the heavy services: plain HTTP on localhost through port-forward, no proxy.
+hostname: http://localhost:8080
+proxyHeaders: ""

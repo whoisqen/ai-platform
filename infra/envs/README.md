@@ -29,6 +29,8 @@ tofu -chdir=prod/cluster apply -var-file=<шлях>/cluster.tfvars
 | `cluster` | `<середовище>/cluster/` | мережа, системний пул, сервер VPN, сховища, DNS, облікові записи | `<середовище>/cluster.tfstate` |
 | `services` | `<середовище>/services/` | ресурси сервісів для готового кластера | `<середовище>/services.tfstate` |
 
+Окремо від цих двох є одноразовий корінь `prod/keycloak-bootstrap/`: його застосовує людина між розгортанням Keycloak і першим `services`, стан локальний і зашифрований ([кроки](../modules/keycloak/README.md)).
+
 `cluster` застосовується першим. `services` читає лише його виходи й нічого в ньому не змінює. Пули GPU не входять до жодного стану: їх створює Cluster Autoscaler.
 
 Справжні значення prod лежать у приватному репозиторії `ai-platform-config`, а не тут.
