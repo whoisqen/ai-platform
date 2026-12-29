@@ -32,6 +32,8 @@ Every profile must choose: `tls.enabled` and the opposite value in `openbao.glob
   - `openbao/openbao-tls` with `tls.crt`, `tls.key`, `ca.crt`; the certificate needs the names `openbao.openbao.svc`, `openbao-0.openbao-internal` and the address `127.0.0.1`;
   - `postgres/openbao-ca` with `ca.crt`, used by the `SecretStore`.
 
+The `manifests` check (`scripts/ci/manifests.py`) renders `local-lite` and `ci` with `values-local.yaml`, and `prod` with a placeholder seal that exists only in the check and is never deployed. An Application gets neither.
+
 OpenBao does not notice a renewed certificate by itself: restart the pod. `values-prod.yaml` has no seal yet (KMS is 003/T007), so prod does not render on its own. Nothing was applied to prod.
 
 ## Unseal
