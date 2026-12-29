@@ -1,0 +1,61 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-privileges
+policies:
+  - ../../disallow-privileges.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-privileges
+    isValidatingPolicy: true
+    kind: Pod
+    result: pass
+    resources:
+      - restricted
+      - privileged-false
+      - bind-service
+      - plain-volume
+      - host-flags-false
+  - policy: disallow-privileges
+    isValidatingPolicy: true
+    kind: Deployment
+    result: pass
+    resources:
+      - deploy-restricted
+  - policy: disallow-privileges
+    isValidatingPolicy: true
+    kind: CronJob
+    result: pass
+    resources:
+      - cron-restricted
+  - policy: disallow-privileges
+    isValidatingPolicy: true
+    kind: Pod
+    result: fail
+    resources:
+      - privileged
+      - escalation-unset
+      - escalation-true
+      - no-security-context
+      - caps-not-dropped
+      - caps-partly-dropped
+      - caps-added
+      - host-network
+      - host-pid
+      - host-ipc
+      - host-path
+      - init-privileged
+      - ephemeral-privileged
+  - policy: disallow-privileges
+    isValidatingPolicy: true
+    kind: Deployment
+    result: fail
+    resources:
+      - deploy-privileged
+  - policy: disallow-privileges
+    isValidatingPolicy: true
+    kind: CronJob
+    result: fail
+    resources:
+      - cron-privileged
