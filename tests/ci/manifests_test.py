@@ -75,6 +75,7 @@ class RepositoryTest(unittest.TestCase):
         self.assertIn("Rendered platform/demo/routed: local,local-lite,ci,prod", self.output)
 
     def test_local_registry_is_accepted_in_local_and_rejected_in_prod(self):
+        self.assertNotIn("FAIL platform/demo/routed [", self.output)
         lines = self.lines("routed")
         self.assertEqual(len(lines), 1, self.output)
         self.assertIn("[prod]: policy public-images", lines[0])

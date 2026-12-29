@@ -131,7 +131,6 @@ class Checker:
         copy = self.prepare_chart(chart)
         if copy is None:
             return
-        self.covered.setdefault(chart, set()).add(profile)
         key = (chart, release, namespace, tuple(options))
         if key not in self.renders:
             args = ["helm", "template", release, str(copy), "--namespace", namespace]
@@ -149,6 +148,7 @@ class Checker:
         if result.returncode:
             self.fail(f"{source or chart} [{profile}]", "render", result.stderr)
             return
+        self.covered.setdefault(chart, set()).add(profile)
         for part in re.split(r"^---[ \t]*$", result.stdout, flags=re.MULTILINE):
             template = re.search(r"^# Source: [^/\n]+/(\S+)$", part, re.MULTILINE)
             self.add(part, f"{chart}/{template.group(1)}" if template else chart, [profile])
@@ -237,7 +237,8 @@ class Checker:
                 values = self.root / entry.lstrip("/") if entry.startswith("/") else self.root / path / entry
             if values.is_file():
                 options.append(("--values", values.read_text(encoding="utf-8")))
-                profile_own = values.stem.startswith("values-") or set(values.parts) & set(PROFILES)
+                inside = values.resolve().relative_to(self.root).parts
+                profile_own = values.stem.startswith("values-") or set(inside) & set(PROFILES)
                 if values != self.root / path / "values.yaml" and not profile_own:
                     shared.append(options[-1])
             elif not helm.get("ignoreMissingValueFiles"):
