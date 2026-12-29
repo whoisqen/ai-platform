@@ -2,7 +2,7 @@
 
 Зберігає метрики 24 години для панелей, алертів і KEDA (004, T005; FR-001). Простір імен `monitoring`, реліз `prometheus`. Адреса: `http://prometheus.monitoring.svc:9090`.
 
-Чарт `prometheus-community/prometheus` 31.3.4: Prometheus v3.17.0 і kube-state-metrics v2.21.0, образи за digest, по одній репліці. Alertmanager (004 T014), Pushgateway, node-exporter і config-reloader вимкнено.
+Чарт `prometheus-community/prometheus` 31.3.4: Prometheus v3.17.0 і kube-state-metrics v2.21.0, образи за digest, по одній репліці. Pushgateway, node-exporter і config-reloader вимкнено.
 
 ## Залежить від
 
@@ -19,7 +19,7 @@
 
 ## Правила
 
-`files/rules/` містить посилання на `observability/alerts/`, вони потрапляють у ConfigMap `prometheus-rules`. Зміни підхоплює `--config.auto-reload`. Сповіщення нікуди не надсилаються, доки немає Alertmanager (T014), там же `group_wait` не більше 30 с.
+`files/rules/` містить посилання на `observability/alerts/`, вони потрапляють у ConfigMap `prometheus-rules`. Зміни підхоплює `--config.auto-reload`. Алерти отримує [Alertmanager](../alertmanager/README.md) (`alertmanager.monitoring.svc:9093`); маршрути й отримувачі описані там.
 
 ## Права
 
