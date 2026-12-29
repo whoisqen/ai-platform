@@ -1,4 +1,4 @@
-# Порт API-сервера (6443) і вхід вебхука не обмежені за адресою: вузли не задаються ipBlock у Cilium.
+# API server port (6443) and webhook ingress are not restricted by address: Cilium ipBlock cannot select nodes.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

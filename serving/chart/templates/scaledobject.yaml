@@ -19,6 +19,12 @@ spec:
     name: {{ $name }}
   minReplicaCount: {{ int .Values.replicas.min }}
   maxReplicaCount: {{ int (required "replicas.max: required catalog field" .Values.replicas.max) }}
+  pollingInterval: {{ int .Values.autoscaling.pollingSeconds }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: {{ int .Values.autoscaling.scaleDownSeconds }}
   triggers:
     - type: prometheus
       metricType: AverageValue

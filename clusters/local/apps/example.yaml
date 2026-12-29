@@ -1,11 +1,11 @@
-# Приклад застосунку профілю local; на ньому drift_test перевіряє повернення ручної зміни.
+# Example application of the local profile; drift_test checks on it that a manual change is reverted.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: example
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-wave: "5"
 spec:
   project: default
   source:

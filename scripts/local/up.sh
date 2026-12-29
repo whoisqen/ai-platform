@@ -100,7 +100,7 @@ fi
 
 [[ $cluster == ai-platform* ]] || die "cluster name must start with ai-platform"
 [[ $dir == */.local/* ]] || die "state directory must be inside a .local directory: $dir"
-for tool in docker talosctl kubectl helm curl sha256sum; do
+for tool in docker talosctl kubectl helm curl sha256sum openssl git; do
   command -v "$tool" >/dev/null || die "$tool is not installed (run through mise exec)"
 done
 docker info >/dev/null 2>&1 || die "Docker is not running"
@@ -206,8 +206,8 @@ until [[ -s $TALOSCONFIG ]] &&
   sleep 3
 done
 
-install_chart() { # release source-dir helm-arguments...
-  local release=$1 source=$2 chart=$cache_dir/charts/$1
+install_chart() { # release source-dir helm-arguments...; CHART_NAMESPACE overrides kube-system
+  local release=$1 source=$2 chart=$cache_dir/charts/$1 namespace=${CHART_NAMESPACE:-kube-system}
   mkdir -p "$chart"
   # keep charts/ with the downloaded dependency, replace everything that comes from git
   rm -rf "${chart:?}/templates"
@@ -221,10 +221,10 @@ install_chart() { # release source-dir helm-arguments...
     [[ $(helm dependency list "$chart") =~ [[:space:]]ok[[:space:]] ]] || helm dependency build "$chart" >/dev/null
   fi
   # an interrupted install leaves a pending release that blocks the next upgrade
-  if [[ -n $(helm list -n kube-system --pending -q --filter "^$release\$") ]]; then
-    helm uninstall "$release" -n kube-system --wait >/dev/null
+  if [[ -n $(helm list -n "$namespace" --pending -q --filter "^$release\$") ]]; then
+    helm uninstall "$release" -n "$namespace" --wait >/dev/null
   fi
-  helm upgrade --install "$release" "$chart" -n kube-system --wait --timeout 15m "${@:3}" >/dev/null
+  helm upgrade --install "$release" "$chart" -n "$namespace" --create-namespace --wait --timeout 15m "${@:3}" >/dev/null
 }
 
 # downloaded once per cache; the checksum is verified on every run
@@ -289,6 +289,55 @@ stage storage
 install_chart local-path "$repo/platform/data/storage/local"
 kubectl apply -f "$repo/platform/data/storage/local/network-policy.yaml"
 kubectl -n local-path-storage rollout status deployment/local-path-provisioner --timeout=600s
+
+# the model image goes to the local registry; its tag is the hash of the only build input
+publish_model_image() {
+  local context=$repo/images/local-model tag reference push_address
+  tag=df-$(sha256sum "$context/Dockerfile" | cut -c1-12)
+  push_address=$("$repo/scripts/local/registry.sh" push-address)
+  if curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.index.v1+json' -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+    -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' "http://$push_address/v2/local-model/manifests/$tag" 2>/dev/null; then
+    echo "local-model:$tag is already in the registry"
+    return
+  fi
+  docker image inspect "local-model:$tag" >/dev/null 2>&1 || docker build -t "local-model:$tag" "$context"
+  reference=$push_address/local-model:$tag
+  docker tag "local-model:$tag" "$reference"
+  docker push --quiet "$reference" >/dev/null
+  docker rmi "$reference" >/dev/null
+}
+
+# random keys of Agent Router, created once and kept only in the cluster
+agent_router_seeds() {
+  local namespace=envoy-gateway-system name
+  kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  # the gateway accepts routes only from labelled namespaces
+  kubectl label namespace "$namespace" ai-platform/gateway-access=true --overwrite >/dev/null
+  for name in ai-gateway-mcp-seed ai-gateway-file-id-seed; do
+    kubectl -n "$namespace" get secret "$name" >/dev/null 2>&1 ||
+      openssl rand -hex 32 | tr -d '\n' | kubectl -n "$namespace" create secret generic "$name" --from-file=seed=/dev/stdin >/dev/null
+  done
+}
+
+if [[ $profile != ci ]]; then
+  stage model image
+  publish_model_image
+  stage Agent Router secrets
+  agent_router_seeds
+
+  stage Argo CD
+  CHART_NAMESPACE=argocd install_chart argocd "$repo/platform/delivery/argocd" -f "$cache_dir/charts/argocd/values-local.yaml"
+  kubectl -n argocd apply -f "$repo/platform/delivery/argocd/network-policy.yaml" >/dev/null
+
+  stage applications
+  [[ -z $(git -C "$repo" status --porcelain) ]] || echo "uncommitted changes are not deployed: Argo CD reads the last commit" >&2
+  "$repo/scripts/local/git.sh" push HEAD main
+  # AIP_ROOT=0 leaves the applications to be applied by hand, one at a time
+  if [[ ${AIP_ROOT:-1} == 1 ]]; then
+    kubectl apply -f "$repo/clusters/local/root.yaml" >/dev/null
+    kubectl -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null
+  fi
+fi
 
 stage finished
 echo "KUBECONFIG=$KUBECONFIG"

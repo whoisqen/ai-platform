@@ -1,4 +1,4 @@
-# Метрики для KEDA.
+# Metrics for KEDA and alerts.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

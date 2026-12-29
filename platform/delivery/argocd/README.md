@@ -11,14 +11,7 @@
 
 ## Встановлення
 
-У `local` реліз ставиться з `values-local.yaml`, мережеві політики застосовуються окремо, якщо `network-policy.yaml` прибрано з копії чарта. Далі в Git-сховище відправляють гілку `main` і застосовують кореневий застосунок:
-
-```bash
-scripts/local/git.sh push HEAD main
-kubectl apply -f clusters/local/root.yaml
-```
-
-`scripts/local/up.sh` цих кроків ще не виконує. Порядок застосунків описано у [waves.md](waves.md).
+У `local` усе робить `scripts/local/up.sh`: ставить реліз із `values-local.yaml`, застосовує `network-policy.yaml`, відправляє поточний коміт гілкою `main` у локальне Git-сховище та застосовує `clusters/local/root.yaml`. `AIP_ROOT=0` пропускає останній крок, щоб додавати застосунки по одному. Порядок застосунків описано у [waves.md](waves.md).
 
 CRD `applicationsets` більший за межу анотації клієнтського `kubectl apply`, тому маніфести застосовують `helm install` або `kubectl apply --server-side`. Для наступних синхронізацій CRD мають `ServerSideApply=true`. Пароль Redis створює Job `argocd-redis-secret-init` у самому кластері, ключ і сертифікат сервера створює `argocd-server`.
 

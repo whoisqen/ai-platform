@@ -1,20 +1,20 @@
 gateway:
-  # Порт Service і слухача однаковий: він входить в адресу видавця токенів.
+  # Service and listener ports are equal: the port is part of the token issuer URL.
   port: 443
-  # Порожньо: будь-яка назва.
+  # Empty: any hostname.
   hostname: ""
-  # Secret із tls.crt і tls.key; поза local його створюють поза Git.
+  # Secret with tls.crt and tls.key; outside local it is created outside Git.
   tlsSecretName: gateway-tls
 
-# Власний CA лише для local; публічний видавець ще не визначений (001 research).
+# Own CA only for local; the public issuer is not chosen yet (001 research).
 selfSigned:
   enabled: false
   hosts: []
 
 cert-manager:
-  # Права на Secret усіх просторів, тому лише там, де є видавець (local).
+  # It can access Secrets of all namespaces, so only where there is an issuer (local).
   enabled: false
-  # Назви ресурсів не залежать від назви релізу.
+  # Resource names do not depend on the release name.
   fullnameOverride: cert-manager
   crds:
     enabled: true
@@ -29,12 +29,12 @@ cert-manager:
   acmesolver:
     image:
       digest: sha256:e2ee200a9dbff9adc03965c64177513412deae42f7a5b838f75567b58c5b9cbb
-  # Перевірочний Job не потрібен: Argo CD чекає на стан ресурсів.
+  # No startup check Job: Argo CD waits for resource health.
   startupapicheck:
     enabled: false
   prometheus:
     enabled: false
-  # Межі не вимірювались, їх треба перевірити на живому кластері.
+  # Limits are not measured yet; verify on a live cluster.
   resources:
     requests: {cpu: 20m, memory: 64Mi}
     limits: {cpu: 200m, memory: 256Mi}

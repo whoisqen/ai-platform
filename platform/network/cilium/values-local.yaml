@@ -1,5 +1,5 @@
 cilium:
   gatewayAPI:
-    # Балансувальника в local немає: Envoy слухає порт шлюзу на всіх вузлах.
+    # local has no load balancer: Envoy listens on the gateway port on every node.
     hostNetwork:
       enabled: true

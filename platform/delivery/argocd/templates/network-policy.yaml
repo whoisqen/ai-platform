@@ -1,7 +1,7 @@
 {{ .Files.Get "network-policy.yaml" }}
 {{- with .Values.gitServer }}
 ---
-# Локальне Git-сховище поза кластером, у приватній мережі.
+# Local Git storage outside the cluster, in the private network.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

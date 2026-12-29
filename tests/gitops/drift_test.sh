@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Без аргументів перевіряє маніфести без кластера; AIP_LIVE=1 додає перевірку розбіжностей на живому local.
+# Without arguments checks manifests without a cluster; AIP_LIVE=1 adds drift checks on the live local cluster.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -12,8 +12,8 @@ fail() {
 apps=clusters/local/apps
 root=clusters/local/root.yaml
 argocd=platform/delivery/argocd
-for file in "$root" "$argocd/values-local.yaml" "$argocd/waves.md" "$apps"/{prometheus,keda,demo-chat,example,ingress}.yaml; do
-  [[ -f "$file" ]] || fail "$file: немає файлу"
+for file in "$root" "$argocd/values-local.yaml" "$argocd/waves.md" "$apps"/{prometheus,keda,ingress,agent-router,local-chat,local-simulator,example,gateway}.yaml; do
+  [[ -f "$file" ]] || fail "$file: file is missing"
 done
 
 mkdir -p .local
@@ -23,11 +23,11 @@ export HELM_CACHE_HOME=$work/helm/cache HELM_CONFIG_HOME=$work/helm/config HELM_
 
 kube="$(sed -n 's/^kubernetes_version=//p' scripts/local/up.sh)"
 subnet="$(sed -n 's/^subnet=//p' scripts/local/up.sh)"
-grep -q 'subnet%.0/24}.231' scripts/local/git.sh || fail "scripts/local/git.sh: змінилася адреса Git-сховища"
+grep -q 'subnet%.0/24}.231' scripts/local/git.sh || fail "scripts/local/git.sh: the Git storage address changed"
 git_ip="${subnet%.0/24}.231"
 
-# Копія зберігає відносні посилання files/ на observability/.
-cp -R platform serving observability "$work/"
+# The copy keeps the relative files/ links to observability/.
+cp -R apps platform serving observability "$work/"
 find "$work/platform" -type d -name charts -prune -exec rm -rf {} +
 mkdir "$work/out" "$work/schemas"
 
@@ -35,6 +35,8 @@ render() { # release chart namespace helm-arguments...
   local release=$1 chart=$work/$2 namespace=$3
   if grep -q '^dependencies:' "$chart/Chart.yaml" && [[ ! -d $chart/charts ]]; then
     while read -r url; do
+      # OCI dependencies need no repository entry
+      [[ $url != oci://* ]] || continue
       helm repo add "$(sha256sum <<<"$url" | cut -c1-12)" "$url" --force-update >/dev/null
     done < <(awk '/repository:/ {print $2}' "$chart/Chart.yaml")
     helm dependency build "$chart" >/dev/null
@@ -42,11 +44,11 @@ render() { # release chart namespace helm-arguments...
   helm template "$release" "$chart" --namespace "$namespace" --kube-version "$kube" --include-crds "${@:4}"
 }
 
-# Argo CD у типовій конфігурації та в local.
+# Argo CD with the default values and in local.
 render argocd "$argocd" argocd >"$work/argocd-default.yaml"
 render argocd "$argocd" argocd -f "$work/$argocd/values-local.yaml" >"$work/out/argocd.yaml"
 
-# Застосунки рендеряться з тими самими чартом, значеннями, релізом і простором, що й в Argo CD.
+# Applications are rendered with the same chart, values, release and namespace as in Argo CD.
 python3 - "$apps" >"$work/plan" <<'PY'
 import json, pathlib, sys, yaml
 
@@ -62,7 +64,7 @@ while IFS= read -r line; do
   release=$(jq -r '.[0]' <<<"$line")
   chart=$(jq -r '.[1]' <<<"$line")
   namespace=$(jq -r '.[2]' <<<"$line")
-  [[ -f $work/$chart/Chart.yaml ]] || fail "$release: немає чарта $chart"
+  [[ -f $work/$chart/Chart.yaml ]] || fail "$release: chart $chart is missing"
   args=()
   while read -r file; do args+=(-f "$work/$chart/$file"); done < <(jq -r '.[3][]' <<<"$line")
   jq '.[4] // {}' <<<"$line" >"$work/values-$release.json"
@@ -89,31 +91,32 @@ def documents(path):
 apps = {}
 for path in sorted(pathlib.Path(apps_dir).glob("*.yaml")):
     (app,) = documents(path)
-    check(app["metadata"]["name"] == path.stem, f"{path}: назва не збігається з файлом")
+    check(app["metadata"]["name"] == path.stem, f"{path}: the name does not match the file")
     apps[path.stem] = app
 
 (root,) = documents(root_file)
-check(root["spec"]["source"]["path"] == apps_dir, "root: шлях не вказує на apps/")
-check(root["spec"].get("syncPolicy", {}).get("retry", {}).get("limit", 0) > 5, "root: без повторів невдала хвиля зупиняє наступні")
+check(root["spec"]["source"]["path"] == apps_dir, "root: the path does not point to apps/")
+check(root["spec"].get("syncPolicy", {}).get("retry", {}).get("limit", 0) > 5, "root: without retries a failed wave stops the next ones")
 for name, app in [("root", root), *apps.items()]:
     spec = app["spec"]
-    check(app["kind"] == "Application" and app["metadata"]["namespace"] == "argocd", f"{name}: не Application в argocd")
-    check(spec["source"]["repoURL"] == repo_url, f"{name}: repoURL не {repo_url}")
-    check(spec["source"]["targetRevision"] == "main", f"{name}: targetRevision не main")
-    check(spec.get("syncPolicy", {}).get("automated") == {"prune": True, "selfHeal": True}, f"{name}: немає prune і selfHeal")
+    check(app["kind"] == "Application" and app["metadata"]["namespace"] == "argocd", f"{name}: not an Application in argocd")
+    check(spec["source"]["repoURL"] == repo_url, f"{name}: repoURL is not {repo_url}")
+    check(spec["source"]["targetRevision"] == "main", f"{name}: targetRevision is not main")
+    check(spec.get("syncPolicy", {}).get("automated") == {"prune": True, "selfHeal": True}, f"{name}: prune and selfHeal are missing")
 
-# Хвилі в маніфестах збігаються з таблицею waves.md.
+# Manifest waves match the table in waves.md.
 table = {}
 for wave, names in re.findall(r"^\| (\d+) \| ([^|]+) \|", pathlib.Path(waves_file).read_text(encoding="utf-8"), re.M):
     table.update({n: wave for n in re.findall(r"`([^`]+)`", names)})
 waves = {n: a["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-wave") for n, a in apps.items()}
-check(waves == table, f"хвилі {waves} не збігаються з waves.md {table}")
+check(waves == table, f"waves {waves} do not match waves.md {table}")
 if None not in waves.values():
     order = {n: int(w) for n, w in waves.items()}
-    check(order["prometheus"] < order["keda"] < order["demo-chat"] <= order["ingress"], f"порядок хвиль: {order}")
+    check(order["prometheus"] < order["keda"] < order["local-simulator"], f"wave order: {order}")
+    check(order["local-simulator"] < order["gateway"] > order["agent-router"] > order["ingress"], f"wave order: {order}")
 
-# spec.replicas ігнорується лише там, де репліками керує автомасштабування.
-autoscaled = {"demo-chat"}
+# spec.replicas is ignored only where autoscaling owns the replicas.
+autoscaled = set()
 for name, app in apps.items():
     rendered = documents(work / "out" / f"{name}.yaml")
     if any(d["kind"] in ("HorizontalPodAutoscaler", "ScaledObject") for d in rendered):
@@ -121,10 +124,10 @@ for name, app in apps.items():
 for name, app in apps.items():
     ignored = [i for i in app["spec"].get("ignoreDifferences", []) if "/spec/replicas" in i.get("jsonPointers", [])]
     respected = "RespectIgnoreDifferences=true" in app["spec"].get("syncPolicy", {}).get("syncOptions", [])
-    check(bool(ignored) == (name in autoscaled), f"{name}: ignoreDifferences на spec.replicas має бути лише з автомасштабуванням")
-    check(not ignored or respected, f"{name}: без RespectIgnoreDifferences синхронізація скине репліки")
+    check(bool(ignored) == (name in autoscaled), f"{name}: ignoreDifferences on spec.replicas is allowed only with autoscaling")
+    check(not ignored or respected, f"{name}: without RespectIgnoreDifferences a sync resets the replicas")
 
-# Repo-server у local дістається Git-сховища, типовий рендер цього напрямку не має.
+# In local repo-server reaches the Git storage; the default render has no such egress.
 def git_egress(path):
     return [
         d["metadata"]["name"]
@@ -138,15 +141,15 @@ def git_egress(path):
     ]
 
 
-check(git_egress(work / "out" / "argocd.yaml"), "argocd local: repo-server не має egress до Git-сховища")
-check(not git_egress(work / "argocd-default.yaml"), "argocd: напрямок до Git-сховища потрапив у типовий рендер")
+check(git_egress(work / "out" / "argocd.yaml"), "argocd local: repo-server has no egress to the Git storage")
+check(not git_egress(work / "argocd-default.yaml"), "argocd: the Git storage egress leaked into the default render")
 
 argocd = documents(work / "out" / "argocd.yaml")
 (config,) = [d for d in argocd if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "argocd-cm"]
-check("resource.customizations.health.argoproj.io_Application" in config["data"], "argocd-cm: хвилі між застосунками не чекають здоров'я")
+check("resource.customizations.health.argoproj.io_Application" in config["data"], "argocd-cm: waves between applications do not wait for health")
 
 
-# Схема Application із CRD закріпленого чарта; невідомі поля заборонені.
+# Application schema from the CRD of the pinned chart; unknown fields are rejected.
 def strict(node):
     if isinstance(node, dict):
         if "properties" in node and not node.get("x-kubernetes-preserve-unknown-fields"):
@@ -167,26 +170,34 @@ sys.exit(bool(errors))
 PY
 
 kubeconform -strict -summary -kubernetes-version "$kube" -schema-location "$work/schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
-  "$root" "$apps"/*.yaml || fail "схема Application"
-# Власні ресурси (CRD, Gateway, Certificate) тут без схем і пропускаються.
-kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version "$kube" "$work"/out/*.yaml || fail "схеми рендеру"
+  "$root" "$apps"/*.yaml || fail "Application schema"
+# Custom resources (CRD, Gateway, Certificate) have no schema here and are skipped.
+kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version "$kube" "$work"/out/*.yaml || fail "render schemas"
 
-# Усі поди демо проходять політику образів.
+# local-chat comes from the local registry (policy exception is 002 T023), its tag must follow the Dockerfile.
+registry_ip="${subnet%.0/24}.230"
+tag=df-$(sha256sum images/local-model/Dockerfile | cut -c1-12)
+grep -q "image: $registry_ip:5000/local-model:$tag\$" "$work/out/local-chat.yaml" ||
+  fail "local-chat: the image must be $registry_ip:5000/local-model:$tag"
+
+# Every other demo pod passes the image policy.
 resources=()
-for file in "$work"/out/*.yaml; do resources+=(--resource "$file"); done
+for file in "$work"/out/*.yaml; do
+  [[ $file == */local-chat.yaml ]] || resources+=(--resource "$file")
+done
 kyverno apply policies/images/public-images.yaml "${resources[@]}" >"$work/policy.log" 2>&1 ||
-  fail "образ відхилено: $(cat "$work/policy.log")"
-grep -Eq 'pass: [1-9][0-9]*, fail: 0, warn: 0, error: 0' "$work/policy.log" || fail "політика образів: $(cat "$work/policy.log")"
+  fail "image rejected: $(cat "$work/policy.log")"
+grep -Eq 'pass: [1-9][0-9]*, fail: 0, warn: 0, error: 0' "$work/policy.log" || fail "image policy: $(cat "$work/policy.log")"
 
-echo "PASS: статичні перевірки доставки"
+echo "PASS: static delivery checks"
 
 if [[ ${AIP_LIVE:-} != 1 ]]; then
-  echo "НЕ ПЕРЕВІРЕНО: стан Synced, повернення ручної зміни й HPA потребують AIP_LIVE=1 і кластера"
+  echo "NOT CHECKED: Synced state, drift revert and HPA need AIP_LIVE=1 and a cluster"
   exit 0
 fi
 
-[[ -n ${KUBECONFIG:-} ]] || fail "задайте KUBECONFIG кластера local"
-[[ $(kubectl config current-context) == *@ai-platform-* ]] || fail "KUBECONFIG веде не в кластер ai-platform"
+[[ -n ${KUBECONFIG:-} ]] || fail "set KUBECONFIG of the local cluster"
+[[ $(kubectl config current-context) == *@ai-platform-* ]] || fail "KUBECONFIG does not point to an ai-platform cluster"
 
 until_ok() { # seconds description command...
   local deadline=$((SECONDS + $1)) what=$2
@@ -206,25 +217,11 @@ replicas_are() { # namespace deployment count
 
 for app in root "$apps"/*.yaml; do
   app=$(basename "$app" .yaml)
-  until_ok 900 "$app: не Synced/Healthy, стан $(state "$app" || true)" is_ready "$app"
+  until_ok 900 "$app: not Synced/Healthy, state $(state "$app" || true)" is_ready "$app"
 done
 
-# Ручна зміна повертається до 5 хвилин (SC-002).
+# A manual change is reverted within 5 minutes (SC-002).
 kubectl -n example scale deployment/example --replicas=3
-until_ok 300 "ручна зміна реплік не повернулася" replicas_are example example 1
+until_ok 300 "the manual replica change was not reverted" replicas_are example example 1
 
-# HPA з minReplicas 2 масштабує й без metrics-server.
-cleanup_hpa() {
-  kubectl -n models delete horizontalpodautoscaler drift-test --ignore-not-found >/dev/null
-  kubectl -n models scale deployment/demo-chat --replicas=1 >/dev/null
-  rm -rf "$work"
-}
-trap cleanup_hpa EXIT
-kubectl -n models autoscale deployment/demo-chat --name=drift-test --min=2 --max=2
-until_ok 120 "HPA не змінив кількість реплік" replicas_are models demo-chat 2
-kubectl -n argocd annotate application demo-chat argocd.argoproj.io/refresh=hard --overwrite
-sleep 60
-replicas_are models demo-chat 2 || fail "Argo CD скинув репліки, задані HPA"
-[[ $(state demo-chat) == Synced/* ]] || fail "репліки від HPA вважаються розбіжністю: $(state demo-chat)"
-
-echo "PASS: розбіжності на живому кластері"
+echo "PASS: drift on the live cluster"

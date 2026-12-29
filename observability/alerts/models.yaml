@@ -1,0 +1,14 @@
+# Model alerts (006); notifications need Alertmanager (004 T014).
+groups:
+  - name: models
+    interval: 15s
+    rules:
+      - alert: model.waiting
+        expr: sum by (namespace, model_name) (vllm:num_requests_waiting) > 0
+        for: 30s
+        keep_firing_for: 30s
+        labels:
+          service: models
+        annotations:
+          summary: "Requests are waiting for a free model replica"
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/model-queue.md

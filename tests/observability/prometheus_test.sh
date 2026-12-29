@@ -116,11 +116,14 @@ check(config["global"]["scrape_interval"] == "30s", "global scrape_interval")
 check(config["global"]["evaluation_interval"] == "30s", "evaluation_interval")
 check("alerting" not in config and "remote_write" not in config, "Alertmanager і remote_write не в T005")
 jobs = {j["job_name"]: j for j in config["scrape_configs"]}
-check(set(jobs) == {"prometheus", "kube-state-metrics", "keda-operator"}, f"jobs: {sorted(jobs)}")
+check(set(jobs) == {"prometheus", "kube-state-metrics", "keda-operator", "local-simulator"}, f"jobs: {sorted(jobs)}")
 for name, job in jobs.items():
     check(job.get("scrape_interval", "30s") in ("15s", "30s"), f"{name}: scrape_interval понад 30s")
-    check(set(job) <= {"job_name", "scrape_interval", "honor_labels", "static_configs"}, f"{name}: {sorted(job)}")
-    for static in job["static_configs"]:
+    allowed_keys = {"job_name", "scrape_interval", "honor_labels", "static_configs", "dns_sd_configs", "relabel_configs"}
+    check(set(job) <= allowed_keys, f"{name}: {sorted(job)}")
+    if "dns_sd_configs" in job:
+        check({"target_label": "namespace", "replacement": "models"} in job["relabel_configs"], f"{name}: no namespace label")
+    for static in job.get("static_configs", []):
         check(static.get("labels", {}).get("namespace"), f"{name}: ціль без мітки namespace")
 check(jobs.get("kube-state-metrics", {}).get("honor_labels") is True, "KSM без honor_labels")
 

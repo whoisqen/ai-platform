@@ -1,4 +1,4 @@
-# Corefile Talos 1.14.9 з одним доданим правилом: *.localhost веде на Service шлюзу.
+# Corefile of Talos 1.14.9 with one added rule: *.localhost resolves to the gateway Service.
 apiVersion: v1
 kind: ConfigMap
 metadata:

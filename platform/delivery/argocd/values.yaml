@@ -24,7 +24,7 @@ argo-cd:
       # Без локального admin: пароля немає ні в Git, ні в кластері.
       admin.enabled: false
       exec.enabled: false
-      # Без цього здоров'я дочірніх Application не рахується і хвилі між застосунками не чекають.
+      # Without this child Application health is not computed and waves do not wait between applications.
       resource.customizations.health.argoproj.io_Application: |
         hs = {}
         hs.status = "Progressing"

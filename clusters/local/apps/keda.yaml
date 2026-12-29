@@ -1,4 +1,4 @@
-# CRD KEDA більші за межу анотації клієнтського apply.
+# KEDA CRDs exceed the annotation limit of client-side apply.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

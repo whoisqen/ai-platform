@@ -6,8 +6,10 @@
 | --- | --- | --- |
 | 1 | `prometheus` | Джерело метрик для KEDA |
 | 2 | `keda` | CRD `ScaledObject` мають з'явитися до моделей |
-| 3 | `demo-chat`, `example` | Застосунки |
-| 4 | `ingress` | Останнім: несправний шлюз не блокує решту, хоча `root` тоді не стане Healthy |
+| 3 | `ingress` | cert-manager потрібен для сертифіката вебхука Agent Router |
+| 4 | `agent-router` | Контролери та CRD шлюзу моделей |
+| 5 | `local-chat`, `local-simulator`, `example` | Застосунки |
+| 6 | `gateway` | Лише після контролера: інакше под Envoy стартує без `extProc` |
 
 Cilium і `local-path` ставить `scripts/local/up.sh` до Argo CD, тому їх тут немає. Усередині застосунку `ingress` свої хвилі задає його чарт.
 

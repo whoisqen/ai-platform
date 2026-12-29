@@ -91,6 +91,15 @@ prometheus:
           static_configs:
             - targets: ["keda-operator.keda.svc:8080"]
               labels: {namespace: keda}
+        # every replica is scraped through the headless Service; the job name equals the Deployment name
+        - job_name: local-simulator
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [local-simulator-metrics.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
 
   kube-state-metrics:
     fullnameOverride: kube-state-metrics

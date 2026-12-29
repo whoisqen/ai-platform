@@ -48,6 +48,9 @@ autoscaling:
   prometheusAddress: http://prometheus.monitoring.svc:9090
   # waiting requests per replica that the queue is allowed to hold
   waitingPerReplica: 2
+  # KEDA polling and HPA scale-down stabilization; the defaults of both projects
+  pollingSeconds: 30
+  scaleDownSeconds: 300
 
 # порожній список забороняє весь вхідний трафік
 network:
