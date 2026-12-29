@@ -60,7 +60,7 @@
 - [x] T026 [P] [US3] Створити модуль системного пулу й сервера VPN у `infra/modules/nodes/`
 - [x] T027 [P] [US3] Створити модуль сховищ: S3, спільна файлова система для ваг, сховище копій баз в іншому регіоні, у `infra/modules/storage/`
 - [x] T028 [P] [US3] Створити модулі DNS і сервісних облікових записів у `infra/modules/dns/` та `infra/modules/iam/`
-- [ ] T029 [US3] Описати CSI-драйвер Nebius для prod у `platform/data/storage/prod/`
+- [x] T029 [US3] Описати CSI-драйвер Nebius для prod у `platform/data/storage/prod/`
 - [x] T030 [US3] Зібрати окремий образ Talos для вузлів із GPU: опис розширень у `talos/prod/gpu-schematic.yaml`
 - [x] T031 [US3] Описати конфігурацію вузлів prod, завантаження образу й перший запуск кластера в `talos/prod/`
 - [x] T032 [US3] Описати середовище `prod` зі змінними локації та типу GPU і сховищем стану S3 із шифруванням та блокуванням у `infra/envs/`
