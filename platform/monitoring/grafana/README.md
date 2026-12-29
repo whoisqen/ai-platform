@@ -1,6 +1,6 @@
 # Grafana
 
-Показує панель «Platform state» (004, T005; US1). Простір імен `monitoring`, реліз `grafana`.
+Показує панелі «Platform state» (004, T005; US1) і «Model gateway: usage and estimated cost» (004, T034; US4). Простір імен `monitoring`, реліз `grafana`.
 
 Чарт `grafana-community/grafana` 15.7.1 (Grafana 13.4.1, distroless), образ за digest, одна репліка, без сховища. Старий репозиторій `grafana/helm-charts` зупинився на 10.x.
 
