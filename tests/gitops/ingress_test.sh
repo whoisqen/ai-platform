@@ -156,7 +156,7 @@ kyverno apply "$policy" --resource "$work/workloads.yaml" >"$work/allowed.log" 2
   fail "images rejected: $(cat "$work/allowed.log")"
 grep -Eq "pass: ${#workloads[@]}, fail: 0, warn: 0, error: 0, skip: 0" "$work/allowed.log" ||
   fail "the image policy did not check every pod: $(cat "$work/allowed.log")"
-sed -E 's/@sha256:[0-9a-f]{64}/:v1.22.0/' "$work/workloads.yaml" >"$work/tag-only.yaml"
+sed -E 's/(:v1\.22\.0)?@sha256:[0-9a-f]{64}/:v1.22.0/' "$work/workloads.yaml" >"$work/tag-only.yaml"
 if kyverno apply "$policy" --resource "$work/tag-only.yaml" >"$work/denied.log" 2>&1; then
   fail "an image without digest was not rejected"
 fi

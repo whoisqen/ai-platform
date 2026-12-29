@@ -20,36 +20,36 @@ make local-down PROFILE=ci
 
 Повторний `make local` продовжує перерваний запуск і не перестворює вузли, якщо вони всі є.
 
-Кластер, створений до появи вхідного шлюзу, треба перестворити, бо порт і дзеркало реєстру задаються лише під час створення вузлів (кеші зберігаються):
+A cluster created before the ingress gateway appeared has to be recreated, because the port and the registry mirror are set only when the nodes are created (caches are kept):
 
 ```bash
 make local-down
 make local
 ```
 
-## Шлюз, локальні Git і реєстр
+## Gateway, local Git and registry
 
-- `local` і `local-lite` публікують порт шлюзу на `127.0.0.1:8443`, а поди знаходять `*.localhost` через CoreDNS. Профіль `ci` отримує CRD і контролер Gateway API: без порту, слухача на мережі вузла й правила DNS.
-- `make local` ставить Argo CD і застосовує `clusters/local/root.yaml`; шлюз і сертифікати розгортає вже Argo CD із [platform/network/ingress](../../platform/network/ingress/README.md).
-- Git-сховище має сталу адресу в мережі кластера, і з неї Argo CD лише читає. `make local` відправляє туди поточний коміт гілкою `main`; незакомічені зміни не розгортаються.
-- Реєстр образів також поза кластером: вузли читають його за адресою `scripts/local/registry.sh address`, а пишуть у нього з комп'ютера за адресою `scripts/local/registry.sh push-address`.
-- Профіль `ci` локальних Git і реєстру не запускає.
+- `local` and `local-lite` publish the gateway port on `127.0.0.1:8443`, and pods resolve `*.localhost` through CoreDNS. The `ci` profile gets the Gateway API CRDs and controller: no port, no listener on the node network and no DNS rule.
+- `make local` installs Argo CD and applies `clusters/local/root.yaml`; the gateway and certificates are then deployed by Argo CD from [platform/network/ingress](../../platform/network/ingress/README.md).
+- The Git repository has a fixed address in the cluster network, and Argo CD only reads from it. `make local` pushes the current commit there as the `main` branch; uncommitted changes are not deployed.
+- The image registry is also outside the cluster: nodes read it at `scripts/local/registry.sh address`, and the computer pushes to it at `scripts/local/registry.sh push-address`.
+- The `ci` profile starts neither the local Git nor the registry.
 
-## Демо
+## Demo
 
 ```bash
 make demo
 ```
 
-Ціль виконує `make local`, потім `tests/e2e/demo_test.sh`: застосунки `Synced` і `Healthy`, повернення ручної зміни, HTTPS-відповідь `local-simulator` і `local-chat` через шлюз, репліки симулятора 1→N→1 під навантаженням, алерт `model.waiting` спрацьовує й закривається. Повторно перевірити без запуску кластера: `make test-demo`.
+The target runs `make local`, then `tests/e2e/demo_test.sh`: applications are `Synced` and `Healthy`, a manual change is reverted, `local-simulator` and `local-chat` answer over HTTPS through the gateway, simulator replicas go 1→N→1 under load, and the `model.waiting` alert fires and closes. To check again without starting a cluster: `make test-demo`.
 
-Коли порт 8443 зайнятий і вільної пам'яті менше за поріг `make doctor`:
+When port 8443 is busy and free memory is below the `make doctor` threshold:
 
 ```bash
 AIP_GATEWAY_PORT=18443 AIP_MIN_MEMORY_GB=8 make demo
 ```
 
-Видалення кластера: `make local-down` (кеші образів лишаються), разом із кешами `make local-purge`.
+Delete the cluster with `make local-down` (image caches are kept), or together with the caches with `make local-purge`.
 
 ## Інструменти
 
@@ -123,7 +123,7 @@ AIP_CLUSTER=ai-platform-test make local-down
 
 ### `has no gateway port`
 
-Вузли створені без порту шлюзу. Перестворити кластер:
+The nodes were created without the gateway port. Recreate the cluster:
 
 ```bash
 make local-down
@@ -132,13 +132,13 @@ make local
 
 ### `is busy, free it or set AIP_GATEWAY_PORT`
 
-Порт `127.0.0.1:8443` зайнятий іншою програмою (`ss -ltnp`). Звільнити його або, якщо програму зупиняти не можна, задати інший порт хоста:
+Port `127.0.0.1:8443` is taken by another program (`ss -ltnp`). Free it or, if the program must not be stopped, set another host port:
 
 ```bash
 AIP_GATEWAY_PORT=18443 make local
 ```
 
-Адреси `*.localhost:8443` тоді з комп'ютера не працюють: адреса для браузера й подів перестає збігатися, тому це лише для перевірок. Запит до шлюзу з правильними назвою та Host:
+`*.localhost:8443` addresses then do not work from the computer: the address for the browser and for pods no longer matches, so this is for checks only. A request to the gateway with the right name and Host:
 
 ```bash
 curl --cacert .local/local-ca.crt --connect-to keycloak.localhost:8443:127.0.0.1:18443 https://keycloak.localhost:8443/

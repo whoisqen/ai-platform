@@ -6,7 +6,7 @@
 
 Кластери профілів `local`, `local-lite` і `ci` створює `make local` (параметр `PROFILE`) за конфігурацією з `talos/local/` та `talos/ci/`.
 
-Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються), його тест `local/users_test.py` а також застосунки Argo CD: `local/root.yaml` і `local/apps/` (`prometheus`, `keda`, `ingress`, `agent-router`, `local-chat`, `local-simulator`, [приклад](../platform/delivery/example/README.md), `gateway`). Порядок описано у [waves.md](../platform/delivery/argocd/waves.md). Keycloak, OpenBao, Loki та Kyverno в цей демонстраційний набір не входять. `make local` встановлює Argo CD і застосовує `local/root.yaml`; `make demo` додатково перевіряє результат ([runbook](../docs/runbooks/local.md#демо)).
+Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються), його тест `local/users_test.py`, а також застосунки Argo CD: `local/root.yaml` і `local/apps/` (`prometheus`, `grafana`, `loki`, `keda`, `ingress`, `agent-router`, `gateway`, `local-chat`, `local-simulator`, `external-secrets`, `openbao`, `kyverno`, `postgres`, [приклад](../platform/delivery/example/README.md)). Порядок описано у [waves.md](../platform/delivery/argocd/waves.md). Keycloak у цей демонстраційний набір не входить. `make local` встановлює Argo CD і застосовує `local/root.yaml`; `make demo` додатково перевіряє результат ([runbook](../docs/runbooks/local.md#demo)).
 
 | Що | Стан |
 | --- | --- |

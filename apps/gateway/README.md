@@ -1,16 +1,16 @@
-# Шлюз моделей
+# Model gateway
 
-Одна репліка Envoy під керуванням Agent Router (`platform/network/agent-router/`). Маршрут обирається за полем `model` запиту, перелік у `routes.yaml`. Простір імен і реліз: `envoy-gateway-system`, `gateway`.
+A single Envoy replica managed by Agent Router (`platform/network/agent-router/`). The route is chosen by the `model` field of the request; the list is in `routes.yaml`. Namespace and release: `envoy-gateway-system`, `gateway`.
 
 ```bash
 helm template gateway apps/gateway/chart -n envoy-gateway-system -f apps/gateway/chart/values-local.yaml -f apps/gateway/routes.yaml
 ```
 
-## Залежить від
+## Depends on
 
-- Контролерів і CRD з `platform/network/agent-router/`.
-- Service моделей із `serving/chart` у просторі `models`; назва дорівнює `name` запису каталогу.
-- Дозволу входу в записах моделей, інакше запити не дійдуть:
+- Controllers and CRDs from `platform/network/agent-router/`.
+- Model Services from `serving/chart` in the `models` namespace; the name equals the `name` of the catalog entry.
+- Ingress permission in the model entries, otherwise requests do not get through:
 
 ```yaml
 network:
@@ -21,15 +21,15 @@ network:
         matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
 ```
 
-- Для входу ззовні: Cilium Gateway `platform` і мітка `ai-platform/gateway-access: "true"` на просторі `envoy-gateway-system`.
+- For access from outside: the Cilium Gateway `platform` and the `ai-platform/gateway-access: "true"` label on the `envoy-gateway-system` namespace.
 
-## Доступ
+## Access
 
-Токенів і груп ще немає (T012). У `local` `https://chat.localhost:8443/v1` відповідає будь-кому, хто дістане порт на `127.0.0.1`. Без `values-local.yaml` зовнішнього маршруту немає.
+There are no tokens or groups yet (T012). In `local`, `https://chat.localhost:8443/v1` answers anyone who can reach the port on `127.0.0.1`. Without `values-local.yaml` there is no external route.
 
-## Перевірка
+## Check
 
-Без кластера: `mise exec -- tests/gitops/agent_router_test.sh`.
+Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh`.
 
 ```bash
 curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completions \
@@ -37,6 +37,6 @@ curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completion
   -d '{"model":"local-chat","messages":[{"role":"user","content":"hi"}]}'
 ```
 
-Наживо перевірено запитом із `tests/e2e/demo_test.sh` (порт хоста 18443) для `local-chat` і `local-simulator`.
+Verified live by the request from `tests/e2e/demo_test.sh` (host port 18443) for `local-chat` and `local-simulator`.
 
-Ще немає: двох реплік, справедливої черги, `cache_salt`, запасних моделей, маршрутів відділів.
+Not there yet: two replicas, fair queueing, `cache_salt`, fallback models, department routes.

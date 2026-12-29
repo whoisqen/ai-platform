@@ -1,9 +1,9 @@
-# Черга запитів до моделі (`model.waiting`)
+# Model request queue (`model.waiting`)
 
-Алерт означає, що понад 30 секунд запити чекають вільної репліки моделі.
+The alert means that requests have been waiting for a free model replica for more than 30 seconds.
 
-1. Перевірити кількість реплік і стан автомасштабування: `kubectl -n models get deployment,scaledobject,hpa`.
-2. Якщо реплік уже `replicas.max`, навантаження перевищує межу запису каталогу (`serving/catalog/`).
-3. Якщо реплік менше межі, перевірити події `ScaledObject` і доступність Prometheus з простору `keda`.
+1. Check the replica count and the autoscaling state: `kubectl -n models get deployment,scaledobject,hpa`.
+2. If there are already `replicas.max` replicas, the load exceeds the limit of the catalog entry (`serving/catalog/`).
+3. If there are fewer replicas than the limit, check the `ScaledObject` events and that Prometheus is reachable from the `keda` namespace.
 
-Алерт закривається сам, коли черга порожня понад 30 секунд. Сповіщення поки нікуди не надсилаються: Alertmanager немає.
+The alert closes by itself when the queue has been empty for more than 30 seconds. Notifications are not sent anywhere yet: there is no Alertmanager in the local demo.
