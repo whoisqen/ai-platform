@@ -322,7 +322,11 @@ ai-platform-config/
 │   │   └── schema.json                    # 005
 │   ├── bench/                             # 005 · заміри швидкості й ціни
 │   │   ├── tests/                         # 005
-│   │   └── colab.ipynb                    # 005
+│   │   ├── colab.ipynb                    # 005
+│   │   ├── matrix.json                    # 005
+│   │   ├── report.py                      # 005
+│   │   ├── requirements.txt               # 005
+│   │   └── run.py                         # 005
 │   ├── chart/                             # 005
 │   │   ├── Chart.yaml                     # 005
 │   │   ├── values.yaml                    # 005
