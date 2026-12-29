@@ -1,0 +1,149 @@
+# The openbao key belongs to the chart dependency, the other keys to templates/ of this chart.
+openbao:
+  fullnameOverride: openbao
+  injector:
+    enabled: false
+  server:
+    # Digest of the multi-arch index of image 2.7.4.
+    image:
+      tag: 2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    # Limits were not measured and must be checked on a live cluster.
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+    updateStrategyType: RollingUpdate
+    # Binds system:auth-delegator, required to verify ServiceAccount tokens.
+    authDelegator:
+      enabled: true
+    serviceAccount:
+      serviceDiscovery:
+        enabled: false
+    statefulSet:
+      securityContext:
+        container:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+    extraArgs: -config=/openbao/extra
+    volumes:
+      - name: extra
+        configMap: {name: openbao-extra}
+      # Created by scripts/local/keys.sh apply, never by the chart.
+      - name: unseal
+        secret: {secretName: openbao-unseal, defaultMode: 288} # 0440 in octal
+      - name: tmp
+        emptyDir: {sizeLimit: 16Mi}
+    volumeMounts:
+      - {name: extra, mountPath: /openbao/extra, readOnly: true}
+      - {name: unseal, mountPath: /openbao/unseal, readOnly: true}
+      - {name: tmp, mountPath: /tmp}
+    standalone:
+      # TLS is off, see README.md.
+      config: |
+        ui = false
+        listener "tcp" {
+          tls_disable = 1
+          address = "[::]:8200"
+          cluster_address = "[::]:8201"
+        }
+        storage "raft" {
+          path = "/openbao/data"
+          node_id = "openbao-0"
+        }
+
+# The seal is set by the profile: without auto-unseal the chart does not render.
+seal:
+  config: ""
+
+# Self-initialization runs once, on empty storage; later changes are not applied. No root token is kept.
+bootstrap:
+  config: |
+    audit "file" "stdout" {
+      options {
+        file_path = "stdout"
+      }
+    }
+    initialize "kv" {
+      request "mount" {
+        operation = "update"
+        path = "sys/mounts/secret"
+        data = {
+          type = "kv"
+          options = {
+            version = "2"
+          }
+        }
+      }
+    }
+    initialize "policies" {
+      request "reader" {
+        operation = "update"
+        path = "sys/policies/acl/external-secrets-postgres"
+        data = {
+          policy = <<EOT
+    path "secret/data/postgres/*" {
+      capabilities = ["read"]
+    }
+    EOT
+        }
+      }
+      request "writer" {
+        operation = "update"
+        path = "sys/policies/acl/secrets-writer"
+        data = {
+          policy = <<EOT
+    path "secret/data/postgres/*" {
+      capabilities = ["create", "update"]
+    }
+    path "secret/metadata/postgres/*" {
+      capabilities = ["read", "list"]
+    }
+    EOT
+        }
+      }
+    }
+    initialize "kubernetes" {
+      request "enable" {
+        operation = "update"
+        path = "sys/auth/kubernetes"
+        data = {
+          type = "kubernetes"
+        }
+      }
+      request "config" {
+        operation = "update"
+        path = "auth/kubernetes/config"
+        data = {
+          kubernetes_host = "https://kubernetes.default.svc:443"
+        }
+      }
+      request "reader" {
+        operation = "update"
+        path = "auth/kubernetes/role/external-secrets-postgres"
+        data = {
+          bound_service_account_names = ["external-secrets-openbao"]
+          bound_service_account_namespaces = ["postgres"]
+          audience = "openbao"
+          token_policies = ["external-secrets-postgres"]
+          token_ttl = "10m"
+          token_max_ttl = "1h"
+        }
+      }
+      request "writer" {
+        operation = "update"
+        path = "auth/kubernetes/role/secrets-writer"
+        data = {
+          bound_service_account_names = ["openbao-writer"]
+          bound_service_account_namespaces = ["openbao"]
+          audience = "openbao"
+          token_policies = ["secrets-writer"]
+          token_ttl = "10m"
+          token_max_ttl = "10m"
+        }
+      }
+    }
+
+# One example SecretStore and ExternalSecret; needs External Secrets CRDs and namespace postgres.
+example:
+  enabled: false

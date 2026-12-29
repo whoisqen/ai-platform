@@ -1,0 +1,38 @@
+{{- if .Values.example.enabled }}
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: openbao
+  namespace: postgres
+spec:
+  provider:
+    vault:
+      server: http://openbao.openbao.svc:8200
+      path: secret
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: external-secrets-postgres
+          serviceAccountRef:
+            name: external-secrets-openbao
+            audiences: [openbao]
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: example
+  namespace: postgres
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: SecretStore
+    name: openbao
+  target:
+    name: example
+  data:
+    - secretKey: password
+      remoteRef:
+        key: postgres/example
+        property: password
+{{- end }}

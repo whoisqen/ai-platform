@@ -1,0 +1,6 @@
+# Login identity for writing secrets: only those who may create its token can use it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-writer
+automountServiceAccountToken: false

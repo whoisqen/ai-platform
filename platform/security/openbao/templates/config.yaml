@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openbao-extra
+data:
+  bootstrap.hcl: |
+    {{- .Values.bootstrap.config | nindent 4 }}
+  seal.hcl: |
+    {{- required "seal.config is required: add values-<profile>.yaml" .Values.seal.config | nindent 4 }}

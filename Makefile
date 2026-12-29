@@ -131,7 +131,7 @@ test-loki:
 test-external-secrets:
 	tests/gitops/external_secrets_test.sh
 
-# Качає чарт OpenBao з github.com; AIP_CONTAINER=1 і AIP_LIVE=1 вмикають перевірки в контейнері та кластері.
+# Downloads the OpenBao chart from github.com; AIP_CONTAINER=1 and AIP_LIVE=1 add container and cluster checks.
 test-secrets:
 	tests/secrets/unseal_test.sh
 

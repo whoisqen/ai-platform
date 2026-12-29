@@ -41,7 +41,8 @@ before=$(sha256sum "$path")
 AIP_KEYS_DIR=$key_dir "$keys" >/dev/null 2>&1 || fail "second run of keys.sh failed"
 [[ $(sha256sum "$path") == "$before" ]] || fail "keys.sh replaced an existing key"
 git check-ignore -q .local/openbao/unseal.key || fail "the key location is not ignored by Git"
-if AIP_KEYS_DIR=$work/plain "$keys" >/dev/null 2>&1; then fail "keys.sh wrote a key outside .local"; fi
+if AIP_KEYS_DIR=/nonexistent/plain "$keys" >/dev/null 2>"$work/plain.log"; then fail "keys.sh wrote a key outside .local"; fi
+grep -q 'inside a .local directory' "$work/plain.log" || fail "keys.sh: unexpected refusal: $(cat "$work/plain.log")"
 mkdir -p "$work/.local/short"
 printf short >"$work/.local/short/unseal.key"
 if AIP_KEYS_DIR=$work/.local/short "$keys" >/dev/null 2>&1; then fail "keys.sh accepted a truncated key"; fi
@@ -184,7 +185,7 @@ plaintext() {
   local rc=0
   if grep -HnE '^kind: *Secret *$|PRIVATE KEY-----' "$@"; then rc=1; fi
   if grep -HniE "(^|[^a-z])(password|passwd|client_secret|api_?key|token|current_key)[\"']? *[:=] *[\"']?[^ \"'{\$#]" "$@" |
-    grep -v 'file://'; then rc=1; fi
+    grep -vE 'file://|[:=] *(true|false) *(#.*)?$'; then rc=1; fi
   awk 'FNR == 1 { name = "" }
     name != "" && /^ *value: *[^ ]/ && !/^ *value: *""/ { print FILENAME ":" FNR ": literal value of " name; bad = 1 }
     { name = "" }
@@ -272,7 +273,7 @@ HCL
   docker run -d --name "$container" --label aip.test=openbao --network none --memory 512m \
     --add-host openbao-0.openbao-internal:127.0.0.1 --user "100:$(id -g)" \
     --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp \
-    -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_CLUSTER_ADDR=https://openbao-0.openbao-internal:8201 \
+    -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_API_ADDR=http://127.0.0.1:8200 -e BAO_CLUSTER_ADDR=https://openbao-0.openbao-internal:8201 \
     -e SKIP_CHOWN=true -e SKIP_SETCAP=true -e TEST_READER_LOGIN -e TEST_WRITER_LOGIN \
     -v "$volume:/openbao/data" -v "$run/config:/openbao/config:ro" -v "$run/extra:/openbao/extra:ro" \
     -v "$run/unseal:/openbao/unseal:ro" -v "$run/sa:/var/run/secrets/kubernetes.io/serviceaccount:ro" \

@@ -1,0 +1,12 @@
+# Profiles local, local-lite and ci: the unseal key is a file from scripts/local/keys.sh.
+openbao:
+  server:
+    dataStorage:
+      size: 1Gi
+
+seal:
+  config: |
+    seal "static" {
+      current_key_id = "local-1"
+      current_key = "file:///openbao/unseal/unseal.key"
+    }
