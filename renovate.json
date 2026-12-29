@@ -159,6 +159,48 @@
     },
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/gpu-operator/values\\.yaml$/"],
+      "matchStrings": ["\\boperator:\\s+version:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})", "validator:\\s+version:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "nvcr.io/nvidia/gpu-operator",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/gpu-operator/values\\.yaml$/"],
+      "matchStrings": ["devicePlugin:\\s+version:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})", "gfd:\\s+version:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "nvcr.io/nvidia/k8s-device-plugin",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/gpu-operator/values\\.yaml$/"],
+      "matchStrings": ["dcgmExporter:\\s+version:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "nvcr.io/nvidia/k8s/dcgm-exporter",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/gpu-operator/values\\.yaml$/"],
+      "matchStrings": ["manager:\\s+version:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "nvcr.io/nvidia/cloud-native/k8s-driver-manager",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/gpu-operator/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "registry.k8s.io/nfd/node-feature-discovery",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/alertmanager/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/prometheus/alertmanager",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "description": "BuildKit builder image has no registry host",
       "managerFilePatterns": ["/^\\.github/workflows/image\\.yml$/"],
       "matchStrings": [
@@ -203,6 +245,16 @@
     {
       "matchFileNames": ["platform/delivery/argocd/**"],
       "groupName": "argocd",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/monitoring/alertmanager/**"],
+      "groupName": "alertmanager",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/gpu/gpu-operator/**"],
+      "groupName": "gpu-operator",
       "separateMajorMinor": false
     },
     {

@@ -50,7 +50,7 @@
 - [ ] T016 [US3] Написати тест появи й видалення вузла KWOK і переходу на звичайний сервер у `tests/scaling/nodes_test.sh`
 - [ ] T017 [US3] Встановити Cluster Autoscaler із провайдером KWOK для local у `platform/gpu/cluster-autoscaler/values-local.yaml`
 - [ ] T018 [US3] Підключити адаптер Nebius для prod і сертифікати взаємного TLS між ним та autoscaler у `platform/gpu/cluster-autoscaler/values-prod.yaml`
-- [ ] T019 [US3] Описати порядок вибору тимчасових і звичайних серверів у `platform/gpu/cluster-autoscaler/priorities.yaml`
+- [x] T019 [US3] Описати порядок вибору тимчасових і звичайних серверів у `platform/gpu/cluster-autoscaler/priorities.yaml`
 
 ## Phase 6: User Story 4 - Форма «Нічна зміна» (P2)
 

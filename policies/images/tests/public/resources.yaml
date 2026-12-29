@@ -62,6 +62,69 @@ spec:
     - name: app
       image: cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:0.1.10@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nvidia
+spec:
+  containers:
+    - name: app
+      image: nvcr.io/nvidia/k8s-device-plugin@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nvidia-operator
+spec:
+  containers:
+    - name: app
+      image: nvcr.io/nvidia/gpu-operator@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nvidia-dcgm
+spec:
+  containers:
+    - name: app
+      image: nvcr.io/nvidia/k8s/dcgm-exporter@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nvidia-driver-manager
+spec:
+  containers:
+    - name: app
+      image: nvcr.io/nvidia/cloud-native/k8s-driver-manager@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nvcr-other-repository
+spec:
+  containers:
+    - name: app
+      image: nvcr.io/nvidia/driver@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nvcr-lookalike
+spec:
+  containers:
+    - name: app
+      image: nvcr.io/nvidia/gpu-operator-extra@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nvcr-nested
+spec:
+  containers:
+    - name: app
+      image: nvcr.io/nvidia/gpu-operator/extra@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -139,6 +202,15 @@ spec:
   containers:
     - name: app
       image: cr.eu-north1.nebius.cloud/e00other/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nvcr-other-org
+spec:
+  containers:
+    - name: app
+      image: nvcr.io/other-org/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ---
 apiVersion: v1
 kind: Pod
