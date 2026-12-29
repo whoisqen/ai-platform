@@ -214,7 +214,8 @@ def check(infra):
 def check_plan(path):
     """Violations of one plan, given as the output of `tofu show -json <planfile>`."""
     plan = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(plan, dict) or "format_version" not in plan:
+    # A state also has format_version; only a plan has planned_values.
+    if not isinstance(plan, dict) or "planned_values" not in plan:
         raise CheckError(f"{path.name} is not the JSON of an OpenTofu plan")
     return evaluate([], plan.get("resource_changes", []))
 

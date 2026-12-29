@@ -103,6 +103,7 @@ class PlanCommandTest(unittest.TestCase):
     def test_plan_that_replaces_the_realm_blocks(self):
         plan = {
             "format_version": "1.2",
+            "planned_values": {},
             "resource_changes": [change(["delete", "create"])],
         }
         result = self.run_plan(plan)
@@ -111,15 +112,14 @@ class PlanCommandTest(unittest.TestCase):
         self.assertNotIn("platform", result.stdout)
 
     def test_plan_without_realm_deletion_passes(self):
-        for plan in (
-            {"format_version": "1.2"},
-            {"format_version": "1.2", "resource_changes": [change(["update"])]},
-        ):
+        empty = {"format_version": "1.2", "planned_values": {}}
+        for plan in (empty, {**empty, "resource_changes": [change(["update"])]}):
             result = self.run_plan(plan)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_file_that_is_not_a_plan_is_an_error(self):
-        for plan in ({}, []):
+        state = {"format_version": "1.0", "terraform_version": "1.11.0", "values": {}}
+        for plan in ({}, [], {"format_version": "1.2"}, state):
             result = self.run_plan(plan)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("did not run", result.stdout)
