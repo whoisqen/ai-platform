@@ -29,7 +29,7 @@
 - [ ] T023 [US1] Додати межу 5 пунктів на набір, оцінку пошуку й версії судді та його промпту в `tests/quality/result.schema.json` і `scripts/models/compare.py`; результати різних суддів не порівнюються
 - [ ] T024 [US1] Написати промпт і рубрику судді, імітованого суддю й тести в `tests/quality/judge.py`
 - [ ] T025 [US1] Перевіряти, чи знайдено очікуваний документ (`source` з `images/demo-data/questions/questions.json`), у `tests/quality/retrieval.py`
-- [ ] T026 [US1] Обрати модель судді калібруванням на 50 відповідях і записати результат у `docs/verification/judge-calibration.md`
+- [ ] T026 [US1] Перевірити обрану модель судді (Gemma 4 31B) калібруванням на 50 відповідях і записати результат у `docs/verification/judge-calibration.md`
 - [ ] T027 [US1] Написати тест перевірки до злиття (без схвалення, новий коміт, форк, немає GPU) у `tests/release/premerge_test.py`
 - [ ] T028 [US1] Створити завдання перевірки кандидата після схвалення коміту, що повертає статус у pull request, у `platform/automation/model-tests/premerge.yaml`
 
