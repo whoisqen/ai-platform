@@ -13,6 +13,7 @@
 | `service.up` | три, з мітками `signal:deployment`, `statefulset`, `database-primary` | `kubernetes_state.deployment.replicas_available` і `replicas_desired`, `statefulset.replicas_ready` і `replicas_desired`, `pdb.pods_healthy` |
 | `backup.job_last_success` | один | `kubernetes_state.cronjob.duration_since_last_successful` |
 | `gpu.idle_at_night` | один і щоденний простій 07:00–19:30 у робочі дні | `dcgm.gpu_utilization` |
+| `scale.model_not_ready` | one monitor and three downtimes outside 07:50-19:00 on working days | `kubernetes_state.deployment.replicas_ready` |
 
 ## Що відтворено не повністю
 
@@ -35,10 +36,16 @@
 - мітку `pool` не підтверджено; замість `instance` тут `host`;
 - свят, як і правило Prometheus, монітор не знає.
 
+`scale.model_not_ready`:
+
+- the monitor knows no holidays and will notify on a holiday;
+- a missing Deployment is not seen, unlike in the Prometheus rule;
+- whether Datadog accepts the `IN` filter and notifies after a downtime is not verified.
+
 Загалом:
 
 - `keep_firing_for: 5m` немає: алерт закривається з першою справною точкою (US2.3);
-- маршрут за часом є лише для GPU. Решта моніторів сповіщає тих самих отримувачів і вночі, задачі в Jira не створюються: Alertmanager (T014) на Datadog не впливає.
+- time-based downtimes exist only for the GPU and the model-not-ready monitors. Решта моніторів сповіщає тих самих отримувачів і вночі, задачі в Jira не створюються: Alertmanager (T014) на Datadog не впливає.
 
 ## Джерела назв
 

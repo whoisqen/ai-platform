@@ -370,6 +370,7 @@ ai-platform-config/
 │   │   │   ├── platform_test.yaml             # 004
 │   │   │   ├── models_test.yaml               # 006
 │   │   │   ├── requirements.txt               # 004
+│   │   │   ├── model_not_ready_test.yaml      # 006
 │   │   │   └── cost_test.yaml             # 009
 │   │   ├── backup.yaml                    # 004
 │   │   ├── cache.yaml                     # 005
@@ -491,6 +492,11 @@ ai-platform-config/
 │   │   ├── sets/                              # 008 · набори питань
 │   │   ├── grading.py                         # 008
 │   │   ├── grading_test.py                    # 008
+│   │   ├── judge.py                           # 008
+│   │   ├── judge_test.py                      # 008
+│   │   ├── calibrate.py                       # 008
+│   │   ├── calibrate_test.py                  # 008
+│   │   ├── calibration/                       # 008
 │   │   ├── set.schema.json                    # 008
 │   │   ├── sets_test.py                       # 008
 │   │   └── result.schema.json             # 008
@@ -522,6 +528,7 @@ ai-platform-config/
 │   │   ├── gpu-pools.md                   # 006
 │   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001
+│   │   ├── model-not-ready.md             # 006
 │   │   ├── model-queue.md                 # 006
 │   │   ├── model-rollback.md              # 008
 │   │   ├── packages.md                    # 001

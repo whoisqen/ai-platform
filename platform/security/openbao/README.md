@@ -32,6 +32,8 @@ Every profile must choose: `tls.enabled` and the opposite value in `openbao.glob
   - `openbao/openbao-tls` with `tls.crt`, `tls.key`, `ca.crt`; the certificate needs the names `openbao.openbao.svc`, `openbao-0.openbao-internal` and the address `127.0.0.1`;
   - `postgres/openbao-ca` with `ca.crt`, used by the `SecretStore`.
 
+The `manifests` check (`scripts/ci/manifests.py`) renders `local-lite` and `ci` with `values-local.yaml`, and `prod` with a placeholder seal that exists only in the check and is never deployed. An Application gets neither.
+
 OpenBao does not notice a renewed certificate by itself: restart the pod. `values-prod.yaml` has no seal yet (KMS is 003/T007), so prod does not render on its own. Nothing was applied to prod.
 
 ## Unseal
@@ -54,6 +56,7 @@ Self-init (`initialize` in `values.yaml`) runs once, on empty storage: KV v2 at 
 | `external-secrets-postgres` | ServiceAccount `external-secrets-openbao` in `postgres` (External Secrets issues the token) | `external-secrets-postgres` | `read` on `secret/data/postgres/*` | 10 min, at most 1 h |
 | `secrets-writer` | ServiceAccount `openbao-writer` in `openbao` | `secrets-writer` | `create`, `update` on `secret/data/postgres/*`; `read`, `list` on `secret/metadata/postgres/*`; reads no values | 10 min |
 | `openbao-admin` | ServiceAccount `openbao-admin` in `openbao` | `openbao-admin` | manages ACL policies and Kubernetes auth roles; no direct access to secrets, mounts, auth methods, audit or token creation | 10 min |
+| `openbao-backup` | ServiceAccount `openbao-backup` in `backup` ([backup](../../data/backup/README.md)) | `openbao-backup` | `read` on `sys/storage/raft/snapshot`; the snapshot holds every secret, encrypted with the unseal key | 10 min |
 
 All roles accept only tokens with `aud: openbao`. The `default` policy lets a token act on itself only.
 
@@ -94,7 +97,7 @@ The device `audit "file" "stdout"` writes to the pod's stdout: every request and
 
 ## Network and security
 
-- Ingress on 8200 only from External Secrets pods; egress only to DNS and the API server. Writing and administration go through `kubectl exec`.
+- Ingress on 8200 only from External Secrets pods and the backup CronJob pods; egress only to DNS and the API server. Writing and administration go through `kubectl exec`.
 - The `ClusterRoleBinding` to `system:auth-delegator` is needed to check tokens with TokenReview.
 - The injector, the UI and other chart components are disabled.
 

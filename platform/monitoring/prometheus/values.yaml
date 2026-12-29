@@ -16,9 +16,9 @@ prometheus:
 
   server:
     fullnameOverride: prometheus
-    # Digest of the multi-arch index of image v3.17.0.
+    # Pinned by the digest of the multi-arch index.
     image:
-      digest: sha256:6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438
+      tag: v3.17.0@sha256:6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438
     automountServiceAccountToken: false
     enableServiceLinks: false
     # No web.enable-lifecycle: otherwise a client of port 9090 could stop the server.
@@ -103,9 +103,9 @@ prometheus:
 
   kube-state-metrics:
     fullnameOverride: kube-state-metrics
-    # Digest of the multi-arch index of image v2.21.0.
+    # Pinned by the digest of the multi-arch index.
     image:
-      sha: f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
+      tag: v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
     # Only the resources used by dashboards and rules: the default set reads Secrets of the whole cluster.
     collectors:
       - cronjobs

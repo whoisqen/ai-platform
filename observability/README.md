@@ -4,6 +4,7 @@
 Prometheus і Grafana встановлює `platform/monitoring/`.
 Панель стану платформи: `dashboards/platform.json`; перевірка: `python3 -B observability/dashboards/dashboards_test.py`.
 Алерти: `alerts/platform.yaml`, `alerts/backup.yaml` і `alerts/models.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
+Availability and latency targets: `slo/`; check: `python3 -B observability/slo/slo_test.py` (part of `make test-alerts`). Nothing computes compliance over the window yet.
 Перед увімкненням GPU загального пулу мають отримати мітку `pool="shared"` (relabel, не підтв.), інакше `gpu.idle_at_night` будитиме чергового щоночі.
 
 ## Як читати перелік
@@ -92,7 +93,7 @@ llama.cpp у `local` віддає `/metrics`: образ `local-model` вмик�
 | `scale.replicas_desired` | `kube_deployment_spec_replicas` | 006 US2 | [ksm-deploy] | підтв. |
 | `scale.replicas_ready` | `kube_deployment_status_replicas_ready` | 006 US2, US1.3 | [ksm-deploy] | підтв. |
 | `scale.replicas_max` | `kube_horizontalpodautoscaler_spec_max_replicas` | 006 FR-005, US2.4 | [ksm-hpa] | підтв. |
-| `scale.model_not_ready` | 0 готових реплік о 07:50 робочого дня в кожної моделі, яка за розкладом уже мала запуститися | 006 US1.3 | [ksm-deploy] | власна (правило); припущення, що готовність поду означає завершений прогрів |
+| `scale.model_not_ready` | 0 готових реплік о 07:50 робочого дня в кожної моделі, яка за розкладом уже мала запуститися | 006 US1.3 | [ksm-deploy] | власна (правило у `alerts/models.yaml`); назви Deployment не підтв., прогрів (006 T009) ще не входить у готовність |
 | `scale.schedule_active` | `keda_scaler_active{scaledObject,scaler}` | 006 US1.4 (свята) | [keda] | підтв. назву; придатність для календаря не перевірено |
 | `scale.scaler_errors` | `keda_scaler_detail_errors_total`, `keda_scaled_object_errors_total` | 006 US2.5 і недоступний Prometheus | [keda] | підтв. |
 | `scale.night_shift` | `keda_scaler_active` тригера нічної зміни | 006 US4.1 | [keda] | не підтв.: тригер ще не описаний (006 T023) |

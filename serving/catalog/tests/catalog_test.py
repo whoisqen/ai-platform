@@ -191,6 +191,9 @@ class ApprovalTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_licenses(self.catalog)
 
+    def test_approved_licenses_are_apache_and_mit(self):
+        self.assertEqual(load_licenses(CATALOG), {"Apache-2.0", "MIT"})
+
     def test_record_outside_the_checked_profiles_is_rejected(self):
         for name in ("local", "prod", "tests", "unknown"):
             (self.catalog / name).mkdir()

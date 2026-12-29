@@ -179,6 +179,19 @@ SCHEDULE_VENV := .local/venv-schedule
 ALERTS_VENV := .local/venv-alerts
 RELEASE_VENV := .local/venv-release
 
+BACKUP_VENV := .local/venv-backup
+
+# Offline after the hashed install: helm renders local charts, kyverno applies the policies.
+test-postgres-backup:
+	python3 -m venv $(BACKUP_VENV)
+	$(BACKUP_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(BACKUP_VENV)/bin/python -B tests/gitops/postgres_backup_test.py
+
+test-openbao-backup:
+	python3 -m venv $(BACKUP_VENV)
+	$(BACKUP_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(BACKUP_VENV)/bin/python -B tests/gitops/openbao_backup_test.py
+
 # Залежності ставляться з PyPI лише за хешами.
 test-models:
 	python3 -m venv $(MODELS_VENV)
@@ -197,7 +210,9 @@ test-quality:
 	$(QUALITY_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
 	$(QUALITY_VENV)/bin/python -B tests/quality/result_schema_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/grading_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/judge_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/calibrate_test.py
 
 test-release:
 	python3 -m venv $(RELEASE_VENV)
@@ -215,6 +230,7 @@ test-alerts:
 	python3 -m venv $(ALERTS_VENV)
 	$(ALERTS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ALERTS_VENV)/bin/python -B observability/alerts/tests/alerts_test.py
+	$(ALERTS_VENV)/bin/python -B observability/slo/slo_test.py
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
@@ -255,3 +271,25 @@ test-storage-prod:
 	./tests/cluster/storage_prod_test.sh
 
 infra-test: $(INFRA_TESTS)
+
+# Offline: renovate.json covers every pinned chart, image and provider.
+.PHONY: renovate-validate
+test-renovate:
+	python3 -B tests/ci/renovate_test.py
+
+# Needs the npm registry, so it is not part of make test. Node comes from mise.toml.
+RENOVATE_VERSION := 45.57.0
+
+renovate-validate:
+	npm_config_cache="$(CURDIR)/.local/npm-cache" mise exec node -- npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
+
+# Recorded GitHub responses, no network.
+test-dora:
+	python3 -B scripts/reports/dora_test.py
+
+# Reads the GitHub API; GITHUB_TOKEN raises the rate limit.
+DORA_REPO ?= whoisqen/ai-platform
+.PHONY: dora-report
+
+dora-report:
+	python3 -B scripts/reports/dora.py --repo "$(DORA_REPO)"

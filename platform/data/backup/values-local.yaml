@@ -1,0 +1,3 @@
+# The local OpenBao listener has TLS off (platform/security/openbao/values-local.yaml).
+tls:
+  enabled: false
