@@ -25,10 +25,7 @@ grafana:
     readOnlyRootFilesystem: true
     capabilities:
       drop: [ALL]
-  # No storage: everything comes from Git, the sqlite database holds only sessions.
-  extraEmptyDirMounts:
-    - name: tmp
-      mountPath: /tmp
+  # No storage: everything comes from Git, the sqlite database holds only sessions; the chart mounts /tmp itself.
   # Limits were not measured and must be verified on a live cluster.
   resources:
     requests: {cpu: 50m, memory: 128Mi}

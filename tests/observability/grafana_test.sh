@@ -68,6 +68,10 @@ check(pod.get("enableServiceLinks") is False, "enableServiceLinks")
 check(pod.get("securityContext", {}).get("runAsNonRoot") is True, "runAsNonRoot")
 check(pod.get("securityContext", {}).get("seccompProfile") == {"type": "RuntimeDefault"}, "seccomp")
 check(len(pod["containers"]) == 1 and not pod.get("initContainers"), "зайві контейнери")
+# the API server rejects duplicates, a render does not
+for field, items in (("name", pod.get("volumes", [])), ("mountPath", pod["containers"][0].get("volumeMounts", []))):
+    values = [i[field] for i in items]
+    check(len(values) == len(set(values)), f"duplicate volume {field}: {values}")
 for container in pod["containers"]:
     own = container.get("securityContext", {})
     check(own.get("readOnlyRootFilesystem") is True, "readOnlyRootFilesystem")
