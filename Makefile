@@ -45,6 +45,10 @@ test-assistants:
 test-bench:
 	python3 -B serving/bench/tests/report_test.py
 
+# Offline part only; the live part needs AIP_LIVE=1 and a running Keycloak (see platform/security/keycloak/README.md).
+test-groups:
+	AIP_LIVE= python3 -B tests/access/groups_test.py
+
 test-users:
 	python3 clusters/local/users_test.py
 
