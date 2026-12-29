@@ -24,7 +24,9 @@ This module manages one realm and nothing in `master`. Prod applies it with a na
 | 2. Once | Delete the client `bootstrap` in the `master` realm in the admin console; then set `adminClient.id: ""` in the private prod values and roll that out; only then delete the Secret `keycloak-admin-client` | the human administrator |
 | 3. Every change | `infra/envs/prod/services` (this module) | `opentofu` |
 
-The account `opentofu` holds only `manage-realm`, `manage-clients` and `manage-users` of the client `platform-realm`. It cannot read `master` users, change `master` flows, grant itself roles or create realms. It can still change everything inside the `platform` realm, including its second factor and its users' passwords. Its default scopes include `kc-admin-api`: Keycloak 26.8 answers 401 on the admin API without it.
+The account `opentofu` holds only `manage-realm`, `manage-clients` and `manage-users` of the client `platform-realm`. It cannot read `master` users, change `master` flows, grant itself roles or create realms. It can still change everything inside the `platform` realm, including its second factor and its users' passwords. **The CI account can delete the realm**, and with it every user, group, client and second factor: `manage-realm` allows it. `scripts/ci/infra.sh plan` runs `scripts/checks/infra_policy.py --plan` on every plan and stops before the upload if the plan deletes or replaces a `keycloak_realm`. The check does not limit the account itself: whoever holds its secret can delete the realm through the admin API.
+
+Its default scopes include `kc-admin-api`: Keycloak 26.8 answers 401 on the admin API without it.
 
 The order in step 2 matters: while `adminClient.id` is set, the pod requires the Secret and does not start without it.
 

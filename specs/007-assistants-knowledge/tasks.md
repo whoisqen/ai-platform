@@ -28,7 +28,7 @@
 - [ ] T008 [US1] Налаштувати ліміти за `contracts/file-limits.md`, ліміт тексту 200 000 токенів і стиснення історії в `apps/librechat/config.yaml`
 - [ ] T009 [US1] Перевіряти на шлюзі ліміти, яких не підтримує LibreChat, у `apps/gateway/file-limits/`
 - [ ] T010 [P] [US1] Підключити розшифрування аудіо зі згодою учасників і видаленням запису, у local на записаній відповіді, у `apps/librechat/audio.yaml`
-- [ ] T011 [US1] Додати калькулятор і читання таблиць кодом у `apps/mcp-servers/internal/calc/`
+- [x] T011 [US1] Додати калькулятор і читання таблиць кодом у `apps/mcp-servers/internal/calc/`
 - [ ] T012 [US1] Повторити перевірку контрольної фрази через чат у `tests/observability/no_prompts_chat_test.py`
 
 ## Phase 4: User Story 2 - Пошук із правами (P1)
@@ -39,8 +39,9 @@
 
 - [ ] T013 [US2] Написати набір перевірок витоків для пошуку, графа й зведень у `tests/knowledge/leak_test.py`
 - [ ] T014 [US2] Розгорнути Qdrant в одному екземплярі: `platform/data/qdrant/`
-- [ ] T015 [US2] Реалізувати конектори Git і файлів за подією або опитуванням кожні 2 хвилини в `apps/indexer/internal/connectors/`
+- [x] T015 [US2] Реалізувати конектори Git і файлів за подією або опитуванням кожні 2 хвилини в `apps/indexer/internal/connectors/`
 - [ ] T016 [US2] Реалізувати індексатор: черга подій у PostgreSQL, поділ, ембединги, групи доступу, позначка застарілого документа після 12 місяців, запити працівників раніше за індексацію, у `apps/indexer/cmd/main.go` та `apps/indexer/internal/`. Ембединг фрагмента кешується за хешем тексту, назвою й версією моделі (кеш зберігає лише вектор, групи доступу лишаються на записі документа); тест спочатку: після зміни одного абзацу модель викликається лише для нього
+  - Deferred: priority of employee queries over indexing needs the gateway queue (005/T021), which does not exist yet. Until then the indexer sends small sequential batches and backs off on `429` and `503`.
 - [ ] T017 [US2] Додавати завеликий документ із чату до тимчасового індексу, доступного лише власнику, у `apps/indexer/internal/uploads/`
 - [ ] T018 [US2] Реалізувати `search_docs` за `contracts/mcp-tools.md`: пошук за змістом і словами, реранкер, без реранкера або ембедингів пошук за словами, перевірка токена, у `apps/mcp-servers/internal/search/`
 - [ ] T019 [US2] Будувати вночі зведення, підсумки звернень і чернетки щоденних звітів із групами, спільними для всіх джерел, у `apps/indexer/internal/summaries/`

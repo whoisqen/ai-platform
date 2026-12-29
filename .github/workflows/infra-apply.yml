@@ -59,7 +59,7 @@ jobs:
         with:
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-          install_args: opentofu
+          install_args: python opentofu trivy
           cache: false
 
       # the CI VPN key (S10) is connected after stage 003
