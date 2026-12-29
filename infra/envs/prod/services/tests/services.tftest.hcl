@@ -23,7 +23,7 @@ run "reads_only_cluster_outputs" {
 
   assert {
     condition     = output.cluster.gpu_platform == "gpu-h200-sxm" && output.cluster.weights_filesystem_id == "computefilesystem-e00test"
-    error_message = "services бере значення з виходів стану cluster."
+    error_message = "services takes values from the cluster state outputs."
   }
 }
 

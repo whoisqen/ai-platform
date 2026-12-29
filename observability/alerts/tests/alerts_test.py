@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє правила алертів за переліком observability/README.md і запускає promtool."""
+"""Checks alert rules against the list in observability/README.md and runs promtool."""
 
 import pathlib
 import re
@@ -26,27 +26,27 @@ from dashboards_test import (  # noqa: E402
 REPO = "https://github.com/whoisqen/ai-platform/blob/main/"
 RUNBOOKS = REPO + "docs/runbooks/"
 ROOT = ALERTS.parent.parent
-# Мітки для фільтрів і групування, яких немає на панелях.
+# Labels for filtering and grouping that the dashboards do not have.
 QUERY_LABELS = SAFE_LABELS | {"service", "cronjob", "pool", "statefulset", "pod"}
 QUERY_LABELS |= {"condition", "owner_kind", "owner_name", "poddisruptionbudget"}
 SHOWN_LABELS = {"namespace", "service", "instance", "gpu"}
 
 
 def anchors(text):
-    """Якорі заголовків так, як їх будує GitHub (без повторів і HTML)."""
+    """Heading anchors as GitHub builds them (without duplicates and HTML)."""
     body = re.sub(r"^```.*?^```", "", text, flags=re.MULTILINE | re.DOTALL)
     headings = re.findall(r"^#{1,6} +(.+?) *$", body, re.MULTILINE)
     return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
 
 
 def broken_link(url):
-    """Причина, з якої посилання на файл репозиторію не веде нікуди, або None."""
+    """The reason a link to a repository file leads nowhere, or None."""
     page, fragment = urldefrag(url)
     path = ROOT / page.removeprefix(REPO)
     if not path.is_file():
-        return f"немає файла {page.removeprefix(REPO)}"
+        return f"no file {page.removeprefix(REPO)}"
     if fragment and unquote(fragment) not in anchors(path.read_text(encoding="utf-8")):
-        return f"немає якоря #{fragment}"
+        return f"no anchor #{fragment}"
     return None
 
 
@@ -84,7 +84,7 @@ class AlertsTest(unittest.TestCase):
             annotations = rule["annotations"]
             self.assertTrue(annotations["runbook_url"].startswith(RUNBOOKS), name)
             self.assertTrue(urldefrag(annotations["runbook_url"]).url.endswith(".md"), name)
-            # мітку service для групування задає або правило, або його вираз
+            # the service grouping label is set by the rule or by its expression
             grouped = "service" in rule.get("labels", {}) or "(namespace, service)" in rule["expr"]
             self.assertTrue(grouped, name)
             text = " ".join([*annotations.values(), *rule.get("labels", {}).values()])
@@ -102,8 +102,8 @@ class AlertsTest(unittest.TestCase):
 
     def test_broken_link_is_detected(self):
         page = REPO + "docs/ownership.md"
-        self.assertIsNone(broken_link(page + "#спільні-файли"))
-        self.assertIsNotNone(broken_link(page + "#немає-такого"))
+        self.assertIsNone(broken_link(REPO + "specs/004-observability-backup/spec.md#edge-cases"))
+        self.assertIsNotNone(broken_link(page + "#no-such-anchor"))
         self.assertIsNotNone(broken_link(REPO + "docs/runbooks/no-such.md"))
 
     def test_unconfirmed_parts_are_marked(self):
@@ -111,7 +111,7 @@ class AlertsTest(unittest.TestCase):
             unconfirmed = 'pool!="' in rule["expr"] or "cronjob=~" in rule["expr"]
             unconfirmed |= "gpu:utilization:ratio" in rule["expr"]
             if unconfirmed:
-                self.assertIn("не підтв.", rule["annotations"]["description"])
+                self.assertIn("unverified", rule["annotations"]["description"])
 
     def test_only_gpu_pages_at_night(self):
         paged = {r["alert"] for r in self.alerts if r.get("labels", {}).get("night_page")}

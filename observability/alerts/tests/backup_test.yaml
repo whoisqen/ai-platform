@@ -4,7 +4,7 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
-  # US3.2: копія старша за 12 годин
+  # US3.2: the backup is older than 12 hours
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
@@ -20,7 +20,7 @@ tests:
         eval_time: 12h10m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # свіжа копія
+  # fresh backup
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
@@ -30,7 +30,7 @@ tests:
         eval_time: 13h
         exp_samples: [{labels: '{}', value: 0}]
 
-  # успіху ще не було
+  # no success yet
   - interval: 1m
     input_series: []
     promql_expr_test:
@@ -41,7 +41,7 @@ tests:
         eval_time: 5m
         exp_samples: [{labels: '{}', value: 1}]
 
-  # чужі та рідші CronJob не рахуються
+  # foreign and less frequent CronJobs are not counted
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="postgres-backup-6h"}'
@@ -55,7 +55,7 @@ tests:
         eval_time: 13h
         exp_samples: [{labels: '{}', value: 0}]
 
-  # одна база без жодного успіху, інша має свіжі копії
+  # one database has no success at all, the other has fresh backups
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-6h"}'
@@ -75,7 +75,7 @@ tests:
         eval_time: 12h10m
         exp_samples: [{labels: '{cronjob="b-backup-6h"}', value: 1}]
 
-  # новий CronJob ще без успіху
+  # new CronJob without a success yet
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-6h"}'
@@ -88,7 +88,7 @@ tests:
         eval_time: 11h
         exp_samples: [{labels: '{}', value: 0}]
 
-  # старий CronJob зі свіжим успіхом
+  # old CronJob with a fresh success
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-6h"}'
@@ -100,7 +100,7 @@ tests:
         eval_time: 13h
         exp_samples: [{labels: '{}', value: 0}]
 
-  # daily із застарілим успіхом не рахується
+  # daily with a stale success is not counted
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="a-backup-6h"}'
@@ -112,7 +112,7 @@ tests:
         eval_time: 13h
         exp_samples: [{labels: '{}', value: 0}]
 
-  # daily без жодного успіху не рахується
+  # daily without any success is not counted
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_status_last_successful_time{namespace="data", cronjob="a-backup-6h"}'
@@ -124,7 +124,7 @@ tests:
         eval_time: 13h
         exp_samples: [{labels: '{}', value: 0}]
 
-  # лише daily: шестигодинних копій немає
+  # only daily: there are no six-hour backups
   - interval: 5m
     input_series:
       - series: 'kube_cronjob_created{namespace="data", cronjob="a-backup-daily"}'

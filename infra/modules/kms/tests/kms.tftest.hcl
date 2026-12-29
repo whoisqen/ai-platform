@@ -16,7 +16,7 @@ run "unseal_key_is_aes_256_in_the_project" {
       nebius_kms_v1_symmetric_key.unseal.region == "eu-north1" &&
       nebius_kms_v1_symmetric_key.unseal.name == "test-openbao-unseal"
     )
-    error_message = "Ключ розпечатування: AES_256 у проєкті й регіоні середовища."
+    error_message = "Unseal key: AES_256 in the environment's project and region."
   }
 }
 

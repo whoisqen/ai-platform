@@ -10,7 +10,7 @@ locals {
   }
 }
 
-# Без bucket_policy бакет доступний лише за дозволами IAM.
+# Without bucket_policy the bucket is accessible only through IAM permissions.
 resource "nebius_storage_v1_bucket" "this" {
   for_each = var.bucket_names
 
@@ -36,7 +36,7 @@ resource "nebius_storage_v1_bucket" "state_replica" {
   lifecycle_configuration = local.state_lifecycle
 }
 
-# Строки зберігання копій баз задає етап 004 у retention.tf.
+# Retention of database backups is set by stage 004 in retention.tf.
 resource "nebius_storage_v1_bucket" "backup" {
   parent_id         = var.backup_project_id
   region            = var.backup_region

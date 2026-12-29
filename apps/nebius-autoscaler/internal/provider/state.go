@@ -31,12 +31,12 @@ const (
 
 	providerPrefix = "nebius://"
 
-	// Значення cloudprovider.InstanceErrorClass із Cluster Autoscaler.
+	// cloudprovider.InstanceErrorClass values from Cluster Autoscaler.
 	classOutOfResources = 1
 	classOther          = 99
 
 	attempts = 3
-	// Скільки чужих назв пропускає один запит, щоб вкластися в час виклику.
+	// How many foreign names one request skips, to fit within the call timeout.
 	nameAttempts = 3
 )
 
@@ -51,7 +51,7 @@ type failure struct {
 	class                           int32
 }
 
-// server поєднує те, що показує API, з тим, що адаптер ще пам'ятає про замовлення.
+// server combines what the API shows with what the adapter still remembers about the order.
 type server struct {
 	pool, name, id, providerID string
 	instance                   *computepb.Instance
@@ -59,7 +59,7 @@ type server struct {
 	deleting                   bool
 }
 
-// state зберігає лише те, що можна втратити під час перезапуску: джерелом правди є API.
+// state keeps only what may be lost on restart: the API is the source of truth.
 type state struct {
 	cfg        *Config
 	api        InstanceAPI
@@ -75,7 +75,7 @@ type state struct {
 	updates  map[string]operations.Operation
 	deletes  map[string]operations.Operation
 	removed  map[string]bool
-	// Назви, зайняті чужими серверами, і сервери пулів, яких немає в конфігурації.
+	// Names taken by foreign servers, and pool servers missing from the configuration.
 	taken, orphans map[string]bool
 }
 
@@ -100,7 +100,7 @@ func serverName(cluster, pool string, slot int) string {
 	return cluster + "-" + pool + "-" + strconv.Itoa(slot)
 }
 
-// call робить три спроби зі зростаючою паузою, якщо API недоступний.
+// call makes three attempts with a growing pause if the API is unavailable.
 func call[T any](ctx context.Context, s *state, request func(context.Context) (T, error)) (T, error) {
 	for attempt := 0; ; attempt++ {
 		limited, cancel := context.WithTimeout(ctx, s.perAttempt)
@@ -117,14 +117,14 @@ func call[T any](ctx context.Context, s *state, request func(context.Context) (T
 	}
 }
 
-var errForeignName = status.Error(codes.FailedPrecondition, "назву нового сервера зайнято чужим сервером")
+var errForeignName = status.Error(codes.FailedPrecondition, "the new server name is taken by a foreign server")
 
 func apiError(method string, err error) error {
 	if errors.Is(err, errForeignName) {
 		return errForeignName
 	}
 	if isTransient(err) {
-		return status.Errorf(codes.Unavailable, "API Nebius недоступний: %s", method)
+		return status.Errorf(codes.Unavailable, "Nebius API unavailable: %s", method)
 	}
 	return status.Errorf(codes.Internal, "API Nebius: %s: %s", method, status.Code(err))
 }
@@ -143,7 +143,7 @@ func (s *state) ensureLoaded(ctx context.Context) error {
 	return s.sync(ctx)
 }
 
-// sync перевіряє незавершені операції та перечитує всі сторінки списку серверів.
+// sync checks pending operations and rereads all pages of the server list.
 func (s *state) sync(ctx context.Context) error {
 	s.pollOperations(ctx)
 	listed := map[string]*computepb.Instance{}
@@ -153,7 +153,7 @@ func (s *state) sync(ctx context.Context) error {
 			return s.api.List(ctx, request)
 		})
 		if err != nil {
-			s.log.Warn("список серверів недоступний", "codes", errorCodes(err))
+			s.log.Warn("server list unavailable", "codes", errorCodes(err))
 			return apiError("List", err)
 		}
 		for _, instance := range response.GetItems() {
@@ -163,7 +163,7 @@ func (s *state) sync(ctx context.Context) error {
 				listed[name] = instance
 			case instance.GetMetadata().GetLabels()[labelCluster] == s.cfg.Cluster && !s.orphans[name]:
 				s.orphans[name] = true
-				s.log.Warn("сервер пулу, якого немає в конфігурації, не обліковується", "server", name, "pool", pool)
+				s.log.Warn("server of a pool missing from the configuration is ignored", "server", name, "pool", pool)
 			}
 		}
 		if response.GetNextPageToken() == "" {
@@ -184,7 +184,7 @@ func (s *state) prune() {
 	}
 	for name, pending := range s.creates {
 		done := pending.op != nil && pending.op.Done()
-		// Прийнятий без операції сервер забувається, якщо список так і не показав його.
+		// A server accepted without an operation is forgotten if the list never shows it.
 		stale := pending.op == nil && time.Since(pending.since) > s.cfg.ProvisionTimeout
 		if done || stale || (pending.op == nil && s.listed[name] != nil) {
 			delete(s.creates, name)
@@ -192,7 +192,7 @@ func (s *state) prune() {
 	}
 }
 
-// finished повертає помилку завершеної операції; недоступну операцію буде перевірено пізніше.
+// finished returns the error of a completed operation; an unavailable operation is checked later.
 func (s *state) finished(ctx context.Context, op operations.Operation) (bool, error) {
 	if !op.Done() {
 		limited, cancel := context.WithTimeout(ctx, s.perAttempt)
@@ -227,7 +227,7 @@ func (s *state) pollOperations(ctx context.Context) {
 		case isCapacity(err):
 			s.fail(pool, name, s.listed[name].GetMetadata().GetId(), err)
 		default:
-			s.log.Warn("запуск сервера не вдався", "server", name, "codes", errorCodes(err))
+			s.log.Warn("server start failed", "server", name, "codes", errorCodes(err))
 		}
 	}
 	for name, op := range s.deletes {
@@ -235,17 +235,17 @@ func (s *state) pollOperations(ctx context.Context) {
 			continue
 		}
 		if done, err := s.finished(ctx, op); done && err != nil {
-			s.log.Warn("видалення сервера не вдалося", "server", name, "codes", errorCodes(err))
+			s.log.Warn("server deletion failed", "server", name, "codes", errorCodes(err))
 			delete(s.deletes, name)
 		}
 	}
 }
 
-// fail запам'ятовує невдале замовлення, доки autoscaler не прибере його.
+// fail remembers a failed order until autoscaler removes it.
 func (s *state) fail(pool, name, id string, err error) {
-	result := &failure{pool: pool, code: "CreateFailed", message: "сервер не створився", class: classOther}
+	result := &failure{pool: pool, code: "CreateFailed", message: "server was not created", class: classOther}
 	if isCapacity(err) {
-		result.code, result.message, result.class = "OutOfResources", "немає вільних серверів або квоти", classOutOfResources
+		result.code, result.message, result.class = "OutOfResources", "no free servers or quota", classOutOfResources
 	}
 	if s.listed[name] != nil {
 		id = s.listed[name].GetMetadata().GetId()
@@ -256,7 +256,7 @@ func (s *state) fail(pool, name, id string, err error) {
 	}
 	s.failures[name] = result
 	delete(s.creates, name)
-	s.log.Warn("замовлення сервера не виконано", "pool", pool, "server", name, "codes", errorCodes(err))
+	s.log.Warn("server order was not fulfilled", "pool", pool, "server", name, "codes", errorCodes(err))
 }
 
 func (s *state) servers(pool string) []server {
@@ -331,13 +331,13 @@ func (e server) status() *protos.InstanceStatus {
 		result.InstanceState = protos.InstanceStatus_instanceRunning
 	case state == computepb.InstanceStatus_ERROR && !configured:
 		result.ErrorInfo = &protos.InstanceErrorInfo{
-			ErrorCode: "CreateFailed", ErrorMessage: "сервер у стані помилки", InstanceErrorClass: classOther,
+			ErrorCode: "CreateFailed", ErrorMessage: "server is in the error state", InstanceErrorClass: classOther,
 		}
 	}
 	return result
 }
 
-// freeName дає найменший вільний номер, тому повторний запит після перезапуску отримує ту саму назву.
+// freeName returns the smallest free number, so a repeated request after a restart gets the same name.
 func (s *state) freeName(pool string) string {
 	for slot := 0; ; slot++ {
 		name := serverName(s.cfg.Cluster, pool, slot)
@@ -347,7 +347,7 @@ func (s *state) freeName(pool string) string {
 	}
 }
 
-// create замовляє сервер, переходячи до наступного номера, якщо назву зайнято чужим сервером.
+// create orders a server, moving to the next number if the name is taken by a foreign server.
 func (s *state) create(ctx context.Context, pool *PoolConfig) error {
 	var err error
 	for range nameAttempts {
@@ -360,7 +360,7 @@ func (s *state) create(ctx context.Context, pool *PoolConfig) error {
 	return err
 }
 
-// createNamed замовляє зупинений сервер: його id потрібен у конфігурації вузла ще до першого запуску.
+// createNamed orders a stopped server: its id is needed in the node configuration before the first start.
 func (s *state) createNamed(ctx context.Context, pool *PoolConfig, name string) error {
 	labels := map[string]string{labelCluster: s.cfg.Cluster, labelPool: pool.Name}
 	request := &computepb.CreateInstanceRequest{
@@ -398,7 +398,7 @@ func (s *state) createNamed(ctx context.Context, pool *PoolConfig, name string) 
 		return s.adopt(ctx, pool.Name, name)
 	}
 	if err != nil {
-		s.log.Warn("створення сервера не вдалося", "server", name, "codes", errorCodes(err))
+		s.log.Warn("server creation failed", "server", name, "codes", errorCodes(err))
 		return err
 	}
 	delete(s.deletes, name)
@@ -412,7 +412,7 @@ func (s *state) createNamed(ctx context.Context, pool *PoolConfig, name string) 
 		return nil
 	}
 	s.creates[name] = &pendingCreate{pool: pool.Name, id: op.ResourceID(), op: op, since: time.Now()}
-	s.log.Info("сервер замовлено", "pool", pool.Name, "server", name)
+	s.log.Info("server ordered", "pool", pool.Name, "server", name)
 	return nil
 }
 
@@ -438,7 +438,7 @@ func (s *state) filesystems() []*computepb.AttachedFilesystemSpec {
 	return result
 }
 
-// adopt приймає сервер із тією самою назвою, лише якщо він належить цьому пулу.
+// adopt accepts a server with the same name only if it belongs to this pool.
 func (s *state) adopt(ctx context.Context, pool, name string) error {
 	instance, err := call(ctx, s, func(ctx context.Context) (*computepb.Instance, error) {
 		return s.api.GetByName(ctx, &commonpb.GetByNameRequest{ParentId: s.cfg.Nebius.ParentID, Name: name})
@@ -447,7 +447,7 @@ func (s *state) adopt(ctx context.Context, pool, name string) error {
 		return err
 	}
 	if found, ok := s.ours(instance); !ok || found != pool {
-		s.log.Warn("назву сервера зайнято чужим сервером", "server", name)
+		s.log.Warn("server name is taken by a foreign server", "server", name)
 		return errForeignName
 	}
 	s.creates[name] = &pendingCreate{pool: pool, id: instance.GetMetadata().GetId(), since: time.Now()}
@@ -467,12 +467,12 @@ func (s *state) configureAll(ctx context.Context) {
 	}
 }
 
-// configure передає конфігурацію з providerID і запускає сервер одним оновленням.
+// configure passes the configuration with providerID and starts the server in one update.
 func (s *state) configure(ctx context.Context, entry server) {
 	index := slices.IndexFunc(s.cfg.Pools, func(p PoolConfig) bool { return p.Name == entry.pool })
 	userData, err := s.cfg.Pools[index].machineConfig(entry.id, entry.name)
 	if err != nil {
-		s.log.Error("конфігурація вузла непридатна", "pool", entry.pool, "error", err.Error())
+		s.log.Error("node configuration is unusable", "pool", entry.pool, "error", err.Error())
 		return
 	}
 	request := &computepb.UpdateInstanceRequest{
@@ -494,13 +494,13 @@ func (s *state) configure(ctx context.Context, entry server) {
 	case isCapacity(err):
 		s.fail(entry.pool, entry.name, entry.id, err)
 	case err != nil:
-		s.log.Warn("запуск сервера не вдався", "server", entry.name, "codes", errorCodes(err))
+		s.log.Warn("server start failed", "server", entry.name, "codes", errorCodes(err))
 	case !op.Done():
 		s.updates[entry.name] = op
 	}
 }
 
-// remove видаляє сервер, якщо він є, і забуває замовлення.
+// remove deletes the server if it exists and forgets the order.
 func (s *state) remove(ctx context.Context, entry server) error {
 	id := entry.id
 	if id != "" {
@@ -509,12 +509,12 @@ func (s *state) remove(ctx context.Context, entry server) error {
 		op, err := call(ctx, s, func(ctx context.Context) (operations.Operation, error) {
 			return s.api.Delete(ctx, request, key)
 		})
-		// Операція може завершитися помилкою одразу: тоді сервер лишився.
+		// An operation may fail immediately: then the server remains.
 		if err == nil && op.Done() && !op.Successful() {
 			err = serviceerror.FromError(op.Status().Err())
 		}
 		if err != nil && !isNotFound(err) {
-			s.log.Warn("видалення сервера не вдалося", "server", entry.name, "codes", errorCodes(err))
+			s.log.Warn("server deletion failed", "server", entry.name, "codes", errorCodes(err))
 			return err
 		}
 		if s.listed[entry.name] != nil {
@@ -523,7 +523,7 @@ func (s *state) remove(ctx context.Context, entry server) error {
 			}
 			s.deletes[entry.name] = op
 		}
-		s.log.Info("сервер видаляється", "pool", entry.pool, "server", entry.name)
+		s.log.Info("server is being deleted", "pool", entry.pool, "server", entry.name)
 	}
 	delete(s.failures, entry.name)
 	delete(s.creates, entry.name)

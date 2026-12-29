@@ -44,7 +44,7 @@ run "system_pool_is_private" {
 
   assert {
     condition     = length(nebius_compute_v1_instance.system) == 3
-    error_message = "Системний пул має мати три вузли."
+    error_message = "The system pool must have three nodes."
   }
 
   assert {
@@ -53,12 +53,12 @@ run "system_pool_is_private" {
       node.network_interfaces[0].public_ip_address == null &&
       [for group in node.network_interfaces[0].security_groups : group.id] == ["sg-nodes"]
     ])
-    error_message = "Системні вузли без публічної адреси й у своїй групі безпеки."
+    error_message = "System nodes have no public address and are in their own security group."
   }
 
   assert {
     condition     = toset([for a in values(nebius_vpc_v1_allocation.system) : a.ipv4_private.cidr]) == toset(["10.10.1.11/32", "10.10.1.12/32", "10.10.1.13/32"])
-    error_message = "Адреси вузлів мають бути сталими."
+    error_message = "Node addresses must be static."
   }
 
   assert {
@@ -66,7 +66,7 @@ run "system_pool_is_private" {
       for disk in values(nebius_compute_v1_disk.system) :
       disk.type == "NETWORK_SSD" && disk.source_image_id == "image-talos"
     ])
-    error_message = "Диски вузлів: зашифрований network SSD з образом Talos."
+    error_message = "Node disks: encrypted network SSD with the Talos image."
   }
 }
 
@@ -78,12 +78,12 @@ run "only_vpn_has_public_address" {
       nebius_compute_v1_instance.vpn.network_interfaces[0].public_ip_address.allocation_id == nebius_vpc_v1_allocation.vpn_public.id &&
       [for group in nebius_compute_v1_instance.vpn.network_interfaces[0].security_groups : group.id] == ["sg-vpn"]
     )
-    error_message = "Сервер VPN має свою публічну адресу й групу безпеки."
+    error_message = "The VPN server has its own public address and security group."
   }
 
   assert {
     condition     = output.vpn_public_address == "203.0.113.10"
-    error_message = "Вихід має містити публічну адресу без маски."
+    error_message = "The output must contain the public address without a mask."
   }
 }
 
@@ -140,11 +140,11 @@ run "system_nodes_get_shared_filesystems" {
       for node in values(nebius_compute_v1_instance.system) :
       [for fs in node.filesystems : "${fs.mount_tag}=${fs.existing_filesystem.id}:${fs.attach_mode}"] == ["weights=computefilesystem-e00test:READ_WRITE"]
     ])
-    error_message = "Системні вузли мають отримати спільну файлову систему з mount tag."
+    error_message = "System nodes must get the shared filesystem with a mount tag."
   }
 
   assert {
     condition     = nebius_compute_v1_instance.vpn.filesystems == null
-    error_message = "Серверу VPN файлова система не потрібна."
+    error_message = "The VPN server needs no filesystem."
   }
 }

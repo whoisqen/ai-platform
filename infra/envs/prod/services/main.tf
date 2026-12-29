@@ -1,4 +1,4 @@
-# Ресурси сервісів з'являються на наступних етапах; поки що стан лише читає виходи cluster.
+# Service resources arrive in later stages; for now the state only reads the cluster outputs.
 data "terraform_remote_state" "cluster" {
   backend = "s3"
 

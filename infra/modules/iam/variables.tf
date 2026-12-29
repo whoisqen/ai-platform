@@ -23,6 +23,6 @@ variable "service_accounts" {
       for account in values(var.service_accounts) :
       alltrue([for grant in account.grants : grant.role != "admin" && grant.role != "" && grant.resource_id != ""])
     ])
-    error_message = "Роль admin заборонена, а кожен дозвіл має ресурс і роль."
+    error_message = "The admin role is forbidden, and every grant has a resource and a role."
   }
 }

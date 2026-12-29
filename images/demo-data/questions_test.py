@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє набір синтетичних документів і питань без Docker."""
+"""Checks the set of synthetic documents and questions without Docker."""
 
 import json
 import pathlib

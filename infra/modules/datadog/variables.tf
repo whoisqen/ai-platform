@@ -4,6 +4,6 @@ variable "notification_targets" {
 
   validation {
     condition     = length(var.notification_targets) > 0 && alltrue([for t in var.notification_targets : can(regex("^@[A-Za-z0-9._@-]+$", t))])
-    error_message = "notification_targets: щонайменше один отримувач, кожен починається з @."
+    error_message = "notification_targets: at least one recipient, each starting with @."
   }
 }

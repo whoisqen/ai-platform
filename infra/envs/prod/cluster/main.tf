@@ -56,7 +56,7 @@ module "dns" {
   records     = var.dns_records
 }
 
-# Ключі доступу створюються вручну, тут лише облікові записи та їхні права.
+# Access keys are created manually; only the accounts and their permissions are here.
 module "iam" {
   source = "../../../modules/iam"
 

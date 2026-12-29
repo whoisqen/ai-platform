@@ -16,7 +16,7 @@ run "only_vpn_is_public" {
       for key, rule in nebius_vpc_v1_security_rule.this : key
       if rule.ingress != null && try(rule.ingress.source_security_group_id, null) == null
     ]) == toset(["vpn_public_tcp_in", "vpn_public_udp_in"])
-    error_message = "Без джерела-групи дозволений лише вхід VPN."
+    error_message = "Without a source group only VPN ingress is allowed."
   }
 
   assert {
@@ -28,7 +28,7 @@ run "only_vpn_is_public" {
       nebius_vpc_v1_security_rule.this["vpn_public_tcp_in"].parent_id == nebius_vpc_v1_security_group.vpn.id &&
       nebius_vpc_v1_security_rule.this["vpn_public_udp_in"].parent_id == nebius_vpc_v1_security_group.vpn.id
     )
-    error_message = "Публічні лише TCP 443 і UDP 3478 на сервері VPN."
+    error_message = "Only TCP 443 and UDP 3478 on the VPN server are public."
   }
 
   assert {
@@ -37,7 +37,7 @@ run "only_vpn_is_public" {
       rule.ingress.destination_ports != null || rule.protocol == "ANY"
       if rule.ingress != null
     ])
-    error_message = "Вхідне правило без портів можливе лише між вузлами."
+    error_message = "An ingress rule without ports is possible only between nodes."
   }
 }
 
@@ -49,7 +49,7 @@ run "traffic_between_nodes_and_egress" {
       nebius_vpc_v1_security_rule.this["nodes_self_in"].ingress.source_security_group_id == nebius_vpc_v1_security_group.nodes.id &&
       nebius_vpc_v1_security_rule.this["nodes_self_out"].egress.destination_security_group_id == nebius_vpc_v1_security_group.nodes.id
     )
-    error_message = "Вузли мають бачити один одного в обидва боки."
+    error_message = "Nodes must see each other in both directions."
   }
 
   assert {
@@ -58,7 +58,7 @@ run "traffic_between_nodes_and_egress" {
       alltrue([for port in coalesce(rule.egress.destination_ports, [0]) : contains([123, 443], port)])
       if rule.egress != null && try(rule.egress.destination_security_group_id, null) == null
     ])
-    error_message = "Назовні дозволені лише HTTPS і NTP."
+    error_message = "Only HTTPS and NTP are allowed outbound."
   }
 
   assert {
@@ -68,7 +68,7 @@ run "traffic_between_nodes_and_egress" {
       nebius_vpc_v1_subnet.this.network_id == nebius_vpc_v1_network.this.id &&
       nebius_vpc_v1_subnet.this.region == "eu-north1"
     )
-    error_message = "Групи та підмережа мають належати мережі модуля."
+    error_message = "Groups and the subnet must belong to the module network."
   }
 }
 

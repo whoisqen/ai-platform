@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевіряє панелі Grafana за переліком показників observability/README.md."""
+"""Checks Grafana dashboards against the indicator list in observability/README.md."""
 
 import json
 import pathlib
@@ -9,14 +9,14 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 README = HERE.parent / "README.md"
 
-# Позначені в README іншими сценаріями, але без них не видно доступності з US1.
+# Marked in the README for other scenarios, but US1 availability is not visible without them.
 ALWAYS_REQUIRED = {"service.up", "service.available_replicas"}
-# Мітки без текстів і персональних даних, які можна показувати й фільтрувати.
+# Labels without texts and personal data that may be shown and filtered.
 SAFE_LABELS = set(
     "job instance namespace deployment model_name handler status gpu le "
     "error_type finished_reason persistentvolumeclaim".split()
 )
-# Назви з колонок метрик, які є мітками, а не метриками.
+# Names from the metric columns that are labels, not metrics.
 LABELS_IN_README = set(
     "error_type gen_ai_original_model gen_ai_response_model gen_ai_backend".split()
 )
@@ -27,7 +27,7 @@ LABEL_LIST = re.compile(
 
 
 def readme_indicators(text):
-    """Показник -> метрики, вимоги та непідтвердженість за всіма таблицями."""
+    """Indicator -> metrics, requirements and unverified flag across all tables."""
     found, header, previous = {}, None, set()
     for line in text.splitlines():
         if not line.startswith("|"):
@@ -69,7 +69,7 @@ def strip_braces(text):
 
 
 def query_metrics(expr):
-    """Усе, що не є функцією, міткою чи ключовим словом, вважається метрикою."""
+    """Anything that is not a function, label or keyword is treated as a metric."""
     text = re.sub(r'"(?:\\.|[^"\\])*"', '""', expr)
     text = strip_braces(text)
     text = re.sub(r"\[[^\]]*\]", " ", text)
@@ -89,7 +89,7 @@ def query_labels(expr):
 
 
 def base_name(metric, known):
-    """Суфікси гістограм дозволені лише для назв на _seconds."""
+    """Histogram suffixes are allowed only for names ending in _seconds."""
     base = re.sub(r"(?<=_seconds)_(?:bucket|sum|count)$", "", metric)
     return metric if metric in known else base
 
@@ -124,7 +124,7 @@ class DashboardsTest(unittest.TestCase):
         self.assertNotIn("gen_ai_original_model", self.known)
 
     def test_dashboards_exist(self):
-        self.assertTrue(self.dashboards, "немає жодної панелі *.json")
+        self.assertTrue(self.dashboards, "no *.json dashboards")
 
     def test_dashboard_identity(self):
         uids = [d.get("uid") for d in self.dashboards.values()]
@@ -152,7 +152,7 @@ class DashboardsTest(unittest.TestCase):
     def test_queries_use_listed_metrics(self):
         for panel in self.panels:
             declared = self.declared(panel)
-            self.assertTrue(declared, f"{panel['title']}: немає показника в description")
+            self.assertTrue(declared, f"{panel['title']}: no indicator in description")
             allowed = set().union(*(self.indicators[n]["metrics"] for n in declared))
             self.assertTrue(panel["targets"], panel["title"])
             for target in panel["targets"]:
@@ -170,8 +170,8 @@ class DashboardsTest(unittest.TestCase):
     def test_unconfirmed_indicators_are_marked(self):
         for panel in self.panels:
             if any(self.indicators[n]["unconfirmed"] for n in self.declared(panel)):
-                self.assertIn("не підтв.", panel["description"], panel["title"])
-                self.assertIn("не підтверджено", panel["title"])
+                self.assertIn("unverified", panel["description"], panel["title"])
+                self.assertIn("unverified", panel["title"])
 
     def test_requirements_are_covered(self):
         required = ALWAYS_REQUIRED | {

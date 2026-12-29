@@ -14,7 +14,7 @@ apiVersion: v1alpha1
 kind: KernelModuleConfig
 name: nvidia_modeset
 ---
-# ${PROVIDER_ID} і ${NODE_NAME} підставляє адаптер autoscaler під час запуску сервера.
+# The autoscaler adapter substitutes ${PROVIDER_ID} and ${NODE_NAME} when starting the server.
 apiVersion: v1alpha1
 kind: KubeletConfig
 extraArgs:

@@ -9,7 +9,7 @@ variable "region" {
 
   validation {
     condition     = contains(["eu-north1", "eu-west1", "eu-west2", "eu-south1"], var.region)
-    error_message = "region: лише регіони Nebius у ЄС (eu-north1, eu-west1, eu-west2, eu-south1)."
+    error_message = "region: only Nebius regions in the EU (eu-north1, eu-west1, eu-west2, eu-south1)."
   }
 }
 
@@ -28,7 +28,7 @@ variable "system_security_group_ids" {
 
   validation {
     condition     = length(var.system_security_group_ids) > 0
-    error_message = "Порожній список означає групу за замовчуванням, яка дозволяє весь трафік."
+    error_message = "An empty list means the default group, which allows all traffic."
   }
 }
 
@@ -38,7 +38,7 @@ variable "vpn_security_group_ids" {
 
   validation {
     condition     = length(var.vpn_security_group_ids) > 0
-    error_message = "Порожній список означає групу за замовчуванням, яка дозволяє весь трафік."
+    error_message = "An empty list means the default group, which allows all traffic."
   }
 }
 
@@ -51,7 +51,7 @@ variable "system_node_addresses" {
       contains([1, 3, 5], length(var.system_node_addresses)) &&
       length(distinct(var.system_node_addresses)) == length(var.system_node_addresses)
     )
-    error_message = "Системний пул: 1, 3 або 5 різних адрес (кворум etcd)."
+    error_message = "System pool: 1, 3 or 5 distinct addresses (etcd quorum)."
   }
 }
 
@@ -60,7 +60,7 @@ variable "system_platform" {
 
   validation {
     condition     = startswith(var.system_platform, "cpu-")
-    error_message = "Пули GPU створює autoscaler, вони не входять до стану OpenTofu."
+    error_message = "GPU pools are created by the autoscaler and are not part of the OpenTofu state."
   }
 }
 
@@ -88,7 +88,7 @@ variable "vpn_platform" {
 
   validation {
     condition     = startswith(var.vpn_platform, "cpu-")
-    error_message = "Серверу VPN GPU не потрібна."
+    error_message = "The VPN server needs no GPU."
   }
 }
 

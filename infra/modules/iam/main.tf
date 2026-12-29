@@ -6,7 +6,7 @@ locals {
   ]...)
 }
 
-# Ключі доступу тут не створюються: секрет потрапив би в стан.
+# Access keys are not created here: the secret would end up in the state.
 resource "nebius_iam_v1_service_account" "this" {
   for_each = var.service_accounts
 
@@ -15,7 +15,7 @@ resource "nebius_iam_v1_service_account" "this" {
   description = each.value.description
 }
 
-# Права отримує група, а не сам обліковий запис: так влаштований IAM Nebius.
+# Permissions go to a group, not the account itself: that is how Nebius IAM works.
 resource "nebius_iam_v1_group" "this" {
   for_each = var.service_accounts
 

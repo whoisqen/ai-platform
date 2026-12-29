@@ -8,7 +8,7 @@ terraform {
     }
   }
 
-  # Бакет, ключ, регіон і endpoint передаються через -backend-config.
+  # Bucket, key, region and endpoint are passed via -backend-config.
   backend "s3" {
     use_lockfile = true
 
@@ -18,7 +18,7 @@ terraform {
     skip_metadata_api_check     = true
   }
 
-  # Метод і ключ шифрування передаються лише через TF_ENCRYPTION.
+  # Encryption method and key are passed only via TF_ENCRYPTION.
   encryption {
     state {
       enforced = true

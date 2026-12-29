@@ -1,4 +1,4 @@
-# Читає правила Prometheus, щоб тест звіряв із ними монітори Datadog.
+# Reads Prometheus rules so that the test can compare Datadog monitors with them.
 locals {
   dir = "${path.module}/../../../../../observability/alerts"
 
@@ -10,7 +10,7 @@ locals {
     ]
   ])
 
-  # новий алерт без шаблону порогу тут навмисно ламає тест
+  # a new alert without a threshold pattern deliberately breaks the test here
   threshold_patterns = {
     "service.up"              = "\\) == (\\d+)"
     "backup.job_last_success" = "> (\\d+)"

@@ -2,7 +2,7 @@ locals {
   anywhere    = ["0.0.0.0/0"]
   admin_ports = [443, 6443, 50000] # HTTPS, Kubernetes API, Talos API
 
-  # Усе, чого тут немає, заборонено: трафік без відповідного правила відкидається.
+  # Anything not listed here is forbidden: traffic without a matching rule is dropped.
   rules = {
     nodes_self_in     = { group = "nodes", direction = "ingress", protocol = "ANY", ports = null, cidrs = null, peer = "nodes" }
     nodes_self_out    = { group = "nodes", direction = "egress", protocol = "ANY", ports = null, cidrs = null, peer = "nodes" }

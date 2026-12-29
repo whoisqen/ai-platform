@@ -54,12 +54,12 @@ run "location_and_gpu_type_come_from_variables" {
 
   assert {
     condition     = output.region == "eu-west1" && output.gpu_platform == "gpu-h200-sxm" && output.gpu_preset == "8gpu-128vcpu-1600gb"
-    error_message = "Локація й тип GPU задаються змінними."
+    error_message = "Location and GPU type are set by variables."
   }
 
   assert {
     condition     = output.state_bucket.name == "test-state" && output.state_replica_bucket.name == "test-state-replica"
-    error_message = "Середовище створює бакет стану та його копію."
+    error_message = "The environment creates the state bucket and its replica."
   }
 }
 
@@ -68,11 +68,11 @@ run "replication_is_off_without_keys" {
 
   assert {
     condition     = output.state_replication_id == null
-    error_message = "Без ключів копіювання стану не створюється."
+    error_message = "Without keys no state replication is created."
   }
 }
 
-# Лише plan: імітація провайдера в OpenTofu 1.13 не вміє apply з write-only полями.
+# Plan only: the OpenTofu 1.13 provider mock cannot apply write-only fields.
 run "environment_passes_replication_keys" {
   command = plan
 
@@ -83,7 +83,7 @@ run "environment_passes_replication_keys" {
 
   assert {
     condition     = output.region == "eu-north1"
-    error_message = "План із копіюванням стану має проходити."
+    error_message = "A plan with state replication must succeed."
   }
 }
 

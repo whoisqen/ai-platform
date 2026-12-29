@@ -100,7 +100,7 @@ func encode(t *testing.T, value any) string {
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
 
-// call надсилає запит крізь Protect і повертає статус, тіло та факт виклику наступного обробника.
+// call sends a request through Protect and returns the status, the body and whether the next handler ran.
 func call(t *testing.T, server string, cfg Config, headers ...string) (int, string, bool) {
 	t.Helper()
 	protect, err := Protect(server, cfg)
@@ -220,7 +220,7 @@ func TestForbidden(t *testing.T) {
 	}
 }
 
-// Групи за specs/003-identity-security/contracts/groups.md і доступом із mcp-tools.md.
+// Groups per specs/003-identity-security/contracts/groups.md and access per mcp-tools.md.
 func TestServerGroups(t *testing.T) {
 	i := newIssuer(t)
 	all := []string{"developers", "product", "support", "sales", "marketing", "hr", "accounting", "management", "gpu-operators", "platform-admins"}
@@ -272,7 +272,7 @@ func (b bearer) RoundTrip(request *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(request)
 }
 
-// Інструмент бачить особу з токена кожного виклику, а групи з аргументів ігноруються.
+// A tool sees the identity from the token of each call, and groups in the arguments are ignored.
 func TestToolSeesIdentityFromToken(t *testing.T) {
 	i := newIssuer(t)
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, nil)

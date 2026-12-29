@@ -1,4 +1,4 @@
-// Package provider реалізує протокол externalgrpc для пулів серверів Nebius.
+// Package provider implements the externalgrpc protocol for Nebius server pools.
 package provider
 
 import (
@@ -18,7 +18,7 @@ const (
 	defaultProvisionTimeout = 15 * time.Minute
 	defaultGPUResource      = "nvidia.com/gpu"
 	defaultPods             = 110
-	// Межа cloud_init_user_data з опису API Nebius.
+	// cloud_init_user_data limit from the Nebius API description.
 	maxUserDataBytes    = 32768
 	providerIDVariable  = "${PROVIDER_ID}"
 	nodeNameVariable    = "${NODE_NAME}"
@@ -27,7 +27,7 @@ const (
 
 var namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
-// Config описує пули серверів і параметри Nebius.
+// Config describes server pools and Nebius parameters.
 type Config struct {
 	Cluster          string        `json:"cluster"`
 	GPULabel         string        `json:"gpuLabel"`
@@ -37,24 +37,24 @@ type Config struct {
 	Pools            []PoolConfig  `json:"pools"`
 }
 
-// NebiusConfig містить спільні для пулів ідентифікатори Nebius.
+// NebiusConfig holds the Nebius identifiers shared by all pools.
 type NebiusConfig struct {
 	ParentID string `json:"parentID"`
 	SubnetID string `json:"subnetID"`
 	ImageID  string `json:"imageID"`
-	// Без явних груп інтерфейс отримує типову групу мережі, яка дозволяє все.
+	// Without explicit groups the interface gets the network default group, which allows everything.
 	SecurityGroupIDs []string `json:"securityGroupIDs"`
-	// Без диска ваг під із томом weights писав би на локальний диск вузла.
+	// Without the weights disk a pod with the weights volume would write to the node's local disk.
 	Filesystems []FilesystemConfig `json:"filesystems"`
 }
 
-// FilesystemConfig описує спільну файлову систему, яку отримує кожен сервер пулів.
+// FilesystemConfig describes a shared filesystem attached to every server of the pools.
 type FilesystemConfig struct {
 	MountTag string `json:"mountTag"`
 	ID       string `json:"id"`
 }
 
-// PoolConfig описує один пул серверів.
+// PoolConfig describes one server pool.
 type PoolConfig struct {
 	Name              string         `json:"name"`
 	MinSize           int            `json:"minSize"`
@@ -67,7 +67,7 @@ type PoolConfig struct {
 	Template          TemplateConfig `json:"template"`
 }
 
-// TemplateConfig описує порожній вузол пулу.
+// TemplateConfig describes an empty node of a pool.
 type TemplateConfig struct {
 	CPU       string            `json:"cpu"`
 	Memory    string            `json:"memory"`
@@ -78,25 +78,25 @@ type TemplateConfig struct {
 	Taints    []TaintConfig     `json:"taints"`
 }
 
-// TaintConfig описує taint вузла пулу.
+// TaintConfig describes a taint of a pool node.
 type TaintConfig struct {
 	Key    string `json:"key"`
 	Value  string `json:"value"`
 	Effect string `json:"effect"`
 }
 
-// LoadConfig читає й перевіряє config.yaml.
+// LoadConfig reads and validates config.yaml.
 func LoadConfig(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("читання конфігурації: %w", err)
+		return nil, fmt.Errorf("reading configuration: %w", err)
 	}
 	var file struct {
 		Config
 		ProvisionTimeout string `json:"provisionTimeout"`
 	}
 	if err := yaml.UnmarshalStrict(data, &file); err != nil {
-		return nil, fmt.Errorf("розбір конфігурації: %w", err)
+		return nil, fmt.Errorf("parsing configuration: %w", err)
 	}
 	cfg := &file.Config
 	cfg.ProvisionTimeout = defaultProvisionTimeout
@@ -114,49 +114,49 @@ func LoadConfig(path string) (*Config, error) {
 		}
 	}
 	if err := cfg.validate(); err != nil {
-		return nil, fmt.Errorf("конфігурація: %w", err)
+		return nil, fmt.Errorf("configuration: %w", err)
 	}
 	return cfg, nil
 }
 
 func (c *Config) validate() error {
 	if !namePattern.MatchString(c.Cluster) {
-		return errors.New("cluster: потрібні малі літери, цифри й дефіси")
+		return errors.New("cluster: lowercase letters, digits and hyphens are required")
 	}
 	if c.GPULabel == "" || c.ProvisionTimeout <= 0 {
-		return errors.New("потрібні gpuLabel і додатний provisionTimeout")
+		return errors.New("gpuLabel and a positive provisionTimeout are required")
 	}
 	if c.Nebius.ParentID == "" || c.Nebius.SubnetID == "" || c.Nebius.ImageID == "" {
-		return errors.New("nebius: потрібні parentID, subnetID та imageID")
+		return errors.New("nebius: parentID, subnetID and imageID are required")
 	}
 	if len(c.Nebius.SecurityGroupIDs) == 0 || slices.Contains(c.Nebius.SecurityGroupIDs, "") {
-		return errors.New("nebius: потрібен непорожній список securityGroupIDs")
+		return errors.New("nebius: a non-empty securityGroupIDs list is required")
 	}
 	if len(c.Nebius.Filesystems) == 0 {
-		return errors.New("nebius: потрібен непорожній список filesystems")
+		return errors.New("nebius: a non-empty filesystems list is required")
 	}
 	tags := map[string]bool{}
 	for _, fs := range c.Nebius.Filesystems {
 		if fs.MountTag == "" || fs.ID == "" || tags[fs.MountTag] {
-			return errors.New("nebius.filesystems: потрібні непорожні id і унікальні mountTag")
+			return errors.New("nebius.filesystems: non-empty id and unique mountTag are required")
 		}
 		tags[fs.MountTag] = true
 	}
 	if len(c.Pools) == 0 {
-		return errors.New("немає жодного пулу")
+		return errors.New("no pools defined")
 	}
 	seen := map[string]bool{}
 	for i := range c.Pools {
 		pool := &c.Pools[i]
 		if seen[pool.Name] {
-			return fmt.Errorf("пул %q описано двічі", pool.Name)
+			return fmt.Errorf("pool %q is defined twice", pool.Name)
 		}
 		seen[pool.Name] = true
 		if err := pool.validate(); err != nil {
-			return fmt.Errorf("пул %q: %w", pool.Name, err)
+			return fmt.Errorf("pool %q: %w", pool.Name, err)
 		}
 		if len(serverName(c.Cluster, pool.Name, pool.MaxSize)) > maxServerNameLength {
-			return fmt.Errorf("пул %q: назва сервера довша за %d символи", pool.Name, maxServerNameLength)
+			return fmt.Errorf("pool %q: server name is longer than %d characters", pool.Name, maxServerNameLength)
 		}
 	}
 	return nil
@@ -165,43 +165,43 @@ func (c *Config) validate() error {
 func (p *PoolConfig) validate() error {
 	switch {
 	case !namePattern.MatchString(p.Name):
-		return errors.New("назва: потрібні малі літери, цифри й дефіси")
+		return errors.New("name: lowercase letters, digits and hyphens are required")
 	case p.MinSize < 0 || p.MaxSize < p.MinSize || p.MaxSize == 0:
-		return errors.New("хибні minSize або maxSize")
+		return errors.New("invalid minSize or maxSize")
 	case p.Platform == "" || p.Preset == "" || p.GPUType == "" || p.BootDiskGiB <= 0:
-		return errors.New("потрібні platform, preset, gpuType і bootDiskGiB")
+		return errors.New("platform, preset, gpuType and bootDiskGiB are required")
 	case p.Template.GPUs < 1 || p.Template.GPUShares < 1 || p.Template.Pods < 1:
-		return errors.New("template: gpus, gpuShares і pods мають бути додатними")
+		return errors.New("template: gpus, gpuShares and pods must be positive")
 	}
 	for field, value := range map[string]string{"cpu": p.Template.CPU, "memory": p.Template.Memory} {
 		if quantity, err := resource.ParseQuantity(value); err != nil || quantity.Sign() <= 0 {
-			return fmt.Errorf("template.%s: хибна кількість", field)
+			return fmt.Errorf("template.%s: invalid quantity", field)
 		}
 	}
 	for _, taint := range p.Template.Taints {
 		switch taint.Effect {
 		case "NoSchedule", "PreferNoSchedule", "NoExecute":
 		default:
-			return fmt.Errorf("taint %q: хибний effect", taint.Key)
+			return fmt.Errorf("taint %q: invalid effect", taint.Key)
 		}
 	}
 	_, err := p.machineConfig("computeinstance-00000000000000000000", p.Name)
 	return err
 }
 
-// machineConfig читає конфігурацію вузла щоразу, бо External Secrets оновлює файл.
+// machineConfig rereads the node configuration every time because External Secrets updates the file.
 func (p *PoolConfig) machineConfig(instanceID, name string) (string, error) {
 	data, err := os.ReadFile(p.MachineConfigFile)
 	if err != nil {
-		return "", fmt.Errorf("читання конфігурації вузла: %w", err)
+		return "", fmt.Errorf("reading node configuration: %w", err)
 	}
-	// Помилки не містять вмісту файлу.
+	// Errors never include file contents.
 	if !strings.Contains(string(data), providerIDVariable) {
-		return "", fmt.Errorf("конфігурація вузла без %s", providerIDVariable)
+		return "", fmt.Errorf("node configuration lacks %s", providerIDVariable)
 	}
 	rendered := strings.NewReplacer(providerIDVariable, providerID(instanceID), nodeNameVariable, name).Replace(string(data))
 	if len(rendered) > maxUserDataBytes {
-		return "", fmt.Errorf("конфігурація вузла перевищує %d байтів", maxUserDataBytes)
+		return "", fmt.Errorf("node configuration exceeds %d bytes", maxUserDataBytes)
 	}
 	return rendered, nil
 }

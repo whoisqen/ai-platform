@@ -1,5 +1,5 @@
-# Чарти Grafana і Prometheus є, але не розгорнуті: простір і мітки на кластері не перевірені.
-# Збирача ще немає й не допущено; Grafana і Prometheus можуть писати, бо порт 3100 спільний.
+# The Grafana and Prometheus charts exist but are not deployed: the namespace and labels are not verified on a cluster.
+# There is no collector yet and it is not allowed; Grafana and Prometheus can write because port 3100 is shared.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -38,7 +38,7 @@ spec:
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
-    # Compactor звертається до власного сервісу за gRPC.
+    # The compactor calls its own service over gRPC.
     - to:
         - podSelector:
             matchLabels:
