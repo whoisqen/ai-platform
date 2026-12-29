@@ -11,9 +11,9 @@
 
 ## Цілі
 
-Лише статичні: `prometheus`, `kube-state-metrics`, `keda-operator`. Інтервал збору й обчислення правил 30 с (група `gpu` в `observability/alerts` обчислюється раз на хвилину). Назва job має дорівнювати назві Deployment, кожна ціль має мітку `namespace`.
+Статичні: `prometheus`, `kube-state-metrics`, `keda-operator`. Репліки `local-simulator` знаходяться за DNS headless Service (`dns_sd_configs`). Інтервал збору й обчислення правил 30 с (група `gpu` в `observability/alerts` обчислюється раз на хвилину). Назва job має дорівнювати назві Deployment, кожна ціль має мітку `namespace`.
 
-Новий сервіс додається трьома змінами: `scrape_configs` у `values.yaml`, egress у `network-policy.yaml` і дозвіл входу в політиці сервісу. Ще не збираються: шлюз, моделі, GPU, Cluster Autoscaler, Cilium.
+Новий сервіс додається трьома змінами: `scrape_configs` у `values.yaml`, egress у `network-policy.yaml` і дозвіл входу в політиці сервісу. Ще не збираються: шлюз, інші моделі, GPU, Cluster Autoscaler, Cilium.
 
 **Kubelet не збирається**, тому панель `monitoring.volume_free` порожня. Вузли Talos мають самопідписаний сертифікат kubelet, а збір без перевірки віддав би токен будь-кому, хто видає себе за вузол. Потрібні `rotate-server-certificates` і схвалення сертифікатів у `talos/`.
 
@@ -42,4 +42,4 @@
 
 Без кластера (потрібні `helm`, `kubeconform`, `promtool`, `kyverno`, PyYAML і доступ до репозиторію чарта): `PATH="$(dirname "$(mise which helm)"):$PATH" tests/observability/prometheus_test.sh`. Так береться Helm 4.3.3 з `mise.toml`, а `python3` лишається з PyYAML.
 
-Запуск подів, збір метрик, перезавантаження правил і мережеві напрямки на живому кластері не перевірено.
+Наживо в `local` перевірено запуск подів, збір метрик симулятора й алерт `model.waiting` (`make demo`). Перезавантаження правил і заборонні напрямки не перевірялись.

@@ -2,12 +2,12 @@
 # Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, DOCKER_TESTS лише Docker, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, схеми Kubernetes, репозиторії чартів).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test checks-test infra-test doctor local local-down local-purge $(TEST_TARGETS)
+.PHONY: test checks-test infra-test doctor local local-down local-purge demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster
+CLUSTER_TESTS := test-cluster test-demo
 DOCKER_TESTS := test-local-services test-indexer-postgres
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-secrets test-datadog
+NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -34,6 +34,10 @@ test-doctor:
 
 test-local-pins:
 	bash tests/images/cluster_images_test.sh
+
+# Cluster arguments per profile; no Docker needed.
+test-local-up:
+	bash scripts/local/up_test.sh
 
 test-demo-questions:
 	python3 images/demo-data/questions_test.py
@@ -102,6 +106,12 @@ local-purge:
 test-cluster:
 	mise exec -- bash tests/cluster/local_test.sh
 
+# Brings the local cluster up and runs the end-to-end demo check on it.
+demo: local test-demo
+
+test-demo:
+	mise exec -- tests/e2e/demo_test.sh
+
 # Локальні Git-сховище та реєстр; кластер не потрібен.
 test-local-services:
 	mise exec -- bash scripts/local/local_services_test.sh
@@ -145,6 +155,10 @@ test-loki:
 # Качає чарти з github.com і stakater.github.io, тому серед мережевих.
 test-external-secrets:
 	tests/gitops/external_secrets_test.sh
+
+# Downloads charts from charts.jetstack.io and helm.cilium.io and CRDs from GitHub, so it is a network test.
+test-ingress:
+	tests/gitops/ingress_test.sh
 
 # Downloads the Datadog charts, so it is one of the network tests.
 test-datadog:

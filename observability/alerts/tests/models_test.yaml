@@ -1,0 +1,21 @@
+rule_files:
+  - ../models.yaml
+
+evaluation_interval: 15s
+
+tests:
+  # fires after the queue stays non-empty, resolves once it drains
+  - interval: 15s
+    input_series:
+      - series: 'vllm:num_requests_waiting{namespace="models", model_name="local-simulator", instance="a"}'
+        values: '0x3 4x20 0x20'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="model.waiting",alertstate="firing"}) or vector(0)'
+        eval_time: 1m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="model.waiting",alertstate="firing"}) or vector(0)'
+        eval_time: 3m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="model.waiting",alertstate="firing"}) or vector(0)'
+        eval_time: 8m
+        exp_samples: [{labels: '{}', value: 0}]

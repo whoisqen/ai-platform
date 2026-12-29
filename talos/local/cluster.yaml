@@ -1,6 +1,6 @@
 # aip:workers=2
 # aip:cpus=2.0
-# aip:memory=2GiB
+# aip:memory=3GiB
 # aip:mirrors=true
 apiVersion: v1alpha1
 kind: KubeFlannelCNIConfig

@@ -1,0 +1,16 @@
+gateway:
+  # A port above 1023 needs no NET_BIND_SERVICE; the same port must be published on 127.0.0.1.
+  port: 8443
+  hostname: "*.localhost"
+
+cert-manager:
+  enabled: true
+
+selfSigned:
+  enabled: true
+  # Clients reject a wildcard directly under .localhost, so the names are listed.
+  hosts:
+    - keycloak.localhost
+    - argocd.localhost
+    - grafana.localhost
+    - chat.localhost

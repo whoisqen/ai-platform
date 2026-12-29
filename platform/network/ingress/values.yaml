@@ -1,0 +1,56 @@
+gateway:
+  # Service and listener ports are equal: the port is part of the token issuer URL.
+  port: 443
+  # Empty: any hostname.
+  hostname: ""
+  # Secret with tls.crt and tls.key; outside local it is created outside Git.
+  tlsSecretName: gateway-tls
+
+# Own CA only for local; the public issuer is not chosen yet (001 research).
+selfSigned:
+  enabled: false
+  hosts: []
+
+cert-manager:
+  # It can access Secrets of all namespaces, so only where there is an issuer (local).
+  enabled: false
+  # Resource names do not depend on the release name.
+  fullnameOverride: cert-manager
+  crds:
+    enabled: true
+    keep: true
+  global:
+    rbac:
+      aggregateClusterRoles: false
+    leaderElection:
+      namespace: ingress
+  image:
+    tag: v1.22.0
+    digest: sha256:cf1702d844d598bb53e8a4dd4effe4f841b3794859283f82fb8f450dd0e46802
+  acmesolver:
+    image:
+      tag: v1.22.0
+      digest: sha256:e2ee200a9dbff9adc03965c64177513412deae42f7a5b838f75567b58c5b9cbb
+  # No startup check Job: Argo CD waits for resource health.
+  startupapicheck:
+    enabled: false
+  prometheus:
+    enabled: false
+  # Limits are not measured yet; verify on a live cluster.
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 200m, memory: 256Mi}
+  webhook:
+    image:
+      tag: v1.22.0
+      digest: sha256:22153db422d5069ee492b77d62891e4b8b9ab9dd11f18eaee0ff24d4af89ee5b
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 100m, memory: 128Mi}
+  cainjector:
+    image:
+      tag: v1.22.0
+      digest: sha256:bdadc8b553f396f148ad62586b573f8faf47a1e4fc4891114374e1ac387aa7ca
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {cpu: 200m, memory: 256Mi}

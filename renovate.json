@@ -20,7 +20,7 @@
       "description": "Full references: registry/repository:tag@sha256",
       "managerFilePatterns": [
         "/^scripts/local/[^/]+\\.sh$/",
-        "/^(platform|serving)/.+/values[^/]*\\.yaml$/",
+        "/^(apps|platform|serving)/.+/values[^/]*\\.yaml$/",
         "/^clusters/.+\\.yaml$/",
         "/^\\.github/workflows/[^/]+\\.ya?ml$/"
       ],
@@ -201,6 +201,48 @@
     },
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^platform/network/agent-router/values\\.yaml$/"],
+      "matchStrings": ["\\bextProc:\\s+image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/envoyproxy/ai-gateway-extproc",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/network/agent-router/values\\.yaml$/"],
+      "matchStrings": ["\\bcontroller:\\s+image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/envoyproxy/ai-gateway-controller",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/network/ingress/values\\.yaml$/"],
+      "matchStrings": ["\\n  image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)\\s+digest:\\s*(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/jetstack/cert-manager-controller",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/network/ingress/values\\.yaml$/"],
+      "matchStrings": ["acmesolver:\\s+image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)\\s+digest:\\s*(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/jetstack/cert-manager-acmesolver",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/network/ingress/values\\.yaml$/"],
+      "matchStrings": ["webhook:\\s+image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)\\s+digest:\\s*(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/jetstack/cert-manager-webhook",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/network/ingress/values\\.yaml$/"],
+      "matchStrings": ["cainjector:\\s+image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)\\s+digest:\\s*(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "quay.io/jetstack/cert-manager-cainjector",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "description": "BuildKit builder image has no registry host",
       "managerFilePatterns": ["/^\\.github/workflows/image\\.yml$/"],
       "matchStrings": [
@@ -285,6 +327,16 @@
     {
       "matchFileNames": ["platform/network/cilium/**"],
       "groupName": "cilium",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/network/agent-router/**"],
+      "groupName": "agent-router",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/network/ingress/**"],
+      "groupName": "ingress",
       "separateMajorMinor": false
     },
     {

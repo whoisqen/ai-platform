@@ -25,10 +25,10 @@
 **Independent Test**: Змінити кількість реплік вручну й переконатися, що значення повернулося.
 
 - [ ] T007 [US1] Написати тест: застосунки Synced, ручна зміна повертається, зміна реплік через HPA не вважається розбіжністю, у `tests/gitops/drift_test.sh`
-- [ ] T008 [US1] Встановити Argo CD із `platform/delivery/argocd/`
+- [x] T008 [US1] Встановити Argo CD із `platform/delivery/argocd/`
 - [ ] T009 [US1] Описати набір застосунків для кожного профілю в `clusters/{local,local-lite,ci,prod}/`
-- [ ] T010 [US1] Задати порядок запуску хвилями синхронізації в `platform/delivery/argocd/waves.md` і маніфестах застосунків
-- [ ] T011 [US1] Ігнорувати `spec.replicas` лише в застосунках, де є HPA або ScaledObject, у маніфестах цих застосунків `clusters/*/`
+- [x] T010 [US1] Задати порядок запуску хвилями синхронізації в `platform/delivery/argocd/waves.md` і маніфестах застосунків
+- [x] T011 [US1] Ігнорувати `spec.replicas` лише в застосунках, де є HPA або ScaledObject, у маніфестах цих застосунків `clusters/*/`
 
 ## Phase 4: User Story 2 - Перевірка кожного pull request (P1)
 
@@ -51,7 +51,7 @@
 **Independent Test**: Спробувати запустити непідписаний образ і образ із чужого реєстру.
 
 - [x] T019 [US3] Написати тести політик для чотирьох випадків у `policies/images/tests/`
-- [ ] T020 [US3] Встановити Kyverno в `platform/security/kyverno/`
+- [x] T020 [US3] Встановити Kyverno в `platform/security/kyverno/`
 - [x] T021 [US3] Перевіряти підпис, репозиторій, пайплайн і гілку власних образів у `policies/images/own-images.yaml`
 - [x] T022 [US3] Описати дозволені реєстри й вимогу digest у `policies/images/public-images.yaml`
 - [ ] T023 [US3] Дозволити тимчасовий ключ профілю `ci`, а ключ розробника й локальний реєстр лише профілю `local` у `clusters/*/policies.yaml`; перевірити, що prod відхиляє все це

@@ -20,6 +20,37 @@ make local-down PROFILE=ci
 
 Повторний `make local` продовжує перерваний запуск і не перестворює вузли, якщо вони всі є.
 
+A cluster created before the ingress gateway appeared has to be recreated, because the port and the registry mirror are set only when the nodes are created (caches are kept):
+
+```bash
+make local-down
+make local
+```
+
+## Gateway, local Git and registry
+
+- `local` and `local-lite` publish the gateway port on `127.0.0.1:8443`, and pods resolve `*.localhost` through CoreDNS. The `ci` profile gets the Gateway API CRDs and controller: no port, no listener on the node network and no DNS rule.
+- `make local` installs Argo CD and applies `clusters/local/root.yaml`; the gateway and certificates are then deployed by Argo CD from [platform/network/ingress](../../platform/network/ingress/README.md).
+- The Git repository has a fixed address in the cluster network, and Argo CD only reads from it. `make local` pushes the current commit there as the `main` branch; uncommitted changes are not deployed.
+- The image registry is also outside the cluster: nodes read it at `scripts/local/registry.sh address`, and the computer pushes to it at `scripts/local/registry.sh push-address`.
+- The `ci` profile starts neither the local Git nor the registry.
+
+## Demo
+
+```bash
+make demo
+```
+
+The target runs `make local`, then `tests/e2e/demo_test.sh`: applications are `Synced` and `Healthy`, a manual change is reverted, `local-simulator` and `local-chat` answer over HTTPS through the gateway, simulator replicas go 1→N→1 under load, and the `model.waiting` alert fires and closes. To check again without starting a cluster: `make test-demo`.
+
+When port 8443 is busy and free memory is below the `make doctor` threshold:
+
+```bash
+AIP_GATEWAY_PORT=18443 AIP_MIN_MEMORY_GB=8 make demo
+```
+
+Delete the cluster with `make local-down` (image caches are kept), or together with the caches with `make local-purge`.
+
 ## Інструменти
 
 ### `is not installed`
@@ -89,6 +120,29 @@ AIP_CLUSTER=ai-platform-test make local-down
 ```
 
 Мережу, яка не належить проєкту, не видаляти без згоди її власника (`docker network ls`).
+
+### `has no gateway port`
+
+The nodes were created without the gateway port. Recreate the cluster:
+
+```bash
+make local-down
+make local
+```
+
+### `is busy, free it or set AIP_GATEWAY_PORT`
+
+Port `127.0.0.1:8443` is taken by another program (`ss -ltnp`). Free it or, if the program must not be stopped, set another host port:
+
+```bash
+AIP_GATEWAY_PORT=18443 make local
+```
+
+`*.localhost:8443` addresses then do not work from the computer: the address for the browser and for pods no longer matches, so this is for checks only. A request to the gateway with the right name and Host:
+
+```bash
+curl --cacert .local/local-ca.crt --connect-to keycloak.localhost:8443:127.0.0.1:18443 https://keycloak.localhost:8443/
+```
 
 ### `exists with other settings`
 

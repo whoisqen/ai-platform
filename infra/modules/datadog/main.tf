@@ -56,6 +56,15 @@ locals {
       summary = "Model {{kube_deployment.name}} ({{kube_namespace.name}}) is not ready for the working day"
       runbook = "model-not-ready.md"
     }
+    model_waiting = {
+      name     = "model.waiting"
+      signal   = "queue"
+      critical = "0"
+      # metric and tag names are unverified: the agent does not scrape vLLM yet; 1m is the shortest window, the rule uses 30s
+      query   = "min(last_1m):sum:vllm.num_requests.waiting{*} by {kube_namespace,model_name} > 0"
+      summary = "Requests are waiting for a free replica of {{model_name.name}} ({{kube_namespace.name}})"
+      runbook = "model-queue.md"
+    }
   }
 
   # windows outside 07:50-19:00 on working days; holidays are not known here

@@ -1,0 +1,20 @@
+# Хвилі синхронізації
+
+Порядок задає анотація `argocd.argoproj.io/sync-wave` на `Application` у `clusters/<профіль>/apps/`. Застосунок `root` починає наступну хвилю, коли всі застосунки попередньої стали Healthy. Це працює завдяки перевірці здоров'я `Application` у `values.yaml`.
+
+| Хвиля | Застосунки | Чому тут |
+| --- | --- | --- |
+| 1 | `prometheus` | Джерело метрик для KEDA |
+| 2 | `keda` | CRD `ScaledObject` мають з'явитися до моделей |
+| 3 | `ingress` | cert-manager потрібен для сертифіката вебхука Agent Router |
+| 4 | `agent-router` | Контролери та CRD шлюзу моделей |
+| 5 | `local-chat`, `local-simulator`, `example` | Застосунки |
+| 6 | `gateway` | Лише після контролера: інакше под Envoy стартує без `extProc` |
+| 7 | `kyverno`, `postgres` | Платформні сервіси після наскрізного шляху: їхній збій його не блокує; `postgres` створює простір імен для секретів |
+| 8 | `external-secrets` | Стежить за простором імен `postgres` |
+| 9 | `openbao` | Мережеві правила відкривають його лише для подів External Secrets |
+| 10 | `loki`, `grafana` | Спостережуваність; `grafana` читає `prometheus` |
+
+Cilium і `local-path` ставить `scripts/local/up.sh` до Argo CD, тому їх тут немає. Усередині застосунку `ingress` свої хвилі задає його чарт.
+
+Новий застосунок отримує хвилю після всього, від чого він залежить; `tests/gitops/drift_test.sh` звіряє цю таблицю з маніфестами.

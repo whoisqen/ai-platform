@@ -70,6 +70,20 @@
 - [ ] T027 Підключити Datadog і порівняти алерти: `docs/verification/nebius-alerts.md`
 - [ ] T028 Перевірити копії в іншому регіоні: `docs/verification/nebius-backup.md`
 
+## Phase 8: User Story 4 - Model usage and estimated cost are visible (P2)
+
+**Goal**: The team sees requests, errors, latency, tokens, time to first token and estimated cost by department.
+
+**Independent Test**: Send requests with tokens of two departments on the demo cluster and see them separately on the dashboard.
+
+- [ ] T030 [US4] Add the gateway token and cost indicators and the department, route and model labels to `observability/README.md`
+- [ ] T031 [US4] Extend `observability/dashboards/dashboards_test.py` for the gateway dashboard: required panels, allowed labels and panel types, and the estimate label on cost
+- [ ] T032 [US4] Send the department from the verified token group as a metric label in `apps/gateway/metrics.yaml`
+- [ ] T033 [US4] Add recording rules for the estimated cost by department, with tests, in `observability/alerts/cost-estimate.yaml`
+- [ ] T034 [US4] Describe the gateway dashboard with consistent units, layout and filters in `observability/dashboards/model-gateway.json`, and load it in `platform/monitoring/grafana/`
+- [ ] T035 [US4] Check in CI that every panel queries an existing metric: `scripts/checks/dashboard_metrics.py` with `observability/dashboards/metric-names.txt`
+- [ ] T036 [US4] Verify on the demo cluster that every gateway panel returns data for two departments: `tests/observability/gateway_dashboard_test.sh`
+
 ## Dependencies & Execution Order
 
 - Етап залежить від: 002, 003.
@@ -80,3 +94,11 @@
 ## Implementation Strategy
 
 Перша корисна частина: сценарій 1 «Стан платформи видно». Після неї етап можна показувати, решта сценаріїв додається по одному.
+
+Dependencies of User Story 4 (amendment 2026-12-30):
+
+- T030 has no dependencies. T031 depends on T030.
+- T032 depends on 005 T012. T033 depends on T030 and T032.
+- T034 depends on T031; its department and cost panels also depend on T032 and T033.
+- T035 depends on T034 and on a metric snapshot from a running gateway (005 T013).
+- T036 depends on T005, T032, T034 and 005 T013.

@@ -42,16 +42,16 @@ run "same_names_and_thresholds" {
   assert {
     condition = alltrue([
       for m in var.monitors :
-      endswith(m.query, " ${m.name == "backup.job_last_success" ? ">" : "<="} ${output.thresholds[m.name]}")
+      endswith(m.query, " ${contains(["backup.job_last_success", "model.waiting"], m.name) ? ">" : "<="} ${output.thresholds[m.name]}")
     ])
     error_message = "The query comparison does not match the rule threshold."
   }
 
-  # "== 0 for N" is max(last_N) <= 0, and "> X for N" is min(last_N) > X
+  # "== 0 for N" is max(last_N) <= 0, "> X for N" is min(last_N) > X; Datadog windows start at 1m
   assert {
     condition = alltrue([
       for m in var.monitors :
-      startswith(m.query, "${m.name == "backup.job_last_success" ? "min" : "max"}(last_${output.windows[m.name]}):") && m.require_full_window
+      startswith(m.query, "${contains(["backup.job_last_success", "model.waiting"], m.name) ? "min" : "max"}(last_${output.windows[m.name] == "30s" ? "1m" : output.windows[m.name]}):") && m.require_full_window
     ])
     error_message = "The monitor window must equal the rule's for."
   }
@@ -93,7 +93,7 @@ run "safe_monitors" {
       for name in flatten([for m in datadog_monitor.this : regexall("\\{\\{\\s*([^}]*?)\\s*\\}\\}", m.message)]) :
       contains([
         "kube_namespace.name", "kube_deployment.name", "kube_stateful_set.name",
-        "poddisruptionbudget.name", "kube_cronjob.name", "host.name", "gpu.name",
+        "poddisruptionbudget.name", "kube_cronjob.name", "host.name", "gpu.name", "model_name.name",
       ], name)
     ])
     error_message = "The message contains grouping labels only."
