@@ -21,10 +21,12 @@ This module manages one realm and nothing in `master`. Prod applies it with a na
 | Step | Root | Account |
 | --- | --- | --- |
 | 1. Once | `infra/envs/prod/keycloak-bootstrap` (module `keycloak-bootstrap`): creates the empty `platform` realm, requires the second factor in `master`, refuses password grants there, creates the CI account | `bootstrap`, the temporary service account of the first start |
-| 2. Once | Delete the client `bootstrap` in the `master` realm, in the admin console | the human administrator |
+| 2. Once | Delete the client `bootstrap` in the `master` realm in the admin console; then set `adminClient.id: ""` in the private prod values and roll that out; only then delete the Secret `keycloak-admin-client` | the human administrator |
 | 3. Every change | `infra/envs/prod/services` (this module) | `opentofu` |
 
 The account `opentofu` holds only `manage-realm`, `manage-clients` and `manage-users` of the client `platform-realm`. It cannot read `master` users, change `master` flows, grant itself roles or create realms. It can still change everything inside the `platform` realm, including its second factor and its users' passwords. Its default scopes include `kc-admin-api`: Keycloak 26.8 answers 401 on the admin API without it.
+
+The order in step 2 matters: while `adminClient.id` is set, the pod requires the Secret and does not start without it.
 
 Step 1:
 
