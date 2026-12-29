@@ -9,6 +9,7 @@
     "model": {"type": "string", "minLength": 1},
     "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sourceRepo": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"},
     "license": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]*$"},
     "engine": {"enum": ["vllm", "llamacpp", "simulator"]},
     "pool": {"enum": ["shared", "closed", "code", "deepseek"]},
@@ -36,8 +37,8 @@
       "additionalProperties": false,
       "required": ["format", "offload"],
       "properties": {
-        "format": {"type": "string", "minLength": 1},
-        "offload": {"type": "boolean"}
+        "format": {"enum": ["auto", "fp8", "nvfp4"]},
+        "offload": {"const": false}
       }
     },
     "limits": {
@@ -50,6 +51,16 @@
         "audioMB": {"type": "integer", "minimum": 0}
       }
     },
+    "speculative": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "tokens"],
+      "properties": {
+        "method": {"enum": ["mtp", "dspark"]},
+        "tokens": {"type": "integer", "minimum": 1}
+      }
+    },
+    "cardMemoryGiB": {"type": "number", "exclusiveMinimum": 0},
     "gpu": {
       "type": "object",
       "additionalProperties": false,
@@ -69,5 +80,5 @@
     }
   },
   "if": {"required": ["engine"], "properties": {"engine": {"const": "vllm"}}},
-  "then": {"required": ["gpu", "cache"]}
+  "then": {"required": ["gpu", "cache", "sourceRepo"]}
 }

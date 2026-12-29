@@ -214,6 +214,51 @@ class CatalogTest(unittest.TestCase):
                 self.assertEqual(check(records, licenses), [])
 
 
+class ProdProfileTest(unittest.TestCase):
+    """The prod records match the pinned sources, the schedule and the route rules."""
+
+    SUMS = CATALOG.parent / "weights" / "sums"
+
+    def setUp(self):
+        self.records = read_profile(CATALOG / "prod")
+
+    def test_prod_models_are_listed(self):
+        self.assertEqual(
+            {name: (r["model"], r["sourceRepo"], r["license"], r["pool"]) for name, r in self.records.items()},
+            {
+                "deepseek": ("DeepSeek-V4.1-Flash-1214", "deepseek-ai/DeepSeek-V4.1-Flash-1214", "MIT", "deepseek"),
+                "qwen-shared": ("Qwen4-35B-A3B-FP8", "Qwen/Qwen4-35B-A3B-FP8", "Apache-2.0", "shared"),
+                "qwen-closed": ("Qwen4-35B-A3B-FP8", "Qwen/Qwen4-35B-A3B-FP8", "Apache-2.0", "closed"),
+            },
+        )
+
+    def test_checksum_is_of_the_committed_list(self):
+        for name, record in self.records.items():
+            with self.subTest(record=name):
+                listing = (self.SUMS / f"{record['sourceRepo'].split('/')[1]}.sha256").read_bytes()
+                self.assertEqual(record["sha256"], hashlib.sha256(listing).hexdigest())
+                lines = listing.decode().splitlines()
+                for line in lines:
+                    self.assertRegex(line, r"^[0-9a-f]{64}  [A-Za-z0-9._/-]+$")
+                files = [line[66:] for line in lines]
+                self.assertEqual(files, sorted(set(files)))
+                self.assertIn("config.json", files)
+                self.assertTrue(any(f.endswith(".safetensors") for f in files))
+
+    def test_deepseek_serves_only_developers_and_falls_back_one_way(self):
+        self.assertEqual(self.records["deepseek"]["groups"], ["developers"])
+        self.assertEqual(self.records["deepseek"]["fallback"], "qwen-shared")
+        for name in ("qwen-shared", "qwen-closed"):
+            self.assertNotIn("fallback", self.records[name])
+
+    def test_replicas_are_set_per_model_and_follow_the_schedule(self):
+        schedule = load(CATALOG.parent / "schedule.yaml")["schedule"]["pools"]
+        for name, record in self.records.items():
+            with self.subTest(record=name):
+                expected = {"min": schedule[record["pool"]].get("always", 0), "max": 4}
+                self.assertEqual(record["replicas"], expected)
+
+
 class LocalProfileTest(unittest.TestCase):
     """The local records match the artifacts that really run."""
 
