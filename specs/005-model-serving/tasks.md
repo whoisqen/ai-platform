@@ -88,7 +88,7 @@
 - [x] T034 Описати матрицю замірів (пакетна обробка, кеш префікса, довжина контексту, квантизація) і звіт поверх готового `vllm bench serve` у `serving/bench/`
 - [x] T035 Підготувати ноутбук запуску матриці з малою Qwen у `serving/bench/colab.ipynb`
 - [ ] T036 Записати виміряні TTFT, токени за секунду, пам'ять GPU, ціну й висновки в `docs/verification/performance-colab.md`
-- [ ] T037 [US3] Set the node label `nvidia.com/device-plugin.config: shared` on the general GPU pool in `talos/prod/`, so that time-slicing applies
+- [x] T037 [US3] Set the node label `nvidia.com/device-plugin.config: shared` on the general GPU pool in `talos/prod/`, so that time-slicing applies
 
 ## Phase 10: User Story 5 - Three routes, reasoning switched per request (P2)
 
@@ -100,7 +100,7 @@
 - [ ] T039 [US5] Set separate min/max replicas per model in `serving/catalog/`
 - [ ] T040 [US5] Verify `chat_template_kwargs` and `reasoning_effort` on vLLM 0.31.0 or later with `DeepSeek-V4.1-Flash-1214`, and request body rewriting in Agent Router; record in `research.md`
 - [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`code` on: effort `high` by default, `low` for agent service steps, `xhigh` when the agent asks for it; `reasoning` on with effort `max`; `general` as requested; `code` thinking is never switched off) in `apps/gateway/routes.yaml`
-- [ ] T043 [US5] Reconcile the DeepSeek pool platform, region and price with 8 x H200 (`eu-north1` or `eu-west1`, as in `infra/envs`) in `serving/prices.yaml` and `research.md`
+- [x] T043 [US5] Reconcile the DeepSeek pool platform, region and price with 8 x H200 (`eu-north1` or `eu-west1`, as in `infra/envs`) in `serving/prices.yaml` and `research.md`
 - [ ] T050 [US5] Verify the thinking mode of Qwen4-35B-A3B on the pinned vLLM version and how a request switches it; record in `research.md`
 - [ ] T051 [US5] Allow DeepSeek only to the `developers` token group in `apps/gateway/auth.yaml`
 - [ ] T052 [US5] Make fallback one-way, DeepSeek to Qwen for developers, in `apps/gateway/fallback.yaml`

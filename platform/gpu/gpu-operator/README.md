@@ -19,7 +19,7 @@ Slices do not isolate memory; each model sets its own limit (`serving/catalog/`)
 
 ## Not built yet
 
-- Nothing sets the label `nvidia.com/device-plugin.config` yet: `talos/prod/generate.sh` labels only `ai-platform/pool` and `ai-platform/gpu-type`. Until it is added, the shared pool is not sliced.
+- `talos/prod` sets `nvidia.com/device-plugin.config: shared` on the general pool (005 T037). Slicing has not been verified on a real card.
 - The autoscaler configuration of the shared pool (kept outside this repository) must set `template.gpus: 1`, `template.gpuShares: 4` and the same label.
 - There is no Argo CD application in `clusters/prod/`.
 - The pods are rejected by `policies/pods/` (privileges and `hostPath`, missing limits, no `runAsNonRoot`): prod needs an exception for this namespace in `clusters/prod/policies.yaml`, which does not exist.

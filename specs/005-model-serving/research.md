@@ -85,7 +85,7 @@
 
 **Decision** (owner): The DeepSeek GPU platform is 8 x H200, as in `infra/envs`; one replica occupies the whole server.
 
-**Open**: `serving/prices.yaml` prices the `deepseek` pool as 8 x RTX PRO 6000 in `eu-south1` and lists H200 only in `eu-north1` and `eu-west1`; the fallback variant named under "Неперевірене" becomes the primary one (T043).
+**Resolved (T043)**: `serving/prices.yaml` prices the `deepseek` pool as 8 x H200 in `eu-north1`. H200 and RTX PRO 6000 have no common region; the region is chosen before the first deployment.
 
 ### Identical replicas
 
