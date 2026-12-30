@@ -5,6 +5,7 @@ revision: "0000000000000000000000000000000000000001"
 sha256: "0000000000000000000000000000000000000000000000000000000000000001"
 license: Example-1.0
 engine: vllm
+sourceRepo: example-org/Example-Chat-1B
 pool: shared
 replicas: {min: 1, max: 4}
 context: {window: 256000, output: 32000, compactAt: 205000}
