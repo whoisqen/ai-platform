@@ -115,6 +115,7 @@ Prometheus keeps 24 hours, so month and day totals are recording rules that add 
 | `cost.forecast` | `pool_cost:month_forecast_usd` | 009 T013, SC-008 | `alerts/cost.yaml` | підтв. власне правило |
 | `cost.deepseek_day` | `pool_cost:deepseek_day_usd` | 009 T013 | `alerts/cost.yaml` | підтв. власне правило |
 | `cost.pool_hourly` | `pool_cost:usd_per_hour` | 009 US3 | `alerts/cost.yaml` | підтв. власне правило |
+| `cost.pool_off_schedule` | `kube_deployment_spec_replicas`, `keda_scaler_active` | 009 US3.2, T014 | [ksm-deploy], [keda] | не підтв.: назву тригера нічної зміни (006 T023) і Deployment не підтверджено |
 
 ## Копії
 

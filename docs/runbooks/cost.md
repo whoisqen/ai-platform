@@ -31,3 +31,21 @@ The total restarts from zero if Prometheus has no data for more than 23 hours or
 `cost.deepseek_day`: DeepSeek cost over $900 since midnight (Europe/Kyiv); a scheduled workday costs about $842.
 
 Check the number of replicas and why it grew: load, a manual start or a night shift. A day with a canary release is excluded only if the new release is a Deployment named `deepseek-<suffix>` (unverified, 008 T011).
+
+## Pool running outside the schedule
+
+`cost.pool_off_schedule` wakes the on-call person: `deepseek`, `qwen-closed` or `qwen-code` (the `service` label) has had replicas for 30 minutes outside the hours of [schedule.yaml](../../serving/schedule.yaml), and no night shift keeps it. A DeepSeek server costs $43.20 an hour.
+
+1. Check whether someone started the model on request or for a night shift and still needs it. The night-shift exclusion relies on a KEDA trigger that does not exist yet (006 T023, unverified).
+2. `KUBECONFIG` must point to the cluster with the models; take `NS` from the `namespace` label:
+
+```bash
+NS=<namespace>
+mise exec -- kubectl -n "$NS" get deployments -l app.kubernetes.io/name=model-server
+mise exec -- kubectl -n "$NS" get horizontalpodautoscalers
+```
+
+3. If nobody needs it, fix the schedule or the scaling rule through a pull request. Scaling by hand is allowed only during an incident: `mise exec -- kubectl -n "$NS" scale deployment/<name> --replicas=0`.
+4. Check that the node was removed: a stopped replica alone does not stop the payment.
+
+While two releases of a model run (canary), this alert stays silent for that model.

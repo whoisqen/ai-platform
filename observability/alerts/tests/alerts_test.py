@@ -29,6 +29,7 @@ ROOT = ALERTS.parent.parent
 # Labels for filtering and grouping that the dashboards do not have.
 QUERY_LABELS = SAFE_LABELS | {"service", "cronjob", "pool", "statefulset", "pod"}
 QUERY_LABELS |= {"condition", "owner_kind", "owner_name", "poddisruptionbudget"}
+QUERY_LABELS |= {"scaledObject", "scaler"}
 SHOWN_LABELS = {"namespace", "service", "instance", "gpu"}
 
 
@@ -122,9 +123,9 @@ class AlertsTest(unittest.TestCase):
         for days in lists:
             self.assertEqual(days, expected)
 
-    def test_only_gpu_pages_at_night(self):
+    def test_only_idle_spend_pages_at_night(self):
         paged = {r["alert"] for r in self.alerts if r.get("labels", {}).get("night_page")}
-        self.assertEqual(paged, {"gpu.idle_at_night"})
+        self.assertEqual(paged, {"gpu.idle_at_night", "cost.pool_off_schedule"})
 
     def test_promtool(self):
         rules = [str(p) for p in self.files]
