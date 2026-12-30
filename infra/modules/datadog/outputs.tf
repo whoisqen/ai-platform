@@ -22,3 +22,8 @@ output "gpu_downtime" {
     notify_end_states = datadog_downtime_schedule.gpu_day.notify_end_states
   }
 }
+
+output "holiday_starts" {
+  description = "Start of each holiday mute of the on-call monitors."
+  value       = [for d in datadog_downtime_schedule.on_call_holidays : one(d.recurring_schedule.recurrence).start]
+}

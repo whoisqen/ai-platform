@@ -78,6 +78,23 @@ variable "monitors" {
   default = {}
 }
 
+locals {
+  alertmanager = yamldecode(file("${path.module}/../../../../../platform/monitoring/alertmanager/values.yaml"))
+
+  holiday_intervals = one([
+    for t in local.alertmanager.alertmanager.config.time_intervals : t.time_intervals if t.name == "holidays"
+  ])
+}
+
+output "holidays" {
+  value = [for d in local.holiday_intervals : format("%s-%02d-%02d", d.years[0], tonumber(d.months[0]), tonumber(d.days_of_month[0]))]
+}
+
+variable "holiday_starts" {
+  type    = any
+  default = []
+}
+
 variable "gpu_downtime" {
   type    = any
   default = null
