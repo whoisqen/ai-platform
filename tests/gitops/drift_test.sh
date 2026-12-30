@@ -73,7 +73,8 @@ while IFS= read -r line; do
   if [[ $namespace == null ]]; then
     files=("$work/$chart"/*.yaml)
     [[ -f ${files[0]} ]] || fail "$release: no manifests in $chart"
-    sed -e '$a---' "${files[@]}" >"$work/out/$release.yaml"
+    # -s: append the separator after every file, not only after the last one
+    sed -s -e '$a---' "${files[@]}" >"$work/out/$release.yaml"
     continue
   fi
   [[ -f $work/$chart/Chart.yaml ]] || fail "$release: chart $chart is missing"
