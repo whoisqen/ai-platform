@@ -388,6 +388,11 @@ test-deploy:
 test-dev:
 	python3 -B tests/ci/dev_test.py
 
+# Offline with helm; AIP_LIVE=1 and KUBECONFIG measure the rollback on the local cluster.
+test-rollback:
+	python3 -B tests/gitops/rollback_stub_test.py
+	tests/gitops/rollback_test.sh
+
 # Offline: renovate.json covers every pinned chart, image and provider.
 .PHONY: renovate-validate
 test-renovate:
