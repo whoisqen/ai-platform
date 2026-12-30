@@ -88,6 +88,8 @@ for name in kwok-provider-config kwok-provider-templates; do
   (($(grep -lx "  name: $name" "$work/local"/* | wc -l) == 1)) || fail "local: expected one ConfigMap $name"
 done
 hasnt "$work/local.yaml" 'kind-control-plane' "local: sample templates of the upstream chart"
+# without conditions a new node is schedulable for a while, and the pod is bound to a server that never starts
+(($(grep -c 'conditions: \[{type: Ready, status: "False"' "$work/local.yaml") == 1)) || fail "local: the unavailable group is not NotReady"
 
 has "$work/prod.yaml" '- --cloud-provider=externalgrpc$' prod
 has "$work/prod.yaml" '- --cloud-config=/etc/cloud-config/cloud-config$' prod
