@@ -145,6 +145,9 @@ class FilterTest(unittest.TestCase):
         self.assertRefused(chat(("user", [image("data:application/zip;base64,AAAA")])), 415, "Archives")
         self.assertAllowed(chat(("user", [part("file", file={"filename": "a.pdf", "file_data": "AAAA"})])))
 
+    def test_long_run_of_dots_is_checked_quickly(self):
+        self.assertAllowed(chat(("user", [part("file", file={"filename": "." * 1_000_000 + "a", "file_data": "AAAA"})])))
+
     def test_escaped_names_are_still_recognised(self):
         body = json.dumps(chat(("user", [image()] * 51))).replace("image_url", "image\\u005furl").encode()
         self.assertRefused(body, 413, "50 images")
