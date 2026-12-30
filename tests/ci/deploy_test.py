@@ -12,7 +12,7 @@ import unittest
 import yaml
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-COPIED = ("apps", "clusters", "observability", "platform", "policies", "scripts", "serving")
+COPIED = (".github", "apps", "clusters", "observability", "platform", "policies", "scripts", "serving", "talos")
 # Logs every call; applications report the commit of their manifest as synced.
 KUBECTL = """#!/usr/bin/env bash
 echo "kubectl $*" >>"$STUB_LOG"
@@ -114,6 +114,15 @@ class DeployTest(unittest.TestCase):
             self.assertEqual(sorted(self.plan(**arguments)[2]), sorted(ALL))
         self.assertEqual(sorted(self.plan("platform/delivery/argocd/values.yaml")[2]), sorted(ALL))
 
+    def test_a_change_of_what_builds_the_ci_cluster_deploys_everything(self):
+        for path in (
+            "platform/network/cilium/values.yaml", "platform/data/storage/local/Chart.yaml", "talos/ci/cluster.yaml",
+            "scripts/local/up.sh", "scripts/local/git.sh", "scripts/local/registry.sh", "scripts/local/keys.sh",
+            "scripts/ci/image.sh", ".github/workflows/cluster-ci.yml",
+        ):
+            with self.subTest(path):
+                self.assertEqual(sorted(self.plan(path)[2]), sorted(ALL))
+
     def test_another_commit_than_the_checkout_is_refused(self):
         other = self.commit("apps/README.md")
         self.git("reset", "-q", "--hard", self.base)
@@ -171,6 +180,9 @@ class WorkflowTest(unittest.TestCase):
         self.assertNotIn(-1, positions, order)
         self.assertEqual(positions, sorted(positions))
         self.assertIn('--sha "$(git rev-parse HEAD)"', script)
+        # the Git storage of the cluster rejects a push from a shallow clone
+        (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
+        self.assertEqual(checkout["with"]["fetch-depth"], 0)
 
 
 if __name__ == "__main__":

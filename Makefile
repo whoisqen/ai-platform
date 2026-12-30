@@ -374,7 +374,9 @@ test-image-sign:
 
 # Exceptions of each profile with really signed images; needs Docker, cosign, kyverno and the network.
 test-policy-profiles:
-	policies/images/tests/profile_test.sh
+	python3 -m venv $(PROFILES_VENV)
+	$(PROFILES_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(PROFILES_VENV)/bin:$$PATH" policies/images/tests/profile_test.sh
 
 DEPLOY_VENV := .local/venv-deploy
 

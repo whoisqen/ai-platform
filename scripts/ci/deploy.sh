@@ -68,8 +68,12 @@ NEEDS = {
     "openbao": ["external-secrets"],
     "grafana": ["prometheus"],
 }
-# A change of the delivery itself can break any application.
-DELIVERY = ("platform/delivery/argocd/", "clusters/ci/root.yaml", "scripts/ci/deploy.sh")
+# A change of the delivery or of what builds the ci cluster can break any application.
+DELIVERY = (
+    "platform/delivery/argocd/", "clusters/ci/root.yaml", "scripts/ci/deploy.sh", "scripts/ci/image.sh",
+    "platform/network/cilium/", "platform/data/storage/local/", "talos/ci/", ".github/workflows/cluster-ci.yml",
+    "scripts/local/up.sh", "scripts/local/git.sh", "scripts/local/registry.sh", "scripts/local/keys.sh",
+)
 
 
 def under(path, prefix):
