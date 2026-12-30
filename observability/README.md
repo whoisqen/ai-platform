@@ -22,7 +22,7 @@ Recording rules of the estimate: `alerts/cost-estimate.yaml` (checked by `make t
 
 ## Мітки
 
-Gateway metrics: route is `gen_ai_backend` (`<namespace>/<AIServiceBackend>`, one backend per route today), model is `gen_ai_request_model`, department is `department` (not set until 004 T032). There is no separate route label.
+Gateway metrics: route is `gen_ai_backend` (`<namespace>/<AIServiceBackend>`, one backend per route today), model is `gen_ai_request_model`, department is `department` (the group of the verified token, `apps/gateway/metrics.yaml`; absent for a user with no department group and on retried requests). There is no separate route label.
 
 У метриках і мітках немає текстів запитів, відповідей і документів, імен працівників та ідентифікаторів розмов (004 FR-002). Відділ позначається лише назвою групи.
 
@@ -45,9 +45,9 @@ Gateway metrics: route is `gen_ai_backend` (`<namespace>/<AIServiceBackend>`, on
 | `gateway.first_token` | `gen_ai_server_time_to_first_token_seconds_bucket`, p95 | 005 SC-010 (1,5 с), 004 US4.1 | [ar-dash] | підтв. |
 | `gateway.tokens` | `gen_ai_client_token_usage_sum{gen_ai_token_type}`, only `input` and `output` | 004 US4.1 | [ar-code], [ar-test] | підтв. |
 | `gateway.time_per_output_token` | `gen_ai_server_time_per_output_token_seconds_bucket`, streaming only | 004 US4.1 | [ar-code], [ar-dash] | підтв. |
-| `gateway.department` | `gen_ai_client_token_usage_sum` and `gen_ai_server_request_duration_seconds_count` by label `department`, set through `controller.metricsRequestHeaderAttributes` | 004 US4.2, 005 US4.4 | [ar-doc] | не підтв.: the mechanism exists, the label is not set yet (004 T032) |
+| `gateway.department` | `gen_ai_client_token_usage_sum` and `gen_ai_server_request_duration_seconds_count` by label `department`, set through `controller.metricsRequestHeaderAttributes` from the verified token group (`apps/gateway/metrics.yaml`) | 004 US4.2, 005 US4.4 | [ar-doc], [ar-code] | не підтв.: rendered and tested without a cluster; the label was not observed live |
 | `gateway.cost` | estimate: `kube_deployment_status_replicas_ready` in `models` per deployment times its price per replica: catalog gpu.count times the pool platform price in `serving/prices.yaml` | 004 US4.3 | [ksm-deploy] | підтв. |
-| `gateway.cost_by_department` | estimate: `gateway.cost` times the department share of `gen_ai_client_token_usage_sum`, over `kube_deployment_status_replicas_ready` | 004 US4.2, US4.3 | [ksm-deploy], [ar-code] | не підтв.: needs label `department` (004 T032) |
+| `gateway.cost_by_department` | estimate: recorded `gateway:department_cost_dollars:hourly`, pool cost by the token share of the department | 004 US4.2, US4.3 | [ksm-deploy], [ar-code] | не підтв.: needs label `department` on a live cluster |
 | `gateway.denied` | відповіді 403 | 005 US2.2 | немає | не підтв.: чи рахує їх Agent Router або Envoy |
 | `gateway.fallback` | запити, де відповіла не та модель: `gen_ai_original_model`, `gen_ai_response_model`, `gen_ai_backend` | 005 US4.1, FR-006 | [ar-doc] | не підтв.: мітки є, поведінку при переході не перевірено |
 | `gateway.queue_by_department` | черга за відділом | 005 FR-009, US4.4 | немає | не підтв.: такої метрики не знайдено, чергу перевіряє 005 T011 |
