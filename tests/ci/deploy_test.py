@@ -153,5 +153,25 @@ class DeployTest(unittest.TestCase):
         self.assertIn("prometheus", result.stderr)
 
 
+class WorkflowTest(unittest.TestCase):
+    def test_pull_requests_get_a_ci_cluster_with_their_own_commit(self):
+        path = REPO / ".github" / "workflows" / "cluster-ci.yml"
+        self.assertTrue(path.is_file(), ".github/workflows/cluster-ci.yml is missing")
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        # PyYAML reads the key "on" as True; a paths filter would leave a required check pending
+        self.assertEqual(workflow[True], {"pull_request": None})
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        (job,) = workflow["jobs"].values()
+        self.assertEqual(job["runs-on"], "ubuntu-24.04")
+        self.assertLessEqual(job["timeout-minutes"], 20)
+        self.assertEqual(job["env"]["PROFILE"], "ci")
+        script = "\n".join(step.get("run", "") for step in job["steps"])
+        order = ["scripts/ci/deploy.sh plan", "make local", "scripts/ci/image.sh", "scripts/ci/deploy.sh apply"]
+        positions = [script.find(command) for command in order]
+        self.assertNotIn(-1, positions, order)
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('--sha "$(git rev-parse HEAD)"', script)
+
+
 if __name__ == "__main__":
     unittest.main()
