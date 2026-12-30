@@ -15,6 +15,8 @@ import yaml
 TESTS = pathlib.Path(__file__).resolve().parent
 CATALOG = TESTS.parent
 PROFILES = ("local", "prod")
+# vllm input kind to the catalog limit that bounds it
+MEDIA_LIMITS = {"image": "images", "video": "videos", "audio": "audioMB"}
 # запис поза каталогами профілів обійшов би всі перевірки
 ENTRIES = {*PROFILES, "tests", "schema.json", "licenses.yaml", "gpu-types.yaml"}
 
@@ -66,6 +68,10 @@ def check(records, licenses):
                 found.append(f"{stem}: context.{field} не менше за window")
         if replicas["min"] > replicas["max"]:
             found.append(f"{stem}: replicas.min більше за max")
+        if record["engine"] == "vllm":
+            for kind, field in MEDIA_LIMITS.items():
+                if kind in record["inputs"] and not record.get("limits", {}).get(field):
+                    found.append(f"{stem}: inputs {kind} requires limits.{field}")
         fallback = record.get("fallback")
         if fallback == record["name"]:
             found.append(f"{stem}: fallback вказує на себе")
@@ -150,6 +156,22 @@ class CrossRuleTest(unittest.TestCase):
     def test_fallback_to_missing_record(self):
         self.chat["fallback"] = "example-none"
         self.assert_violation("example-chat: fallback без запису")
+
+    def test_media_input_requires_its_limit(self):
+        # without a limit the server keeps its own default for that input
+        for kind, field in (("image", "images"), ("video", "videos"), ("audio", "audioMB")):
+            for value in (None, 0):
+                with self.subTest(kind=kind, value=value):
+                    record = copy.deepcopy(self.chat)
+                    record["inputs"] = ["text", kind]
+                    record["limits"] = {} if value is None else {field: value}
+                    self.records["example-chat"] = record
+                    self.assert_violation(f"example-chat: inputs {kind} requires limits.{field}")
+
+    def test_vllm_record_without_limits_cannot_take_media(self):
+        del self.chat["limits"]
+        self.chat["inputs"] = ["text", "audio"]
+        self.assert_violation("example-chat: inputs audio requires limits.audioMB")
 
     def test_mutual_fallback_is_allowed(self):
         self.records["example-embed"]["fallback"] = "example-chat"

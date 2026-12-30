@@ -25,7 +25,7 @@ The publisher's FP8 checkpoint of Qwen4-35B-A3B is used because the base weights
 
 `revision` is the repository commit. `sha256` is the checksum of `weights/sums/<repository>.sha256`, which lists every file of the revision except `.gitattributes`, sorted by path. Sums of LFS files are `lfs.sha256` from the Hugging Face API; the API has no SHA-256 for small files, so they were downloaded at that revision, checked against the git `blobId` and hashed. No weights were downloaded.
 
-vLLM flags were checked against the v0.36.0 sources only; no record has been started on a GPU. Not verified: `nvfp4` KV cache with Qwen4, DSpark and MTP speculative decoding, host memory limits for DeepSeek. `limits.videoFrames` is a sampling default, and `limits.audioMB` is not passed to vLLM.
+vLLM flags were checked against the v0.36.0 sources only; no record has been started on a GPU. Not verified: `nvfp4` KV cache with Qwen4, DSpark and MTP speculative decoding, host memory limits for DeepSeek. `limits.videoFrames` is a sampling default. A `vllm` record with `image`, `video` or `audio` input must set `limits.images`, `limits.videos` or `limits.audioMB`; audio input allows one clip per request, and `limits.audioMB` becomes `VLLM_MAX_AUDIO_CLIP_FILESIZE_MB`. No record takes audio yet.
 
 `reasoningParser` (`deepseek_v41` for `deepseek`, `qwen4` for `qwen-shared` and `qwen-closed`) splits reasoning from the answer and enables the `thinking_token_budget` that the gateway sends. `schedulingPolicy: priority` on all three records makes vLLM serve the lower request priority first. The pinned simulator exits on both flags, so only `vllm` servers get them.
 
