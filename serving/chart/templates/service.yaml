@@ -7,6 +7,10 @@ metadata:
   labels:
     {{- toYaml $selector | nindent 4 }}
 spec:
+  {{- /* headless: the gateway resolves every replica, so conversation affinity can pick one */}}
+  {{- if eq .Values.engine "vllm" }}
+  clusterIP: None
+  {{- end }}
   selector:
     {{- toYaml $selector | nindent 4 }}
   ports:

@@ -164,6 +164,16 @@ test-ingress:
 test-datadog:
 	bash tests/cluster/datadog_test.sh
 
+GATEWAY_VENV := .local/venv-gateway
+
+# Pulls the pinned CRD charts but must pass in checks-test, so it is not in NETWORK_TESTS.
+test-gateway:
+	python3 -m venv $(GATEWAY_VENV)
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/routing_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
+
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
 
@@ -175,6 +185,10 @@ test-drift:
 # Offline: the backup scripts against a directory in place of S3; needs gpg.
 test-netbird-backup:
 	bash tests/backup/netbird_backup_test.sh
+
+# Offline: retention periods of backup copies; needs helm. AIP_CONTAINER=1 adds container checks.
+test-retention:
+	bash tests/backup/retention_test.sh
 
 ACCESS_VENV := .local/venv-access
 
@@ -328,6 +342,10 @@ test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
 	out="$$(gofmt -l apps/mcp-servers)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/mcp-servers test -race ./...
+
+# AIP_CONTAINER=1 adds PostgreSQL in Docker, the collector and the archive job.
+test-agent-audit:
+	python3 -B tests/agent/audit_test.py
 
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins

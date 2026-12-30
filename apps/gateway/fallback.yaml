@@ -1,0 +1,17 @@
+# One-way: DeepSeek to Qwen on the developer routes, never back (005 T020, T052).
+models: [code, reasoning]
+backend: qwen-shared
+chatTemplateKwargs: {enable_thinking: true}
+connectTimeout: 1s
+# No per-try timeout and no retry on reset: a running generation is never repeated.
+retry:
+  numRetries: 2
+  numAttemptsPerPriority: 1
+  retryOn:
+    httpStatusCodes: [502, 503]
+    triggers: [connect-failure, refused-stream, retriable-status-codes]
+passiveHealthCheck:
+  interval: 3s
+  consecutiveGatewayErrors: 3
+  baseEjectionTime: 30s
+  maxEjectionPercent: 100

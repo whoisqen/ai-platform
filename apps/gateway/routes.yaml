@@ -1,6 +1,39 @@
-# Routes by the model field: the name equals the catalog entry name and the serving/chart Service name.
+# Routes without a token check (local): the name equals the catalog entry name and the serving/chart Service name.
 routes:
   - model: local-chat
     namespace: models
   - model: local-simulator
     namespace: models
+
+# Department routes, rendered only with the token check; who may call each name is in auth.yaml.
+departments:
+  backends:
+    deepseek: {namespace: models}
+    qwen-shared: {namespace: models}
+    qwen-closed: {namespace: models}
+  # chatTemplateKwargs replaces whatever the client sent; variants are chosen by a request header.
+  models:
+    - name: code
+      backend: deepseek
+      chatTemplateKwargs: {thinking: true, reasoning_effort: high}
+      variants:
+        - headers: {x-reasoning-effort: low}
+          chatTemplateKwargs: {thinking: true, reasoning_effort: low}
+        - headers: {x-reasoning-effort: xhigh}
+          chatTemplateKwargs: {thinking: true, reasoning_effort: xhigh}
+    - name: reasoning
+      backend: deepseek
+      chatTemplateKwargs: {thinking: true, reasoning_effort: max}
+    # enable_thinking is the Qwen3 switch, not yet verified for Qwen4 (005 T050).
+    - name: general
+      backend: qwen-shared
+      chatTemplateKwargs: {enable_thinking: false}
+      variants:
+        - headers: {x-reasoning: "on"}
+          chatTemplateKwargs: {enable_thinking: true}
+    - name: qwen-closed
+      backend: qwen-closed
+      chatTemplateKwargs: {enable_thinking: false}
+      variants:
+        - headers: {x-reasoning: "on"}
+          chatTemplateKwargs: {enable_thinking: true}
