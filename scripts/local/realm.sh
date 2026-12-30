@@ -23,11 +23,22 @@ dir=${AIP_DIR:-$repo/.local/$cluster}
 [[ -f $dir/kubeconfig ]] || die "no $dir/kubeconfig, create the cluster first"
 k() { kubectl --kubeconfig "$dir/kubeconfig" "$@"; }
 
-deployment=$(k -n keycloak get deployment keycloak --ignore-not-found -o name) || die "cannot read the cluster"
-if [[ -z $deployment ]]; then
+apps=${AIP_APPS_DIR:-$repo/clusters/$profile/apps}
+timeout=${AIP_KEYCLOAK_TIMEOUT:-900}
+[[ $timeout =~ ^[0-9]+$ ]] || die "AIP_KEYCLOAK_TIMEOUT must be a number of seconds"
+find_keycloak() { k -n keycloak get deployment keycloak --ignore-not-found -o name; }
+deployment=$(find_keycloak) || die "cannot read the cluster"
+if [[ -z $deployment && ! -f $apps/keycloak.yaml ]]; then
   echo "realm skipped: Keycloak is not installed (003/T013)"
   exit
 fi
+# An installed Keycloak may not exist yet: Argo CD creates it after OpenBao.
+deadline=$((SECONDS + timeout))
+while [[ -z $deployment ]]; do
+  ((SECONDS < deadline)) || die "Keycloak was not created after $timeout s, see the keycloak application in Argo CD"
+  sleep 5
+  deployment=$(find_keycloak) || die "cannot read the cluster"
+done
 for tool in tofu curl jq; do
   command -v "$tool" >/dev/null || die "$tool is not installed (run through mise exec)"
 done

@@ -76,9 +76,15 @@ run() {
     KUBECONFIG=/nonexistent AIP_KEYCLOAK_PORT=${port:-28980} "$script"
 }
 
-STUB_NO_KEYCLOAK=1 run >"$work/skip.log" 2>&1 || fail "without Keycloak the run must succeed: $(cat "$work/skip.log")"
+mkdir -p "$work/apps"
+STUB_NO_KEYCLOAK=1 AIP_APPS_DIR=$work/apps run >"$work/skip.log" 2>&1 || fail "without Keycloak the run must succeed: $(cat "$work/skip.log")"
 grep -qF 'Keycloak is not installed' "$work/skip.log" || fail "the skip has no reason"
 [[ ! -e $work/tofu.env ]] || fail "tofu ran without Keycloak"
+
+# Argo CD creates an installed Keycloak after OpenBao, so its absence is not a skip.
+: >"$work/apps/keycloak.yaml"
+if STUB_NO_KEYCLOAK=1 AIP_APPS_DIR=$work/apps AIP_KEYCLOAK_TIMEOUT=0 run >"$work/late.log" 2>&1; then fail "skipped an installed Keycloak"; fi
+grep -qF 'Keycloak was not created' "$work/late.log" || fail "unexpected reason: $(cat "$work/late.log")"
 
 run >"$work/apply.log" 2>&1 || fail "apply failed: $(cat "$work/apply.log")"
 grep -qF "tofu -chdir=$repo/infra/envs/local/services init" "$work/argv" || fail "no init of the local services root"
