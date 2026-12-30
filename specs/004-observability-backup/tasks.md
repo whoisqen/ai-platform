@@ -53,7 +53,7 @@
 - [ ] T018 [US3] Написати тест відновлення однієї копії кожного виду в другому кластері в `tests/backup/restore_test.sh`
 - [ ] T019 [US3] Написати тест: прострочені копії видаляються, обліковий запис копій не може видаляти, у `tests/backup/retention_test.sh`
 - [ ] T020 [US3] Налаштувати логічні копії PostgreSQL у префікси `6h/`, `daily/`, `weekly/` без архіву журналів у `platform/data/postgres/backup.yaml`
-- [ ] T021 [P] [US3] Налаштувати копії OpenBao в `platform/data/backup/`; копії MongoDB додає етап 007
+- [x] T021 [P] [US3] Налаштувати копії OpenBao в `platform/data/backup/`; копії MongoDB додає етап 007
 - [ ] T022 [US3] Описати строки зберігання й заборону видалення в `infra/modules/storage/retention.tf` і `scripts/local/s3.sh`
 - [ ] T023 [US3] Щотижня створювати тимчасовий кластер на Nebius через `.github/workflows/restore-check.yml`; відновлення виконує завдання всередині кластера, запускач отримує лише «успіх» або «помилка»; у local `scripts/backup/restore-check.sh` запускає `make test-restore`
 - [x] T024 [US3] Додати алерт на вік копії в `observability/alerts/backup.yaml`

@@ -33,6 +33,15 @@ run "grant_goes_through_a_group" {
   }
 }
 
+run "exposes_group_ids" {
+  command = apply
+
+  assert {
+    condition     = output.group_ids["backup"] == nebius_iam_v1_group.this["backup"].id
+    error_message = "Callers can name the group of an account in a bucket policy."
+  }
+}
+
 run "no_grants_means_no_permits" {
   command = apply
 

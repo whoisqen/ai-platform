@@ -1,0 +1,19 @@
+# Checksum list: serving/weights/sums/Qwen4-35B-A3B-FP8.sha256. Not started on a GPU.
+name: qwen-closed
+model: Qwen4-35B-A3B-FP8
+sourceRepo: Qwen/Qwen4-35B-A3B-FP8
+revision: "96ea0a8503cae69ab63ba4710bce595e50d2998e"
+sha256: "419a343b75b48e2d7c7925e40f26cd86b7556aa151ec755e23d9cccc4d98eb77"
+license: Apache-2.0
+engine: vllm
+pool: closed
+replicas: {min: 0, max: 4}
+context: {window: 256000, output: 32000, compactAt: 205000}
+cache: {format: nvfp4, offload: false}
+limits: {images: 50, videos: 1, videoFrames: 128}
+# the checkpoint ships an MTP layer; the token count is an assumption until measured
+speculative: {method: mtp, tokens: 3}
+gpu: {count: 1, memoryGiB: 70}
+inputs: [text, image, video]
+# hr is named by 006 US2.6; accounting and management are an assumption until the owner lists the closed departments
+groups: [hr, accounting, management]

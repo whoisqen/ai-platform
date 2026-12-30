@@ -64,10 +64,14 @@ def check(data):
     if set(pools) != POOLS:
         found.append("pools")
     for name, pool in pools.items():
+        # a pool may run on its own platform and region, as DeepSeek does on H200
+        platform = platforms.get(pool.get("platform", data.get("platform")), {})
+        if ("platform" in pool or "region" in pool) and pool.get("region") not in platform.get("regions", []):
+            found.append(f"{name}: region")
         preset = re.match(r"(\d+)gpu-\d+vcpu-\d+gb$", str(pool.get("preset")))
         if not preset or type(pool.get("gpus")) is not int or pool["gpus"] != int(preset[1]):
             found.append(f"{name}: gpus або preset")
-        elif pool["preset"] not in platforms.get(data.get("platform"), {}).get("presets", []):
+        elif pool["preset"] not in platform.get("presets", []):
             found.append(f"{name}: preset не з платформи")
     return found
 
@@ -101,7 +105,15 @@ class PricesTest(unittest.TestCase):
 
     def test_presets_of_another_platform_are_rejected(self):
         self.data.update(platform="gpu-h200-sxm", region="eu-north1")
-        self.assertEqual(check(self.data), [f"{name}: preset не з платформи" for name in self.data["pools"]])
+        expected = [f"{name}: preset не з платформи" for name in self.data["pools"] if name != "deepseek"]
+        self.assertEqual(check(self.data), expected)
+
+    def test_deepseek_runs_on_h200(self):
+        pool = self.data["pools"]["deepseek"]
+        self.assertEqual(
+            (pool["platform"], pool["preset"], pool["gpus"]), ("gpu-h200-sxm", "8gpu-128vcpu-1600gb", 8)
+        )
+        self.assertIn(pool["region"], ("eu-north1", "eu-west1"))
 
     def test_missing_pool_is_rejected(self):
         del self.data["pools"]["code"]

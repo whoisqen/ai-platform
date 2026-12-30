@@ -4,13 +4,13 @@ A model is described by one record, `serving/catalog/<profile>/<name>.yaml` (`lo
 
 ## Not built yet
 
-- Model records in `serving/catalog/prod/` and `serving/catalog/local/` and their sets in `clusters/` (005 T008).
+- Embedding, reranker and speech records, and the model sets in `clusters/local-lite` and `clusters/ci` (005 T008).
 - Argo CD applications for models and gateway routes (`apps/gateway/`, 005 T013): merging a record does not deploy the model or expose it to clients.
 - The `model-weights` PVC and a run of the weights job in a cluster. No chart image has been started in a cluster.
 
 ## Steps
 
-1. Pick the weights revision (the 40-character commit SHA) and write `SHA256SUMS` in the `sha256sum` output format. The record's `sha256` is the checksum of the `SHA256SUMS` file itself.
+1. Pick the weights revision (the 40-character commit SHA), set `sourceRepo` and write `serving/weights/sums/<repository>.sha256` in the `sha256sum` output format. The record's `sha256` is the checksum of the `SHA256SUMS` file itself.
 2. Check the model license. Its identifier must be in [licenses.yaml](../../serving/catalog/licenses.yaml) (currently `Apache-2.0` and `MIT`). Adding an identifier needs a human decision, in a separate pull request.
 3. Create the record. `name` equals the file name. An example with made-up values: [example-chat.yaml](../../serving/catalog/tests/valid/example-chat.yaml).
 4. In the `shared` pool the sum of `gpu.memoryGiB` of all models must not exceed 90 GiB. In the other pools the limit applies to each model.
@@ -21,7 +21,7 @@ A model is described by one record, `serving/catalog/<profile>/<name>.yaml` (`lo
    mise exec -- make test-models
    RECORD=serving/catalog/<profile>/<name>.yaml
    mise exec -- helm template <name> serving/chart -f "$RECORD"
-   mise exec -- helm template <name> serving/weights -f "$RECORD" --set sourceRepo=<organization>/<name> --set-file sums=<path>/SHA256SUMS
+   mise exec -- helm template <name> serving/weights -f "$RECORD" --set-file sums=serving/weights/sums/<repository>.sha256
    ```
 
    The model chart denies all inbound traffic by default: allowed sources are set in `network.ingressFrom`. The simulator needs no weights, so skip the third command for it.

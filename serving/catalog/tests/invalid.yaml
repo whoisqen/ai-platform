@@ -16,8 +16,20 @@
 - {case: unknown-input, set: {inputs: [pdf]}, expect: "$.inputs[0] enum"}
 - {case: zero-max-replicas, set: {replicas: {min: 0, max: 0}}, expect: "$.replicas.max minimum"}
 - {case: no-window, set: {context: {output: 100}}, expect: "$.context required"}
-- {case: offload-not-boolean, set: {cache: {format: nvfp4, offload: "no"}}, expect: "$.cache.offload type"}
+- {case: offload-not-boolean, set: {cache: {format: nvfp4, offload: "no"}}, expect: "$.cache.offload const"}
 - {case: unknown-limit, set: {limits: {pages: 1}}, expect: "$.limits additionalProperties"}
 - {case: too-much-memory, set: {gpu: {count: 1, memoryGiB: 91}}, expect: "$.gpu.memoryGiB maximum"}
 - {case: vllm-without-gpu, drop: gpu, expect: "$ required"}
 - {case: vllm-without-cache, drop: cache, expect: "$ required"}
+- case: cache offload to RAM
+  set: {cache: {format: auto, offload: true}}
+  expect: "$.cache.offload const"
+- case: unknown cache format
+  set: {cache: {format: guess, offload: false}}
+  expect: "$.cache.format enum"
+- case: vllm without a source repository
+  drop: sourceRepo
+  expect: "$ required"
+- case: unknown speculative method
+  set: {speculative: {method: ngram, tokens: 3}}
+  expect: "$.speculative.method enum"

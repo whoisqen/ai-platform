@@ -13,6 +13,20 @@
 
 Симулятор не має ваг, тому обидва поля фіксують його образ, а `license` є ліцензією самого симулятора. `local-chat` приймає лише текст: `mmproj` чарт не підключає. Список `catalog/licenses.yaml` має затвердити людина.
 
+## Prod catalog
+
+| Record | Source repository | Pool | Replicas | Card |
+| --- | --- | --- | --- | --- |
+| `deepseek` | `deepseek-ai/DeepSeek-V4.1-Flash-1214` | `deepseek` | 0-4 | 8 x H200 |
+| `qwen-shared` | `Qwen/Qwen4-35B-A3B-FP8` | `shared` | 1-4 | 1 x RTX PRO 6000 |
+| `qwen-closed` | `Qwen/Qwen4-35B-A3B-FP8` | `closed` | 0-4 | 1 x RTX PRO 6000 |
+
+The publisher's FP8 checkpoint of Qwen4-35B-A3B is used because the base weights (about 106 GiB) do not fit a 96 GB card. `replicas.min` equals the `always` value of `schedule.yaml`; the chart autoscaling rejects 0, so scheduled starts of `deepseek` and `closed` still need a mechanism.
+
+`revision` is the repository commit. `sha256` is the checksum of `weights/sums/<repository>.sha256`, which lists every file of the revision except `.gitattributes`, sorted by path. Sums of LFS files are `lfs.sha256` from the Hugging Face API; the API has no SHA-256 for small files, so they were downloaded at that revision, checked against the git `blobId` and hashed. No weights were downloaded.
+
+vLLM flags were checked against the v0.36.0 sources only; no record has been started on a GPU. Not verified: `nvfp4` KV cache with Qwen4, DSpark and MTP speculative decoding, host memory limits for DeepSeek. `limits.videoFrames` is a sampling default, and `limits.audioMB` is not passed to vLLM.
+
 ## Чарт
 
 `chart/` розгортає один сервер моделі: `Deployment`, `Service` і `NetworkPolicy`. Один реліз на модель, запис каталогу передається файлом значень:
@@ -23,7 +37,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 | `engine` | Образ | Аргументи з каталогу | Ваги |
 | --- | --- | --- | --- |
-| `vllm` | `vllm/vllm-openai:v0.36.0` | назва, `context.window`, `gpu.count`, частка пам'яті `gpu.memoryGiB / cardMemoryGiB` | том, `/models` |
+| `vllm` | `vllm/vllm-openai:v0.36.0` | назва, `context.window`, `gpu.count`, частка пам'яті `gpu.memoryGiB / cardMemoryGiB`, KV cache format, output cap, media limits, speculative decoding | том, `/models` |
 | `llamacpp` | `llama.cpp:server-v1.2.0` | назва, `context.window` на кожен слот | том, `llamacpp.modelPath`, або в образі |
 | `simulator` | `llm-d-inference-sim:v1.1.0` | назва, `model`, `context.window` | немає |
 
