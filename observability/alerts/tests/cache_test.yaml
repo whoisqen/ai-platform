@@ -1,0 +1,41 @@
+rule_files:
+  - ../cache.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # agent below 80% and chat below 40% fire; the same ratio passes or fails by the target of the model
+  - interval: 1m
+    input_series:
+      - series: 'vllm:prefix_cache_queries_total{namespace="models", model_name="deepseek", instance="a"}'
+        values: '0+60000x90'
+      - series: 'vllm:prefix_cache_hits_total{namespace="models", model_name="deepseek", instance="a"}'
+        values: '0+36000x90'
+      - series: 'vllm:prefix_cache_queries_total{namespace="models", model_name="qwen-shared", instance="a"}'
+        values: '0+60000x90'
+      - series: 'vllm:prefix_cache_hits_total{namespace="models", model_name="qwen-shared", instance="a"}'
+        values: '0+36000x90'
+      - series: 'vllm:prefix_cache_queries_total{namespace="models", model_name="qwen-closed", instance="a"}'
+        values: '0+60000x90'
+      - series: 'vllm:prefix_cache_hits_total{namespace="models", model_name="qwen-closed", instance="a"}'
+        values: '0+18000x90'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="model.cache_hit_ratio",alertstate="firing"}) or vector(0)'
+        eval_time: 25m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'sum by (model_name, client) (ALERTS{alertname="model.cache_hit_ratio",alertstate="firing"})'
+        eval_time: 75m
+        exp_samples:
+          - {labels: '{model_name="deepseek", client="agent"}', value: 1}
+          - {labels: '{model_name="qwen-closed", client="chat"}', value: 1}
+  # no alert without enough traffic to judge the ratio
+  - interval: 1m
+    input_series:
+      - series: 'vllm:prefix_cache_queries_total{namespace="models", model_name="deepseek", instance="a"}'
+        values: '0+600x90'
+      - series: 'vllm:prefix_cache_hits_total{namespace="models", model_name="deepseek", instance="a"}'
+        values: '0x90'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="model.cache_hit_ratio"}) or vector(0)'
+        eval_time: 75m
+        exp_samples: [{labels: '{}', value: 0}]

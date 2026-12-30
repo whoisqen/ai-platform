@@ -378,6 +378,7 @@ ai-platform-config/
 │   │   ├── tests/                         # 004
 │   │   │   ├── alerts_test.py                 # 004
 │   │   │   ├── backup_test.yaml               # 004
+│   │   │   ├── cache_test.yaml                # 005
 │   │   │   ├── platform_test.yaml             # 004
 │   │   │   ├── models_test.yaml               # 006
 │   │   │   ├── requirements.txt               # 004
@@ -544,6 +545,7 @@ ai-platform-config/
 │   │   ├── gpu-pools.md                   # 006
 │   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001
+│   │   ├── model-cache.md                 # 005
 │   │   ├── model-not-ready.md             # 006
 │   │   ├── model-queue.md                 # 006
 │   │   ├── model-rollback.md              # 008

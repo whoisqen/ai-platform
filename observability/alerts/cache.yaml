@@ -1,0 +1,35 @@
+# Prefix cache targets of 005 T024: 80% of prompt tokens for the coding agent and 40% for the chat.
+# The agent is told from the chat by the model: deepseek serves the developer routes, the Qwen models the chat.
+# The 30 minute window, the 100 tokens per second floor and the hold time are assumptions.
+groups:
+  - name: cache
+    interval: 1m
+    rules:
+      - alert: model.cache_hit_ratio
+        expr: |
+          (
+            sum by (namespace, model_name) (rate(vllm:prefix_cache_hits_total{model_name="deepseek"}[30m]))
+              / sum by (namespace, model_name) (rate(vllm:prefix_cache_queries_total{model_name="deepseek"}[30m]))
+          ) < 0.8
+            and sum by (namespace, model_name) (rate(vllm:prefix_cache_queries_total{model_name="deepseek"}[30m])) > 100
+        for: 30m
+        labels:
+          service: models
+          client: agent
+        annotations:
+          summary: "Prefix cache hits of the coding agent are below 80%"
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/model-cache.md
+      - alert: model.cache_hit_ratio
+        expr: |
+          (
+            sum by (namespace, model_name) (rate(vllm:prefix_cache_hits_total{model_name=~"qwen-shared|qwen-closed"}[30m]))
+              / sum by (namespace, model_name) (rate(vllm:prefix_cache_queries_total{model_name=~"qwen-shared|qwen-closed"}[30m]))
+          ) < 0.4
+            and sum by (namespace, model_name) (rate(vllm:prefix_cache_queries_total{model_name=~"qwen-shared|qwen-closed"}[30m])) > 100
+        for: 30m
+        labels:
+          service: models
+          client: chat
+        annotations:
+          summary: "Prefix cache hits of the chat are below 40%"
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/model-cache.md
