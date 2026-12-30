@@ -78,10 +78,11 @@ Limitations:
 
 `tracing.yaml` is off (`tracing.enabled: false`) until Langfuse is deployed (004 T009). Nothing below is verified on a running gateway or Langfuse.
 
-- Model version: the answering model, from the `gen_ai` response attributes.
+- Model version: the model name the server answers with (`gen_ai.response.model`). This is the served name of the catalog entry, not a weights revision; two releases differ only if their names do.
 - Prompt and index versions: the `x-prompt-version` and `x-index-version` request headers, mapped in `platform/network/agent-router/values.yaml`. No client sends them yet, and the gateway does not check their values.
 - `x-conversation-id` becomes `session.id`, the key a rating can be matched on (008 T019).
-- Message content capture is off. Whether error response bodies reach a trace is not verified: check it before enabling.
+- Message content capture is off. In the Agent Router v1.3.0 source this also keeps error response bodies out of traces; not checked at runtime, and to be rechecked on upgrade.
+- Client-controlled text still reaches traces with capture off: `stop` sequences and the three headers above are copied as sent. Settle this before enabling.
 - Enabling needs `enabled: true` in `tracing.yaml`, the Secret `langfuse-gateway` in `envoy-gateway-system` and Langfuse ingress from the Envoy pods.
 
 ## Check

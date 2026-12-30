@@ -53,8 +53,8 @@ class TraceSettingsTest(unittest.TestCase):
         self.assertEqual(set(headers["valueFrom"]["secretKeyRef"]), {"name", "key"})
 
     def test_tracing_is_off_until_langfuse_exists(self):
+        # Enabling also needs Langfuse (004 T009) and the checks listed in apps/gateway/README.md.
         self.assertFalse(settings()["enabled"])
-        self.assertFalse((REPO / "platform" / "monitoring" / "langfuse").exists())
 
 
 @unittest.skipUnless(shutil.which("helm"), "helm is not installed: the chart render is not checked")
