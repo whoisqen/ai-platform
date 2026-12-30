@@ -271,6 +271,7 @@ test-models:
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/chart_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/prices_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/gpu_budget_test.py
+	$(MODELS_VENV)/bin/python -B tests/serving/gpu_types_test.py
 	$(MODELS_VENV)/bin/python -B scripts/checks/gpu-budget.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/workflow_test.py
 	$(MODELS_VENV)/bin/python -B serving/weights/fetch_test.py

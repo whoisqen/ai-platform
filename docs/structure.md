@@ -525,6 +525,7 @@ ai-platform-config/
 │   ├── secrets/                           # 003
 │   │   └── unseal_test.sh                 # 003
 │   └── serving/                           # 005
+│       ├── gpu_types_test.py              # 009
 │       └── gpu_sharing_test.sh            # 005
 ├── docs/                                  # документація
 │   ├── runbooks/                          # 001 · інструкції для чергового
