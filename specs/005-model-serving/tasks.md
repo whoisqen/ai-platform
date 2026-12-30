@@ -58,7 +58,7 @@
 **Independent Test**: Зупинити основну модель під час розмови й отримати відповідь запасної.
 
 - [ ] T019 [US4] Написати тести запасної моделі, закріплення розмови, поділу кешу, справедливої черги та 115 одночасних запитів у `tests/gateway/fallback_test.py`
-- [ ] T020 [US4] Налаштувати запасні моделі в `apps/gateway/fallback.yaml`
+- [x] T020 [US4] Налаштувати запасні моделі в `apps/gateway/fallback.yaml`
 - [ ] T021 [US4] Налаштувати справедливу чергу між відділами й пріоритет чату при збої картки в `apps/gateway/queue.yaml`
 - [ ] T022 [US4] Закріплювати розмову за реплікою в `apps/gateway/affinity.yaml`
 - [ ] T023 [US4] Додавати ключ кешу відділу на шлюзі в `apps/gateway/cache-salt.yaml`
@@ -103,7 +103,7 @@
 - [x] T043 [US5] Reconcile the DeepSeek pool platform, region and price with 8 x H200 (`eu-north1` or `eu-west1`, as in `infra/envs`) in `serving/prices.yaml` and `research.md`
 - [ ] T050 [US5] Verify the thinking mode of Qwen4-35B-A3B on the pinned vLLM version and how a request switches it; record in `research.md`
 - [ ] T051 [US5] Allow DeepSeek only to the `developers` token group in `apps/gateway/auth.yaml`
-- [ ] T052 [US5] Make fallback one-way, DeepSeek to Qwen for developers, in `apps/gateway/fallback.yaml`
+- [x] T052 [US5] Make fallback one-way, DeepSeek to Qwen for developers, in `apps/gateway/fallback.yaml`
 - [ ] T053 [US5] Limit concurrent reasoning requests and reasoning length in `apps/gateway/limits.yaml`, and give `code` higher queue priority in `apps/gateway/queue.yaml`
 
 ## Phase 11: User Story 6 - Narrow semantic cache (P3)
