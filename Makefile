@@ -180,6 +180,14 @@ test-drift:
 test-netbird-backup:
 	bash tests/backup/netbird_backup_test.sh
 
+NETWORK_VENV := .local/venv-network
+
+# Offline checks of the default deny; the live directions are 003 T016.
+test-network:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NETWORK_VENV)/bin/python -B tests/network/default_deny_test.py
+
 ACCESS_VENV := .local/venv-access
 
 test-agent-access:
