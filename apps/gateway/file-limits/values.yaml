@@ -88,7 +88,7 @@ fileLimits:
     end
 
     local function forbidden(name, data)
-      if type(name) == "string" and EXTENSIONS[(name:match("%.([%w]+)$") or ""):lower()] then return true end
+      if type(name) == "string" and EXTENSIONS[(name:gsub("[%s%.]+$", ""):match("%.([%w]+)$") or ""):lower()] then return true end
       if type(data) ~= "string" then return false end
       local mime = data:sub(1, 200):match("^data:([^;,]*)")
       return mime ~= nil and TYPES[mime:lower()] ~= nil

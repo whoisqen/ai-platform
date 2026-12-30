@@ -137,6 +137,9 @@ class FilterTest(unittest.TestCase):
             {"filename": "a.zip", "file_data": "data:application/pdf;base64,AAAA"},
             {"filename": "SETUP.EXE", "file_data": "AAAA"},
             {"filename": "report.pdf", "file_data": "data:application/x-tar;base64,AAAA"},
+            # Windows drops trailing dots and spaces, so these are still executables.
+            {"filename": "setup.exe.", "file_data": "AAAA"},
+            {"filename": "setup.exe ", "file_data": "AAAA"},
         ):
             self.assertRefused(chat(("user", [part("file", file=file)])), 415, "Archives and executables")
         self.assertRefused(chat(("user", [image("data:application/zip;base64,AAAA")])), 415, "Archives")
