@@ -231,6 +231,7 @@ test-autoscaler:
 MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
 SCHEDULE_VENV := .local/venv-schedule
+NIGHT_SHIFT_VENV := .local/venv-night-shift
 ALERTS_VENV := .local/venv-alerts
 RELEASE_VENV := .local/venv-release
 
@@ -283,6 +284,12 @@ test-schedule:
 # Downloads the chart from GitHub releases; AIP_LIVE=1 adds KWOK checks on the local cluster.
 test-nodes:
 	tests/scaling/nodes_test.sh
+
+# Needs helm on PATH.
+test-night-shift:
+	python3 -m venv $(NIGHT_SHIFT_VENV)
+	$(NIGHT_SHIFT_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(NIGHT_SHIFT_VENV)/bin/python -B tests/scaling/night_shift_test.py
 
 # promtool бере з PATH.
 test-alerts:
