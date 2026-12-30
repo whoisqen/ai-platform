@@ -67,9 +67,18 @@ query "$source_id" 'db.conversations.insertOne({marker: "control-record"})' >/de
 docker exec -e MONGO_URI="$uri" "$source_id" sh -c "$script" >/dev/null 2>&1 || fail "the dump script failed"
 docker exec "$source_id" sh -c 'cd /work && sha256sum --check --quiet ./*.sha256' || fail "the checksum does not match"
 
+# The restore runs the script of the runbook, so the documented command is what is tested.
+restore="$("${PYTHON:-python3}" -c '
+import re, sys
+text = open("docs/runbooks/disaster-recovery.md", encoding="utf-8").read()
+print(re.search(r"-c mongodb -- sh -c \x27(.*?)\x27 <", text, re.S).group(1))
+')"
+[[ -n "$restore" ]] || fail "the runbook has no restore script"
+
 docker exec "$source_id" sh -c 'cat /work/*.archive.gz' |
-  docker exec -i "$target_id" mongorestore --quiet --uri="mongodb://root:$password@127.0.0.1:27017/?authSource=admin" \
-    --gzip --archive --nsInclude='LibreChat.*'
+  docker exec -i "$target_id" sh -c "$restore" >/dev/null 2>&1 || fail "the restore script of the runbook failed"
+
+if docker exec "$target_id" grep -rqsF "$password" /tmp; then fail "the restore left the password in /tmp"; fi
 
 [[ "$(query "$target_id" 'db.conversations.countDocuments({marker: "control-record"})')" == 1 ]] ||
   fail "the restored database has no control record"

@@ -5,7 +5,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 .PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster test-demo
+CLUSTER_TESTS := test-cluster test-demo test-load test-chaos
 DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
@@ -34,6 +34,14 @@ test-doctor:
 
 test-local-pins:
 	bash tests/images/cluster_images_test.sh
+
+# Stub cluster and stub OpenBao; no Docker needed.
+test-bootstrap-secrets:
+	bash scripts/local/bootstrap_secrets_test.sh
+
+# Stubs of the cluster, OpenTofu and the Keycloak API.
+test-realm:
+	bash scripts/local/realm_test.sh
 
 # Cluster arguments per profile; no Docker needed.
 test-local-up:
@@ -70,6 +78,9 @@ test-nightly:
 
 test-local-runbook:
 	python3 -B scripts/checks/local_runbook_test.py
+
+test-disaster-runbook:
+	python3 -B scripts/checks/disaster_runbook_test.py
 
 # Порожній SIMULATOR_LIVE, щоб успадковане значення не запустило Docker.
 test-metric-names:
@@ -119,6 +130,22 @@ demo: local test-demo
 
 test-demo:
 	mise exec -- tests/e2e/demo_test.sh
+
+# Loads a running platform (BASE_URL), so it is not part of test or checks-test; settings are in tests/load/README.md.
+test-load:
+	mise exec -- tests/load/run.sh
+
+# Offline: workday.js with compressed phases against a local stub; k6 comes from PATH.
+test-load-script:
+	python3 -B tests/load/workday_test.py
+
+# Deletes one pod of the running local cluster under load; COMPONENT and timings are in tests/chaos/README.md.
+test-chaos:
+	mise exec -- tests/chaos/component_stop_test.sh
+
+# Offline: the same script with a fake kubectl and a fake load.
+test-chaos-script:
+	python3 -B tests/chaos/component_stop_script_test.py
 
 # Локальні Git-сховище та реєстр; кластер не потрібен.
 test-local-services:
@@ -302,6 +329,7 @@ test-models:
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/chart_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/prices_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/gpu_budget_test.py
+	$(MODELS_VENV)/bin/python -B tests/serving/gpu_types_test.py
 	$(MODELS_VENV)/bin/python -B scripts/checks/gpu-budget.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/workflow_test.py
 	$(MODELS_VENV)/bin/python -B serving/weights/fetch_test.py
@@ -533,9 +561,34 @@ renovate-validate:
 test-dora:
 	python3 -B scripts/reports/dora_test.py
 
+COST_VENV := .local/venv-cost
+
+# Offline: alert rules (test-alerts), cost report and no-blocking check (009 US3); AIP_LIVE= keeps the live chat request off.
+test-cost: test-alerts
+	python3 -m venv $(COST_VENV)
+	$(COST_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(COST_VENV)/bin/python -B scripts/reports/cost_test.py
+	AIP_LIVE= $(COST_VENV)/bin/python -B tests/cost/no_block_test.py
+
 # Reads the GitHub API; GITHUB_TOKEN raises the rate limit.
 DORA_REPO ?= whoisqen/ai-platform
 .PHONY: dora-report
 
 dora-report:
 	python3 -B scripts/reports/dora.py --repo "$(DORA_REPO)"
+
+MONITORING_NETWORK_VENV := .local/venv-monitoring-network
+
+# Offline after the hashed install; the live check of the same directions needs a cluster.
+test-network-monitoring:
+	python3 -m venv $(MONITORING_NETWORK_VENV)
+	$(MONITORING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_NETWORK_VENV)/bin:$$PATH" tests/network/monitoring_test.sh
+
+NO_PROMPTS_VENV := .local/venv-no-prompts
+
+# The live case is skipped without AIP_LIVE=1.
+test-no-prompts:
+	python3 -m venv $(NO_PROMPTS_VENV)
+	$(NO_PROMPTS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NO_PROMPTS_VENV)/bin/python -B tests/observability/no_prompts_test.py

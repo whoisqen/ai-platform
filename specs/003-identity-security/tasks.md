@@ -26,7 +26,7 @@
 - [x] T006 [US1] Розгорнути OpenBao з автоматичним розпечатуванням у `platform/security/openbao/`
 - [x] T007 [US1] Описати розпечатування через KMS для prod у `infra/modules/kms/`
 - [x] T008 [US1] Розгорнути External Secrets й автоматичний перезапуск подів після зміни секрету в `platform/security/external-secrets/`
-- [ ] T009 [US1] Генерувати початкові паролі в OpenBao; `make local` наприкінці показує адреси й тестові облікові записи, у `scripts/local/bootstrap-secrets.sh`
+- [x] T009 [US1] Генерувати початкові паролі в OpenBao; `make local` наприкінці показує адреси й тестові облікові записи, у `scripts/local/bootstrap-secrets.sh`
 - [x] T010 [P] [US1] Додати пошук секретів у комітах у `.github/workflows/checks.yml`
 - [x] T011 [P] [US1] Заборонити відкриті секрети в env і ConfigMap, дозволивши `secretKeyRef`, у `policies/secrets/`
 
@@ -38,7 +38,7 @@
 
 - [x] T012 [US2] Написати тести входу й заборон для кожної групи та вимкнення працівника за 15 хвилин у `tests/access/groups_test.py`
 - [ ] T013 [US2] Розгорнути Keycloak і PostgreSQL у `platform/security/keycloak/`. Add the database to `backup.databases` in `platform/data/postgres/` with a read-only role for the dump, and allow 5432 from the backup pods
-- [ ] T014 [US2] Описати групи, клієнтів, строк сесій і другий фактор за `contracts/groups.md` у `infra/modules/keycloak/`; для local застосовувати з `infra/envs/local/services/` під час `make local`
+- [x] T014 [US2] Описати групи, клієнтів, строк сесій і другий фактор за `contracts/groups.md` у `infra/modules/keycloak/`; для local застосовувати з `infra/envs/local/services/` під час `make local`
 - [x] T015 [P] [US2] Підключити Argo CD до Keycloak у `platform/delivery/argocd/`
 
 ## Phase 5: User Story 3 - Закрита мережа (P1)
@@ -49,7 +49,7 @@
 
 - [ ] T016 [US3] Написати тести напрямків для тестових подів із мітками моделі та сервісу й приклади політик подів у `tests/network/policies_test.sh` і `policies/pods/tests/`
 - [x] T017 [US3] Заборонити весь трафік за замовчуванням у `policies/network/default-deny.yaml`
-- [ ] T018 [US3] Описати дозволені напрямки кожного сервісу поруч із його чартом у `platform/*/*/network-policy.yaml`
+- [x] T018 [US3] Описати дозволені напрямки кожного сервісу поруч із його чартом у `platform/*/*/network-policy.yaml`
 - [x] T019 [P] [US3] Додати політики root, лімітів і привілеїв у `policies/pods/`
 - [x] T028 [US3] Описати вузькі винятки для системних подів (Cilium, CSI prod, helper-pod local-path) до ввімкнення політик, у `clusters/*/policies.yaml`
 

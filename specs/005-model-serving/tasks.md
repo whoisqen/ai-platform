@@ -48,7 +48,7 @@
 
 - [ ] T015 [US3] Написати тест розміщення на fake-gpu-operator у `tests/serving/gpu_sharing_test.sh`
 - [x] T016 [US3] Описати NVIDIA GPU Operator із драйверами від Talos і time-slicing загального пулу в `platform/gpu/gpu-operator/`
-- [ ] T017 [US3] Заборонити дві репліки Qwen на одній картці в `serving/chart/templates/deployment.yaml`
+- [x] T017 [US3] Заборонити дві репліки Qwen на одній картці в `serving/chart/templates/deployment.yaml`
 - [x] T018 [US3] Перевіряти суму пам'яті моделей у `scripts/checks/gpu-budget.py`
 
 ## Phase 6: User Story 4 - Запасна модель і кеш розмов (P2)
@@ -64,7 +64,7 @@
 - [ ] T023 [US4] Додавати ключ кешу відділу на шлюзі в `apps/gateway/cache-salt.yaml`
 - [ ] T024 [US4] Додати метрики кешу, цілі 80% для агента й 40% для чату та алерт у `observability/alerts/cache.yaml`
 - [x] T025 [US4] Описати порядок промпту: незмінна частина спочатку, дата й ім'я в кінці, у `serving/prompt-order.md`
-- [ ] T026 [US4] Завершувати поточні запити перед зупинкою репліки в `serving/chart/templates/deployment.yaml`
+- [x] T026 [US4] Завершувати поточні запити перед зупинкою репліки в `serving/chart/templates/deployment.yaml`
 - [ ] T027 [US4] Увімкнути виявлення повторів і межу міркувань у `serving/catalog/`
 
 ## Phase 7: Polish & Cross-Cutting Concerns

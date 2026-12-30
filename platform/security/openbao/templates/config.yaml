@@ -12,6 +12,9 @@ metadata:
 data:
   bootstrap.hcl: |
     {{- .Values.bootstrap.config | nindent 4 }}
+    {{- with .Values.bootstrap.profileConfig }}
+    {{- . | nindent 4 }}
+    {{- end }}
   seal.hcl: |
     {{- required "seal.config is required: add values-<profile>.yaml" .Values.seal.config | nindent 4 }}
   listener.hcl: |
