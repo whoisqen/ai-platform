@@ -72,6 +72,9 @@ autoscaling:
 # filled by serving/schedule.yaml passed as a values file
 schedule: {}
 
+# filled by apps/gateway/metrics.yaml passed as a values file
+demand: {}
+
 # порожній список забороняє весь вхідний трафік
 network:
   ingressFrom: []

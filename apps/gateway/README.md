@@ -74,6 +74,14 @@ Limitations:
 - The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against `requestTimeout`, so a long queue ends in a timeout error.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
 
+## Demand for a stopped model
+
+`metrics.yaml` counts, from the gateway metrics in Prometheus, the successful requests of the last 2 minutes for `code` and `reasoning`, including those the fallback answered. Passed to `serving/chart` as a values file, it adds a KEDA trigger that starts `deepseek` from zero and keeps it awake; the 30 minute cooldown of the chart then applies.
+
+- A request is counted when it finishes, so a long first generation starts the model late.
+- After a Prometheus gap of more than 2 minutes the whole counter counts once and may start the model without new requests.
+- No Application passes this file yet (there are no `prod` applications), and it is not verified on a live cluster.
+
 ## Check
 
 Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
@@ -94,6 +102,7 @@ The gateway has no own code: only configuration, a chart and this file.
 
 - `routes.yaml`: one route per model; `model` equals the catalog entry name in `serving/catalog/`.
 - `auth.yaml`: which groups may call each model name.
+- `metrics.yaml`: requests that wake a stopped model.
 - `chart/`: GatewayClass, Gateway, routes, token check and network policy.
 - `chart/values-local.yaml`: settings of the `local` profile.
 - `file-limits/`: request limits, off until its values file is added ([README](file-limits/README.md)).
