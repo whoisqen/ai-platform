@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Checks serving/schedule.yaml: hours, holidays and daylight saving time (006 T006, T007)."""
+"""Checks serving/schedule.yaml, the KEDA schedule rendered from it and warm-up gating (006 T006-T009)."""
 
 import copy
 import datetime as dt
+import functools
+import http.server
 import json
 import pathlib
 import re
+import subprocess
+import sys
+import tempfile
+import threading
 import unittest
 import zoneinfo
 
@@ -14,6 +20,9 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCHEDULE_PATH = ROOT / "serving" / "schedule.yaml"
 CATALOG_SCHEMA = ROOT / "serving" / "catalog" / "schema.json"
+CHART = ROOT / "serving" / "chart"
+PROD = ROOT / "serving" / "catalog" / "prod"
+WARMUP = ROOT / "serving" / "warmup" / "warmup.py"
 
 KYIV = zoneinfo.ZoneInfo("Europe/Kyiv")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -186,10 +195,180 @@ class ScheduleTest(unittest.TestCase):
                 validate(broken)
 
 
+def helm(record, *overrides):
+    """helm template of a prod record with the schedule file and autoscaling on."""
+    with tempfile.TemporaryDirectory() as directory:
+        args = ["helm", "template", "release", str(CHART), "--namespace", "models"]
+        args += ["--values", str(PROD / f"{record}.yaml"), "--values", str(SCHEDULE_PATH)]
+        for index, values in enumerate(({"autoscaling": {"enabled": True}}, *overrides)):
+            path = pathlib.Path(directory) / f"{index}.yaml"
+            path.write_text(yaml.safe_dump(values), encoding="utf-8")
+            args += ["--values", str(path)]
+        return subprocess.run(args, capture_output=True, encoding="utf-8", check=False)
+
+
+@functools.cache
+def scaled_object(record):
+    result = helm(record)
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    (spec,) = [d["spec"] for d in yaml.safe_load_all(result.stdout) if d and d["kind"] == "ScaledObject"]
+    return spec
+
+
+def cron_triggers(spec):
+    return [trigger["metadata"] for trigger in spec["triggers"] if trigger["type"] == "cron"]
+
+
+def cron_window(metadata, day):
+    """(start, end) of a cron trigger on a day, or None; only the syntax the chart emits."""
+    start, end = metadata["start"].split(), metadata["end"].split()
+    if start[2:] != end[2:]:
+        raise AssertionError(f"start and end select different days: {metadata}")
+    dom, month, dow = start[2:]
+    if dom != "*" and dow != "*":
+        raise AssertionError("cron would OR day of month and day of week")
+    for field, value in ((dom, str(day.day)), (month, str(day.month)), (dow, WEEKDAYS[day.weekday()])):
+        if field != "*" and value not in field.split(","):
+            return None
+    zone = zoneinfo.ZoneInfo(metadata["timezone"])
+    first, last = (dt.datetime.combine(day, dt.time(int(f[1]), int(f[0])), zone) for f in (start, end))
+    if first >= last:
+        raise AssertionError(f"window ends before it starts: {metadata}")
+    return first, last
+
+
+def idle_replicas(spec, instant):
+    """Replicas KEDA keeps without traffic: the floor, the open windows and the cooldown before zero."""
+    local = instant.astimezone(KYIV)
+    floor = spec["minReplicaCount"]
+    windows = []
+    for metadata in cron_triggers(spec):
+        window = cron_window(metadata, local.date())
+        if window:
+            windows.append((*window, int(metadata["desiredReplicas"])))
+    active = [count for first, last, count in windows if first <= local < last]
+    if active:
+        return max(floor, *active)
+    cooldown = dt.timedelta(seconds=spec["cooldownPeriod"])
+    if floor == 0 and any(last <= local < last + cooldown for _, last, _ in windows):
+        return 1
+    return floor
+
+
+class KedaScheduleTest(unittest.TestCase):
+    RECORDS = {"deepseek": "deepseek", "qwen-closed": "closed", "qwen-shared": "shared"}
+
+    def test_every_day_follows_the_schedule(self):
+        schedule = load_schedule()
+        clocks = [(h, m) for hour in (7, 9, 17, 19) for h, m in ((hour, 0), (hour, 30), (hour - 1, 59), (hour, 29))]
+        for record, pool in self.RECORDS.items():
+            spec = scaled_object(record)
+            day = CALENDAR_FIRST
+            while day <= CALENDAR_LAST:
+                for hour, minute in clocks:
+                    instant = dt.datetime.combine(day, dt.time(hour, minute), KYIV)
+                    expected = scheduled_replicas(schedule, pool, instant)
+                    actual = idle_replicas(spec, instant)
+                    if actual != expected:
+                        self.fail(f"{record} {instant.isoformat()}: {actual} replicas, schedule says {expected}")
+                day += dt.timedelta(days=1)
+
+    def test_weekday_holidays_have_no_window(self):
+        for record in ("deepseek", "qwen-closed"):
+            for date in ("2027-01-01", "2027-03-08", "2027-06-28", "2027-07-15", "2027-08-24", "2027-10-01"):
+                with self.subTest(f"{record} {date}"):
+                    day = dt.date.fromisoformat(date)
+                    self.assertEqual([cron_window(m, day) for m in cron_triggers(scaled_object(record))
+                                      if cron_window(m, day)], [])
+
+    def test_triggers_use_kyiv_time(self):
+        zones = {m["timezone"] for m in cron_triggers(scaled_object("deepseek"))}
+        self.assertEqual(zones, {"Europe/Kyiv"})
+
+    def test_shared_pool_has_no_cron_trigger_and_never_stops(self):
+        spec = scaled_object("qwen-shared")
+        self.assertEqual(cron_triggers(spec), [])
+        self.assertEqual(spec["minReplicaCount"], 1)
+
+    def test_limits_come_from_the_catalog(self):
+        spec = scaled_object("deepseek")
+        self.assertEqual((spec["minReplicaCount"], spec["maxReplicaCount"]), (0, 4))
+
+    def test_canary_hold_keeps_one_replica_at_night(self):
+        result = helm("deepseek", {"canaryHold": True})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (spec,) = [d["spec"] for d in yaml.safe_load_all(result.stdout) if d and d["kind"] == "ScaledObject"]
+        self.assertEqual(spec["minReplicaCount"], 1)
+        self.assertEqual(idle_replicas(spec, kyiv("2027-02-06", "03:00")), 1)
+
+    def test_schedule_above_the_limit_fails_the_render(self):
+        result = helm("deepseek", {"replicas": {"min": 0, "max": 1}})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("replicas.max", result.stderr)
+
+
+class FakeModel(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, body):
+        self.send_response(status)
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+    def do_GET(self):
+        self.reply(self.server.health, {})
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.requests.append((self.path, body))
+        self.reply(self.server.status, {"usage": {"completion_tokens": self.server.tokens}})
+
+
 class WarmupTrafficTest(unittest.TestCase):
-    @unittest.skip("not run: requires 006 T008, T009 and a cluster")
-    def test_no_traffic_before_warmup(self):
-        self.fail("the check that blocks traffic before warm-up is not written yet")
+    """A pod gets no traffic until the control request succeeds."""
+
+    def warmup(self, health=200, status=200, tokens=3):
+        server = http.server.HTTPServer(("127.0.0.1", 0), FakeModel)
+        server.health, server.status, server.tokens, server.requests = health, status, tokens, []
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}"
+            result = subprocess.run([sys.executable, str(WARMUP), url, "deepseek"],
+                                    capture_output=True, encoding="utf-8", timeout=30, check=False)
+        finally:
+            server.shutdown()
+            thread.join()
+            server.server_close()
+        return result, server.requests
+
+    def test_control_request_for_the_served_model_passes(self):
+        result, requests = self.warmup()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        ((path, body),) = requests
+        self.assertEqual((path, body["model"]), ("/v1/completions", "deepseek"))
+
+    def test_failures_keep_the_pod_out_of_traffic(self):
+        for name, fault in (("unhealthy", {"health": 503}), ("error", {"status": 500}), ("empty", {"tokens": 0})):
+            with self.subTest(name):
+                result, _ = self.warmup(**fault)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("warm-up:", result.stderr)
+
+    def test_startup_probe_of_every_prod_model_runs_the_warmup(self):
+        for record in ("deepseek", "qwen-closed", "qwen-shared"):
+            with self.subTest(record):
+                result = helm(record)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                (deployment,) = [d for d in yaml.safe_load_all(result.stdout) if d and d["kind"] == "Deployment"]
+                (container,) = deployment["spec"]["template"]["spec"]["containers"]
+                command = container["startupProbe"]["exec"]["command"]
+                self.assertEqual(command[:2], ["python3", "-c"])
+                self.assertEqual(command[2].strip(), WARMUP.read_text(encoding="utf-8").strip())
+                self.assertEqual(command[3:], ["http://127.0.0.1:8000", record])
+                self.assertGreaterEqual(container["startupProbe"]["timeoutSeconds"], 300)
 
 
 if __name__ == "__main__":
