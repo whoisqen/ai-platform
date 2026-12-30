@@ -37,6 +37,8 @@ type Config struct {
 	RerankURL, RerankKey, RerankModel                                string
 	// Uploads is the temporary collection of chat uploads; empty leaves it out.
 	Uploads string
+	// Summaries is the collection of nightly summaries; empty leaves it out.
+	Summaries string
 	// Links is a JSON object: source name to the base URL of its documents.
 	Links string
 }
@@ -44,7 +46,7 @@ type Config struct {
 // Searcher queries the chunks written by the indexer.
 type Searcher struct {
 	qdrantURL, qdrantKey, collection             string
-	uploads                                      string
+	uploads, summaries                           string
 	embeddingsURL, embeddingsKey, model, version string
 	rerankURL, rerankKey, rerankModel            string
 	links                                        map[string]*url.URL
@@ -65,8 +67,11 @@ func New(c Config) (*Searcher, error) {
 	if c.Uploads == c.Collection {
 		return nil, errors.New("uploads need a collection of their own")
 	}
+	if c.Summaries != "" && (c.Summaries == c.Collection || c.Summaries == c.Uploads) {
+		return nil, errors.New("summaries need a collection of their own")
+	}
 	s := &Searcher{
-		uploads: c.Uploads, qdrantURL: c.QdrantURL, qdrantKey: c.QdrantKey, collection: c.Collection,
+		uploads: c.Uploads, summaries: c.Summaries, qdrantURL: c.QdrantURL, qdrantKey: c.QdrantKey, collection: c.Collection,
 		embeddingsURL: c.EmbeddingsURL, embeddingsKey: c.EmbeddingsKey, model: c.EmbeddingsModel, version: c.EmbeddingsVersion,
 		rerankURL: c.RerankURL, rerankKey: c.RerankKey, rerankModel: c.RerankModel,
 		links: map[string]*url.URL{}, client: &http.Client{Timeout: 10 * time.Second},
@@ -141,6 +146,9 @@ func (s *Searcher) scopes(subject string, groups []string) []scope {
 		return slices.ContainsFunc(p.Groups, func(g string) bool { return slices.Contains(groups, g) })
 	}
 	out := []scope{{s.collection, []map[string]any{match("groups", map[string]any{"any": groups})}, inGroups}}
+	if s.summaries != "" {
+		out = append(out, scope{s.summaries, out[0].must, inGroups})
+	}
 	if s.uploads != "" && subject != "" {
 		now := time.Now().Unix()
 		out = append(out, scope{s.uploads, []map[string]any{

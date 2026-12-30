@@ -27,6 +27,7 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 | `EMBEDDINGS_MODEL`, `EMBEDDINGS_MODEL_VERSION` | Must equal the indexer's values, otherwise only words match |
 | `RERANK_URL`, `RERANK_API_KEY`, `RERANK_MODEL` | Endpoint with `/v1/rerank`, without that suffix |
 | `QDRANT_UPLOADS_COLLECTION` | Temporary index of chat uploads (`apps/indexer`); unset leaves it out |
+| `QDRANT_SUMMARIES_COLLECTION` | Nightly summaries (`apps/indexer`), filtered by groups like documents; unset leaves them out |
 | `MCP_SEARCH_LINKS` | JSON object, source name to base URL; a source without it has no `link` |
 
 `make test-search-qdrant` (needs Docker) writes with the indexer and reads with search against a real Qdrant.

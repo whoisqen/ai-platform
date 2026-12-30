@@ -52,6 +52,16 @@ Removing a source from the list removes its documents from the index. An empty l
 
 `internal/uploads` indexes an oversized chat document into a collection of its own, for its owner only (the subject of a verified token). The chunks have no access groups, carry `uploader` and `expires_at` (24 hours), and are searched by `search_docs` when `QDRANT_UPLOADS_COLLECTION` is set. Vectors of uploads are not cached. Only Markdown and plain text, up to 100 MB. **It is not connected yet:** no endpoint receives files from the chat, so nothing calls it or its purge.
 
+## Summaries
+
+With `QDRANT_SUMMARIES_COLLECTION` set (not the documents collection) and `SUMMARY_URL`, `SUMMARY_MODEL` (and `SUMMARY_API_KEY`) pointing at an OpenAI-compatible chat endpoint, the indexer writes at 03:00 UTC:
+
+- a summary of each section (source and top directory),
+- a digest of the last day's tickets,
+- a draft of a daily report from the last day's changes. Drafts are only indexed, never sent.
+
+A summary has only the groups common to all its sources; without one the model is not called. Every 2 minutes summaries whose source changed, was deleted or lost all common groups are removed, and lost groups are taken off the rest. Digests and drafts expire after 7 days. `search_docs` reads them when it has the same `QDRANT_SUMMARIES_COLLECTION`. Keep the variable set while the collection exists, even without a model: without it nothing prunes. The quality of summaries with a real model is not checked.
+
 ## Nightly reconciliation
 
 At 02:00 UTC the indexer reads every document again and compares chunk IDs and groups with the collection. Differences (lost or extra chunks, wrong groups, chunks of deleted documents or removed sources) are queued and repaired by the workers. A source that cannot be listed is left alone. A change younger than 15 minutes is not counted, except chunks readable by too many groups.

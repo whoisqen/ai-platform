@@ -119,9 +119,11 @@ func env(name, fallback string) (string, error) {
 	return "", fmt.Errorf("%s is required", name)
 }
 
-func untilNight(now time.Time) time.Duration {
+func untilNight(now time.Time) time.Duration { return untilHour(now, nightHour) }
+
+func untilHour(now time.Time, hour int) time.Duration {
 	now = now.UTC()
-	next := time.Date(now.Year(), now.Month(), now.Day(), nightHour, 0, 0, 0, time.UTC)
+	next := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, time.UTC)
 	if !next.After(now) {
 		next = next.AddDate(0, 0, 1)
 	}
@@ -169,6 +171,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return fmt.Errorf("create cache directory: %w", err)
 	}
 	sources, err := loadSources(config, cacheDir)
+	if err != nil {
+		return err
+	}
+	summary, err := loadSummaryConfig(os.Getenv, collection)
 	if err != nil {
 		return err
 	}
@@ -257,6 +263,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 		})
 	}
 	every("removed sources", indexer.PurgeRemoved)
+	if summary != nil {
+		workers.Go(func() { runSummaries(ctx, summary, indexer, qdrant, nil, log) })
+	}
 	workers.Go(func() {
 		reconcileNightly(ctx, &reconcile.Reconciler{Indexer: indexer, Index: vectors, Now: time.Now}, measured, log)
 	})

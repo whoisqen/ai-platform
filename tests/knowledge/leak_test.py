@@ -72,6 +72,15 @@ def upload_points():
     return {p["id"]: p for p in points}
 
 
+# One summary of the sales department and one without a common group, in the summaries collection.
+SALES_SUMMARY, NOBODY_SUMMARY = "Підсумок звернень про знижку для продажів.", "Підсумок звернень про знижку двох відділів."
+
+
+def summary_points():
+    points = [point(8000, "sales/summary.md", SALES_SUMMARY, ["sales"]), point(8001, "mixed.md", NOBODY_SUMMARY, [])]
+    return {p["id"]: p for p in points}
+
+
 class Checks:
     """Assertions shared by the offline and live runs."""
 
@@ -107,12 +116,13 @@ class SearchLeaks(Checks, unittest.TestCase):
         cls.issuer, cls.models, cls.qdrant = harness.Issuer(work), harness.Models(), harness.Qdrant()
         cls.qdrant.collections["documents"] = demo_points()
         cls.qdrant.collections["uploads"] = upload_points()
+        cls.qdrant.collections["summaries"] = summary_points()
         harness.build("apps/mcp-servers", "./cmd/search", work / "search")
         port = harness.free_port()
         cls.server = harness.Process(work / "search", {
             **cls.issuer.environment(), "MCP_LISTEN_ADDR": f"127.0.0.1:{port}", "QDRANT_URL": cls.qdrant.url,
             "EMBEDDINGS_URL": cls.models.url, "EMBEDDINGS_MODEL": "embed", "EMBEDDINGS_MODEL_VERSION": "1",
-            "RERANK_URL": cls.models.url, "RERANK_MODEL": "rerank", "QDRANT_UPLOADS_COLLECTION": "uploads",
+            "RERANK_URL": cls.models.url, "RERANK_MODEL": "rerank", "QDRANT_UPLOADS_COLLECTION": "uploads", "QDRANT_SUMMARIES_COLLECTION": "summaries",
         }, work / "search.log", port)
         cls.addClassCleanup(cls.server.stop)
         cls.search_url = f"http://127.0.0.1:{port}/"
@@ -160,6 +170,13 @@ class SearchLeaks(Checks, unittest.TestCase):
                 texts = [f["text"] for f in self.fragments(token, "знижка для клієнта", uploader="colleague")]
                 self.assertIn(own, texts)
                 self.assertNotIn(foreign, texts)
+
+    def test_summaries_follow_the_groups(self):
+        for self.qdrant.leaky in (False, True):
+            for group in DEPARTMENTS:
+                texts = [f["text"] for f in self.fragments(self.tokens[group], "Підсумок звернень про знижку")]
+                self.assertEqual(SALES_SUMMARY in texts, group == "sales", group)
+                self.assertNotIn(NOBODY_SUMMARY, texts)
 
     def test_rejected_tokens_get_nothing(self):
         for name, token, want in (("none", None, 401), ("expired", self.issuer.token(["sales"], -60), 401),
