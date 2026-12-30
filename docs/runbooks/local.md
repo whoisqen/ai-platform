@@ -42,7 +42,9 @@ make local
 make demo
 ```
 
-The target runs `make local`, then `tests/e2e/demo_test.sh`: applications are `Synced` and `Healthy`, a manual change is reverted, `local-simulator` and `local-chat` answer over HTTPS through the gateway, simulator replicas go 1→N→1 under load, and the `model.waiting` alert fires and closes. To check again without starting a cluster: `make test-demo`.
+The target runs `make local`, then `scripts/local/demo.sh`. The script first shows chat, permissions and masking with the `search`, `calc` and `audit` relay programs started on this computer, with a throwaway token issuer, a stand-in for the search index and the demo documents. No model answers in this part: it prints the tool calls of each assistant. It does not test the chat, Keycloak, Qdrant or the indexer, which are not connected to each other in the cluster yet. Without a cluster: `scripts/local/demo.sh offline` (needs Go, Python and openssl), checked by `make test-demo-chat`.
+
+Then it runs `tests/e2e/demo_test.sh`: applications are `Synced` and `Healthy`, a manual change is reverted, `local-simulator` and `local-chat` answer over HTTPS through the gateway, simulator replicas go 1→N→1 under load, and the `model.waiting` alert fires and closes. To check again without starting a cluster: `make test-demo`.
 
 When port 8443 is busy and free memory is below the `make doctor` threshold:
 

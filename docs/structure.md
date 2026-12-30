@@ -425,6 +425,7 @@ ai-platform-config/
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
 │   │   ├── demo.sh                        # 007
+│   │   ├── demo_scenario.py               # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
 │   │   ├── down.sh                        # 001
@@ -461,7 +462,8 @@ ai-platform-config/
 │   ├── chaos/                             # 009
 │   ├── chat/                              # 007
 │   │   ├── actions_test.py                # 007
-│   │   └── chat_test.py                   # 007
+│   │   ├── chat_test.py                   # 007
+│   │   └── demo_test.py                   # 007 · offline part of make demo
 │   ├── ci/                                # 002
 │   │   ├── infra_apply_test.sh                # 002
 │   │   ├── fork_secrets_test.py               # 002
