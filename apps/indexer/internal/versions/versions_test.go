@@ -131,7 +131,8 @@ func TestMorningCheck(t *testing.T) {
 		failed            bool
 	}{
 		{"as good as at the switch", 3, 4, time.Hour, "v2", false},
-		{"worse, previous better", 2, 4, time.Hour, "v1", true},
+		// A revoked or deleted control document lowers the score, so an older version must not return by itself.
+		{"worse, previous better", 2, 4, time.Hour, "v2", true},
 		{"worse, previous no better", 2, 2, time.Hour, "v2", true},
 		{"worse after seven days", 2, 4, 8 * 24 * time.Hour, "v2", true},
 	} {

@@ -168,7 +168,8 @@ func (m *Manager) restore(ctx context.Context, record Record, score float64) err
 	return m.Records.Save(ctx, m.Alias, Record{Current: record.Previous, SwitchedAt: m.Now(), Score: score})
 }
 
-// Check is the morning run: a version that got worse fails, and is rolled back if the previous one is better.
+// Check is the morning run: it only reports a version that got worse.
+// A revoked or deleted control document also lowers the score, so returning is left to a person.
 func (m *Manager) Check(ctx context.Context) error {
 	record, err := m.last(ctx)
 	if err != nil {
@@ -181,16 +182,5 @@ func (m *Manager) Check(ctx context.Context) error {
 	if score >= record.Score {
 		return nil
 	}
-	worse := fmt.Errorf("%s answers %.2f, at the switch %.2f", record.Current, score, record.Score)
-	if !m.canReturn(record) {
-		return worse
-	}
-	previous, err := m.Score(ctx, record.Previous)
-	if err != nil || previous <= score {
-		return errors.Join(worse, err)
-	}
-	if err := m.restore(ctx, record, previous); err != nil {
-		return errors.Join(worse, err)
-	}
-	return fmt.Errorf("%w: rolled back to %s", worse, record.Previous)
+	return fmt.Errorf("%s answers %.2f, at the switch %.2f", record.Current, score, record.Score)
 }
