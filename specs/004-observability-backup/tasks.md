@@ -56,11 +56,11 @@
 - [ ] T021 [P] [US3] Налаштувати копії OpenBao в `platform/data/backup/`; копії MongoDB додає етап 007
 - [ ] T022 [US3] Описати строки зберігання й заборону видалення в `infra/modules/storage/retention.tf` і `scripts/local/s3.sh`
 - [ ] T023 [US3] Щотижня створювати тимчасовий кластер на Nebius через `.github/workflows/restore-check.yml`; відновлення виконує завдання всередині кластера, запускач отримує лише «успіх» або «помилка»; у local `scripts/backup/restore-check.sh` запускає `make test-restore`
-- [ ] T024 [US3] Додати алерт на вік копії в `observability/alerts/backup.yaml`
+- [x] T024 [US3] Додати алерт на вік копії в `observability/alerts/backup.yaml`
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T025 Додати шаблон розбору інциденту в `docs/postmortem-template.md`
+- [x] T025 Додати шаблон розбору інциденту в `docs/postmortem-template.md`
 - [ ] T026 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 7: Перевірка на Nebius

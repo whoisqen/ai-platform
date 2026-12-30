@@ -13,7 +13,7 @@
 
 Блокує всі сценарії нижче.
 
-- [ ] T003 Доповнити правила назв, міток і хвиль запуску в `docs/conventions.md`
+- [x] T003 Доповнити правила назв, міток і хвиль запуску в `docs/conventions.md`
 - [ ] T004 Налаштувати вхідний шлюз Cilium Gateway API і сертифікати, для local адреси `*.localhost` з однаковою адресою Keycloak для браузера й подів, у `platform/network/ingress/`
 - [x] T005 Запустити локальне Git-сховище поза кластером, звідки Argo CD читає коміти тестів і `make dev`, у `scripts/local/git.sh`
 - [x] T006 Запустити локальний реєстр образів поза кластером у `scripts/local/registry.sh`
@@ -64,7 +64,7 @@
 
 - [ ] T024 [US4] Написати вимірювання часу відкату в `tests/gitops/rollback_test.sh`
 - [x] T025 [US4] Налаштувати Renovate для чартів, образів і провайдерів у `renovate.json`
-- [ ] T026 [US4] Описати відкат і аварійну ручну зміну в `docs/runbooks/rollback.md`
+- [x] T026 [US4] Описати відкат і аварійну ручну зміну в `docs/runbooks/rollback.md`
 - [x] T027 [P] [US4] Збирати чотири метрики DORA з подій GitHub у `scripts/reports/dora.py`
 
 ## Phase 7: User Story 5 - Застосування змін хмари (P2)
@@ -80,7 +80,7 @@
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T033 Описати схему доставки в `docs/delivery.md`
+- [x] T033 Описати схему доставки в `docs/delivery.md`
 
 ## Phase 9: Перевірка на Nebius
 
