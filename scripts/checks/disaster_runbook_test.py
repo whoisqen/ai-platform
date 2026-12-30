@@ -61,6 +61,11 @@ class DisasterRunbookTest(unittest.TestCase):
         self.assertIn("`6h/mongodb/`", self.section("What is recovered"))
         self.assertIn("mongorestore", self.section("Recover in the same location"))
 
+    def test_the_defined_database_clusters_are_named(self):
+        name = re.search(r"(?m)^database:\n(?:  .*\n)*?  name: ([\w-]+)", read("platform/security/keycloak/values.yaml")).group(1)
+        self.assertIn(f"`{name}`", self.section("Recover in the same location"))
+        self.assertNotIn("No database `Cluster` is defined", self.text)
+
     def test_backup_prefixes_match_retention(self):
         prefixes = re.findall(r'(?m)^\s+"([a-z0-9]+/)"\s+= \d+', read("infra/modules/storage/retention.tf"))
         self.assertTrue(prefixes)

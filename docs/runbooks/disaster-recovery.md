@@ -94,11 +94,11 @@ printf '%s\n' "$(login openbao-admin)" | kubectl -n openbao exec -i openbao-0 --
 
 ### Restore a PostgreSQL dump
 
-Stop the service that uses the database, then load the dump into the primary pod:
+The only database cluster defined so far is `keycloak-db` ([database.yaml](../../platform/security/keycloak/templates/database.yaml)). Stop the service that uses the database, then load the dump into the primary pod:
 
 ```bash
-# set the four values for the database being restored
-db_cluster=example database=example owner=example dump=path/to/copy.dump
+# Keycloak values; set all four for another database
+db_cluster=keycloak-db database=keycloak owner=keycloak dump=path/to/copy.dump
 primary=$(kubectl -n postgres get pod -l "cnpg.io/cluster=$db_cluster,cnpg.io/instanceRole=primary" -o name)
 kubectl -n postgres exec -i "$primary" -c postgres -- \
   pg_restore --clean --if-exists --no-owner --role="$owner" --exit-on-error -d "$database" <"$dump"
@@ -157,7 +157,7 @@ If there is no 8 x H200 server in the new location, start the Qwen pools and lea
 
 - No step was run on Nebius or on a restored cluster. The full destroy-and-restore test (009 T007) does not exist yet.
 - The prod profile under `clusters/` and the Argo CD applications for OpenBao, PostgreSQL and the backup jobs are not in the repository, so their installation here is manual.
-- No database `Cluster` is defined yet, so the PostgreSQL names above are placeholders.
+- Only the Keycloak database has a `Cluster`, and it is not yet listed in `backup.databases` of the [dump jobs](../../platform/data/postgres/README.md), so no dump of it is made until it is added.
 - The `mongorestore` into the chat database pod was never run, only the dump and restore between throwaway containers (`make test-restore-mongo`).
 - The OpenBao restore and the `pg_restore` into a CloudNativePG pod were never run.
 - The relocation target of one working day has not been measured. Free GPUs on the day of the move are unknown.
