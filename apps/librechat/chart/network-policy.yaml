@@ -3,6 +3,31 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  name: librechat-mongodb
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: librechat-mongodb
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: backup
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mongodb-backup
+      ports:
+        - {protocol: TCP, port: 27017}
+  egress: []
+---
+# Last, because the template appends the issuer addresses to its egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
   name: librechat
 spec:
   podSelector:
@@ -69,27 +94,3 @@ spec:
               app.kubernetes.io/name: mcp-calc
       ports:
         - {protocol: TCP, port: 8080}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: librechat-mongodb
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: librechat-mongodb
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: librechat
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: backup
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: mongodb-backup
-      ports:
-        - {protocol: TCP, port: 27017}
-  egress: []

@@ -7,6 +7,10 @@ images:
 domain: https://chat.invalid
 # Keycloak realm; its client "chat" must allow <domain>/oauth/openid/callback.
 issuer: https://keycloak.invalid/realms/platform
+# Addresses of the public HTTPS issuer; empty means no traffic to it.
+issuerEgress:
+  cidrs: []
+  port: 443
 # The model gateway.
 gatewayUrl: http://models.envoy-gateway-system.svc:8080/v1
 

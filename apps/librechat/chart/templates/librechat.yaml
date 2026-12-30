@@ -68,6 +68,10 @@ spec:
             - {name: OPENID_USE_PKCE, value: "true"}
             - {name: OPENID_REUSE_TOKENS, value: "true"}
             - {name: OPENID_AUTO_REDIRECT, value: "true"}
+            # The groups of the client "chat" in infra/modules/keycloak/access.json; checked at login.
+            - {name: OPENID_REQUIRED_ROLE, value: "developers,product,support,sales,marketing,hr,accounting,management,platform-admins"}
+            - {name: OPENID_REQUIRED_ROLE_PARAMETER_PATH, value: "groups"}
+            - {name: OPENID_REQUIRED_ROLE_TOKEN_KIND, value: "access"}
             - {name: DOMAIN_CLIENT, value: {{ .Values.domain | quote }}}
             - {name: DOMAIN_SERVER, value: {{ .Values.domain | quote }}}
             - {name: OPENID_ISSUER, value: {{ .Values.issuer | quote }}}

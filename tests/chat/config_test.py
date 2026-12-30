@@ -151,6 +151,23 @@ class TokenTest(unittest.TestCase):
         }
         self.assertEqual({k: self.env[k]["value"] for k in want}, want)
 
+    def test_only_the_groups_of_the_chat_client_log_in(self):
+        access = json.loads((REPO / "infra/modules/keycloak/access.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.env["OPENID_REQUIRED_ROLE"]["value"].split(","), access["services"]["chat"])
+        self.assertEqual(self.env["OPENID_REQUIRED_ROLE_PARAMETER_PATH"]["value"], "groups")
+        self.assertEqual(self.env["OPENID_REQUIRED_ROLE_TOKEN_KIND"]["value"], "access")
+
+    def test_issuer_egress_is_closed_until_addresses_are_given(self):
+        def blocks(docs):
+            rules = find(docs, "NetworkPolicy", "librechat")["spec"]["egress"]
+            return [(t["ipBlock"]["cidr"], r["ports"][0]["port"]) for r in rules for t in r["to"] if "ipBlock" in t]
+
+        self.assertEqual(blocks(self.docs), [])
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as profile:
+            profile.write("issuerEgress: {cidrs: [192.0.2.10/32]}\n")
+            profile.flush()
+            self.assertEqual(blocks(render(pathlib.Path(profile.name))), [("192.0.2.10/32", 443)])
+
     def test_secrets_only_by_reference(self):
         for name in ("CREDS_KEY", "CREDS_IV", "JWT_SECRET", "JWT_REFRESH_SECRET", "OPENID_SESSION_SECRET",
                      "OPENID_CLIENT_SECRET", "MONGO_URI"):

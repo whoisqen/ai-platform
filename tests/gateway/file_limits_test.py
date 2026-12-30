@@ -80,7 +80,7 @@ class FilterTest(unittest.TestCase):
         lua = yaml.safe_load(LIMITS.read_text(encoding="utf-8"))["fileLimits"]["lua"]
         config = json.dumps(envoy_config(lua))
         cls.container = subprocess.run(
-            ["docker", "run", "-d", "--rm", "-p", "127.0.0.1::8080", "--read-only", "--cap-drop", "ALL",
+            ["docker", "run", "-d", "--rm", "-p", "127.0.0.1::8080", "--read-only", "--cap-drop", "ALL", "--memory", "512m",
              image_name, "--config-yaml", config, "--log-level", "warn"],
             capture_output=True, encoding="utf-8", check=True,
         ).stdout.strip()
@@ -152,7 +152,7 @@ class FilterTest(unittest.TestCase):
             self.assertEqual(status, 400, text)
 
     def test_large_image_passes(self):
-        self.assertAllowed(chat(("user", [image("data:image/png;base64," + "A" * 8_000_000)])))
+        self.assertAllowed(chat(("user", [image("data:image/png;base64," + "A" * 45_000_000)])))
 
 
 if __name__ == "__main__":

@@ -51,6 +51,7 @@ CUSTOM_PINS = {
     ("serving/chart/values.yaml", "ghcr.io/llm-d/llm-d-inference-sim"),
     ("serving/chart/values.yaml", "docker.io/library/busybox"),
     ("serving/weights/values.yaml", "docker.io/curlimages/curl"),
+    ("Makefile", "docker.io/qdrant/qdrant"),
     ("scripts/local/git.sh", "quay.io/argoproj/argocd"),
     ("scripts/local/registry.sh", "docker.io/library/registry"),
     ("scripts/local/up.sh", "ghcr.io/siderolabs/talos"),

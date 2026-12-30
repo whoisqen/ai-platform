@@ -17,6 +17,8 @@ helm template librechat apps/librechat/chart -n librechat -f apps/librechat/conf
 
 Keycloak only; password login and local registration are off. The client is `chat`, with PKCE. `OPENID_REUSE_TOKENS` keeps the Keycloak tokens: the access token lives 15 minutes (realm setting) and is refreshed through Keycloak, which refuses a disabled employee.
 
+Only the groups of the client `chat` in `access.json` can log in (`OPENID_REQUIRED_ROLE`). LibreChat checks this at login, not at each request.
+
 LibreChat sends that access token to `search` and `calc`, so their `MCP_OIDC_AUDIENCE` must be `chat`. The servers read the groups from the token.
 
 ## Limits
@@ -27,7 +29,7 @@ Not enforced here: 400 000 characters for all documents of a message together (`
 
 ## Not met
 
-- The department does not select the assistant: model specs in `librechat.yaml` have no group restriction, so every employee sees all of them (US1, scenario 1).
+- The department does not select the assistant: model specs in `librechat.yaml` have no group restriction, so every employee sees all of them (US1, scenario 1). LibreChat can override configuration per role, user or group in MongoDB through its admin API; with `OPENID_ROLE_SYNC_*` that could restrict the specs. Not set up and not verified.
 - Documents are not added to search from the chat (T017), and audio transcription is not configured (T010).
 
 ## Before enabling
@@ -38,6 +40,7 @@ No profile installs the chart. It needs:
 - `Secret` `librechat-mongodb`: `username`, `password`.
 - Deployments of `mcp-search` and `mcp-calc` in namespace `mcp`; there is no chart for them yet.
 - Network rules on the other side: the Keycloak ingress for namespace `librechat`, and the gateway ingress for these pods.
+- `issuerEgress.cidrs` in the profile: the addresses of the issuer, closed by default.
 - An HTTPS issuer address that both the browser and the pods can reach: LibreChat refuses HTTP issuers, so the local Keycloak at `http://localhost:8080` cannot be used as it is.
 
 ## Check

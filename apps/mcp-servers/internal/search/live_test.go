@@ -15,7 +15,7 @@ func TestLiveQdrantSearch(t *testing.T) {
 	web := httptest.NewServer(models)
 	defer web.Close()
 	searcher, err := New(Config{
-		QdrantURL: os.Getenv("QDRANT_TEST_URL"), Collection: "contract",
+		QdrantURL: os.Getenv("QDRANT_TEST_URL"), QdrantKey: os.Getenv("QDRANT_TEST_READ_KEY"), Collection: "contract",
 		EmbeddingsURL: web.URL, EmbeddingsModel: "bge", EmbeddingsVersion: "1", RerankURL: web.URL, RerankModel: "rr",
 	})
 	if err != nil {

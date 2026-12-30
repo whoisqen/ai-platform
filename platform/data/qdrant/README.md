@@ -1,24 +1,24 @@
 # Qdrant
 
-Векторний індекс документів компанії (007, T014). Пише індексатор (`apps/indexer`), читає `search_docs` (`apps/mcp-servers`).
+Vector index of company documents (007, T014). The indexer (`apps/indexer`) writes it, `search_docs` (`apps/mcp-servers`) reads it.
 
-Чарт `qdrant/qdrant` 1.21.0, образ `v1.21.0-unprivileged` за digest, одна репліка з постійним томом. Простір імен: `qdrant`.
+Chart `qdrant/qdrant` 1.21.0, image `v1.21.0-unprivileged` pinned by digest, one replica with a persistent volume. Namespace: `qdrant`.
 
-## Залежить від
+## Depends on
 
-- Секрету `qdrant-api-keys` з ключами `api-key` (індексатор) і `read-only-api-key` (пошук). Його створюють поза Git.
-- StorageClass за замовчуванням.
+- `Secret` `qdrant-api-keys` with `api-key` (indexer) and `read-only-api-key` (search), created outside Git.
+- A default StorageClass.
 
-Чартові `apiKey` і `readOnlyApiKey` не використовуються: вони читають секрет через `lookup`, якого немає під час рендеру в Argo CD.
+The chart's `apiKey` and `readOnlyApiKey` values are not used: they read the Secret with `lookup`, which returns nothing when Argo CD renders.
 
-## Мережа
+## Network
 
-Вхід лише на порт 6333 від подів `indexer` і `mcp-search`, вихідних з'єднань немає. Простори імен і мітки клієнтів є припущенням, доки їхніх чартів немає. Prometheus метрики не збирає.
+Ingress on port 6333 from the `indexer` and `mcp-search` pods only, no egress. The namespaces and labels of the clients are assumptions until their charts exist. Prometheus does not scrape it.
 
-## Стан
+## State
 
-Не увімкнено в жодному профілі: немає секрету й клієнтів у кластері. Встановлення наживо не перевірялось. Копій немає: індекс відновлюється з джерел.
+No profile enables it: the Secret and the clients do not exist in a cluster. A live installation is not verified. There are no backups: the index can be rebuilt from the sources.
 
-## Перевірка
+## Check
 
-Без кластера (потрібен доступ до репозиторію чарта): `make test-qdrant`.
+Without a cluster (needs the chart repository): `make test-qdrant`.

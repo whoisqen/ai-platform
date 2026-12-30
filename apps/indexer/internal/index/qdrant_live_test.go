@@ -11,7 +11,7 @@ import (
 
 // Writes the fixtures that apps/mcp-servers/internal/search reads back with the same Qdrant.
 func TestLiveQdrantWrites(t *testing.T) {
-	q := &Qdrant{URL: os.Getenv("QDRANT_TEST_URL"), Collection: "contract"}
+	q := &Qdrant{URL: os.Getenv("QDRANT_TEST_URL"), APIKey: os.Getenv("QDRANT_TEST_WRITE_KEY"), Collection: "contract"}
 	ctx := context.Background()
 	point := func(id, doc, group, text string) Point {
 		return Point{ID: id, Vector: []float32{1, 0}, Payload: Payload{DocID: "docs/" + doc, Source: "docs", Path: doc, Text: text,

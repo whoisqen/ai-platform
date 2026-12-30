@@ -315,10 +315,14 @@ test-indexer-postgres:
 # Same image as platform/data/qdrant.
 SEARCH_TEST_QDRANT := docker.io/qdrant/qdrant:v1.21.0-unprivileged@sha256:fb311b3c104360680119824dd722ba596c89a9bea94abb05bbad6f00aaa261da
 
-# The indexer writes and search reads; stops only the container it started.
+# The indexer writes with the write key and search reads with the read-only one; stops only the container it started.
+# The keys are fixed test values of a throwaway container on 127.0.0.1.
+test-search-qdrant: export QDRANT_TEST_WRITE_KEY := local-test-write
+test-search-qdrant: export QDRANT_TEST_READ_KEY := local-test-read
 test-search-qdrant:
 	set -eu; \
-	id=$$(docker run -d --rm -p 127.0.0.1::6333 $(SEARCH_TEST_QDRANT)); \
+	id=$$(docker run -d --rm -p 127.0.0.1::6333 -e QDRANT__SERVICE__API_KEY="$$QDRANT_TEST_WRITE_KEY" \
+		-e QDRANT__SERVICE__READ_ONLY_API_KEY="$$QDRANT_TEST_READ_KEY" $(SEARCH_TEST_QDRANT)); \
 	trap 'docker stop "$$id" >/dev/null' EXIT; \
 	port=$$(docker port "$$id" 6333/tcp | sed -n '1s/.*://p'); \
 	n=0; until curl -sf "http://127.0.0.1:$$port/readyz" >/dev/null; do \

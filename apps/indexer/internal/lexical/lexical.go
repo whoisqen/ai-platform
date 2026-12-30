@@ -9,6 +9,9 @@ import (
 	"unicode"
 )
 
+// Version changes when terms or vector names change, so that documents are indexed again.
+const Version = 1
+
 // Words are cut to this many characters, which matches most inflected forms without a stemmer.
 const prefix = 6
 
