@@ -1,0 +1,128 @@
+# Watches the canary and takes its traffic away (008 T014); needs Argo Workflows from stage 006.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: model-rollback
+  namespace: model-release
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: model-rollback
+  namespace: argocd
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    resourceNames: [model-canary]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: model-rollback
+  namespace: argocd
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-rollback}
+subjects:
+  - {kind: ServiceAccount, name: model-rollback, namespace: model-release}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: model-rollback
+  namespace: envoy-gateway-system
+rules:
+  - apiGroups: [aigateway.envoyproxy.io]
+    resources: [aigatewayroutes]
+    resourceNames: [model-canary-traffic]
+    verbs: [delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: model-rollback
+  namespace: envoy-gateway-system
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-rollback}
+subjects:
+  - {kind: ServiceAccount, name: model-rollback, namespace: model-release}
+---
+# The Argo executor reports step results with the pod's own account.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: model-rollback-executor
+  namespace: model-release
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: model-rollback-executor
+  namespace: model-release
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-rollback-executor}
+subjects:
+  - {kind: ServiceAccount, name: model-rollback, namespace: model-release}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: model-rollback
+  namespace: model-release
+spec:
+  entrypoint: watch
+  serviceAccountName: model-rollback
+  arguments:
+    parameters:
+      - {name: repository, value: whoisqen/ai-platform}
+      # Per-release gateway metrics are not scraped yet, so the queries have no defaults.
+      - {name: requests-query}
+      - {name: error-ratio-query}
+      - {name: stable-error-ratio-query}
+      - {name: latency-ms-query}
+      - {name: slo-ms}
+  volumes:
+    - name: work
+      emptyDir: {sizeLimit: 1Gi}
+    - name: tmp
+      emptyDir: {sizeLimit: 1Gi}
+  templates:
+    - name: watch
+      metadata:
+        labels: {ai-platform/job: model-release}
+      script:
+        image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+        command: [python3]
+        env:
+          - name: GITHUB_TOKEN
+            valueFrom: {secretKeyRef: {name: model-release-github, key: token}}
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+          - {name: work, mountPath: /work}
+          - {name: tmp, mountPath: /tmp}
+        source: |
+          import io, os, subprocess, sys, tarfile, urllib.request
+          url = "https://codeload.github.com/{{workflow.parameters.repository}}/tar.gz/refs/heads/main"
+          with urllib.request.urlopen(url, timeout=60) as response:
+              tarfile.open(fileobj=io.BytesIO(response.read()), mode="r:gz").extractall("/work", filter="data")
+          (name,) = os.listdir("/work")
+          os.chdir(os.path.join("/work", name))
+          subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
+                          "-r", "tests/quality/requirements.txt"], check=True)
+          os.environ["PYTHONPATH"] = "/tmp/deps"
+          command = [sys.executable, "-B", "scripts/models/rollback.py", "--repository", "{{workflow.parameters.repository}}",
+                     "--slo-ms", "{{workflow.parameters.slo-ms}}",
+                     "--requests-query", """{{workflow.parameters.requests-query}}""",
+                     "--error-ratio-query", """{{workflow.parameters.error-ratio-query}}""",
+                     "--stable-error-ratio-query", """{{workflow.parameters.stable-error-ratio-query}}""",
+                     "--latency-ms-query", """{{workflow.parameters.latency-ms-query}}"""]
+          sys.exit(subprocess.run(command).returncode)
