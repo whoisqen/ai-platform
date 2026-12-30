@@ -24,7 +24,7 @@ echo "$(basename "$0") $*" >>"$STUB_LOG"
 """
 ALL = [
     "prometheus", "keda", "ingress", "agent-router", "example", "local-simulator", "gateway", "kyverno",
-    "postgres", "external-secrets", "openbao", "grafana", "loki",
+    "postgres", "external-secrets", "openbao", "grafana", "loki", "gateway-admission",
 ]
 
 
@@ -104,6 +104,7 @@ class DeployTest(unittest.TestCase):
 
     def test_policies_and_images_need_kyverno(self):
         self.assertEqual(self.plan("policies/images/public-images.yaml")[2], ["kyverno"])
+        self.assertEqual(sorted(self.plan("policies/gateway/restrict-lua.yaml")[2]), ["gateway-admission", "kyverno"])
         images = self.work / "images"
         images.mkdir()
         (images / "images.txt").write_text(f"demo 10.5.0.230:5000/demo@sha256:{'a' * 64}\n", encoding="utf-8")

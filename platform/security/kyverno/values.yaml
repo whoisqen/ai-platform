@@ -1,6 +1,6 @@
 # All values but registry belong to the kyverno dependency.
 kyverno:
-  # The policies only validate pods and verify images, so only the admission controller runs.
+  # The policies only validate at admission and verify images, so only the admission controller runs.
   backgroundController:
     enabled: false
   cleanupController:

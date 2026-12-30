@@ -1,0 +1,48 @@
+rule_files:
+  - ../cost-estimate.yaml
+
+evaluation_interval: 1m
+fuzzy_compare: true
+
+tests:
+  # 004 US4.2: pool cost by token share, unlabelled traffic stays in the denominator
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x120'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '2x120'
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-closed"}'
+        values: '1x120'
+      # a deployment outside the models namespace costs nothing here
+      - series: 'kube_deployment_status_replicas_ready{namespace="chat", deployment="deepseek"}'
+        values: '5x120'
+      - series: 'gen_ai_client_token_usage_sum{gen_ai_backend="envoy-gateway-system/deepseek", gen_ai_token_type="input", department="developers"}'
+        values: '0+100x120'
+      - series: 'gen_ai_client_token_usage_sum{gen_ai_backend="envoy-gateway-system/qwen-shared", gen_ai_token_type="input", department="developers"}'
+        values: '0+100x120'
+      - series: 'gen_ai_client_token_usage_sum{gen_ai_backend="envoy-gateway-system/qwen-shared", gen_ai_token_type="output", department="developers"}'
+        values: '0+100x120'
+      - series: 'gen_ai_client_token_usage_sum{gen_ai_backend="envoy-gateway-system/qwen-shared", gen_ai_token_type="input", department="support"}'
+        values: '0+100x120'
+      - series: 'gen_ai_client_token_usage_sum{gen_ai_backend="envoy-gateway-system/qwen-shared", gen_ai_token_type="input"}'
+        values: '0+100x120'
+      # cached input is part of input and must not be counted twice
+      - series: 'gen_ai_client_token_usage_sum{gen_ai_backend="envoy-gateway-system/qwen-shared", gen_ai_token_type="cached_input", department="support"}'
+        values: '0+100x120'
+      # an idle pool: its cost is assigned to nobody
+      - series: 'gen_ai_client_token_usage_sum{gen_ai_backend="envoy-gateway-system/qwen-closed", gen_ai_token_type="input", department="hr"}'
+        values: '100x120'
+    promql_expr_test:
+      - expr: gateway:deployment_cost_dollars:hourly
+        eval_time: 2h
+        exp_samples:
+          - {labels: 'gateway:deployment_cost_dollars:hourly{deployment="deepseek"}', value: 43.2}
+          - {labels: 'gateway:deployment_cost_dollars:hourly{deployment="qwen-closed"}', value: 1.8}
+          - {labels: 'gateway:deployment_cost_dollars:hourly{deployment="qwen-shared"}', value: 3.6}
+      - expr: gateway:department_cost_dollars:hourly
+        eval_time: 2h
+        exp_samples:
+          - {labels: 'gateway:department_cost_dollars:hourly{gen_ai_backend="envoy-gateway-system/deepseek", deployment="deepseek", department="developers"}', value: 43.2}
+          - {labels: 'gateway:department_cost_dollars:hourly{gen_ai_backend="envoy-gateway-system/qwen-shared", deployment="qwen-shared", department="developers"}', value: 1.8}
+          - {labels: 'gateway:department_cost_dollars:hourly{gen_ai_backend="envoy-gateway-system/qwen-shared", deployment="qwen-shared", department="support"}', value: 0.9}

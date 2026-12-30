@@ -1,0 +1,24 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: restrict-lua-controller
+policies:
+  - ../../restrict-lua.yaml
+resources:
+  - resources.yaml
+userinfo: userinfo.yaml
+results:
+  - policy: restrict-lua
+    isValidatingPolicy: true
+    kind: EnvoyExtensionPolicy
+    result: pass
+    resources:
+      - envoy-gateway-system/models
+      - team/no-lua
+  - policy: restrict-lua
+    isValidatingPolicy: true
+    kind: EnvoyExtensionPolicy
+    result: fail
+    resources:
+      - envoy-gateway-system/other
+      - team/models
