@@ -165,6 +165,8 @@ class LiveLeaks(Checks, unittest.TestCase):
 
         closed, missing = ask(os.environ["AIP_GRAPH_CLOSED_ENTITY"]), ask("no-such-entity-0f3a")
         self.assertTrue(missing.get("isError"), missing)
+        # Any other error on both calls would compare equal and prove nothing.
+        self.assertIn("not_found", [part.get("text") for part in missing["content"]], missing)
         self.assertEqual(closed, missing)
 
     def test_summary_of_two_departments_is_hidden(self):
