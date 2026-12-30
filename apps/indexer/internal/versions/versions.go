@@ -168,8 +168,7 @@ func (m *Manager) restore(ctx context.Context, record Record, score float64) err
 	return m.Records.Save(ctx, m.Alias, Record{Current: record.Previous, SwitchedAt: m.Now(), Score: score})
 }
 
-// Check is the morning run: it only reports a version that got worse.
-// A revoked or deleted control document also lowers the score, so returning is left to a person.
+// Check is the morning run: it only reports, since a revoked control document also lowers the score.
 func (m *Manager) Check(ctx context.Context) error {
 	record, err := m.last(ctx)
 	if err != nil {
