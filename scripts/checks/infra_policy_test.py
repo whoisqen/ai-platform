@@ -125,6 +125,21 @@ class PlanCommandTest(unittest.TestCase):
             self.assertIn("did not run", result.stdout)
 
 
+class TestDirectoriesTest(unittest.TestCase):
+    def test_directory_with_only_tests_is_not_a_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            infra = pathlib.Path(tmp)
+            for name in ("envs/prod", "envs/prod/services", "modules/tofu_only"):
+                (infra / name / "tests").mkdir(parents=True)
+                (infra / name / "tests" / "a.tftest.hcl").touch()
+            (infra / "envs" / "prod" / "services" / "main.tf").touch()
+            (infra / "modules" / "tofu_only" / "main.tofu").touch()
+            self.assertEqual(
+                infra_policy.test_directories(infra),
+                [infra / "envs" / "prod" / "services", infra / "modules" / "tofu_only"],
+            )
+
+
 class CommandTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

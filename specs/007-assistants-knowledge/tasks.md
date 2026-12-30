@@ -53,11 +53,11 @@
 
 **Independent Test**: Змінити документ, перебудувати індекс і безперервно надсилати запити.
 
-- [ ] T021 [US3] Написати тест оновлення й перемикання без простою в `tests/knowledge/index_test.py`
+- [x] T021 [US3] Написати тест оновлення й перемикання без простою в `tests/knowledge/index_test.py`
 - [ ] T022 [US3] Реалізувати версії індексу, контрольні питання перед перемиканням і вранці, відкат протягом 7 днів у `apps/indexer/internal/versions/`
 - [ ] T023 [P] [US3] Реалізувати конектори Confluence, Jira, CRM і helpdesk на записаних відповідях у `apps/indexer/internal/connectors/`
-- [ ] T024 [US3] Додати щонічну звірку документів і прав у `apps/indexer/internal/reconcile/`
-- [ ] T025 [US3] Додати алерти: затримка понад 15 хвилин, розбіжність понад 0,5%, у `observability/alerts/index.yaml`
+- [x] T024 [US3] Додати щонічну звірку документів і прав у `apps/indexer/internal/reconcile/`
+- [x] T025 [US3] Додати алерти: затримка понад 15 хвилин, розбіжність понад 0,5%, у `observability/alerts/index.yaml`
 - [ ] T026 [US3] Надсилати власникам щотижневий список питань без відповіді: `apps/indexer/internal/gaps/`
 
 ## Phase 6: User Story 4 - Граф зв'язків (P3)
@@ -100,14 +100,14 @@ Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050.
 
 **Independent Test**: Створити чернетку задачі в імітації Jira, підтвердити її та спробувати обійти підтвердження.
 
-- [ ] T040 [US6] Написати тести чернетки, підтвердження й обходу в `tests/chat/actions_test.py`
-- [ ] T041 [US6] Реалізувати `draft_action` і `confirm_action` на імітаціях Jira, CRM і helpdesk у `apps/mcp-servers/internal/actions/`
+- [x] T040 [US6] Написати тести чернетки, підтвердження й обходу в `tests/chat/actions_test.py`
+- [x] T041 [US6] Реалізувати `draft_action` і `confirm_action` на імітаціях Jira, CRM і helpdesk у `apps/mcp-servers/internal/actions/`
 - [ ] T042 [US6] Реалізувати згоду працівника через OAuth для кожної системи в `apps/mcp-servers/internal/oauth/`
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T043 Додати команду `make demo` зі сценарієм чату, прав і масштабування в `scripts/local/demo.sh`
-- [ ] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
+- [x] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
 - [ ] T045 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 10: Перевірка на Nebius

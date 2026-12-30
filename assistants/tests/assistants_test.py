@@ -14,6 +14,7 @@ QUESTIONS = ROOT / "images/demo-data/questions/questions.json"
 MODEL_IMAGE = ROOT / "images/local-model/Dockerfile"
 FIELDS = {"title", "groups", "model", "tools", "examples"}
 MARK = "Демонстраційна інструкція"
+RUNBOOK = ROOT / "docs/runbooks/add-assistant.md"
 
 
 def rows(path):
@@ -126,6 +127,30 @@ class AssistantsTest(unittest.TestCase):
     def test_group_has_one_assistant(self):
         groups = [g for path in departments() for g in load(path)[0]["groups"]]
         self.assertEqual(len(groups), len(set(groups)))
+
+
+class RunbookTest(unittest.TestCase):
+    def setUp(self):
+        self.assertTrue(RUNBOOK.is_file(), "docs/runbooks/add-assistant.md is missing")
+        self.text = RUNBOOK.read_text(encoding="utf-8")
+
+    def test_links_and_named_files_exist(self):
+        targets = [RUNBOOK.parent / t.split("#")[0] for t in re.findall(r"\]\(([^)#][^)]*)\)", self.text)]
+        targets += [ROOT / t for t in re.findall(r"`((?:apps|assistants|images|tests|specs|docs)/[^`<> ]+)`", self.text)]
+        self.assertTrue(targets)
+        for target in targets:
+            with self.subTest(str(target)):
+                self.assertTrue(target.exists())
+
+    def test_make_targets_exist(self):
+        named = set(re.findall(r"make (test-[a-z0-9-]+)", self.text))
+        self.assertIn("test-assistants", named)
+        self.assertLessEqual(named, set(re.findall(r"^(test-[a-z0-9-]+):", (ROOT / "Makefile").read_text(encoding="utf-8"), re.M)))
+
+    def test_every_field_is_described(self):
+        for field in FIELDS:
+            with self.subTest(field):
+                self.assertIn(f"`{field}`", self.text)
 
 
 class ValidatorTest(unittest.TestCase):

@@ -10,13 +10,22 @@ locals {
     ]
   ])
 
-  # a new alert without a threshold pattern deliberately breaks the test here
+  # each pattern captures operator and threshold; a new alert without a pattern deliberately breaks the test here
   threshold_patterns = {
-    "service.up"              = "\\) == (\\d+)"
-    "backup.job_last_success" = "> (\\d+)"
-    "gpu.idle_at_night"       = "gpu:utilization:ratio\\) == (\\d+)"
-    "scale.model_not_ready"   = "\\) == (\\d+)"
-    "model.waiting"           = "> (\\d+)"
+    "service.up"                     = "\\) (==) (\\d+)"
+    "backup.job_last_success"        = "(>) (\\d+)"
+    "gpu.idle_at_night"              = "gpu:utilization:ratio\\) (==) (\\d+)"
+    "scale.model_not_ready"          = "\\) (==) (\\d+)"
+    "scale.second_replica_not_ready" = "\\}\\) (<) (\\d+)"
+    "model.waiting"                  = "(>) (\\d+)"
+    "index.lag"                      = "(>) (\\d+)"
+    "index.mismatch"                 = "(>) ([0-9.]+)"
+    "cost.budget_50"                 = "month_usd (>=) (\\d+)"
+    "cost.budget_80"                 = "month_usd (>=) (\\d+)"
+    "cost.budget_100"                = "month_usd (>=) (\\d+)"
+    "cost.forecast"                  = "month_forecast_usd (>) (\\d+)"
+    "cost.deepseek_day"              = "deepseek_day_usd (>) (\\d+)"
+    "cost.pool_off_schedule"         = "\\} (>) (\\d+)"
   }
 
   expr = { for rule in local.rules : rule.alert => rule.expr }
@@ -26,15 +35,24 @@ output "names" {
   value = toset([for rule in local.rules : rule.alert])
 }
 
-output "thresholds" {
-  value = {
+locals {
+  comparisons = {
     for name, expr in local.expr :
-    name => one(distinct(flatten(regexall(local.threshold_patterns[name], expr))))
+    name => one(distinct(regexall(local.threshold_patterns[name], expr)))
   }
 }
 
+output "thresholds" {
+  value = { for name, c in local.comparisons : name => c[1] }
+}
+
+output "operators" {
+  value = { for name, c in local.comparisons : name => c[0] }
+}
+
 output "windows" {
-  value = { for rule in local.rules : rule.alert => rule["for"] }
+  # a rule without for fires on the first evaluation
+  value = { for rule in local.rules : rule.alert => try(rule["for"], "0s") }
 }
 
 output "runbooks" {

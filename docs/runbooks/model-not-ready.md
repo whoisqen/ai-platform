@@ -42,3 +42,9 @@ Changing the replica count by hand is allowed only during an incident: `mise exe
 ## Closing
 
 The alert closes when a ready replica appears or the working day ends. Record the cause and the time the model became ready.
+
+## Second DeepSeek replica
+
+Alert `scale.second_replica_not_ready`: on a working day from 10:00 to 17:00 (Europe/Kyiv) `deepseek` has had fewer than two ready replicas. The schedule starts the second one at 09:30. One replica still answers, so requests wait in the queue rather than fail.
+
+Diagnose it as above with `NAME=deepseek`. A `Pending` pod usually means there is no second 8-GPU server: check the quota and node events and hand over to the infrastructure owner.
