@@ -201,17 +201,17 @@ class Graph(unittest.TestCase):
             headers["Authorization"] = "Bearer " + self.issuer.token(groups)
         return request(self.server, json.dumps(message).encode(), headers)
 
-    def query(self, groups, **arguments):
+    def query(self, caller, **arguments):
         """Returns the answer and whether the tool failed."""
-        status, body = self.post(arguments, groups)
+        status, body = self.post(arguments, caller)
         self.assertEqual(status, 200, body)
         data = [line[5:] for line in body.splitlines() if line.startswith("data:")]
         result = json.loads(data[-1] if data else body)["result"]
         text = result["content"][0]["text"]
         return (text, True) if result.get("isError") else (json.loads(text), False)
 
-    def found(self, groups, **arguments):
-        answer, failed = self.query(groups, **arguments)
+    def found(self, caller, **arguments):
+        answer, failed = self.query(caller, **arguments)
         self.assertFalse(failed, answer)
         return {node["id"]: node for node in answer["nodes"]}, answer
 
