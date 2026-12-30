@@ -49,6 +49,7 @@ Limitations:
 
 `metrics.yaml` maps the `groups` claim of the verified token to one department. `chart/templates/department.yaml` puts it into `x-department` with a Lua filter, and Agent Router turns the header into the metric label `department` (`platform/network/agent-router/values.yaml`). A client value of this header is removed before any filter, in every profile.
 
+- The policy must stay attached to the Gateway: Envoy builds the filter chain before Agent Router knows the model, so the catch-all route needs the filter too.
 - Several groups: the first match in the `groups` list of `metrics.yaml` wins, closed departments first.
 - `platform-admins` and `gpu-operators` are roles: a member of only these has no department.
 - A retried request, including a fallback from `deepseek` to `qwen-shared`, has no department: Agent Router v1.3.0 drops headers added after its router filter. Read from the sources, not observed.
@@ -79,7 +80,7 @@ The model servers provide the rest, set in `serving/catalog/prod/` (checked by r
 
 Limitations:
 
-- `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`. A possible path, not implemented or tested: one rule with a fixed salt per `x-department` header value, and a `SecurityPolicy` rule that requires this header and the matching group together; it needs several `AIGatewayRoute` objects (15 rules each at most).
+- `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`. The `x-department` header of the label below is set after the route is chosen, so it cannot select a salt as it is; no other path is implemented or tested.
 - The repeated JSON key bypass above also applies to `cache_salt`, `priority` and `thinking_token_budget`.
 - The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against `requestTimeout`, so a long queue ends in a timeout error.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
