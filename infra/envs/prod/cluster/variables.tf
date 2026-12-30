@@ -128,3 +128,12 @@ variable "state_replication_secrets" {
   sensitive = true
   ephemeral = true
 }
+
+variable "temporary_admin_access" {
+  description = "Break-glass access to the node APIs from one address (docs/runbooks/admin-access.md); set only in an emergency."
+  type = object({
+    cidr       = string
+    expires_at = string
+  })
+  default = null
+}

@@ -1,0 +1,30 @@
+# The release account may start only the model-tests template: a free-form Workflow could take another account or secret.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: model-release-workflows
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [workflows]
+  matchConditions:
+    - name: release-account
+      expression: request.userInfo.username == 'system:serviceaccount:model-release:model-rollback'
+  validations:
+    - expression: >-
+        object.spec.all(k, k in ['workflowTemplateRef', 'arguments'])
+        && has(object.spec.workflowTemplateRef) && object.spec.workflowTemplateRef == {'name': 'model-tests'}
+      message: Only the model-tests template may be started, with nothing but its parameters.
+    - expression: >-
+        !has(object.spec.arguments) || (object.spec.arguments.all(k, k == 'parameters')
+        && object.spec.arguments.parameters.all(p, p.all(k, k in ['name', 'value'])
+        && (p.name != 'repository' || p.value == 'whoisqen/ai-platform')))
+      message: Parameters may carry only a name and a value, and the code comes from this repository.
+    # The controller runs a spec preloaded into the status instead of the template.
+    - expression: "!has(object.status)"
+      message: A new workflow must not carry a status.

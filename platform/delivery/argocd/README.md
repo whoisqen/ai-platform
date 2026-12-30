@@ -17,8 +17,11 @@ CRD `applicationsets` більший за межу анотації клієнт
 
 ## Доступ
 
-- Локальний `admin` вимкнено, Dex теж: увійти у вебінтерфейс нікуди, доки не налаштовано OIDC (етап 003). До того стан дивляться через `kubectl -n argocd get applications`.
-- Маршруту шлюзу до `argocd-server` ще немає, тому вхідних з'єднань до нього не дозволено.
+- The local `admin` account and Dex are off. `values-prod.yaml` signs users in through Keycloak (003, T015): client `argocd` of `infra/modules/keycloak/`, authorization code flow with PKCE, rights from the `groups` claim.
+- `platform-admins` get `role:readonly`; nobody else gets anything. Rights to change something are granted for an hour, see [admin access](../../security/admin-access/README.md).
+- Before the first login create `Secret` `argocd-oidc` in namespace `argocd` with key `clientSecret` (S3 in [secrets.md](../../../docs/secrets.md)) and the label `app.kubernetes.io/part-of: argocd`, without which Argo CD ignores it. External Secrets does not serve this namespace yet, so it is created by hand.
+- `local` and `ci` have no sign-in: the local Keycloak address `http://localhost:8080` cannot be reached from a pod. Read the state with `kubectl -n argocd get applications`.
+- There is no gateway route to `argocd-server` yet and no inbound connection is allowed, so the web interface cannot be opened in `prod` either. A login has not been run against a live Keycloak.
 
 ## Права
 

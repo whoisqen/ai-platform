@@ -79,6 +79,10 @@ test-metric-names:
 test-simulator-metrics:
 	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
 
+# Needs gitleaks on PATH.
+test-secret-scan:
+	python3 -B tests/ci/secret_scan_test.py
+
 test-fork-secrets:
 	python3 -m venv .local/venv-manifests
 	.local/venv-manifests/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
@@ -132,6 +136,11 @@ test-mcp-servers-image:
 
 test-policies:
 	kyverno test policies --require-tests
+
+test-policy-exceptions:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NETWORK_VENV)/bin/python -B policies/pods/tests/exceptions_test.py
 
 test-policy-signatures:
 	policies/images/tests/signature_test.sh
@@ -194,12 +203,28 @@ test-netbird-backup:
 test-retention:
 	bash tests/backup/retention_test.sh
 
+NETWORK_VENV := .local/venv-network
+
+# Offline checks of the default deny; the live directions are 003 T016.
+test-network:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NETWORK_VENV)/bin/python -B tests/network/default_deny_test.py
+
 ACCESS_VENV := .local/venv-access
 
 test-agent-access:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ACCESS_VENV)/bin/python -B tests/access/agent_role_test.py
+
+test-admin-rights:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/access/admin_rights_test.py
+
+test-admin-runbook:
+	python3 -B tests/access/admin_runbook_test.py
 
 test-priorities:
 	python3 -m venv $(ACCESS_VENV)
@@ -286,12 +311,29 @@ test-quality:
 	$(QUALITY_VENV)/bin/python -B tests/quality/judge_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/calibrate_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/retrieval_test.py
 
 test-release:
 	python3 -m venv $(RELEASE_VENV)
-	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(RELEASE_VENV)/bin/python -B tests/release/fixtures_test.py
 	$(RELEASE_VENV)/bin/python -B scripts/models/compare_test.py
+	$(RELEASE_VENV)/bin/python -B tests/quality/run_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/premerge_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/admission_test.py
+
+# Needs helm; the split is computed from the rendered routes, not from live traffic.
+test-canary:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(RELEASE_VENV)/bin/python -B tests/release/canary_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/rollback_test.py
+
+# Offline policy checks; AIP_LIVE=1 adds probes on a live cluster.
+test-release-network:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	PATH="$(CURDIR)/$(RELEASE_VENV)/bin:$$PATH" AIP_LIVE= tests/network/release_test.sh
 
 test-schedule:
 	python3 -m venv $(SCHEDULE_VENV)

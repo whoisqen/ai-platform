@@ -51,3 +51,27 @@ jobs:
         run: |
           .local/venv-models/bin/python -B serving/catalog/tests/gpu_budget_test.py
           .local/venv-models/bin/python -B scripts/checks/gpu-budget.py
+
+      - name: Install quality dependencies
+        run: |
+          python3 -m venv .local/venv-quality
+          .local/venv-quality/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+
+      # Simulated versions and judge: checks the process and the thresholds, not the quality of a real model.
+      - name: Compare the release with the base version
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base=tests/release/fixtures/current.json
+          if [ -n "$BASE_SHA" ]; then
+            git fetch -q --depth=1 origin "$BASE_SHA"
+            git show "$BASE_SHA:tests/release/fixtures/current.json" >.local/base-fixture.json
+            base=.local/base-fixture.json
+          fi
+          python=.local/venv-quality/bin/python
+          "$python" -B tests/quality/run.py --fixture "$base" --run-id base >.local/current.json
+          "$python" -B tests/quality/run.py --fixture tests/release/fixtures/current.json --run-id head >.local/candidate.json
+          status=0
+          "$python" -B scripts/models/compare.py --current .local/current.json --candidate .local/candidate.json >.local/report.md || status=$?
+          cat .local/report.md >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"

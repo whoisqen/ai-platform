@@ -1,0 +1,16 @@
+# Invented addresses; the real ones live in the private configuration.
+argo-cd:
+  configs:
+    cm:
+      url: https://argocd.example.test
+      # Secret argocd-oidc is created outside Git, see README.md.
+      oidc.config: |
+        name: Keycloak
+        issuer: https://sso.example.test/realms/platform
+        clientID: argocd
+        clientSecret: $argocd-oidc:clientSecret
+        enablePKCEAuthentication: true
+        requestedScopes: [openid, profile, email]
+
+# The login page is served by the gateway on the cluster nodes.
+loginThroughGateway: true
