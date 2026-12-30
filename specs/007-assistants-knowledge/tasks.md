@@ -100,14 +100,14 @@ Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050.
 
 **Independent Test**: Створити чернетку задачі в імітації Jira, підтвердити її та спробувати обійти підтвердження.
 
-- [ ] T040 [US6] Написати тести чернетки, підтвердження й обходу в `tests/chat/actions_test.py`
-- [ ] T041 [US6] Реалізувати `draft_action` і `confirm_action` на імітаціях Jira, CRM і helpdesk у `apps/mcp-servers/internal/actions/`
+- [x] T040 [US6] Написати тести чернетки, підтвердження й обходу в `tests/chat/actions_test.py`
+- [x] T041 [US6] Реалізувати `draft_action` і `confirm_action` на імітаціях Jira, CRM і helpdesk у `apps/mcp-servers/internal/actions/`
 - [ ] T042 [US6] Реалізувати згоду працівника через OAuth для кожної системи в `apps/mcp-servers/internal/oauth/`
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T043 Додати команду `make demo` зі сценарієм чату, прав і масштабування в `scripts/local/demo.sh`
-- [ ] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
+- [x] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
 - [ ] T045 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 10: Перевірка на Nebius
