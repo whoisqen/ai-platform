@@ -39,13 +39,13 @@ Gateway metrics: route is `gen_ai_backend` (`<namespace>/<AIServiceBackend>`, on
 | `service.alert_state` | `ALERTS{alertname,alertstate}` | 004 US2.1, US2.3 | [prom-alerts] | підтв. |
 | `service.restarts` | `kube_pod_container_status_restarts_total` | 004 US2.1 | [ksm-pod] | підтв. |
 | `gateway.requests` | `gen_ai_server_request_duration_seconds_count` | 004 US1.1, US4.1 | [ar-test], [ar-dash] | підтв. |
-| `gateway.error_ratio` | той самий лічильник із міткою `error_type`, частка від усіх | 004 US1.1, US4.1, T012 | [ar-code] | не підтв.: `error_type="_OTHER"` is in the code, rejections before the gateway filter are not verified |
+| `gateway.error_ratio` | той самий лічильник із міткою `error_type`, частка від усіх | 004 US1.1, US4.1, T012 | [ar-code] | не підтв.: `error_type="_OTHER"` is in the code, requests rejected before routing are not counted |
 | `gateway.latency` | `gen_ai_server_request_duration_seconds_bucket` | 004 US1.1, US4.1, T012 | [ar-dash] | підтв. |
 | `gateway.first_token` | `gen_ai_server_time_to_first_token_seconds_bucket`, p95 | 005 SC-010 (1,5 с), 004 US4.1 | [ar-dash] | підтв. |
 | `gateway.tokens` | `gen_ai_client_token_usage_sum{gen_ai_token_type}`, only `input` and `output` | 004 US4.1 | [ar-code], [ar-test] | підтв. |
 | `gateway.time_per_output_token` | `gen_ai_server_time_per_output_token_seconds_bucket`, streaming only | 004 US4.1 | [ar-code], [ar-dash] | підтв. |
 | `gateway.department` | `gen_ai_client_token_usage_sum` and `gen_ai_server_request_duration_seconds_count` by label `department`, set through `controller.metricsRequestHeaderAttributes` | 004 US4.2, 005 US4.4 | [ar-doc] | не підтв.: the mechanism exists, the label is not set yet (004 T032) |
-| `gateway.cost` | estimate: `kube_deployment_status_replicas_ready` in `models` times the GPU-hour price of `serving/prices.yaml` | 004 US4.3 | [ksm-deploy] | підтв. |
+| `gateway.cost` | estimate: `kube_deployment_status_replicas_ready` in `models` per deployment times its price per replica: catalog gpu.count times the pool platform price in `serving/prices.yaml` | 004 US4.3 | [ksm-deploy] | підтв. |
 | `gateway.cost_by_department` | estimate: `gateway.cost` times the department share of `gen_ai_client_token_usage_sum`, over `kube_deployment_status_replicas_ready` | 004 US4.2, US4.3 | [ksm-deploy], [ar-code] | не підтв.: needs label `department` (004 T032) |
 | `gateway.denied` | відповіді 403 | 005 US2.2 | немає | не підтв.: чи рахує їх Agent Router або Envoy |
 | `gateway.fallback` | запити, де відповіла не та модель: `gen_ai_original_model`, `gen_ai_response_model`, `gen_ai_backend` | 005 US4.1, FR-006 | [ar-doc] | не підтв.: мітки є, поведінку при переході не перевірено |

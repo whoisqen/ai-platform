@@ -179,7 +179,7 @@
       "id": 4,
       "type": "stat",
       "title": "Error ratio (unverified)",
-      "description": "Indicator: gateway.error_ratio. Failed requests carry error_type=\"_OTHER\"; (unverified: whether rejections before the gateway filter are counted).",
+      "description": "Indicator: gateway.error_ratio. Failed requests carry error_type=\"_OTHER\"; (unverified: requests rejected before routing are not counted).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -220,8 +220,8 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Time to first token, p95",
-      "description": "Indicator: gateway.first_token. Streaming requests only.",
+      "title": "Time to first token, p95 (up to 60 s)",
+      "description": "Indicator: gateway.first_token. Streaming requests only. Measured up to 60 s, the top histogram bucket in Agent Router v1.3.0: a value of 60 s means 60 s or more.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -263,7 +263,7 @@
       "id": 6,
       "type": "stat",
       "title": "GPU cost per hour (estimate)",
-      "description": "Indicator: gateway.cost. All models; the dashboard filters do not apply. Method: ready model replicas times the on-demand GPU-hour price in serving/prices.yaml, one GPU per replica assumed (replicas with more GPUs are undercounted). An estimate, not an invoice; disks and taxes excluded. Without GPUs (local) it shows what the replicas would cost on Nebius.",
+      "description": "Indicator: gateway.cost. All models; the dashboard filters do not apply. Method: ready replicas of each model deployment times its price per replica: catalog gpu.count times the on-demand GPU-hour price of its pool platform in serving/prices.yaml (deepseek $43.20, others $1.80 per hour). An estimate, not an invoice; disks and taxes excluded. Without GPUs (local) it shows what the replicas would cost on Nebius.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -287,7 +287,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(kube_deployment_status_replicas_ready{namespace=\"models\"}) * 1.80",
+          "expr": "sum(kube_deployment_status_replicas_ready{namespace=\"models\", deployment=\"deepseek\"} * 43.20 or kube_deployment_status_replicas_ready{namespace=\"models\", deployment!=\"deepseek\"} * 1.80)",
           "legendFormat": "USD per hour"
         }
       ],
@@ -421,8 +421,8 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Time to first token by model",
-      "description": "Indicator: gateway.first_token. Streaming requests only.",
+      "title": "Time to first token by model (up to 60 s)",
+      "description": "Indicator: gateway.first_token. Streaming requests only. Measured up to 60 s, the top histogram bucket in Agent Router v1.3.0: a value of 60 s means 60 s or more.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -534,8 +534,8 @@
     {
       "id": 12,
       "type": "timeseries",
-      "title": "Response latency by model",
-      "description": "Indicator: gateway.latency. Whole response, failed requests included.",
+      "title": "Response latency by model (up to 81.92 s)",
+      "description": "Indicator: gateway.latency. Whole response, failed requests included. Measured up to 81.92 s, the top histogram bucket in Agent Router v1.3.0, while the request timeout is 600 s: a value of 81.92 s means 81.92 s or more.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -596,7 +596,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Error ratio by model (unverified)",
-      "description": "Indicator: gateway.error_ratio. Failed requests carry error_type=\"_OTHER\"; (unverified: whether rejections before the gateway filter are counted).",
+      "description": "Indicator: gateway.error_ratio. Failed requests carry error_type=\"_OTHER\"; (unverified: requests rejected before routing are not counted).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -645,6 +645,110 @@
       }
     },
     {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Share of responses over 81.92 s by model",
+      "description": "Indicator: gateway.latency. Share of requests above the top histogram bucket (81.92 s); the request timeout is 600 s.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 30
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "1 - sum by (gen_ai_request_model) (rate(gen_ai_server_request_duration_seconds_bucket{gen_ai_backend=~\"$route\", gen_ai_request_model=~\"$model\", department=~\"$department\", le=~\"81.92\"}[$__rate_interval])) / sum by (gen_ai_request_model) (rate(gen_ai_server_request_duration_seconds_bucket{gen_ai_backend=~\"$route\", gen_ai_request_model=~\"$model\", department=~\"$department\", le=\"+Inf\"}[$__rate_interval]))",
+          "legendFormat": "{{gen_ai_request_model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Share of streams with first token over 60 s by model",
+      "description": "Indicator: gateway.first_token. Share of streaming requests above the top histogram bucket (60 s).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 30
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "1 - sum by (gen_ai_request_model) (rate(gen_ai_server_time_to_first_token_seconds_bucket{gen_ai_backend=~\"$route\", gen_ai_request_model=~\"$model\", department=~\"$department\", le=~\"60(\\\\.0)?\"}[$__rate_interval])) / sum by (gen_ai_request_model) (rate(gen_ai_server_time_to_first_token_seconds_bucket{gen_ai_backend=~\"$route\", gen_ai_request_model=~\"$model\", department=~\"$department\", le=\"+Inf\"}[$__rate_interval]))",
+          "legendFormat": "{{gen_ai_request_model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "id": 14,
       "type": "row",
       "title": "Departments and cost",
@@ -653,7 +757,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 38
       },
       "panels": []
     },
@@ -670,7 +774,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 31
+        "y": 39
       },
       "fieldConfig": {
         "defaults": {
@@ -722,7 +826,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 31
+        "y": 39
       },
       "fieldConfig": {
         "defaults": {
@@ -774,7 +878,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 31
+        "y": 39
       },
       "fieldConfig": {
         "defaults": {
@@ -794,7 +898,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (department) (rate(gen_ai_client_token_usage_sum{gen_ai_backend=~\"$route\", gen_ai_request_model=~\"$model\", department=~\"$department\", department!=\"\", gen_ai_token_type=~\"input|output\"}[1h])) / scalar(sum(rate(gen_ai_client_token_usage_sum{gen_ai_token_type=~\"input|output\"}[1h]))) * scalar(sum(kube_deployment_status_replicas_ready{namespace=\"models\"})) * 1.80",
+          "expr": "sum by (department) (rate(gen_ai_client_token_usage_sum{gen_ai_backend=~\"$route\", gen_ai_request_model=~\"$model\", department=~\"$department\", department!=\"\", gen_ai_token_type=~\"input|output\"}[1h])) / scalar(sum(rate(gen_ai_client_token_usage_sum{gen_ai_token_type=~\"input|output\"}[1h]))) * scalar(sum(kube_deployment_status_replicas_ready{namespace=\"models\", deployment=\"deepseek\"} * 43.20 or kube_deployment_status_replicas_ready{namespace=\"models\", deployment!=\"deepseek\"} * 1.80))",
           "legendFormat": "{{department}}"
         }
       ],

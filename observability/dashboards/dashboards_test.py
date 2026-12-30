@@ -40,6 +40,40 @@ LABEL_LIST = re.compile(
 )
 
 
+# Top histogram bucket in Agent Router v1.3.0: seconds and the le matcher.
+CAPS = {
+    "gen_ai_server_request_duration_seconds_bucket": ("81.92", "81.92"),
+    "gen_ai_server_time_to_first_token_seconds_bucket": ("60", r"60(\\.0)?"),
+}
+
+
+def deployment_prices():
+    """Hourly price of one replica: catalog gpu.count times the pool platform price."""
+    text = (ROOT / "serving" / "prices.yaml").read_text(encoding="utf-8")
+    default = re.search(r"^platform: (\S+)", text, re.M)[1]
+    prices = {}
+    for path in sorted((ROOT / "serving" / "catalog" / "prod").glob("*.yaml")):
+        entry = path.read_text(encoding="utf-8")
+        name = re.search(r"^name: (\S+)", entry, re.M)[1]
+        pool = re.search(r"^pool: (\S+)", entry, re.M)[1]
+        count = int(re.search(r"^gpu: \{count: (\d+)", entry, re.M)[1])
+        line = re.search(rf"^  {pool}: \{{(.*)\}}", text, re.M)[1]
+        own = re.search(r"platform: ([\w-]+)", line)
+        platform = own[1] if own else default
+        price = re.search(rf"^  {platform}:\n(?:    .*\n)*?    onDemand: ([\d.]+)", text, re.M)
+        prices[name] = round(count * float(price[1]), 2)
+    return prices
+
+
+def selects(selector, deployment):
+    """Whether the deployment matchers of a selector accept the name."""
+    for op, value in re.findall(r'\bdeployment(=~|!~|!=|=)"([^"]*)"', selector):
+        same = re.fullmatch(value, deployment) if "~" in op else value == deployment
+        if bool(same) == op.startswith("!"):
+            return False
+    return True
+
+
 def readme_indicators(text):
     """Indicator -> metrics, requirements and unverified flag across all tables."""
     found, header, previous = {}, None, set()
@@ -284,21 +318,52 @@ class GatewayDashboardTest(unittest.TestCase):
             self.assertIn("not an invoice", panel["description"])
             self.assertEqual(panel["fieldConfig"]["defaults"]["unit"], "currencyUSD")
 
-    def test_price_matches_prices_file(self):
-        text = (ROOT / "serving" / "prices.yaml").read_text(encoding="utf-8")
-        platform = re.search(r"^platform: (\S+)", text, re.M).group(1)
-        price = float(
-            re.search(rf"^  {platform}:\n(?:    .*\n)*?    onDemand: ([\d.]+)", text, re.M)[1]
-        )
-        used = [
-            float(value)
+    def test_price_per_deployment_matches_catalog_and_prices_file(self):
+        expected = deployment_prices()
+        self.assertIn("deepseek", expected)
+        term = re.compile(r"kube_deployment_status_replicas_ready\{([^}]*)\}\s*\* (\d+\.\d+)")
+        exprs = [
+            target["expr"]
             for panel in self.panels
             if "cost" in panel["title"].lower()
             for target in panel["targets"]
-            for value in re.findall(r"\* (\d+\.\d+)", target["expr"])
         ]
-        self.assertTrue(used)
-        self.assertEqual(set(used), {price})
+        self.assertTrue(exprs)
+        for expr in exprs:
+            terms = term.findall(expr)
+            self.assertEqual(expr.count("kube_deployment_status_replicas_ready"), len(terms))
+            for name, price in expected.items():
+                matched = [float(v) for sel, v in terms if selects(sel, name)]
+                self.assertEqual(matched, [price], f"{name}: {expr}")
+
+    def test_histogram_caps_are_stated(self):
+        for panel in self.panels:
+            for metric, (cap, _) in CAPS.items():
+                queries = [t["expr"] for t in panel["targets"] if metric in t["expr"]]
+                if any("histogram_quantile" in q for q in queries):
+                    self.assertIn(f"up to {cap} s", panel["title"])
+                    self.assertIn(f"{cap} s", panel["description"], panel["title"])
+
+    def test_share_above_histogram_caps_is_shown(self):
+        exprs = [t["expr"] for p in self.panels for t in p["targets"]]
+        for metric, (_, le) in CAPS.items():
+            shares = [
+                e
+                for e in exprs
+                if e.startswith("1 - ")
+                and f'le=~"{le}"' in e
+                and 'le="+Inf"' in e
+                and e.count(metric) == 2
+            ]
+            self.assertEqual(len(shares), 1, metric)
+
+    def test_uncounted_rejections_are_noted(self):
+        for panel in self.panels:
+            if "gateway.error_ratio" in panel["description"]:
+                self.assertIn(
+                    "requests rejected before routing are not counted",
+                    panel["description"],
+                )
 
     def test_consistent_units_and_layout(self):
         units = {
