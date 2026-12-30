@@ -56,3 +56,4 @@ results:
     result: fail
     resources:
       - deploy-tag
+      - deploy-init-tag
