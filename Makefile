@@ -375,6 +375,14 @@ test-mcp-servers:
 test-agent-audit:
 	python3 -B tests/agent/audit_test.py
 
+AGENT_VENV := .local/venv-agent
+
+# AIP_CONTAINER=1 adds the agent container with OpenCode in Docker.
+test-agent:
+	python3 -m venv $(AGENT_VENV)
+	$(AGENT_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(AGENT_VENV)/bin/python -B tests/agent/safety_test.py
+
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
 
