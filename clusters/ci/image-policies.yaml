@@ -17,7 +17,7 @@ spec:
     - name: images
       expression: >-
         (object.spec.containers
-        + object.spec.?initContainers.orValue([])
+        + (has(object.spec.initContainers) && object.spec.initContainers != null ? object.spec.initContainers : [])
         + object.spec.?ephemeralContainers.orValue([])).map(c, c.image)
         + object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)
     # Whole vendor registries.
