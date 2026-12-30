@@ -353,6 +353,8 @@ ai-platform-config/
 │   │       ├── service.yaml               # 005
 │   │       └── scaledobject.yaml          # 006
 │   ├── warmup/                            # 006
+│   │   ├── render.py                      # 006 · department prompts for the warm-up
+│   │   └── warmup.py                      # 006
 │   ├── weights/                           # 005
 │   ├── README.md                          # 005
 │   ├── prices.yaml                        # 006
