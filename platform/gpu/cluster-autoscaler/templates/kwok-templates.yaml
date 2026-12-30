@@ -45,6 +45,10 @@ data:
     status:
       allocatable: {cpu: "64", memory: 512Gi, pods: "110", nvidia.com/gpu: {{ $spec.gpus | quote }}}
       capacity: {cpu: "64", memory: 512Gi, pods: "110", nvidia.com/gpu: {{ $spec.gpus | quote }}}
+      {{- if not $ready }}
+      # not ready from the first moment, so the scheduler never binds a pod to it
+      conditions: [{type: Ready, status: "False", reason: ServerUnavailable}]
+      {{- end }}
     {{- end }}
     {{- end }}
 {{- end }}
