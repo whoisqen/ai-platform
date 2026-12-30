@@ -87,6 +87,8 @@ Off by default (`semantic-cache.yaml`, decision in [research.md](../../specs/005
 
 The calling service sets both headers. It must send the mark only when the answer uses no access-restricted document and no personal data: the gateway cannot tell. The stage 007 chat does not send them yet, so every request bypasses the cache.
 
+**Do not enable: department separation is not enforced.** Envoy Gateway v1.10.1 orders its filters JWT, Lua, external processor, then RBAC ([source](https://github.com/envoyproxy/gateway/blob/v1.10.1/internal/xds/translator/httpfilters.go)), and a cache hit is answered by the external processor. The authorization rules above therefore do not protect cached answers: any valid token could read the cache of another department. The department has to be checked before the processor; the tests model authorization without filter order and do not cover this.
+
 Not done: the router is not deployed by this repository (chart, pinned images, signature policy, its ingress rule), and nothing here ran against it. Its compatibility with Agent Router v1.3.0, the processor order, the replay of a cached or streamed answer and the handling of Ukrainian are not verified. Questions and answers cross the cluster network to the router without TLS.
 
 ## Check

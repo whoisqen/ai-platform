@@ -136,4 +136,6 @@ Evaluated on 2026-12-30 by reading the documentation and source of [vLLM Semanti
 
 **Not verified**: Behaviour on a live cluster; filter order relative to the Agent Router processor; immediate responses and streaming behind Agent Router v1.3.0; the chart and image of v0.5.0 (the upstream guide installs `0.0.0-latest`); quality of its default embedding model (Vela Embedding) on Ukrainian, and its download without internet access; whether the router keeps prompts out of its logs and metrics.
 
+**Blocking finding (review, 2026-12-30)**: In [Envoy Gateway v1.10.1](https://github.com/envoyproxy/gateway/blob/v1.10.1/internal/xds/translator/httpfilters.go) the external processor runs before RBAC, and a router cache hit is answered by the processor. The `SecurityPolicy` authorization therefore does not separate departments for cached answers, and the decision above does not hold until the department is checked before the processor. Read from the sources, not observed. Whether a processor attached only to model-matched rules runs at all behind Agent Router is also not verified.
+
 **Open**: The router is not deployed by this repository (chart, pinned images, Kyverno signature policy, network rules). The stage 007 indexer emits no reindex event, so the index revision is raised by hand. The stage 007 chat does not send the mark yet.
