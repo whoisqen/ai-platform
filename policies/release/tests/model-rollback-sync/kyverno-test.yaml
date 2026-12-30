@@ -15,6 +15,7 @@ results:
     resources:
       - sync-on
       - sync-off
+      - live-object
   - policy: model-rollback-sync
     isValidatingPolicy: true
     kind: Application
@@ -28,3 +29,4 @@ results:
       - force-sync
       - prune-off
       - finalizer
+      - status-patched

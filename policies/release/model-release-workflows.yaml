@@ -22,5 +22,9 @@ spec:
       message: Only the model-tests template may be started, with nothing but its parameters.
     - expression: >-
         !has(object.spec.arguments) || (object.spec.arguments.all(k, k == 'parameters')
-        && object.spec.arguments.parameters.all(p, p.all(k, k in ['name', 'value'])))
-      message: Parameters may carry only a name and a value.
+        && object.spec.arguments.parameters.all(p, p.all(k, k in ['name', 'value'])
+        && (p.name != 'repository' || p.value == 'whoisqen/ai-platform')))
+      message: Parameters may carry only a name and a value, and the code comes from this repository.
+    # The controller runs a spec preloaded into the status instead of the template.
+    - expression: "!has(object.status)"
+      message: A new workflow must not carry a status.

@@ -343,3 +343,75 @@ spec:
         duration: 10s
         factor: 2
         maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: live-object
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+    argocd.argoproj.io/refresh: hard
+    kubectl.kubernetes.io/last-applied-configuration: '{}'
+    argocd.argoproj.io/tracking-id: root:argoproj.io/Application:argocd/model-canary
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+      - values.yaml
+      - values-local.yaml
+      - ../routes.yaml
+      - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: status-patched
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+    argocd.argoproj.io/refresh: hard
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+      - values.yaml
+      - values-local.yaml
+      - ../routes.yaml
+      - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+status:
+  operationState:
+    phase: Running
+    operation:
+      sync:
+        revision: deadbeef

@@ -26,7 +26,7 @@ spec:
         'helm': dyn({'valueFiles': ['values.yaml', 'values-local.yaml', '../routes.yaml', '../canary.yaml']})}
       message: The rollback must not change the source, destination or project.
     - expression: >-
-        !has(object.operation)
+        (!has(object.operation) || (oldObject != null && has(oldObject.operation) && object.operation == oldObject.operation))
         && object.spec.syncPolicy.all(k, k in ['automated', 'retry'])
         && object.spec.syncPolicy.retry == {'limit': dyn(10), 'backoff': dyn({'duration': dyn('10s'), 'factor': dyn(2), 'maxDuration': dyn('3m')})}
         && (!has(object.spec.syncPolicy.automated) || object.spec.syncPolicy.automated == null
@@ -36,5 +36,9 @@ spec:
         !has(object.metadata.finalizers) && !has(object.metadata.ownerReferences)
         && object.metadata.?labels.orValue({}).all(k, k == 'app.kubernetes.io/instance')
         && object.metadata.?annotations.orValue({}).all(k, k in ['argocd.argoproj.io/sync-wave', 'argocd.argoproj.io/refresh',
-        'argocd.argoproj.io/tracking-id'])
+        'argocd.argoproj.io/tracking-id', 'kubectl.kubernetes.io/last-applied-configuration'])
       message: The rollback may only add the refresh annotation.
+    # The Application CRD has no status subresource, so a patch could otherwise rewrite the status.
+    - expression: >-
+        !has(object.status) || (oldObject != null && has(oldObject.status) && object.status == oldObject.status)
+      message: The rollback must not change the status.

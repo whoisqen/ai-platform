@@ -27,3 +27,5 @@ results:
       - pod-patch
       - parameter-from-config
       - no-template-ref
+      - preloaded-status
+      - other-repository

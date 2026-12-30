@@ -37,7 +37,9 @@ class AdmissionTest(unittest.TestCase):
         text = (ROOT / "platform" / "automation" / "model-release" / "workflow.yaml").read_text(encoding="utf-8")
         (template,) = [d for d in yaml.safe_load_all(text) if d["kind"] == "WorkflowTemplate"]
         (tests,) = [t for t in template["spec"]["templates"] if t["name"] == "tests"]
-        manifest = yaml.safe_load(re.sub(r"\{\{[^}]*\}\}", "value", tests["resource"]["manifest"]))
+        (repository,) = [p["value"] for p in template["spec"]["arguments"]["parameters"] if p["name"] == "repository"]
+        text = tests["resource"]["manifest"].replace("{{workflow.parameters.repository}}", repository)
+        manifest = yaml.safe_load(re.sub(r"\{\{[^}]*\}\}", "value", text))
         manifest["metadata"]["name"] = manifest["metadata"].pop("generateName") + "a"
         self.assert_passes("model-release-workflows", manifest)
 
