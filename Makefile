@@ -210,6 +210,11 @@ test-gateway:
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
 
+test-access-log:
+	python3 -m venv $(GATEWAY_VENV)
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/access_log_test.py
+
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
 
