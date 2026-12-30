@@ -51,7 +51,7 @@ Duplicated `chat_template_kwargs` or `reasoning_effort` keys in the request body
 
 ## Check
 
-Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh` and `mise exec -- make test-gateway` (helm, kubeconform).
+Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
 
 ```bash
 curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completions \
