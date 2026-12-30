@@ -16,6 +16,9 @@ locals {
     vpn_ntp_out       = { group = "vpn", direction = "egress", protocol = "UDP", ports = [123], cidrs = local.anywhere, peer = null }
   }
 
+  # Break-glass access without Keycloak and VPN (FR-007); the first apply after the expiry removes the rule.
+  temporary_open = var.temporary_admin_access == null ? false : timecmp(var.temporary_admin_access.expires_at, plantimestamp()) > 0
+
   group_ids = {
     nodes = nebius_vpc_v1_security_group.nodes.id
     vpn   = nebius_vpc_v1_security_group.vpn.id
@@ -84,4 +87,20 @@ resource "nebius_vpc_v1_security_rule" "this" {
     destination_security_group_id = each.value.peer == null ? null : local.group_ids[each.value.peer]
     destination_ports             = each.value.ports
   } : null
+}
+
+resource "nebius_vpc_v1_security_rule" "temporary_admin" {
+  count = local.temporary_open ? 1 : 0
+
+  parent_id = local.group_ids.nodes
+  name      = "temporary-admin-in"
+  access    = "ALLOW"
+  protocol  = "TCP"
+  type      = "STATEFUL"
+
+  # Kubernetes API and Talos API only.
+  ingress = {
+    source_cidrs      = [var.temporary_admin_access.cidr]
+    destination_ports = [6443, 50000]
+  }
 }

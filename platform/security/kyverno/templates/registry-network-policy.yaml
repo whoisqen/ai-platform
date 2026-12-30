@@ -1,0 +1,18 @@
+{{- with .Values.registry.cidr }}
+# Signatures of the local or temporary registry, which speaks plain HTTP in the cluster network.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kyverno-registry
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: admission-controller
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: {{ . }}
+      ports:
+        - {protocol: TCP, port: 5000}
+{{- end }}

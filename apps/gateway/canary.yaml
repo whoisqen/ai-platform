@@ -1,0 +1,8 @@
+# Values of the model-canary application (spec 008); scripts/models/promote.sh and rollback.py change the share.
+canaryOnly: true
+canary:
+  stable: local-simulator
+  candidate: local-simulator-next
+  namespace: models
+  # Percent of conversations on the candidate: 0, 10 or 100.
+  share: 0

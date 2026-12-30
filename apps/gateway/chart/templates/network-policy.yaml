@@ -1,3 +1,4 @@
+{{- if not .Values.canaryOnly }}
 # Envoy Gateway creates the Envoy pods in the controller namespace; other cluster pods cannot reach them.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -52,4 +53,5 @@ spec:
     {{- end }}
 {{- if not (include "gateway.backends" . | fromYaml) }}
 {{- fail "routes: at least one route is required (-f ../routes.yaml)" }}
+{{- end }}
 {{- end }}

@@ -48,3 +48,28 @@ variable "vpn_public_ports" {
     error_message = "vpn_public_ports: only NetBird ports are allowed: TCP 443 and UDP 3478."
   }
 }
+
+variable "temporary_admin_access" {
+  description = "Opens the Kubernetes and Talos APIs of the nodes to one address until expires_at (RFC 3339, at most 8 hours ahead)."
+  type = object({
+    cidr       = string
+    expires_at = string
+  })
+  default = null
+
+  validation {
+    condition = var.temporary_admin_access == null ? true : (
+      can(cidrnetmask(var.temporary_admin_access.cidr)) &&
+      endswith(var.temporary_admin_access.cidr, "/32") &&
+      var.temporary_admin_access.cidr != "0.0.0.0/32"
+    )
+    error_message = "temporary_admin_access.cidr: exactly one IPv4 address with /32."
+  }
+
+  validation {
+    condition = var.temporary_admin_access == null ? true : try(
+      timecmp(var.temporary_admin_access.expires_at, timeadd(plantimestamp(), "8h")) <= 0, false
+    )
+    error_message = "temporary_admin_access.expires_at: an RFC 3339 time at most 8 hours ahead."
+  }
+}
