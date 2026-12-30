@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc` і `search`. Програма `audit` веде журнал дій агента (не є MCP-сервером).
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc`, `search`, `graph` і `actions` (лише на імітаціях). Програма `audit` веде журнал дій агента (не є MCP-сервером).
 
 ## Перевірка токена
 
@@ -29,6 +29,37 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 | `MCP_SEARCH_LINKS` | JSON object, source name to base URL; a source without it has no `link` |
 
 `make test-search-qdrant` (needs Docker) writes with the indexer and reads with search against a real Qdrant.
+
+## query_graph tool
+
+`query_graph` takes `entity` (a name, case-insensitive, or an id such as `service:billing-api`), `relation` (`calls`, `about` or `for`; all by default) and `depth` (1 by default, 3 at most). It returns what depends on or refers to the entity: `nodes` with `owner` and `distance`, `relations` (`from` calls `to`), `owners` and `truncated`. It does not list what the entity itself depends on.
+
+Groups come only from the verified token. Closed nodes and links are not shown, not counted and not passed through; a closed entity answers `not_found` like a missing one. Every row is checked again in the server. An answer holds 200 nodes at most. Errors: `not_found`, `invalid_query`, `unavailable`.
+
+| Variable | Meaning |
+| --- | --- |
+| `NEO4J_URL` | HTTP address; without it the tool answers `unavailable` |
+| `NEO4J_USER`, `NEO4J_PASSWORD` | Required with the URL |
+
+`make test-knowledge` (needs Docker) builds a graph with the indexer in a real Neo4j and reads it through this server.
+
+## actions tools
+
+`draft_action` (`system`, `action`, `fields`) returns `code`, the draft and `expires`, and changes nothing. `confirm_action` (`code`) returns `system`, `id` and `author`, the `sub` of the verified token.
+
+| Action | Fields | Groups in the imitation |
+| --- | --- | --- |
+| `jira.create_issue` | `project`, `summary`, optional `description` | `product`, `support`, `management` |
+| `crm.add_note` | `customer`, `note` | `sales`, `management` |
+| `helpdesk.reply` | `ticket`, `text` | `product`, `support` |
+
+The code alone writes nothing, because the model sees it. `confirm_action` answers with an MCP elicitation that shows the draft to the employee, and writes only when the client sends back `accept` with the request state of that dialog. Neither can be passed as a tool argument. A client without elicitation cannot write: with protocol `2026-07-28` it gets `input_required` it cannot answer, with an older protocol the stateless server refuses the call. This holds only while the chat client shows the dialog to the employee and never answers it by itself.
+
+A draft belongs to its author, lives 15 minutes, can be written once, and an employee has at most 20 at a time. Rights are checked when drafting and again when confirming. Errors: `invalid_action`, `forbidden`, `not_found`, `too_many_drafts`, `confirmation_required`, `unavailable`.
+
+The imitations of Jira, CRM and helpdesk live in memory, together with the drafts: one replica, and a restart drops both. They exist only with `MCP_ACTIONS_IMITATIONS=1`; otherwise every draft is `unavailable`. The group table is an assumption for the imitation; real rights come with the employee's OAuth consent (T042).
+
+Not verified: LibreChat 0.8.7 with this dialog, and a cluster. `make test-actions` runs the server with a test issuer.
 
 ## calc tools
 
@@ -110,6 +141,7 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 | `MCP_OIDC_AUDIENCE` | Очікуваний отримувач (`aud`), обов'язкова |
 | `MCP_LISTEN_ADDR` | Адреса сервера, типово `:8080` |
 | `MCP_CALC_FILES_DIR` | Каталог завантажених таблиць, лише для `calc` |
+| `MCP_ACTIONS_IMITATIONS` | `1` turns on the imitations, only for `actions` |
 
 ## Тести
 

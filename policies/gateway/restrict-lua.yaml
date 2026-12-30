@@ -1,0 +1,22 @@
+# Lua of an EnvoyExtensionPolicy sees every token and request text; only the gateway's own policy applied by Argo CD may carry it.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-lua
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [gateway.envoyproxy.io]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["envoyextensionpolicies"]
+  validations:
+    - expression: >-
+        !object.?spec.?lua.hasValue()
+        || (request.operation == 'UPDATE' && object.?spec == oldObject.?spec)
+        || (object.metadata.name == 'models'
+        && object.metadata.namespace == 'envoy-gateway-system'
+        && request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller')
+      message: Only the models policy of the gateway, applied by Argo CD, may carry spec.lua.

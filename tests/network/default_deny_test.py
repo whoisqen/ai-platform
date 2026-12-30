@@ -113,6 +113,28 @@ class Directions(unittest.TestCase):
                 closed.append(f"{name} ingress")
         self.assertEqual(closed, [])
 
+    def test_the_cilium_gateway_reaches_the_login_page(self):
+        # Traffic of the Cilium gateway has the reserved identity ingress, not the labels of a pod or namespace.
+        documents = [d for d in yaml.safe_load_all(
+            (ROOT / "platform/security/keycloak/network-policy.yaml").read_text(encoding="utf-8")) if d]
+        rules = [rule for d in documents if d["kind"] == "CiliumNetworkPolicy"
+                 and d["metadata"]["namespace"] == "keycloak"
+                 and selects(d["spec"]["endpointSelector"], {NAME: "keycloak"})
+                 for rule in d["spec"].get("ingress", []) if rule.get("fromEntities") == ["ingress"]]
+        self.assertEqual([rule.get("toPorts") for rule in rules], [[{"ports": [{"port": "8080", "protocol": "TCP"}]}]])
+
+    def test_keycloak_admits_the_clients_that_call_it_inside_the_cluster(self):
+        # apps/gateway reads the signing keys and apps/librechat refreshes tokens; their own policies allow the egress.
+        owner = "gateway.envoyproxy.io/owning-gateway-name"
+        clients = [("envoy-gateway-system", {owner: "models"}), ("librechat", {NAME: "librechat"})]
+        for namespace, labels in clients:
+            self.assertTrue(allows("keycloak", {NAME: "keycloak"}, "ingress", namespace, labels, 8080), namespace)
+            self.assertFalse(allows("keycloak", {NAME: "keycloak"}, "ingress", namespace, {NAME: "other"}, 8080), namespace)
+
+    def test_the_namespace_of_the_gateway_object_is_not_a_client(self):
+        # It holds cert-manager only.
+        self.assertFalse(allows("keycloak", {NAME: "keycloak"}, "ingress", "ingress", {NAME: "cert-manager"}, 8080))
+
 
 if __name__ == "__main__":
     unittest.main()

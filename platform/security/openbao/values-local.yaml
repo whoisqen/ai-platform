@@ -10,6 +10,35 @@ openbao:
 tls:
   enabled: false
 
+# Test accounts of local only (003, T009): one role that writes and reads secret/local/.
+bootstrap:
+  profileConfig: |
+    initialize "local-accounts" {
+      request "policy" {
+        operation = "update"
+        path = "sys/policies/acl/local-accounts"
+        data = {
+          policy = <<EOT
+    path "secret/data/local/*" {
+      capabilities = ["create", "update", "read"]
+    }
+    EOT
+        }
+      }
+      request "role" {
+        operation = "update"
+        path = "auth/kubernetes/role/local-accounts"
+        data = {
+          bound_service_account_names = ["openbao-local"]
+          bound_service_account_namespaces = ["openbao"]
+          audience = "openbao"
+          token_policies = ["local-accounts"]
+          token_ttl = "10m"
+          token_max_ttl = "10m"
+        }
+      }
+    }
+
 seal:
   config: |
     seal "static" {

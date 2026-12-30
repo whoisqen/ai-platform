@@ -1,4 +1,4 @@
-# Kyverno controller only; the policies from policies/ are not applied by this application (002, T020).
+# Kyverno controller only; of policies/ only policies/gateway is applied, by gateway-admission (002, T020).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

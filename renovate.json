@@ -23,6 +23,7 @@
         "/^Makefile$/",
         "/^(apps|platform|serving)/.+/values[^/]*\\.yaml$/",
         "/^platform/automation/.+\\.yaml$/",
+        "/^platform/data/neo4j/templates/statefulset\\.yaml$/",
         "/^clusters/.+\\.yaml$/",
         "/^\\.github/workflows/[^/]+\\.ya?ml$/"
       ],
@@ -306,6 +307,11 @@
     {
       "matchFileNames": ["platform/gpu/gpu-operator/**"],
       "groupName": "gpu-operator",
+      "separateMajorMinor": false
+    },
+    {
+      "matchPackageNames": ["docker.io/library/neo4j"],
+      "groupName": "neo4j",
       "separateMajorMinor": false
     },
     {

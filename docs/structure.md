@@ -429,6 +429,7 @@ ai-platform-config/
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
+│   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
@@ -437,6 +438,8 @@ ai-platform-config/
 │   │   ├── keys.sh                        # 003
 │   │   ├── purge.sh                       # 001
 │   │   ├── local_services_test.sh         # 002
+│   │   ├── realm.sh                       # 003
+│   │   ├── realm_test.sh                  # 003
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
 │   │   ├── up.sh                          # 001
@@ -495,6 +498,7 @@ ai-platform-config/
 │   │   ├── keda_test.sh                   # 006
 │   │   ├── argocd_test.sh                 # 002
 │   │   ├── postgres_test.sh               # 003
+│   │   ├── neo4j_test.py                  # 007
 │   │   ├── external_secrets_test.sh       # 003
 │   │   ├── keycloak_test.sh               # 003
 │   │   ├── loki_test.sh                   # 004

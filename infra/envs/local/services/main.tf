@@ -17,7 +17,7 @@ module "keycloak" {
   }
 }
 
-# No passwords here: scripts/local/bootstrap-secrets.sh sets them (003/T009).
+# No passwords here: scripts/local/realm.sh sets them from OpenBao (003/T014).
 resource "keycloak_user" "test" {
   for_each = local.users
 

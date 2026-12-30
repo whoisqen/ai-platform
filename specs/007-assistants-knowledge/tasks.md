@@ -66,10 +66,10 @@
 
 **Independent Test**: На демонстраційних репозиторіях порівняти відповідь із відомим списком.
 
-- [ ] T027 [US4] Написати тести відомих залежностей і закритих вузлів у `tests/knowledge/graph_test.py`
+- [x] T027 [US4] Написати тести відомих залежностей і закритих вузлів у `tests/knowledge/graph_test.py`
 - [ ] T028 [US4] Розгорнути Neo4j у `platform/data/neo4j/`
-- [ ] T029 [US4] Будувати технічні зв'язки з коду й бізнес-зв'язки з полів CRM, helpdesk і Jira без LLM у `apps/indexer/internal/graph/`
-- [ ] T030 [US4] Реалізувати `query_graph` із фільтром груп у `apps/mcp-servers/internal/graph/`
+- [x] T029 [US4] Будувати технічні зв'язки з коду й бізнес-зв'язки з полів CRM, helpdesk і Jira без LLM у `apps/indexer/internal/graph/`
+- [x] T030 [US4] Реалізувати `query_graph` із фільтром груп у `apps/mcp-servers/internal/graph/`
 
 ## Phase 7: User Story 5 - Агент для коду (P1)
 
@@ -100,14 +100,14 @@ Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050.
 
 **Independent Test**: Створити чернетку задачі в імітації Jira, підтвердити її та спробувати обійти підтвердження.
 
-- [ ] T040 [US6] Написати тести чернетки, підтвердження й обходу в `tests/chat/actions_test.py`
-- [ ] T041 [US6] Реалізувати `draft_action` і `confirm_action` на імітаціях Jira, CRM і helpdesk у `apps/mcp-servers/internal/actions/`
+- [x] T040 [US6] Написати тести чернетки, підтвердження й обходу в `tests/chat/actions_test.py`
+- [x] T041 [US6] Реалізувати `draft_action` і `confirm_action` на імітаціях Jira, CRM і helpdesk у `apps/mcp-servers/internal/actions/`
 - [ ] T042 [US6] Реалізувати згоду працівника через OAuth для кожної системи в `apps/mcp-servers/internal/oauth/`
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T043 Додати команду `make demo` зі сценарієм чату, прав і масштабування в `scripts/local/demo.sh`
-- [ ] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
+- [x] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
 - [ ] T045 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 10: Перевірка на Nebius

@@ -96,6 +96,8 @@ Self-init (`initialize` in `values.yaml`) runs once, on empty storage: KV v2 at 
 | `openbao-admin` | ServiceAccount `openbao-admin` in `openbao` | `openbao-admin` | manages ACL policies and Kubernetes auth roles; no direct access to secrets, mounts, auth methods, audit or token creation | 10 min |
 | `openbao-backup` | ServiceAccount `openbao-backup` in `backup` ([backup](../../data/backup/README.md)) | `openbao-backup` | `read` on `sys/storage/raft/snapshot`; the snapshot holds every secret, encrypted with the unseal key | 10 min |
 
+Local profiles add one role, `local-accounts` (ServiceAccount `openbao-local` in `openbao`): `create`, `update` and `read` on `secret/data/local/*`. `scripts/local/bootstrap-secrets.sh` uses it for the initial passwords of the test accounts and of Keycloak (003/T009); `prod` does not have it. Self-init applies it only to empty storage, so a local store created earlier has to be recreated.
+
 All roles accept only tokens with `aud: openbao`. The `default` policy lets a token act on itself only.
 
 **The admin restriction is not a barrier against a malicious administrator.** Whoever writes policies and roles can write a policy that reads secrets and a role that uses it. The admin cannot change its own policy and role or `default`, and cannot read secrets directly, so such an escalation takes visible steps in the audit log. It can also remove or widen the reader and writer roles. Root tokens cannot be issued by an auth method.
