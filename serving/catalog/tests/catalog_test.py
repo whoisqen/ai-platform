@@ -64,6 +64,11 @@ def check(records, licenses):
         for field in ("output", "compactAt"):
             if field in context and context[field] >= context["window"]:
                 found.append(f"{stem}: context.{field} не менше за window")
+        repeats = record.get("repetitionDetection")
+        if repeats and repeats["minPatternSize"] > repeats["maxPatternSize"]:
+            found.append(f"{stem}: repetitionDetection.minPatternSize більше за maxPatternSize")
+        if "thinkingTokenBudget" in record and record["thinkingTokenBudget"] >= context.get("output", 0):
+            found.append(f"{stem}: thinkingTokenBudget не менше за context.output")
         if replicas["min"] > replicas["max"]:
             found.append(f"{stem}: replicas.min більше за max")
         fallback = record.get("fallback")
@@ -155,6 +160,14 @@ class CrossRuleTest(unittest.TestCase):
         self.records["example-embed"]["fallback"] = "example-chat"
         self.assertEqual(check(self.records, self.licenses), [])
 
+    def test_repeat_pattern_range_is_ordered(self):
+        self.chat["repetitionDetection"] = {"minPatternSize": 20, "maxPatternSize": 10, "minCount": 3}
+        self.assert_violation("example-chat: repetitionDetection.minPatternSize більше за maxPatternSize")
+
+    def test_thinking_budget_fits_the_output(self):
+        self.chat.update(reasoningParser="qwen4", thinkingTokenBudget=self.chat["context"]["output"])
+        self.assert_violation("example-chat: thinkingTokenBudget не менше за context.output")
+
     def test_duplicate_name(self):
         self.records["example-copy"] = copy.deepcopy(self.chat)
         self.assert_violation("example-copy: name не збігається з назвою файлу")
@@ -162,6 +175,24 @@ class CrossRuleTest(unittest.TestCase):
     def test_duplicate_yaml_key_is_rejected(self):
         with self.assertRaises(yaml.YAMLError):
             yaml.load("license: a\nlicense: b\n", Loader=UniqueKeyLoader)
+
+
+class GenerationLimitsTest(unittest.TestCase):
+    """005 T027: repeat detection and the reasoning limit of the prod records."""
+
+    def setUp(self):
+        self.records = read_profile(CATALOG / "prod")
+
+    def test_every_generating_model_stops_repeats(self):
+        for stem, record in self.records.items():
+            if "output" in record["context"]:
+                self.assertIn("repetitionDetection", record, stem)
+
+    def test_models_of_the_reasoning_route_limit_thinking(self):
+        # The reasoning route and its one-step fallback (apps/gateway/routes.yaml).
+        deepseek = self.records["deepseek"]
+        for stem, budget in [("deepseek", 32768), (deepseek["fallback"], 24576)]:
+            self.assertEqual(self.records[stem].get("thinkingTokenBudget"), budget, stem)
 
 
 class ProfileFilesTest(unittest.TestCase):

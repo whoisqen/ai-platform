@@ -29,6 +29,8 @@ vLLM flags were checked against the v0.36.0 sources only; no record has been sta
 
 `reasoningParser` (`deepseek_v41` for `deepseek`, `qwen4` for `qwen-shared` and `qwen-closed`) splits reasoning from the answer and enables the `thinking_token_budget` that the gateway sends. `schedulingPolicy: priority` on all three records makes vLLM serve the lower request priority first. The pinned simulator exits on both flags, so only `vllm` servers get them.
 
+`repetitionDetection` and `thinkingTokenBudget` are not server flags: vLLM 0.36.0 takes both only per request, so the gateway chart reads them from the record and sets them (005 T027). A model called past the gateway has neither. Repeat detection ends a generation with `finish_reason` `repetition`; how clients and Agent Router treat that value, and false stops on repetitive code or tables, are not verified.
+
 The Service of a `vllm` server is headless (`clusterIP: None`): the gateway Backend resolves every ready replica, so conversation affinity can pick one. `llamacpp` and `simulator` keep a ClusterIP. Not verified: affinity across replicas, and DNS refresh when replicas are added, replaced or scaled to 0.
 
 ## Чарт

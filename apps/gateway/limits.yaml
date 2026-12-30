@@ -4,8 +4,7 @@ reasoning:
   # Per Envoy replica; further requests wait for a free connection.
   maxConcurrent: 16
   maxWaiting: 1024
-  # Needs --reasoning-parser on the model servers, vLLM rejects the field without it.
-  thinkingTokenBudget: 32768
+  # Their reasoning length is thinkingTokenBudget of the server's catalog entry (005 T027).
 # Limits of every request (005 T014).
 request:
   # Envoy holds the body in memory, so its memory limit in chart/values.yaml follows this.
