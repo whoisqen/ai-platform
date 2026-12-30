@@ -83,6 +83,8 @@ Off by default (`semantic-cache.yaml`, decision in [research.md](../../specs/005
 - an external processor on those rules only: vLLM Semantic Router v0.5.0, which answers from the cache of that department. A request with `x-reasoning: on`, without the mark or without the department never reaches it, and the router skips requests with tools or tool results. If the router is down, the model answers;
 - the router configuration as the ConfigMap `semantic-cache/semantic-cache-router`: threshold 0.95 and TTL 3600 seconds (assumptions), entries in memory.
 
+**Invalidation on reindex**: `indexRevision` in `semantic-cache.yaml` is part of every cache key. Change it and sync whenever the document index is rebuilt (a new embedding model, collection or source list); the old entries are then never matched, on any replica and after a restart. This is a manual step: the indexer emits no reindex event. Ordinary document updates do not change it; such entries live until their TTL.
+
 The calling service sets both headers. It must send the mark only when the answer uses no access-restricted document and no personal data: the gateway cannot tell. The stage 007 chat does not send them yet, so every request bypasses the cache.
 
 Not done: the router is not deployed by this repository (chart, pinned images, signature policy, its ingress rule), and nothing here ran against it. Its compatibility with Agent Router v1.3.0, the processor order, the replay of a cached or streamed answer and the handling of Ukrainian are not verified. Questions and answers cross the cluster network to the router without TLS.

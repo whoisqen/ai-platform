@@ -1,5 +1,8 @@
 {{- with include "gateway.semanticCache" . | fromYaml }}
 {{- $cache := . }}
+{{- if not $cache.indexRevision }}
+{{- fail "semantic-cache.yaml: indexRevision is empty" }}
+{{- end }}
 {{- $salts := ($.Files.Get "cache-salt.yaml" | fromYaml).salts }}
 {{- $queue := $.Files.Get "queue.yaml" | fromYaml }}
 {{- $limits := ($.Files.Get "limits.yaml" | fromYaml).reasoning }}
@@ -142,6 +145,7 @@ data:
                   mode: exact_then_semantic
                   scope: tenant
                   ttl_seconds: {{ $cache.ttlSeconds | int }}
+                  revision: {cache_epoch: {{ $cache.indexRevision | toString | quote }}}
                   semantic:
                     match:
                       recall: {top_k: 3, min_similarity: {{ $cache.similarity }}}
