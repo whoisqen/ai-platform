@@ -62,7 +62,7 @@ With `INDEXER_METRICS_ADDR` (for example `:9090`) the indexer serves `/metrics`:
 
 ## Index versions
 
-Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each version is a separate indexer with its own `QDRANT_COLLECTION` (`documents_v1`, `documents_v2`) and its own `DATABASE_URL`, so every version applies deletions and revoked access by itself. The alias name must not be the name of a collection.
+Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each version is a separate indexer with its own `QDRANT_COLLECTION` (`documents_v1`, `documents_v2`), `DATABASE_URL` and `INDEXER_CACHE_DIR`, so every version applies deletions and revoked access by itself. The alias name must not be the name of a collection.
 
 ```sh
 indexer versions switch documents_v2  # refused if it answers fewer control questions than the current one
@@ -70,7 +70,7 @@ indexer versions check                # morning run; fails if the current versio
 indexer versions rollback             # within 7 days of the switch
 ```
 
-**Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text. Neither `rollback` nor `switch` compares the rights of the two collections, so check this before running them.
+**Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text. `rollback` and `switch` refuse a collection that holds a document the current one lacks, or lets more groups read it. After checking the difference a person may add `--accept-wider-access`, for example when the current version lost documents. The check compares documents and groups, not text removed inside a document.
 
 | Variable | Meaning |
 | --- | --- |

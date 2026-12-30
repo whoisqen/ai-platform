@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/embed"
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/index"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/lexical"
 )
 
@@ -93,6 +94,20 @@ func (q *Qdrant) Switch(ctx context.Context, alias, collection string) error {
 		return fmt.Errorf("switch alias: %w", err)
 	}
 	return nil
+}
+
+// Rights joins the groups of every chunk of each document.
+func (q *Qdrant) Rights(ctx context.Context, collection string) (map[string][]string, error) {
+	store := &index.Qdrant{URL: q.URL, APIKey: q.APIKey, Collection: url.PathEscape(collection), Client: q.Client}
+	points, err := store.Scan(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read rights of %s: %w", collection, err)
+	}
+	rights := map[string][]string{}
+	for _, p := range points {
+		rights[p.DocID] = append(rights[p.DocID], p.Groups...)
+	}
+	return rights, nil
 }
 
 type pointsReply struct {
