@@ -170,7 +170,7 @@ class TokenTest(unittest.TestCase):
 
     def test_secrets_only_by_reference(self):
         for name in ("CREDS_KEY", "CREDS_IV", "JWT_SECRET", "JWT_REFRESH_SECRET", "OPENID_SESSION_SECRET",
-                     "OPENID_CLIENT_SECRET", "MONGO_URI"):
+                     "OPENID_CLIENT_SECRET", "MONGO_URI", "GATEWAY_API_KEY"):
             self.assertIn("secretKeyRef", self.env[name]["valueFrom"], name)
         self.assertNotIn("Secret", [d["kind"] for d in self.docs])
 
