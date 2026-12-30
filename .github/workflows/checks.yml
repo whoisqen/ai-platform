@@ -15,7 +15,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       # лише інструменти з install_args, решта mise.toml не довстановлюється
       MISE_AUTO_INSTALL: "false"
