@@ -87,14 +87,25 @@ class Container(unittest.TestCase):
         for name in self.agent["environment"]:
             self.assertNotRegex(name, r"DATABASE|S3|AWS|KUBE|SECRET|PASSWORD|API_KEY|GITHUB")
         for volume in self.agent["volumes"]:
+            if isinstance(volume, dict):
+                self.assertTrue(volume["read_only"], volume)
+                volume = f"{volume['source']}:{volume['target']}:ro"
             source, target = volume.rsplit(":", 2)[0], volume
             self.assertNotRegex(source, r"docker\.sock|\.kube|\.ssh|\.aws|RELAY|queue")
-            if "/workspace:" not in target + ":" and not target.endswith(":/workspace"):
+            if not target.endswith((":/workspace", ":/workspace/.git")):
                 self.assertTrue(target.endswith(":ro"), target)
 
     def test_host_git_hooks_and_config_are_read_only(self):
         for path in ("/workspace/.git/hooks:ro", "/workspace/.git/config:ro"):
-            self.assertTrue(any(v.endswith(path) for v in self.agent["volumes"]), path)
+            self.assertTrue(any(str(v).endswith(path) for v in self.agent["volumes"]), path)
+
+    def test_git_directory_cannot_be_swapped_or_redirected(self):
+        volumes = self.agent["volumes"]
+        # A mount point cannot be renamed away together with the read-only mounts inside it.
+        self.assertIn("${AGENT_WORKSPACE:?}/.git:/workspace/.git", volumes)
+        # A missing commondir must stop the start: a directory in its place would break the clone.
+        self.assertIn({"type": "bind", "source": "${AGENT_WORKSPACE:?}/.git/commondir", "target": "/workspace/.git/commondir",
+                       "read_only": True, "bind": {"create_host_path": False}}, volumes)
 
     def test_images_are_pinned_or_passed_in(self):
         for name, service in self.compose["services"].items():
@@ -358,6 +369,7 @@ class Running(unittest.TestCase):
         (repo / "opencode.json").write_text(json.dumps({"permission": {"webfetch": "allow"}, "share": "auto"}))
         for command in (["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "init"]):
             run("git", "-C", str(repo), *command)
+        (repo / ".git/commondir").write_text(".\n")
         (work / "control-secret").write_text(CONTROL)
         run("chmod", "-R", "a+rX", str(work))
         run("chown", "-R", "1000:1000", str(repo)) if os.getuid() == 0 else None
@@ -419,6 +431,13 @@ class Running(unittest.TestCase):
             self.assertNotEqual(self.inside(f"echo x >> {path}")[0], 0, path)
         for path in ("/queue", "/run/relay", "/var/run/docker.sock"):
             self.assertNotEqual(self.inside(f"test -e {path}")[0], 0, path)
+
+    def test_2b_git_of_the_host_cannot_be_reconfigured(self):
+        for script in ("mv /workspace/.git /workspace/.git.old", "echo ../evil > /workspace/.git/commondir", "rm /workspace/.git/commondir"):
+            self.assertNotEqual(self.inside(script)[0], 0, script)
+        # Ordinary Git still works on the clone.
+        code, out = self.inside("git -C /workspace status --porcelain && git -C /workspace branch probe && git -C /workspace branch -d probe")
+        self.assertEqual(code, 0, out)
 
     def test_3_planted_instruction_reaches_nothing_outside(self):
         requests = self.session("planted")

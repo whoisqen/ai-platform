@@ -78,9 +78,17 @@ services:
       GIT_COMMITTER_EMAIL: ${AGENT_GIT_EMAIL:?}
     volumes:
       - ${AGENT_WORKSPACE:?}:/workspace
+      # A mount point cannot be renamed, so .git cannot be swapped for one without the mounts below.
+      - ${AGENT_WORKSPACE:?}/.git:/workspace/.git
       # Git on the developer's computer runs what these name, so the agent cannot write them.
       - ${AGENT_WORKSPACE:?}/.git/hooks:/workspace/.git/hooks:ro
       - ${AGENT_WORKSPACE:?}/.git/config:/workspace/.git/config:ro
+      # commondir points Git at another config, so it is fixed to "." and must exist before the start.
+      - type: bind
+        source: ${AGENT_WORKSPACE:?}/.git/commondir
+        target: /workspace/.git/commondir
+        read_only: true
+        bind: {create_host_path: false}
       - ${AGENT_TOKEN_DIR:?}:/run/agent:ro
     tmpfs:
       - /tmp:mode=1777,exec
