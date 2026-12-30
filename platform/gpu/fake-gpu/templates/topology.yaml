@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: topology
+data:
+  topology.yml: |
+    {{- toYaml .Values.topology | nindent 4 }}

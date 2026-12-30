@@ -1,4 +1,8 @@
 {{- if not .Values.canaryOnly }}
+{{- $request := (.Files.Get "limits.yaml" | fromYaml).request }}
+{{- if or (not $request.maxBodyBytes) (not $request.timeout) }}
+{{- fail "limits.yaml: missing or has no request limits" }}
+{{- end }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
@@ -61,7 +65,7 @@ spec:
         namespaces:
           from: Same
 ---
-# The default 32 KiB buffer is too small for model requests and responses.
+# The default 32 KiB buffer and 5 minute idle time are too small for model requests and answers.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
 metadata:
@@ -70,7 +74,10 @@ spec:
   targetRefs:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   connection:
-    bufferLimit: 50Mi
+    bufferLimit: {{ $request.maxBodyBytes }}
+  timeout:
+    http:
+      streamIdleTimeout: {{ $request.timeout }}
   # vLLM takes x-vllm-priority over the priority in the body (../queue.yaml); x-department is set by the gateway only (../metrics.yaml).
   headers:
     earlyRequestHeaders:

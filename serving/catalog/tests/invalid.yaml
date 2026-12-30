@@ -39,6 +39,15 @@
 - case: unknown scheduling policy
   set: {schedulingPolicy: lifo}
   expect: "$.schedulingPolicy enum"
+- case: repeat detection without a repeat count
+  set: {repetitionDetection: {minPatternSize: 10, maxPatternSize: 100}}
+  expect: "$.repetitionDetection required"
+- case: one occurrence is not a repeat
+  set: {repetitionDetection: {minPatternSize: 10, maxPatternSize: 100, minCount: 1}}
+  expect: "$.repetitionDetection.minCount minimum"
+- case: thinking budget without a reasoning parser
+  set: {thinkingTokenBudget: 1024}
+  expect: "$ dependentRequired"
 - case: replicas above the technical limit
   set: {replicas: {min: 1, max: 5}}
   expect: "$.replicas.max maximum"

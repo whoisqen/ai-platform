@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """Fallback, conversation affinity and cache salt, without a cluster (005 T020, T022, T023, T052)."""
 
+import http.server
+import json
+import os
+import threading
 import unittest
+import urllib.error
+import urllib.request
 
 import render as gateway
 
+# Concurrent generations of 005 SC-004.
+BURST = 115
 MODELS = ["code", "reasoning", "general", "qwen-closed"]
 
 
@@ -104,6 +112,85 @@ class CacheSaltTest(unittest.TestCase):
         for model in ["general", "qwen-closed"]:
             _, body = gateway.upstream(self.docs, model, body={"cache_salt": "developers"})
             self.assertNotIn("cache_salt", body, model)
+
+
+def burst(url, model, count, token=None, timeout=600):
+    """Sends count chat completions at the same moment and returns their statuses; 0 is no answer."""
+    headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})}
+    body = json.dumps({"model": model, "max_tokens": 8, "messages": [{"role": "user", "content": "hi"}]}).encode()
+    statuses = [0] * count
+    start = threading.Barrier(count)
+
+    def send(index):
+        request = urllib.request.Request(f"{url.rstrip('/')}/v1/chat/completions", data=body, headers=headers)
+        start.wait()
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                response.read()
+                statuses[index] = response.status
+        except urllib.error.HTTPError as error:
+            statuses[index] = error.code
+        except OSError:
+            pass
+
+    threads = [threading.Thread(target=send, args=(index,)) for index in range(count)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return statuses
+
+
+class Stub(http.server.BaseHTTPRequestHandler):
+    """Answers only once BURST requests are in flight, so a smaller burst times out."""
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        try:
+            self.server.gate.wait()
+            status = 200
+        except threading.BrokenBarrierError:
+            status = 503
+        self.send_response(status)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class BurstServer(http.server.ThreadingHTTPServer):
+    request_queue_size = BURST
+
+
+class LoadTest(unittest.TestCase):
+    def test_no_traffic_policy_refuses_the_burst(self):
+        for doc in gateway.kind(gateway.render(), "BackendTrafficPolicy"):
+            breaker = doc["spec"].get("circuitBreaker")
+            if breaker:
+                self.assertGreaterEqual(breaker["maxConnections"] + breaker["maxPendingRequests"], BURST, doc["metadata"]["name"])
+
+    def test_the_burst_is_sent_at_once_and_errors_are_reported(self):
+        server = BurstServer(("127.0.0.1", 0), Stub)
+        server.gate = threading.Barrier(BURST, timeout=10)
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}"
+            self.assertEqual(burst(url, "example", BURST), [200] * BURST)
+            server.gate = threading.Barrier(BURST, timeout=1)
+            self.assertEqual(burst(url, "example", 2), [503, 503])
+        finally:
+            server.shutdown()
+            thread.join()
+            server.server_close()
+
+    # AIP_GATEWAY_URL is the base URL of a gateway or simulator; AIP_TOKEN is needed behind the token check.
+    @unittest.skipUnless(os.environ.get("AIP_GATEWAY_URL"), "live: set AIP_GATEWAY_URL")
+    def test_a_running_server_answers_the_burst_without_errors(self):
+        model = os.environ.get("AIP_MODEL", "local-simulator")
+        statuses = burst(os.environ["AIP_GATEWAY_URL"], model, BURST, os.environ.get("AIP_TOKEN"))
+        self.assertEqual({s: statuses.count(s) for s in set(statuses)}, {200: BURST})
 
 
 if __name__ == "__main__":

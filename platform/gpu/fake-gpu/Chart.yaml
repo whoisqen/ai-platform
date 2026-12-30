@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fake-gpu
+description: Imitated NVIDIA GPUs for local and CI clusters, built on the fake-gpu-operator images.
+type: application
+version: 0.1.0
+appVersion: 0.2.1
