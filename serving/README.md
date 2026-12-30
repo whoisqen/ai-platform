@@ -91,6 +91,8 @@ Pass `schedule.yaml` as a values file (`valueFiles: [values.yaml, ../catalog/pro
 - `cooldownSeconds` (30 minutes) delays only the step to zero. The last window of a pool that stops therefore closes at 18:30, and the replica leaves at 19:00 if idle, or 30 minutes after the last request.
 - A schedule above `replicas.max` fails the render.
 - A request cannot wake a stopped model yet (006 T013).
+- Before autoscaling is enabled in prod, Prometheus must scrape `<name>-metrics` of every scaled model. Without the series the load triggers fail, KEDA keeps the current count, and the 17:00 and 19:00 steps do not scale down.
+- The HPA tolerance (10% by default) applies to the busy-slot threshold, so a replica is expected at about 77% of busy slots rather than 70%. Not measured.
 
 ## Перевірка
 
