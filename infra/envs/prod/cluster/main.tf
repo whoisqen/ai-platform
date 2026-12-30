@@ -18,6 +18,8 @@ module "storage" {
   name              = var.name
   weights_gibibytes = var.weights_gibibytes
 
+  backup_writer_group_id = module.iam.group_ids["backup-writer"]
+
   state_replication         = var.state_replication
   state_replication_secrets = var.state_replication_secrets
 }
@@ -66,6 +68,11 @@ module "iam" {
     autoscaler = {
       description = "Cluster Autoscaler adapter: creates and deletes GPU servers."
       grants      = [{ resource_id = var.project_id, role = "editor" }]
+    }
+    # No project grants: the upload right comes only from the backup bucket policy (004 FR-008).
+    backup-writer = {
+      description = "Writes database backups; cannot delete them."
+      grants      = []
     }
     state-transfer = {
       description = "Copies OpenTofu state to the replica bucket."

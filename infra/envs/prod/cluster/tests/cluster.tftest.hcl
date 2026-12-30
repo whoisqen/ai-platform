@@ -63,6 +63,24 @@ run "location_and_gpu_type_come_from_variables" {
   }
 }
 
+run "backup_writer_only_uploads" {
+  command = apply
+
+  assert {
+    condition     = output.backup_writer_group_id != null && output.backup_writer_group_id == module.iam.group_ids["backup-writer"]
+    error_message = "The environment has its own group for writing backups."
+  }
+
+  assert {
+    condition = (
+      length(output.backup_bucket_policy.rules) == 1 &&
+      output.backup_bucket_policy.rules[0].group_id == output.backup_writer_group_id &&
+      toset(output.backup_bucket_policy.rules[0].roles) == toset(["storage.uploader"])
+    )
+    error_message = "The backup bucket lets the writer group upload only, so it cannot delete copies."
+  }
+}
+
 run "replication_is_off_without_keys" {
   command = apply
 
