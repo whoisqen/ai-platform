@@ -134,7 +134,27 @@ run "admin_access_from_the_internet_is_closed_by_default" {
   }
 }
 
+# An expiry one hour ahead, taken from the module tests of the network.
+run "clock" {
+  module {
+    source = "../../../modules/network/tests/clock"
+  }
+}
+
 run "temporary_admin_access_reaches_the_network_module" {
+  command = apply
+
+  variables {
+    temporary_admin_access = { cidr = "203.0.113.7/32", expires_at = run.clock.soon }
+  }
+
+  assert {
+    condition     = output.temporary_admin_access_expires_at == var.temporary_admin_access.expires_at
+    error_message = "The value must open the rule of the network module."
+  }
+}
+
+run "expired_admin_access_opens_nothing" {
   command = apply
 
   variables {
@@ -142,7 +162,7 @@ run "temporary_admin_access_reaches_the_network_module" {
   }
 
   assert {
-    condition     = var.temporary_admin_access != null && output.temporary_admin_access_expires_at == null
+    condition     = output.temporary_admin_access_expires_at == null
     error_message = "An expired value opens nothing."
   }
 }
