@@ -43,7 +43,7 @@ var (
 const (
 	maxTarget     = 1000
 	maxRepository = 300
-	// Marks a target that could not hold every command name.
+	// Marks a target that could not hold every subcommand and argument.
 	truncated = " ; [TRUNCATED]"
 	// Shell text past this length is not parsed.
 	maxCommand = 32 << 10
@@ -93,18 +93,28 @@ func commandTarget(command string) string {
 		return target
 	}
 	// Each distinct command is listed once, so padding cannot push a later one out.
-	var names []string
-	for _, name := range strings.Split(strings.Join(safeLines(target), " "), " ; ") {
-		if !slices.Contains(names, name) {
-			names = append(names, name)
-		}
-	}
-	tail := strings.Join(names, " ; ")
+	entries := strings.Split(strings.Join(safeLines(target), " "), " ; ")
+	tail := distinct(entries)
 	if len(tail) > maxTarget-len(truncated) {
-		return clip(tail, maxTarget-len(truncated)) + truncated
+		// Only the names are left: the known ones are few enough to always fit.
+		for i, entry := range entries {
+			entries[i], _, _ = strings.Cut(entry, " ")
+		}
+		tail = distinct(entries) + truncated
 	}
 	head := strings.TrimRight(clip(target, max(0, min(maxTarget/2, maxTarget-len(tail)-3))), " ;")
 	return head + " ; " + tail
+}
+
+// distinct joins the entries, each one only once.
+func distinct(entries []string) string {
+	var out []string
+	for _, entry := range entries {
+		if !slices.Contains(out, entry) {
+			out = append(out, entry)
+		}
+	}
+	return strings.Join(out, " ; ")
 }
 
 // mask never returns the raw value when masking fails.

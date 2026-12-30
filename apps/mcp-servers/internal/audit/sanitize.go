@@ -277,8 +277,12 @@ func statementFlag(word string, flags []string) int {
 	if len(flags) == 0 || len(word) < 3 || word[0] != '-' || word[1] == '-' {
 		return 0
 	}
-	// The letters puhdUPD take a value, so what follows them is not another flag.
-	for i := 1; i < len(word) && (word[i]|0x20 >= 'a' && word[i]|0x20 <= 'z') && !strings.ContainsRune("puhdUPD", rune(word[i])); i++ {
+	// What follows a letter that takes a value is not another flag; -U takes one only in psql.
+	valued := "puhdPD"
+	if slices.Contains(flags, "-c") {
+		valued = "puhdUPD"
+	}
+	for i := 1; i < len(word) && (word[i]|0x20 >= 'a' && word[i]|0x20 <= 'z') && !strings.ContainsRune(valued, rune(word[i])); i++ {
 		if slices.Contains(flags, "-"+word[i:i+1]) {
 			return i + 1
 		}
