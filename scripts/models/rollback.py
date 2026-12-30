@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+import http.client
 import json
 import math
 import os
@@ -20,6 +21,7 @@ import canary
 CANARY_FILE = "apps/gateway/canary.yaml"
 STABLE_APP_FILE = "clusters/local/apps/local-simulator.yaml"
 INTERVAL = 15
+API_ERRORS = (OSError, KeyError, http.client.HTTPException)
 
 
 def pull_request_files(read):
@@ -40,7 +42,7 @@ def watch(sample, cluster, repository, clock=time.monotonic, sleep=time.sleep, i
         done += 1
         try:
             action, reason = canary.verdict(sample(), (clock() - started) / 3600)
-        except (OSError, ValueError, KeyError) as error:
+        except (ValueError, *API_ERRORS) as error:
             print(f"rollback: metrics query failed: {type(error).__name__}", file=sys.stderr)
             action, reason = "wait", None
         if action == "promote":
@@ -52,18 +54,34 @@ def watch(sample, cluster, repository, clock=time.monotonic, sleep=time.sleep, i
     return None
 
 
+def retry(step, sleep, interval):
+    """A rollback stopped halfway leaves the canary serving or its sync off, so API errors are retried."""
+    while True:
+        try:
+            return step()
+        except API_ERRORS as error:
+            print(f"rollback: API call failed: {type(error).__name__}", file=sys.stderr)
+            sleep(interval)
+
+
 def roll_back(cluster, repository, reason, sleep, interval):
+    def until_done(step):
+        return retry(step, sleep, interval)
+
+    def propose():
+        return repository.open_pull_request(f"release/rollback-{int(time.time())}", f"Roll back the canary: {reason}", pull_request_files(repository.read))
+
     # Sync goes off first, otherwise Argo CD would recreate the route at once.
-    cluster.set_auto_sync(False)
-    cluster.delete_canary_route()
-    number = repository.open_pull_request(f"release/rollback-{int(time.time())}", f"Roll back the canary: {reason}", pull_request_files(repository.read))
+    until_done(lambda: cluster.set_auto_sync(False))
+    until_done(cluster.delete_canary_route)
+    number = until_done(propose)
     while not repository.merged(number):
         sleep(interval)
     # Argo CD may still see the old share; sync goes on only when the cluster matches the merged revision.
-    cluster.refresh()
-    while not cluster.synced():
+    until_done(cluster.refresh)
+    while not until_done(cluster.synced):
         sleep(interval)
-    cluster.set_auto_sync(True)
+    until_done(lambda: cluster.set_auto_sync(True))
 
 
 def request(url, token, method="GET", body=None, content_type="application/json", context=None):

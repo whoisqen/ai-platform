@@ -23,6 +23,8 @@ esac
 branch=release/canary-$step
 ! git rev-parse -q --verify "refs/heads/$branch" >/dev/null || fail 1 "branch $branch already exists"
 git fetch -q origin main
+# The previous replica stays until the canary is over (FR-005).
+! { [[ $step == end ]] && grep -qx '  share: 10' <(git show "origin/main:$canary"); } || fail 1 "the share is 10: move to 100 or roll back first"
 git switch -q -c "$branch" origin/main
 
 [[ $step == end ]] || sed -i -E "s/^(  share: )[0-9]+$/\1$step/" "$canary"

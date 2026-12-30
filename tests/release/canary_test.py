@@ -126,6 +126,11 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(canary.verdict(metrics(errors=0.2), hours=0), ("rollback", "error-ratio"))
         self.assertEqual(canary.verdict(metrics(p95=1500), hours=0), ("rollback", "latency"))
 
+    def test_a_missing_series_does_not_hide_the_other_breach(self):
+        # A version that fails every request has no latency series at all.
+        self.assertEqual(canary.verdict(metrics(errors=1.0, p95=None), hours=0), ("rollback", "error-ratio"))
+        self.assertEqual(canary.verdict(metrics(errors=None, p95=1500), hours=0), ("rollback", "latency"))
+
     def test_errors_shared_with_the_previous_version_do_not_roll_back(self):
         self.assertEqual(canary.verdict(metrics(errors=0.2, stable_errors=0.2), hours=8), ("extend", "stable-errors"))
 
@@ -187,6 +192,16 @@ class PromoteTest(unittest.TestCase):
         before = self.git("rev-parse", "main")
         self.promote("10")
         self.assertEqual(self.git("rev-parse", "main"), before)
+
+    def test_the_hold_is_not_released_in_the_middle_of_the_canary(self):
+        path = self.repo / "apps" / "gateway" / "canary.yaml"
+        path.write_text(path.read_text(encoding="utf-8").replace("share: 0", "share: 10"), encoding="utf-8")
+        self.git("commit", "-q", "-am", "share 10")
+        self.git("push", "-q", "origin", "main")
+        result = self.promote("end")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("share is 10", result.stderr)
+        self.assertEqual(self.git("branch", "--list", "release/*").strip(), "")
 
     def test_unknown_step_changes_nothing(self):
         result = self.promote("50")

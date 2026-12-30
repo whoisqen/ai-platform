@@ -95,6 +95,13 @@ spec:
         image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
         command: [python3]
         env:
+          # Parameters arrive as data, never as part of the source.
+          - {name: REPOSITORY, value: "{{workflow.parameters.repository}}"}
+          - {name: SLO_MS, value: "{{workflow.parameters.slo-ms}}"}
+          - {name: REQUESTS_QUERY, value: "{{workflow.parameters.requests-query}}"}
+          - {name: ERROR_RATIO_QUERY, value: "{{workflow.parameters.error-ratio-query}}"}
+          - {name: STABLE_ERROR_RATIO_QUERY, value: "{{workflow.parameters.stable-error-ratio-query}}"}
+          - {name: LATENCY_MS_QUERY, value: "{{workflow.parameters.latency-ms-query}}"}
           - name: GITHUB_TOKEN
             valueFrom: {secretKeyRef: {name: model-release-github, key: token}}
         resources:
@@ -111,18 +118,18 @@ spec:
           - {name: tmp, mountPath: /tmp}
         source: |
           import io, os, subprocess, sys, tarfile, urllib.request
-          url = "https://codeload.github.com/{{workflow.parameters.repository}}/tar.gz/refs/heads/main"
+          url = f"https://codeload.github.com/{os.environ['REPOSITORY']}/tar.gz/refs/heads/main"
           with urllib.request.urlopen(url, timeout=60) as response:
               tarfile.open(fileobj=io.BytesIO(response.read()), mode="r:gz").extractall("/work", filter="data")
           (name,) = os.listdir("/work")
           os.chdir(os.path.join("/work", name))
           subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
-                          "-r", "tests/quality/requirements.txt"], check=True)
+                          "-r", "tests/quality/requirements.txt"], env={k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN"}, check=True)
           os.environ["PYTHONPATH"] = "/tmp/deps"
-          command = [sys.executable, "-B", "scripts/models/rollback.py", "--repository", "{{workflow.parameters.repository}}",
-                     "--slo-ms", "{{workflow.parameters.slo-ms}}",
-                     "--requests-query", """{{workflow.parameters.requests-query}}""",
-                     "--error-ratio-query", """{{workflow.parameters.error-ratio-query}}""",
-                     "--stable-error-ratio-query", """{{workflow.parameters.stable-error-ratio-query}}""",
-                     "--latency-ms-query", """{{workflow.parameters.latency-ms-query}}"""]
+          command = [sys.executable, "-B", "scripts/models/rollback.py", "--repository", os.environ["REPOSITORY"],
+                     "--slo-ms", os.environ["SLO_MS"],
+                     "--requests-query", os.environ["REQUESTS_QUERY"],
+                     "--error-ratio-query", os.environ["ERROR_RATIO_QUERY"],
+                     "--stable-error-ratio-query", os.environ["STABLE_ERROR_RATIO_QUERY"],
+                     "--latency-ms-query", os.environ["LATENCY_MS_QUERY"]]
           sys.exit(subprocess.run(command).returncode)

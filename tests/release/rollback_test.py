@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Automatic rollback with a fake cluster, repository and clock."""
 
+import os
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -138,6 +140,65 @@ class RollbackTest(unittest.TestCase):
             return item
 
         self.assertEqual(self.watch(sample), "error-ratio")
+
+
+class RetryTest(unittest.TestCase):
+    """One failed API call must not leave the canary serving or its sync off."""
+
+    def test_every_step_is_retried_until_it_succeeds(self):
+        for target, method in (("cluster", "set_auto_sync"), ("cluster", "delete_canary_route"), ("repository", "open_pull_request"),
+                               ("cluster", "refresh"), ("cluster", "synced")):
+            with self.subTest(method=method):
+                log, clock = [], Clock()
+                cluster, repository = Cluster(log), Repository(log)
+                fake = cluster if target == "cluster" else repository
+                real, failures = getattr(fake, method), [OSError("down")]
+
+                def flaky(*args, real=real, failures=failures):
+                    if failures:
+                        raise failures.pop()
+                    return real(*args)
+
+                setattr(fake, method, flaky)
+                outcome = rollback.watch(lambda: healthy(error_ratio=0.5), cluster, repository, clock=clock, sleep=clock.sleep)
+                self.assertEqual(outcome, "error-ratio")
+                self.assertFalse(failures)
+                self.assertFalse(cluster.route)
+                self.assertTrue(cluster.automated)
+                self.assertIsNotNone(repository.proposed)
+
+
+def run_script(manifest, environment):
+    """Runs the script of the manifest with a fake download; returns the subprocess calls."""
+    document = [d for d in yaml.safe_load_all(manifest.read_text(encoding="utf-8")) if d][-1]
+    spec = document["spec"].get("workflowSpec", document["spec"])
+    (script,) = [t["script"] for t in spec["templates"] if "script" in t]
+    calls = []
+
+    def run(command, **options):
+        calls.append((command, options.get("env")))
+        return mock.Mock(returncode=0)
+
+    with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "token", **environment}), mock.patch("urllib.request.urlopen", **{"return_value.__enter__.return_value.read.return_value": b""}), \
+            mock.patch("tarfile.open"), mock.patch("os.listdir", return_value=["repo"]), mock.patch("os.chdir"), \
+            mock.patch("subprocess.run", run):
+        try:
+            exec(script["source"], {})
+        except SystemExit:
+            pass
+    return script, calls
+
+
+class ScriptTest(unittest.TestCase):
+    def test_parameters_reach_the_script_as_data_and_pip_gets_no_token(self):
+        query = 'sum(x{a="b"}) """ \\d'
+        script, calls = run_script(ROOT / "platform" / "automation" / "model-release" / "rollback.yaml",
+                                   {"REPOSITORY": "o/r", "SLO_MS": "900", "REQUESTS_QUERY": query, "ERROR_RATIO_QUERY": "e",
+                                    "STABLE_ERROR_RATIO_QUERY": "s", "LATENCY_MS_QUERY": "l"})
+        self.assertNotIn("{{", script["source"])
+        (_, pip_env), (command, _) = calls
+        self.assertNotIn("GITHUB_TOKEN", pip_env)
+        self.assertEqual(command[command.index("--requests-query") + 1], query)
 
 
 class ManifestTest(unittest.TestCase):
