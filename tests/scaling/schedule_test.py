@@ -291,6 +291,16 @@ class KedaScheduleTest(unittest.TestCase):
         self.assertEqual(cron_triggers(spec), [])
         self.assertEqual(spec["minReplicaCount"], 1)
 
+    def test_missing_series_do_not_hold_a_scheduled_model(self):
+        # KEDA never scales to zero while a trigger errors, so an unscraped model would be billed all night
+        for record in ("deepseek", "qwen-closed", "qwen-shared"):
+            with self.subTest(record):
+                spec = scaled_object(record)
+                found = {t["metadata"]["ignoreNullValues"] for t in spec["triggers"] if t["type"] == "prometheus"}
+                self.assertEqual(found, {"true" if cron_triggers(spec) else "false"})
+                # an unreachable Prometheus is still an error, so the replica count is kept
+                self.assertNotIn("fallback", spec)
+
     def test_limits_come_from_the_catalog(self):
         spec = scaled_object("deepseek")
         self.assertEqual((spec["minReplicaCount"], spec["maxReplicaCount"]), (0, 4))

@@ -75,7 +75,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 `autoscaling.enabled: true` (типово вимкнено) додає три речі:
 
-- A KEDA `ScaledObject` bounded by `replicas.min` and `replicas.max` of the record. Load from Prometheus: `vllm:num_requests_waiting` (`waitingPerReplica` requests per replica), `vllm:num_requests_running` (`busyRatio` of `slotsPerReplica`, which is `--max-num-seqs`) and `vllm:kv_cache_usage_perc` (`kvCacheRatio`). Without Prometheus KEDA keeps the current count, and the schedule can still add a replica. Schedule: cron triggers, see below.
+- A KEDA `ScaledObject` bounded by `replicas.min` and `replicas.max` of the record. Load from Prometheus: `vllm:num_requests_waiting` (`waitingPerReplica` requests per replica), `vllm:num_requests_running` (`busyRatio` of `slotsPerReplica`, which is `--max-num-seqs`) and `vllm:kv_cache_usage_perc` (`kvCacheRatio`). When Prometheus is unreachable KEDA keeps the current count, and the schedule can still add a replica. Schedule: cron triggers, see below.
 - headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
 - дозвіл входу від Prometheus у `NetworkPolicy`.
 
@@ -91,7 +91,7 @@ Pass `schedule.yaml` as a values file (`valueFiles: [values.yaml, ../catalog/pro
 - `cooldownSeconds` (30 minutes) delays only the step to zero. The last window of a pool that stops therefore closes at 18:30, and the replica leaves at 19:00 if idle, or 30 minutes after the last request.
 - A schedule above `replicas.max` fails the render.
 - A request cannot wake a stopped model yet (006 T013).
-- Before autoscaling is enabled in prod, Prometheus must scrape `<name>-metrics` of every scaled model. Without the series the load triggers fail, KEDA keeps the current count, and the 17:00 and 19:00 steps do not scale down.
+- Before autoscaling is enabled in prod, Prometheus must scrape `<name>-metrics` of every scaled model. For a model with cron triggers a missing series counts as zero: the schedule still scales it down, but load adds no replicas and a model started outside the schedule stops even while it answers. A model without a schedule keeps its current count instead.
 - The HPA tolerance (10% by default) applies to the busy-slot threshold, so a replica is expected at about 77% of busy slots rather than 70%. Not measured.
 
 ## Перевірка

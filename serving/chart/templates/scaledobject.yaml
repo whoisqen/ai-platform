@@ -94,6 +94,8 @@
 {{- end }}
 {{- end }}
 {{- end }}
+{{- /* a scheduled model has a cron floor, so a missing series counts as zero and cannot block scale-down */}}
+{{- $ignoreNull := ternary "true" "false" (gt (len $crons) 0) }}
 {{- $labels := printf "{namespace=%q,model_name=%q}" .Release.Namespace $name }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
@@ -123,15 +125,15 @@ spec:
         serverAddress: {{ .Values.autoscaling.prometheusAddress }}
         query: {{ printf "sum(vllm:num_requests_waiting%s)" $labels | quote }}
         threshold: {{ .Values.autoscaling.waitingPerReplica | quote }}
-        # a missing series is an error, so KEDA keeps the current replica count
-        ignoreNullValues: "false"
+        # without a schedule a missing series is an error, so KEDA keeps the current replica count
+        ignoreNullValues: {{ $ignoreNull | quote }}
     - type: prometheus
       metricType: AverageValue
       metadata:
         serverAddress: {{ .Values.autoscaling.prometheusAddress }}
         query: {{ printf "sum(vllm:num_requests_running%s)" $labels | quote }}
         threshold: {{ round (mulf $slots .Values.autoscaling.busyRatio) 2 | quote }}
-        ignoreNullValues: "false"
+        ignoreNullValues: {{ $ignoreNull | quote }}
     - type: prometheus
       metricType: AverageValue
       metadata:
@@ -140,7 +142,7 @@ spec:
         threshold: {{ .Values.autoscaling.kvCacheRatio | quote }}
         # the sum over all replicas cannot exceed the maximum, so cached blocks alone do not keep a model awake
         activationThreshold: {{ $max | quote }}
-        ignoreNullValues: "false"
+        ignoreNullValues: {{ $ignoreNull | quote }}
     {{- range $crons }}
     - type: cron
       metadata:
