@@ -43,6 +43,7 @@ services:
       AUDIT_COLLECTOR_URL: ${AGENT_COLLECTOR_URL:?}
       AUDIT_TOKEN_FILE: /run/relay/token
       AUDIT_QUEUE_DIR: /queue
+      AUDIT_QUEUE_MAX: ${AGENT_AUDIT_QUEUE_MAX:-1000}
     volumes:
       - ${AGENT_RELAY_TOKEN_DIR:?}:/run/relay:ro
       - queue:/queue

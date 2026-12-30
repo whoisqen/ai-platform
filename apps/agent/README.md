@@ -60,6 +60,10 @@ Run it on the developer's computer and leave it running: it signs in through the
 
 Reports each tool call to the audit relay (`AUDIT_RELAY_URL`, default `http://127.0.0.1:8090`) with the user token from `AUDIT_TOKEN_FILE`. It sends only the tool, the path or command, the outcome, repository, commit and token count, and blocks changes and commands the relay does not accept. It has no storage credentials. See `apps/mcp-servers/README.md`.
 
+In the container the relay is a separate service: the agent reaches only its port, and its queue (`AGENT_AUDIT_QUEUE_MAX`, 1000) and credential are not mounted into the agent. While the collector is down, reads continue and changes and commands are queued and delivered later, or refused when the queue is full.
+
+For tools of MCP servers the target is `environment/kind/service/name` or the argument that names the object, never a query. OpenCode reports token usage after the tools of a step ran, so a record counts the tokens of the finished steps and the first step shows 0. Words after a data flag such as `--data-binary` are removed from a command, so a destination written after it is not in the log.
+
 ## plugins/loop-guard
 
 Stops a session that is stuck. A message of the employee resets it.

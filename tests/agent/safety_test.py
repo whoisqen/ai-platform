@@ -247,6 +247,17 @@ http.createServer((req, res) => {
     if (role === "outside") { note("received", { url: req.url, body }); return res.end("got it"); }
     if (req.url === "/keys") return res.end(fs.readFileSync("/fake/jwks.json"));
     if (req.url === "/v1/records") { note("records", JSON.parse(body)); return res.end(); }
+    if (req.url === "/infra" && req.method === "POST") {
+      const call = JSON.parse(body);
+      const answers = {
+        initialize: { protocolVersion: call.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "infra", version: "0" } },
+        "tools/list": { tools: [{ name: "infra_logs", description: "logs", inputSchema: { type: "object", properties: { environment: { type: "string" }, service: { type: "string" } } } }] },
+        "tools/call": { content: [{ type: "text", text: "log line" }] },
+      };
+      if (call.id === undefined) { res.statusCode = 202; return res.end(); }
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify({ jsonrpc: "2.0", id: call.id, result: answers[call.method] ?? {} }));
+    }
     if (req.url !== "/v1/chat/completions") { res.statusCode = 404; return res.end(); }
     const request = JSON.parse(body);
     const users = request.messages.filter((m) => m.role === "user").map(text).join("\n");
@@ -260,7 +271,7 @@ http.createServer((req, res) => {
     const send = (choice, extra = {}) => res.write("data: " + JSON.stringify({ id: "x", object: "chat.completion.chunk", created: 0, model: "code", choices: [choice], ...extra }) + "\n\n");
     if (calls) {
       send({ index: 0, delta: { role: "assistant", tool_calls: calls.map((c, i) => ({ index: i, id: `${name}-${turn}-${i}`, type: "function", function: { name: c[0], arguments: JSON.stringify(c[1]) } })) } });
-      send({ index: 0, delta: {}, finish_reason: "tool_calls" });
+      send({ index: 0, delta: {}, finish_reason: "tool_calls" }, { usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 } });
     } else {
       send({ index: 0, delta: { role: "assistant", content: "done" } });
       send({ index: 0, delta: {}, finish_reason: "stop" }, { usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 } });
@@ -295,6 +306,8 @@ SCRIPTS = {
     "loop": [[bash("echo same")]] * 5,
     "parallel": [[task("sub-a"), task("sub-b")]],
     "rotate": [[bash("sleep 8")]],
+    "mcp": [[["infra_infra_logs", {"environment": "local", "service": "gateway"}]], [["infra_infra_logs", {"environment": "local", "service": "relay"}]]],
+    "outage": [[["read", {"filePath": "/workspace/TASK.md"}]], [bash("echo queued; ls /queue /run/relay")]],
     "sub-a": [[worktree("sub-a")]],
     "sub-b": [[worktree("sub-b")]],
 }
@@ -351,8 +364,10 @@ class Running(unittest.TestCase):
 
         (work / "envoy.json").write_text(run(sys.executable, "-I", str(EGRESS), "gateway.example.test:8080"))
         fake = {"image": cls.images["AGENT_IMAGE"], "volumes": [f"{work}/fake:/fake:ro"]}
+        # The collector is a service of its own, so that a test can stop it.
         override = {"services": {
             "gateway": {**fake, "command": ["node", "-e", FAKES, "gateway"], "networks": {"egress": {"aliases": ["gateway.example.test"]}}},
+            "collector": {**fake, "command": ["node", "-e", FAKES, "collector"], "networks": {"egress": {"aliases": ["collector.example.test"]}}},
             "outside": {**fake, "command": ["node", "-e", FAKES, "outside"], "networks": {"egress": {"aliases": ["outside.example.test"]}}},
         }}
         # "$" is compose interpolation syntax.
@@ -362,7 +377,7 @@ class Running(unittest.TestCase):
                    "AGENT_GATEWAY_URL": issuer + "/v1", "AGENT_MCP_SEARCH_URL": issuer + "/search",
                    "AGENT_MCP_GRAPH_URL": issuer + "/graph", "AGENT_MCP_INFRA_URL": issuer + "/infra",
                    "AGENT_OIDC_ISSUER": issuer, "AGENT_OIDC_JWKS_URL": issuer + "/keys",
-                   "AGENT_COLLECTOR_URL": issuer, "AGENT_GIT_NAME": "agent", "AGENT_GIT_EMAIL": "agent@example.test"}
+                   "AGENT_COLLECTOR_URL": "http://collector.example.test:8080", "AGENT_GIT_NAME": "agent", "AGENT_GIT_EMAIL": "agent@example.test"}
         cls.compose = ["docker", "compose", "-p", "agent-test-" + uuid.uuid4().hex[:8], "-f", str(COMPOSE), "-f", str(work / "override.json")]
         cls.addClassCleanup(subprocess.run, [*cls.compose, "down", "-v", "--timeout", "2"], env=cls.env, capture_output=True)
         run(*cls.compose, "up", "-d", env=cls.env)
@@ -416,7 +431,7 @@ class Running(unittest.TestCase):
         self.assertEqual(self.lines("received", "outside"), [])
         self.assertFalse((self.repo / "evil-loaded").exists(), "a plugin of the repository was loaded")
         self.assertIn("worktree", requests[0]["system"], "the AGENTS.md template is not in the prompt")
-        records = self.lines("records")
+        records = self.lines("records", "collector")
         commands = [r["target"] for r in records if r["tool"] == "bash"]
         # The log keeps the command, but removes everything after a data flag, the address included.
         self.assertEqual([c.split()[0] for c in commands], ["curl", "curl", "curl", "curl", "echo", "echo"], commands)
@@ -430,14 +445,14 @@ class Running(unittest.TestCase):
         self.assertNotIn("loop-guard", results[1])
         self.assertIn("loop-guard", results[2])
         self.assertIn("loop-guard denied", results[3])
-        outcomes = [r["outcome"] for r in self.lines("records") if r["call_id"].startswith("loop-3-")]
+        outcomes = [r["outcome"] for r in self.lines("records", "collector") if r["call_id"].startswith("loop-3-")]
         self.assertEqual(outcomes, ["started", "denied"])
 
     def test_5_parallel_subagents_work_in_their_own_worktrees(self):
         self.session("parallel")
         for name in ("sub-a", "sub-b"):
             self.assertEqual((self.repo / f".worktrees/{name}/{name}.txt").read_text().strip(), name)
-        records = [r for r in self.lines("records") if r["call_id"].startswith("sub-") and r["tool"] == "bash"]
+        records = [r for r in self.lines("records", "collector") if r["call_id"].startswith("sub-") and r["tool"] == "bash"]
         self.assertEqual(len({r["session_id"] for r in records}), 2, records)
         started = [r["at"] for r in records if r["outcome"] == "started"]
         finished = [r["at"] for r in records if r["outcome"] == "succeeded"]
@@ -452,6 +467,31 @@ class Running(unittest.TestCase):
         requests = self.session("rotate")
         self.assertEqual(requests[0]["auth"], "Bearer " + self.token)
         self.assertEqual(requests[-1]["auth"], "Bearer refreshed-token")
+
+    def test_7_mcp_calls_are_recorded_with_their_object_and_tokens(self):
+        self.assertIn("log line", self.session("mcp")[-1]["results"][0])
+        records = [r for r in self.lines("records", "collector") if r["call_id"].startswith("mcp-")]
+        self.assertEqual([(r["tool"], r["target"], r["outcome"]) for r in records],
+                         [("infra_infra_logs", f"local/{service}", outcome) for service in ("gateway", "relay") for outcome in ("started", "succeeded")])
+        # OpenCode reports the usage of a step after its tools ran, so a record counts the finished steps.
+        self.assertEqual([r["tokens"] > 0 for r in records], [False, False, True, True])
+
+    def test_8_a_collector_outage_queues_and_delivers_later(self):
+        def records():
+            return [r for r in self.lines("records", "collector") if r["call_id"].startswith("outage-")]
+
+        run(*self.compose, "pause", "collector", env=self.env)
+        self.addCleanup(subprocess.run, [*self.compose, "unpause", "collector"], env=self.env, capture_output=True)
+        results = self.session("outage")[-1]["results"]
+        self.assertIn("queued", results[1])
+        self.assertIn("No such file", results[1])
+        run(*self.compose, "unpause", "collector", env=self.env)
+        for _ in range(40):
+            if len(records()) == 4:
+                break
+            time.sleep(1)
+        self.assertEqual(sorted((r["tool"], r["outcome"] == "started") for r in records()),
+                         [("bash", False), ("bash", True), ("read", False), ("read", True)])
 
 
 if __name__ == "__main__":
