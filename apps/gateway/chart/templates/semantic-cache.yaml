@@ -1,0 +1,158 @@
+{{- with include "gateway.semanticCache" . | fromYaml }}
+{{- $cache := . }}
+{{- $salts := ($.Files.Get "cache-salt.yaml" | fromYaml).salts }}
+{{- $queue := $.Files.Get "queue.yaml" | fromYaml }}
+{{- $limits := ($.Files.Get "limits.yaml" | fromYaml).reasoning }}
+{{- $affinity := $.Files.Get "affinity.yaml" | fromYaml }}
+{{- $found := dict }}
+{{- range $.Values.departments.models }}
+{{- if eq .name $cache.model }}
+{{- $found = . }}
+{{- end }}
+{{- end }}
+{{- if not $found }}
+{{- fail (printf "semantic-cache.yaml: unknown model %s" $cache.model) }}
+{{- end }}
+{{- $variants := list (dict "headers" (dict) "kwargs" $found.chatTemplateKwargs) }}
+{{- range $found.variants }}
+{{- $variants = append $variants (dict "headers" .headers "kwargs" .chatTemplateKwargs) }}
+{{- end }}
+{{- $rules := list }}
+{{- $cached := list }}
+{{- range $department := $cache.departments }}
+{{- range $i, $variant := $variants }}
+{{- $headers := merge (dict $cache.mark.header $cache.mark.value $cache.departmentHeader $department) $variant.headers }}
+{{- $name := printf "%s-%s-%d" $cache.model $department $i }}
+{{- $refs := list (dict "backend" $found.backend "kwargs" $variant.kwargs) }}
+{{- $rules = append $rules (dict "model" $cache.model "name" $name "headers" $headers "refs" $refs) }}
+{{- if not $variant.headers }}
+{{- $cached = append $cached $name }}
+{{- end }}
+{{- end }}
+{{- end }}
+# Marked requests with a verified department; only the rules without variant headers reach the cache.
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIGatewayRoute
+metadata:
+  name: models-semantic-cache
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
+  rules:
+    {{- range $rule := $rules }}
+    {{- include "gateway.rule" (dict "rule" $rule "salts" $salts "queue" $queue "limits" $limits "timeout" $.Values.requestTimeout) | nindent 4 }}
+    {{- end }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: models-semantic-cache
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: models-semantic-cache}
+  loadBalancer:
+    type: ConsistentHash
+    consistentHash:
+      type: Headers
+      headers:
+        - {name: {{ $affinity.header }}}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: semantic-cache
+spec:
+  targetRefs:
+    {{- range $cached }}
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: models-semantic-cache, sectionName: {{ . }}}
+    {{- end }}
+  extProc:
+    - backendRefs:
+        - {group: gateway.envoyproxy.io, kind: Backend, name: {{ $cache.router.name }}, port: {{ $cache.router.port }}}
+      # The model answers when the router is down.
+      failOpen: true
+      messageTimeout: {{ $cache.router.messageTimeout }}
+      processingMode:
+        request: {body: Buffered}
+        response: {body: Buffered}
+  {{- with ($.Values.fileLimits).lua }}
+  # A route policy replaces the Gateway one, so the file limits are repeated here.
+  lua:
+    - type: Inline
+      inline: |
+        {{- . | nindent 8 }}
+  {{- end }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: {{ $cache.router.name }}
+spec:
+  appProtocols: [gateway.envoyproxy.io/h2c]
+  endpoints:
+    - fqdn:
+        hostname: {{ $cache.router.name }}.{{ $cache.router.namespace }}.svc.cluster.local
+        port: {{ $cache.router.port }}
+---
+# Router configuration; concrete model names skip decisions, so the public name is an entrypoint.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $cache.router.name }}
+  namespace: {{ $cache.router.namespace }}
+data:
+  config.yaml: |
+    version: v0.5
+    listeners: []
+    providers:
+      defaults:
+        model: {{ $found.backend }}
+      models:
+        - name: {{ $found.backend }}
+          backend_refs:
+            - name: {{ $found.backend }}
+              provider: vllm
+              endpoint: {{ $found.backend }}.{{ (index $.Values.departments.backends $found.backend).namespace }}.svc.cluster.local:8000
+    recipes:
+      - name: default
+        signals:
+          conversation:
+            - name: has_tools
+              feature: {type: exists, source: {type: tool_definition}}
+            - name: has_tool_calls
+              feature: {type: exists, source: {type: assistant_tool_call}}
+            - name: has_tool_results
+              feature: {type: exists, source: {type: message, role: tool}}
+        decisions:
+          - name: repeated-question
+            description: Questions without agent tools
+            priority: 1
+            rules:
+              operator: AND
+              conditions:
+                {{- range list "has_tools" "has_tool_calls" "has_tool_results" }}
+                - {operator: NOT, conditions: [{type: conversation, name: {{ . }}}]}
+                {{- end }}
+            modelRefs:
+              - {model: {{ $found.backend }}, use_reasoning: false}
+            plugins:
+              - type: response_cache
+                configuration:
+                  enabled: true
+                  mode: exact_then_semantic
+                  scope: tenant
+                  ttl_seconds: {{ $cache.ttlSeconds | int }}
+                  semantic:
+                    match:
+                      recall: {top_k: 3, min_similarity: {{ $cache.similarity }}}
+    entrypoints:
+      - model_names: [{{ $cache.model | quote }}]
+        recipe: default
+        default: true
+    global:
+      stores:
+        response_cache:
+          backend_type: memory
+          max_entries: {{ $cache.maxEntries | int }}
+          ttl_seconds: {{ $cache.ttlSeconds | int }}
+{{- end }}

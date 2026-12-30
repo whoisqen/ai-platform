@@ -42,47 +42,7 @@ spec:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   rules:
     {{- range $rule := $rules }}
-    - matches:
-        - headers:
-            - {type: Exact, name: x-ai-eg-model, value: {{ $rule.model | quote }}}
-            {{- range $name, $value := $rule.headers }}
-            - {type: Exact, name: {{ $name }}, value: {{ $value | quote }}}
-            {{- end }}
-      {{- if $rule.name }}
-      name: {{ $rule.name }}
-      {{- end }}
-      backendRefs:
-        {{- range $priority, $ref := $rule.refs }}
-        - name: {{ $ref.backend }}
-          {{- if gt (len $rule.refs) 1 }}
-          priority: {{ $priority }}
-          {{- end }}
-          {{- if $ref.kwargs }}
-          {{- $salt := index $salts $rule.model }}
-          modelNameOverride: {{ $ref.backend }}
-          bodyMutation:
-            # A top-level reasoning_effort or chat_template would override the mode below.
-            remove: [reasoning_effort, chat_template{{ if not $salt }}, cache_salt{{ end }}]
-            set:
-              - path: chat_template_kwargs
-                value: {{ toJson $ref.kwargs | quote }}
-              - path: priority
-                value: {{ (hasKey $queue.models $rule.model | ternary (index $queue.models $rule.model) $queue.default) | toString | quote }}
-              {{- if $salt }}
-              - path: cache_salt
-                value: {{ toJson $salt | quote }}
-              {{- end }}
-              {{- if has $rule.model $limits.models }}
-              - path: thinking_token_budget
-                value: {{ $limits.thinkingTokenBudget | int | toString | quote }}
-              {{- end }}
-          {{- end }}
-        {{- end }}
-      {{- if $rule.headers }}
-      excludeFromModelsEndpoint: true
-      {{- end }}
-      timeouts:
-        request: {{ $.Values.requestTimeout }}
+    {{- include "gateway.rule" (dict "rule" $rule "salts" $salts "queue" $queue "limits" $limits "timeout" $.Values.requestTimeout) | nindent 4 }}
     {{- end }}
 {{- if .Values.auth.enabled }}
 {{- range $model := .Values.departments.models }}

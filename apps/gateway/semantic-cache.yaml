@@ -1,0 +1,14 @@
+# Semantic cache of repeated general questions (005 T047); enable only with a passing report in docs/verification/semantic-cache.md (T049).
+enabled: false
+model: general
+# Set by the calling service when an answer may be shared within one department; without it the cache is bypassed.
+mark: {header: x-semantic-cache, value: eligible}
+# The router partitions entries by this header; the gateway accepts a value only from a token with that group.
+departmentHeader: x-authz-tenant-id
+departments: [developers, marketing, product, sales, support]
+# Cosine similarity and lifetime are assumptions, not measured.
+similarity: 0.95
+ttlSeconds: 3600
+maxEntries: 10000
+# vLLM Semantic Router v0.5.0 in extproc mode (005 T044); this repository does not deploy it yet.
+router: {namespace: semantic-cache, name: semantic-cache-router, port: 50051, messageTimeout: 2s}

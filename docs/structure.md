@@ -258,6 +258,7 @@ ai-platform-config/
 │   │   ├── night-routes.yaml              # 006
 │   │   ├── queue.yaml                     # 005
 │   │   ├── routes.yaml                    # 005
+│   │   ├── semantic-cache.yaml            # 005
 │   │   └── tracing.yaml                   # 008
 │   ├── indexer/                           # 007 · індексація документів і граф
 │   │   ├── cmd/                           # 007

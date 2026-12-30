@@ -38,6 +38,17 @@ spec:
       ports:
         - {protocol: TCP, port: 8000}
     {{- end }}
+    {{- with include "gateway.semanticCache" . | fromYaml }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .router.namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: semantic-router
+      ports:
+        - {protocol: TCP, port: {{ .router.port }}}
+    {{- end }}
     {{- if .Values.auth.enabled }}
     # Signing keys for the token check.
     - to:

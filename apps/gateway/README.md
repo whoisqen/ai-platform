@@ -74,6 +74,19 @@ Limitations:
 - The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against `requestTimeout`, so a long queue ends in a timeout error.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
 
+## Semantic cache
+
+Off by default (`semantic-cache.yaml`, decision in [research.md](../../specs/005-model-serving/research.md)). It may be enabled only with a passing report in `docs/verification/semantic-cache.md` (005 T049). With `enabled: true` and the token check on, the chart adds:
+
+- the route `models-semantic-cache`: `general` requests with `x-semantic-cache: eligible` and `x-authz-tenant-id: <department>`;
+- authorization that accepts a department value only from a token with that group;
+- an external processor on those rules only: vLLM Semantic Router v0.5.0, which answers from the cache of that department. A request with `x-reasoning: on`, without the mark or without the department never reaches it, and the router skips requests with tools or tool results. If the router is down, the model answers;
+- the router configuration as the ConfigMap `semantic-cache/semantic-cache-router`: threshold 0.95 and TTL 3600 seconds (assumptions), entries in memory.
+
+The calling service sets both headers. It must send the mark only when the answer uses no access-restricted document and no personal data: the gateway cannot tell. The stage 007 chat does not send them yet, so every request bypasses the cache.
+
+Not done: the router is not deployed by this repository (chart, pinned images, signature policy, its ingress rule), and nothing here ran against it. Its compatibility with Agent Router v1.3.0, the processor order, the replay of a cached or streamed answer and the handling of Ukrainian are not verified. Questions and answers cross the cluster network to the router without TLS.
+
 ## Check
 
 Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
