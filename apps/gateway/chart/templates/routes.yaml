@@ -3,6 +3,7 @@
 {{- $affinity := .Files.Get "affinity.yaml" | fromYaml }}
 {{- $salts := (.Files.Get "cache-salt.yaml" | fromYaml).salts }}
 {{- $limits := (.Files.Get "limits.yaml" | fromYaml).reasoning }}
+{{- $requestTimeout := (.Files.Get "limits.yaml" | fromYaml).request.timeout }}
 {{- $queue := .Files.Get "queue.yaml" | fromYaml }}
 {{- if .Values.auth.enabled }}
 {{- if or (not $fallback.models) (not $affinity.header) (not $salts) (not $limits) (not $queue.models) }}
@@ -82,7 +83,7 @@ spec:
       excludeFromModelsEndpoint: true
       {{- end }}
       timeouts:
-        request: {{ $.Values.requestTimeout }}
+        request: {{ $requestTimeout }}
     {{- end }}
 {{- if .Values.auth.enabled }}
 {{- range $model := .Values.departments.models }}

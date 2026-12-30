@@ -7,9 +7,6 @@ auth:
   enabled: true
   issuer: ""
 
-# The default 60 seconds is too short for a CPU answer.
-requestTimeout: 600s
-
 # External access is configured only for local.
 external:
   enabled: false
@@ -22,11 +19,11 @@ images:
   # Default image of Envoy Gateway v1.10.1.
   envoy: docker.io/envoyproxy/envoy:distroless-v1.40.2@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded
 
-# Limits are not measured yet; verify on a live cluster.
+# Limits are not measured yet; verify on a live cluster. Memory must hold the largest request (../limits.yaml).
 resources:
   envoy:
     requests: {cpu: 100m, memory: 128Mi}
-    limits: {cpu: "1", memory: 512Mi}
+    limits: {cpu: "1", memory: 1Gi}
   extProc:
     requests: {cpu: 50m, memory: 64Mi}
-    limits: {cpu: 500m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 1Gi}

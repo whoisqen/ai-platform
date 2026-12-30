@@ -15,7 +15,7 @@ spec:
       backendRefs:
         - {name: models, port: {{ .Values.port }}}
       timeouts:
-        request: {{ .Values.requestTimeout }}
+        request: {{ (.Files.Get "limits.yaml" | fromYaml).request.timeout }}
 ---
 # Cilium Gateway traffic has the ingress identity, which NetworkPolicy cannot express.
 apiVersion: cilium.io/v2

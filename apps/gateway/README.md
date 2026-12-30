@@ -58,7 +58,7 @@ Rendered only with the token check. One `BackendTrafficPolicy` per model name.
 | `fallback.yaml` | `code` and `reasoning` move from `deepseek` to `qwen-shared` (thinking on) on connect failure, 502 or 503; never the other way |
 | `affinity.yaml` | consistent hash on the `x-conversation-id` request header |
 | `cache-salt.yaml` | `cache_salt: developers` on `code` and `reasoning`; removed from requests to shared models |
-| `limits.yaml` | `reasoning`: concurrent requests (the rest wait) and `thinking_token_budget`; values are assumptions |
+| `limits.yaml` | `reasoning`: concurrent requests (the rest wait) and `thinking_token_budget`; `request`: body up to 200 MiB and 3600 s for a whole answer; values are assumptions |
 | `queue.yaml` | sets the vLLM `priority` of every request, `code` first; the `X-Vllm-Priority` client header is removed |
 
 The model servers provide the rest, set in `serving/catalog/prod/` (checked by render only, not on a GPU):
@@ -71,7 +71,8 @@ Limitations:
 
 - `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`. A possible path, not implemented or tested: one rule with a fixed salt per `x-department` header value, and a `SecurityPolicy` rule that requires this header and the matching group together; it needs several `AIGatewayRoute` objects (15 rules each at most).
 - The repeated JSON key bypass above also applies to `cache_salt`, `priority` and `thinking_token_budget`.
-- The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against `requestTimeout`, so a long queue ends in a timeout error.
+- The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against the request timeout, so a long queue ends in a timeout error.
+- A request is held in memory, so only a few of the largest size fit the 1 GiB limit at once. A request above the retry buffer of Envoy is not expected to be repeated on the fallback model. Neither is verified on a live cluster.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
 
 ## Check

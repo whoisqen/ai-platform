@@ -6,3 +6,9 @@ reasoning:
   maxWaiting: 1024
   # Needs --reasoning-parser on the model servers, vLLM rejects the field without it.
   thinkingTokenBudget: 32768
+# Limits of every request (005 T014).
+request:
+  # Envoy holds the body in memory, so its memory limit in chart/values.yaml follows this.
+  maxBodyBytes: 200Mi
+  # Whole answer: 64000 output tokens at 18 tokens per second; the speed is an assumption until measured.
+  timeout: 3600s

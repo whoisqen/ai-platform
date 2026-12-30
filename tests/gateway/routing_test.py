@@ -132,6 +132,39 @@ class LocalTest(unittest.TestCase):
         self.assertNotIn(("keycloak", 8080), egress(docs))
 
 
+class RequestLimitsTest(unittest.TestCase):
+    """005 T014: large requests and long answers, with and without the token check."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.renders = [gateway.render(), gateway.local()]
+
+    def client(self, docs):
+        (policy,) = gateway.kind(docs, "ClientTrafficPolicy")
+        return policy["spec"]
+
+    def test_requests_up_to_200_mib_are_accepted(self):
+        for docs in self.renders:
+            self.assertEqual(self.client(docs)["connection"]["bufferLimit"], "200Mi")
+
+    def test_long_answers_are_not_cut_off(self):
+        for docs in self.renders:
+            for rule in gateway.rules(docs):
+                self.assertEqual(rule["timeouts"]["request"], "3600s")
+            # An answer that is not streamed sends nothing while it is generated.
+            self.assertEqual(self.client(docs)["timeout"]["http"]["streamIdleTimeout"], "3600s")
+        external = [d for d in gateway.kind(self.renders[1], "HTTPRoute") if d["metadata"]["name"] == "models-external"]
+        self.assertEqual(external[0]["spec"]["rules"][0]["timeouts"]["request"], "3600s")
+
+    def test_buffering_containers_can_hold_the_largest_request(self):
+        for docs in self.renders:
+            (proxy,) = gateway.kind(docs, "EnvoyProxy")
+            (config,) = gateway.kind(docs, "GatewayConfig")
+            envoy = proxy["spec"]["provider"]["kubernetes"]["envoyDeployment"]["container"]["resources"]
+            for resources in [envoy, config["spec"]["extProc"]["kubernetes"]["resources"]]:
+                self.assertEqual(resources["limits"]["memory"], "1Gi")
+
+
 def egress(docs):
     found = []
     for policy in gateway.kind(docs, "NetworkPolicy"):
