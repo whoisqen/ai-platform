@@ -15,7 +15,7 @@ Read the indexer log. It names the source and path, never the document text.
 
 - `poll failed`: the source is unreachable. Its documents stay in the index, including revoked ones that only the source knows about.
 - `indexing failed`: the model, Qdrant or PostgreSQL does not answer. Removals do not need the model.
-- `reconciliation incomplete`: some documents could not be read; they were left as they were.
+- `reconciliation incomplete`: some documents could not be read; nothing of theirs was deleted, only rights wider than configured were queued for removal.
 - `reconciled` with `mismatched` above zero: repairs are queued. Find why chunks were lost, for example a restored or emptied Qdrant volume.
 
 ## Action

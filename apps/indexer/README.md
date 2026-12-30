@@ -50,7 +50,7 @@ Removing a source from the list removes its documents from the index. An empty l
 
 ## Nightly reconciliation
 
-At 02:00 UTC the indexer reads every document again and compares chunk IDs and groups with the collection. Differences (lost or extra chunks, wrong groups, chunks of deleted documents or removed sources) are queued and repaired by the workers. A source that cannot be listed is left alone. A change younger than 15 minutes is not counted, except chunks readable by too many groups.
+At 02:00 UTC the indexer reads every document again and compares chunk IDs and groups with the collection. Differences (lost or extra chunks, wrong groups, chunks of deleted documents or removed sources) are queued and repaired by the workers. Nothing is deleted for a source or document that cannot be read, but chunks readable by more groups than configured are queued anyway. A change younger than 15 minutes is not counted, except such chunks.
 
 ## Unanswered questions
 
@@ -66,11 +66,11 @@ Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each vers
 
 ```sh
 indexer versions switch documents_v2  # refused if it answers fewer control questions than the current one
-indexer versions check                # morning run; fails and rolls back if the current version got worse
+indexer versions check                # morning run; fails if the current version got worse, changes nothing
 indexer versions rollback             # within 7 days of the switch
 ```
 
-**Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text.
+**Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text. Neither `rollback` nor `switch` compares the rights of the two collections, so check this before running them.
 
 | Variable | Meaning |
 | --- | --- |

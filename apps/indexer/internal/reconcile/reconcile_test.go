@@ -67,6 +67,25 @@ func (broken) List(context.Context) (connectors.Listing, error) {
 	return connectors.Listing{}, errors.New("unreachable")
 }
 
+type unreadable struct{ connectors.Connector }
+
+func (unreadable) Read(context.Context, string) (connectors.Document, error) {
+	return connectors.Document{}, errors.New("unavailable")
+}
+
+type hidden struct{ connectors.Connector }
+
+func (hidden) List(context.Context) (connectors.Listing, error) {
+	return connectors.Listing{Unreadable: []string{"a.md", "b.md"}}, nil
+}
+
+type hanging struct{ connectors.Connector }
+
+func (hanging) List(ctx context.Context) (connectors.Listing, error) {
+	<-ctx.Done()
+	return connectors.Listing{}, ctx.Err()
+}
+
 type setup struct {
 	root    string
 	index   memoryIndex
@@ -181,6 +200,52 @@ func TestUnreachableSourceDeletesNothing(t *testing.T) {
 	result, err := s.reconciler().Run(context.Background())
 	if err == nil || result != (Result{}) || s.store.Pending() != 0 {
 		t.Fatalf("%+v, %v, %d pending", result, err, s.store.Pending())
+	}
+}
+
+// Rights come from the configuration, so they are repaired even when the source does not answer.
+func TestWideRightsAreRepairedWithoutTheSource(t *testing.T) {
+	for name, c := range map[string]struct {
+		wrap  func(connectors.Connector) connectors.Connector
+		fails bool
+	}{
+		"listing fails":  {func(c connectors.Connector) connectors.Connector { return broken{c} }, true},
+		"reading fails":  {func(c connectors.Connector) connectors.Connector { return unreadable{c} }, true},
+		"path is hidden": {func(c connectors.Connector) connectors.Connector { return hidden{c} }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := indexed(t)
+			want := s.content()
+			s.indexer.Sources[0].Connector = c.wrap(s.indexer.Sources[0].Connector)
+			_ = s.index.SetGroups(context.Background(), "docs/b.md", []string{"sales", "support"})
+			result, err := s.reconciler().Run(context.Background())
+			if (err != nil) != c.fails || result.Mismatched != 1 || s.store.Pending() != 1 {
+				t.Fatalf("%+v, %v, %d pending", result, err, s.store.Pending())
+			}
+			if _, err := s.indexer.ProcessNext(context.Background(), queue.Normal); err != nil {
+				t.Fatal(err)
+			}
+			if got := s.content(); !maps.Equal(got, want) {
+				t.Errorf("index %v, want %v", got, want)
+			}
+			for _, p := range s.index {
+				if !slices.Equal(p.Payload.Groups, []string{"support"}) {
+					t.Errorf("%s is read by %v", p.Payload.DocID, p.Payload.Groups)
+				}
+			}
+		})
+	}
+}
+
+func TestHangingSourceDoesNotStopTheRun(t *testing.T) {
+	s := indexed(t)
+	s.indexer.Sources[0].Connector = hanging{}
+	s.indexer.ListTimeout = 50 * time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_, err := s.reconciler().Run(ctx)
+	if err == nil || ctx.Err() != nil {
+		t.Fatalf("%v, %v", err, ctx.Err())
 	}
 }
 

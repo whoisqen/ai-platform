@@ -20,6 +20,8 @@ const (
 	settle = 15 * time.Minute
 	// A target no fingerprint equals, so the pipeline reads the document again.
 	repair = "reconcile"
+	// Used when the indexer sets no listing timeout.
+	listTimeout = 10 * time.Minute
 )
 
 // Index lists what is stored.
@@ -65,7 +67,7 @@ func (s *stored) equals(ids, groups []string) bool {
 	return !s.wider(groups) && !slices.ContainsFunc(s.groups, func(have []string) bool { return len(have) != len(groups) })
 }
 
-// Run compares everything once. A source or document that cannot be read is left as it is and reported as an error.
+// Run compares everything once. What cannot be read is not deleted, but rights wider than configured are still repaired.
 func (r *Reconciler) Run(ctx context.Context) (Result, error) {
 	// The index is read first: a document that appears later cannot look like an orphan.
 	points, err := r.Index.Scan(ctx)
@@ -89,14 +91,26 @@ func (r *Reconciler) Run(ctx context.Context) (Result, error) {
 		result.Mismatched++
 		changes = append(changes, queue.Change{Source: source, Path: path, Target: target, Priority: queue.Urgent})
 	}
-	configured := map[string]bool{}
+	// Rights come from the configuration, so no answer from the source is needed to take them away.
+	exposed := func(source pipeline.Source, d *stored) {
+		if d.wider(source.GroupsFor(d.path)) {
+			result.Documents++
+			differ(d.source, d.path, repair)
+		}
+	}
+	timeout := r.Indexer.ListTimeout
+	if timeout <= 0 {
+		timeout = listTimeout
+	}
 	for _, source := range r.Indexer.Sources {
-		configured[source.Name] = true
-		found, err := source.Connector.List(ctx)
+		listing, cancel := context.WithTimeout(ctx, timeout)
+		found, err := source.Connector.List(listing)
+		cancel()
 		if err != nil {
 			failures = append(failures, fmt.Errorf("source %s: %w", source.Name, err))
 			for id, d := range documents {
 				if d.source == source.Name {
+					exposed(source, d)
 					delete(documents, id)
 				}
 			}
@@ -119,6 +133,10 @@ func (r *Reconciler) Run(ctx context.Context) (Result, error) {
 			case errors.Is(err, connectors.ErrNotFound), errors.Is(err, connectors.ErrRejected):
 			case err != nil:
 				failures = append(failures, fmt.Errorf("read %s: %w", docID, err))
+				if have.wider(groups) {
+					result.Documents++
+					differ(source.Name, meta.Path, repair)
+				}
 				continue
 			default:
 				ids = pipeline.PointIDs(docID, meta.Path, content.Content)
@@ -133,6 +151,7 @@ func (r *Reconciler) Run(ctx context.Context) (Result, error) {
 			if d.source == source.Name && slices.ContainsFunc(found.Unreadable, func(u string) bool {
 				return d.path == u || strings.HasSuffix(u, "/") && strings.HasPrefix(d.path, u)
 			}) && len(source.GroupsFor(d.path)) > 0 {
+				exposed(source, d)
 				delete(documents, id)
 			}
 		}
