@@ -554,6 +554,7 @@ ai-platform-config/
 │   │   ├── metrics_test.py                # 006
 │   │   ├── night_shift_test.py            # 006
 │   │   ├── nodes_test.sh                  # 006
+│   │   ├── scale_script_test.py           # 006 · offline run of scale_test.js
 │   │   ├── scale_test.js                  # 006
 │   │   └── schedule_test.py               # 006
 │   ├── secrets/                           # 003
