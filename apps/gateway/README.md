@@ -46,9 +46,34 @@ Limitations:
 - Known bypass: Agent Router v1.3.0 rewrites only the first of repeated JSON keys, so a client who sends `chat_template_kwargs` or `reasoning_effort` twice can override the mode (not the server or the access check). It has no declarative fix.
 - Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
 
+## Resilience and load
+
+Rendered only with the token check. One `BackendTrafficPolicy` per model name.
+
+| File | Effect |
+| --- | --- |
+| `fallback.yaml` | `code` and `reasoning` move from `deepseek` to `qwen-shared` (thinking on) on connect failure, 502 or 503; never the other way |
+| `affinity.yaml` | consistent hash on the `x-conversation-id` request header |
+| `cache-salt.yaml` | `cache_salt: developers` on `code` and `reasoning`; removed from requests to shared models |
+| `limits.yaml` | `reasoning`: concurrent requests (the rest wait) and `thinking_token_budget`; values are assumptions |
+| `queue.yaml` | sets the vLLM `priority` of every request, `code` first |
+
+The model servers have to provide the rest:
+
+- `--reasoning-parser` on `deepseek` and `qwen-shared`: without it vLLM 0.36.0 rejects `thinking_token_budget`.
+- `--scheduling-policy priority` on `deepseek` and `qwen-shared`: without it the priority is ignored.
+- A headless Service per model: the backends now point to a ClusterIP Service, so Envoy sees one endpoint and affinity has no effect.
+
+Limitations:
+
+- `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`.
+- The repeated JSON key bypass above also applies to `cache_salt`, `priority` and `thinking_token_budget`.
+- The concurrency limit counts upstream connections per Envoy replica and is approximate.
+- A conversation longer than the Qwen window fails on fallback; the client has to compact it.
+
 ## Check
 
-Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh`, `python3 -B tests/gateway/routing_test.py` and `python3 -B tests/gateway/reasoning_mode_test.py` (PyYAML, helm, kubeconform).
+Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh`, `python3 -B tests/gateway/routing_test.py`, `fallback_test.py` and `reasoning_mode_test.py` (PyYAML, helm, kubeconform).
 
 ```bash
 curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completions \
@@ -58,7 +83,7 @@ curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completion
 
 Verified live by the request from `tests/e2e/demo_test.sh` (host port 18443) for `local-chat` and `local-simulator`.
 
-Not there yet: two replicas, fair queueing, `cache_salt`, fallback models. The token check and the department routes are not verified on a live cluster.
+Not there yet: two replicas, fair queueing between departments. The token check, the department routes and everything under "Resilience and load" are not verified on a live cluster.
 
 ## Layout
 

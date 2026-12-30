@@ -69,7 +69,7 @@ class AuthTest(unittest.TestCase):
     def test_only_developers_reach_deepseek(self):
         for rule in gateway.rules(self.docs):
             headers = {h["name"]: h["value"] for h in rule["matches"][0]["headers"]}
-            if rule["backendRefs"][0]["name"] != "deepseek":
+            if "deepseek" not in [ref["name"] for ref in rule["backendRefs"]]:
                 continue
             for group in gateway.GROUPS:
                 self.assertEqual(gateway.allowed(self.docs, headers, [group]), group == "developers", (headers, group))
