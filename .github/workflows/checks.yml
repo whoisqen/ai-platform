@@ -35,7 +35,7 @@ jobs:
         with:
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform
+          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform k6
 
       - name: Run pre-commit
         run: pre-commit run --all-files --show-diff-on-failure

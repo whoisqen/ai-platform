@@ -478,7 +478,10 @@ ai-platform-config/
 │   ├── load/                              # 009
 │   │   ├── README.md                      # 009
 │   │   ├── model.md                       # 009
-│   │   └── workday.js                     # 009
+│   │   ├── evaluate.py                    # 009
+│   │   ├── run.sh                         # 009
+│   │   ├── workday.js                     # 009
+│   │   └── workday_test.py                # 009
 │   ├── network/                           # 003
 │   │   ├── assistants_test.sh             # 007
 │   │   ├── monitoring_test.sh             # 004
