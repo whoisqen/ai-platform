@@ -356,6 +356,14 @@ test-storage-prod:
 
 infra-test: $(INFRA_TESTS)
 
+PROFILES_VENV := .local/venv-profiles
+
+# Offline after the hashed install: the application sets of all profiles.
+test-profiles:
+	python3 -m venv $(PROFILES_VENV)
+	$(PROFILES_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(PROFILES_VENV)/bin/python -B tests/gitops/profiles_test.py
+
 # Offline: renovate.json covers every pinned chart, image and provider.
 .PHONY: renovate-validate
 test-renovate:

@@ -1,47 +1,40 @@
-# Профілі кластера
+# Cluster profiles
 
-Профіль визначає кількість вузлів і набір компонентів. Профілі відрізняються значеннями, а не окремими копіями чартів: `platform/` описує сервіс, `clusters/` вирішує, у якому профілі він працює.
+A profile sets the number of nodes and the set of components. Profiles differ in values, not in copies of charts: `platform/` describes a service, `clusters/` decides in which profile it runs.
 
-## Стан
+## State
 
-Кластери профілів `local`, `local-lite` і `ci` створює `make local` (параметр `PROFILE`) за конфігурацією з `talos/local/` та `talos/ci/`.
+`make local` (parameter `PROFILE`) creates the clusters of `local`, `local-lite` and `ci` from the configuration in `talos/local/` and `talos/ci/`.
 
-Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються), його тест `local/users_test.py`, а також застосунки Argo CD: `local/root.yaml` і `local/apps/` (`prometheus`, `grafana`, `loki`, `keda`, `ingress`, `agent-router`, `gateway`, `local-chat`, `local-simulator`, `external-secrets`, `openbao`, `kyverno`, `postgres`, [приклад](../platform/delivery/example/README.md)). Порядок описано у [waves.md](../platform/delivery/argocd/waves.md). Keycloak у цей демонстраційний набір не входить. `make local` встановлює Argo CD і застосовує `local/root.yaml`; `make demo` додатково перевіряє результат ([runbook](../docs/runbooks/local.md#demo)).
+Each profile has `root.yaml` and `apps/`, one Argo CD `Application` per service. The order is described in [waves.md](../platform/delivery/argocd/waves.md). `local/users.yaml` holds invented test users for `local`, not applied anywhere yet, with its test `local/users_test.py`.
 
-| Що | Стан |
+| What | State |
 | --- | --- |
-| Кластери `local` і `ci` в `talos/local/` та `talos/ci/` | є, етап 001 |
-| `make local`, `make local-down`, `make local-purge` | є, етап 001 |
-| Набори застосунків у `clusters/<профіль>/` | є лише демонстраційний набір `local`, етап 002, T009 |
-| `prod` у хмарі | кластер не створювався |
+| `local` | Checked on a live cluster with `make demo` ([runbook](../docs/runbooks/local.md#demo)); Keycloak is not part of the demo set |
+| `local-lite` | `local` without the simulator; not run |
+| `ci` | `local` without the CPU model; `scripts/ci/deploy.sh` installs only what changed; not run on a cluster |
+| `prod` | Every service with a chart except `backup`; no cluster has been created |
 
-## Профілі
+`prod` applications read this repository on GitHub. Addresses, sizes and domains belong to the private repository `ai-platform-config`; the values here are placeholders. The `prod` StorageClass, the weights volume and the GPU models have not been checked.
 
-| Профіль | Де працює | Вузли | Моделі |
+## Profiles
+
+| Profile | Where | Nodes | Models |
 | --- | --- | --- | --- |
-| `local` | Один комп'ютер без GPU й хмари | 3 вузли Talos у Docker | Мала Qwen на процесорі та симулятор vLLM |
-| `local-lite` | Те саме, близько 12 ГБ вільної пам'яті | Зараз як `local`: 3 вузли | Мала Qwen |
-| `ci` | Запускач GitHub | 1 | Симулятор |
-| `prod` | Nebius, eu-south1 | 3 системні, VPN і 4 пули GPU | DeepSeek V4.1 Flash, Qwen4-35B |
+| `local` | One computer without GPU or cloud | 3 Talos nodes in Docker | Small Qwen on CPU and the vLLM simulator |
+| `local-lite` | The same, about 12 GB of free memory | 3 nodes, as `local` | Small Qwen |
+| `ci` | GitHub runner | 1 | Simulator |
+| `prod` | Nebius, eu-south1 | 3 system nodes, VPN and 4 GPU pools | The catalog in `serving/catalog/prod/` |
 
-## Особливості
+## Details
 
-- `local`: мережа Cilium. Замість Datadog працюють Prometheus, Grafana і Loki.
-- `local-lite`: без Langfuse, ClickHouse і Neo4j. Чи вміститься в нього локальна модель із зображеннями, ще не перевірено.
-- `ci`: тимчасовий кластер, у якому піднімаються лише змінені компоненти. Має вміщуватися в запускач із 4 ядрами, 16 ГБ пам'яті та 14 ГБ диска.
-- `prod`: Prometheus разом із Datadog. Адреси, розміри й домени лежать у приватному репозиторії `ai-platform-config`, а не тут.
+- `local`: Cilium networking. Prometheus, Grafana and Loki replace Datadog.
+- `local-lite`: without Langfuse, ClickHouse and Neo4j. Whether the local model with images fits is not checked.
+- `ci`: a temporary cluster. It has to fit a runner with 4 cores, 16 GB of memory and 14 GB of disk.
+- `prod`: Prometheus together with Datadog.
 
-Виміри пам'яті, диска й часу записано в [docs/local-resources.md](../docs/local-resources.md). `local-lite` окремо не виміряно.
+Memory, disk and time measurements are in [docs/local-resources.md](../docs/local-resources.md). `local-lite` was not measured separately.
 
-## Склад каталогу профілю
+## Image policy exceptions
 
-Запланований склад (див. [structure.md](../docs/structure.md)):
-
-```text
-clusters/<профіль>/
-├── root.yaml       # перший застосунок Argo CD
-├── apps/           # один файл на сервіс: версія й значення
-└── policies.yaml   # винятки профілю
-```
-
-Заплановані винятки політик образів (етап 002, T023): тимчасовий ключ дозволено лише в `ci`, ключ розробника й локальний реєстр лише в `local`. `prod` усе це відхиляє.
+`clusters/<profile>/policies.yaml` holds what a profile adds to `policies/images/`: the temporary key of `ci`, the developer key and the local registry of `local`. `prod` and `local-lite` have no such file and reject all of it.

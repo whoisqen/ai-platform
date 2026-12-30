@@ -356,7 +356,7 @@ if [[ $profile != ci ]]; then
   "$repo/scripts/local/git.sh" push HEAD main
   # AIP_ROOT=0 leaves the applications to be applied by hand, one at a time
   if [[ ${AIP_ROOT:-1} == 1 ]]; then
-    kubectl apply -f "$repo/clusters/local/root.yaml" >/dev/null
+    kubectl apply -f "$repo/clusters/$profile/root.yaml" >/dev/null
     kubectl -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null
   fi
 fi

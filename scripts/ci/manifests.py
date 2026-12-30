@@ -301,8 +301,9 @@ class Checker:
             ]
             kind = re.search(r"^kind: [\"']?(\w+)", text, re.MULTILINE)
             if kind and kind.group(1) in WORKLOADS:
-                # The local registry is allowed in documents that only the local profile uses.
-                workloads[path] = set().union(*files.values()) == {"local"}
+                # The local registry is allowed in documents that only the profiles of the local cluster use.
+                used = set().union(*files.values())
+                workloads[path] = bool(used) and used <= {"local", "local-lite"}
         self.check_schemas(directory, labels)
         self.check_images(workloads, labels)
 

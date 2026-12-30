@@ -15,6 +15,15 @@
 | 9 | `openbao` | Мережеві правила відкривають його лише для подів External Secrets |
 | 10 | `loki`, `grafana` | Спостережуваність; `grafana` читає `prometheus` |
 
+## Applications of other profiles
+
+`local-lite` and `ci` use the waves of the table and drop one of the two models. `prod` keeps the wave of every shared application; applications that only `prod` has:
+
+- wave 0: `storage`, before anything that claims a volume;
+- wave 2: `gpu-operator`, before the models;
+- wave 5: `deepseek`, `qwen-closed`, `qwen-shared`;
+- wave 10: `alertmanager`, `datadog`, `keycloak`.
+
 Cilium і `local-path` ставить `scripts/local/up.sh` до Argo CD, тому їх тут немає. Усередині застосунку `ingress` свої хвилі задає його чарт.
 
 Новий застосунок отримує хвилю після всього, від чого він залежить; `tests/gitops/drift_test.sh` звіряє цю таблицю з маніфестами.

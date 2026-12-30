@@ -1,0 +1,33 @@
+# Model gateway; external access stays off until it checks tokens.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gateway
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/whoisqen/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles: [values.yaml]
+      valuesObject:
+        routes:
+          - {model: deepseek, namespace: models}
+          - {model: qwen-closed, namespace: models}
+          - {model: qwen-shared, namespace: models}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
+    syncOptions:
+      - CreateNamespace=true
