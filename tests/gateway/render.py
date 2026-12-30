@@ -64,7 +64,7 @@ def allowed(docs, headers, groups, path=CHAT, method="POST"):
         principal = rule["principal"]
         if not all(headers.get(h["name"]) in h["values"] for h in principal.get("headers", [])):
             continue
-        claims = principal["jwt"]["claims"]
+        claims = principal.get("jwt", {}).get("claims", [])
         if all(c["name"] == "groups" and set(c["values"]) & set(groups) for c in claims):
             return rule["action"] == "Allow"
     return authorization["defaultAction"] == "Allow"
