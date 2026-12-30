@@ -115,6 +115,8 @@ func TestEveryCommandStaysVisibleWithoutBodies(t *testing.T) {
 		"mariadb -pCANARYe db; rm -rf /srv/data":                        {"mariadb", "rm"},
 		"mysql -UeCANARY db; rm -rf /srv/data":                          {"mysql", "rm"},
 		"mariadb -NUe CANARY; rm -rf /srv/data":                         {"mariadb", "rm"},
+		"mysql -BpCANARY db; rm -rf /srv/data":                          {"mysql", "rm"},
+		"mariadb -NpCANARYe db; rm -rf /srv/data":                       {"mariadb", "rm"},
 		strings.Join(knownCommands[1:], " delete x; ") + "; rm -rf /x":  {"ls", "rm"},
 		strings.Repeat("ls a;", 250) + "rm -rf /srv/data":               {"ls", "rm"},
 		strings.Repeat("ls a\n", 9000) + "rm -rf /srv/data":             {"ls", "rm"},
