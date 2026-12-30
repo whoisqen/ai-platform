@@ -447,3 +447,11 @@ test-network-monitoring:
 	python3 -m venv $(MONITORING_NETWORK_VENV)
 	$(MONITORING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	PATH="$(CURDIR)/$(MONITORING_NETWORK_VENV)/bin:$$PATH" tests/network/monitoring_test.sh
+
+NO_PROMPTS_VENV := .local/venv-no-prompts
+
+# The live case is skipped without AIP_LIVE=1.
+test-no-prompts:
+	python3 -m venv $(NO_PROMPTS_VENV)
+	$(NO_PROMPTS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NO_PROMPTS_VENV)/bin/python -B tests/observability/no_prompts_test.py
