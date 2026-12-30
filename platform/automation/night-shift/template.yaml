@@ -1,0 +1,193 @@
+# "Night shift" form (006 T022, T023): keeps chosen GPU pools on until a time; checked by tests/scaling/night_shift_test.py.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: night-shift
+  namespace: night-shift
+  annotations:
+    workflows.argoproj.io/title: Night shift
+    workflows.argoproj.io/description: Keeps GPU pools on until the chosen Kyiv time. The shared pool is always on.
+spec:
+  entrypoint: main
+  serviceAccountName: night-shift-run
+  activeDeadlineSeconds: 600
+  ttlStrategy: {secondsAfterCompletion: 604800}
+  arguments:
+    parameters:
+      - name: until
+        value: "23:00"
+        description: End of the shift, Kyiv time, HH:MM. An earlier time means the next day, at most 16 hours ahead.
+      - name: reason
+        value: ""
+        description: Why the pools are needed, up to 200 characters. It is recorded with your name.
+      - name: closed
+        value: "no"
+        enum: ["no", "yes"]
+        description: "Closed pool: 1.80 USD per hour, taxes and disks not included."
+      - name: code
+        value: "no"
+        enum: ["no", "yes"]
+        description: "Code pool: 1.80 USD per hour, taxes and disks not included."
+      - name: deepseek
+        value: "no"
+        enum: ["no", "yes"]
+        description: "DeepSeek pool: 43.20 USD per hour, taxes and disks not included."
+  templates:
+    - name: main
+      steps:
+        - - name: plan
+            template: plan
+        - - name: audit
+            templateRef: {name: night-shift-audit, template: record}
+            arguments:
+              parameters:
+                - {name: reason, value: "{{steps.plan.outputs.parameters.reason}}"}
+                - {name: pools, value: "{{steps.plan.outputs.parameters.pools}}"}
+                - {name: until, value: "{{steps.plan.outputs.parameters.until}}"}
+                - {name: cost, value: "{{steps.plan.outputs.parameters.cost}}"}
+        - - name: closed
+            template: hold
+            when: "{{workflow.parameters.closed}} == yes"
+            arguments:
+              parameters:
+                - {name: pool, value: closed}
+                - {name: seconds, value: "{{steps.plan.outputs.parameters.seconds}}"}
+          - name: code
+            template: hold
+            when: "{{workflow.parameters.code}} == yes"
+            arguments:
+              parameters:
+                - {name: pool, value: code}
+                - {name: seconds, value: "{{steps.plan.outputs.parameters.seconds}}"}
+          - name: deepseek
+            template: hold
+            when: "{{workflow.parameters.deepseek}} == yes"
+            arguments:
+              parameters:
+                - {name: pool, value: deepseek}
+                - {name: seconds, value: "{{steps.plan.outputs.parameters.seconds}}"}
+
+    # Validates the input before anything is created: the form's enum is not enforced for API submissions.
+    - name: plan
+      script:
+        image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+        command: [python3]
+        env:
+          - {name: OUT, value: /tmp}
+          - {name: NOW, value: "{{workflow.creationTimestamp}}"}
+          - {name: UNTIL, value: "{{workflow.parameters.until}}"}
+          - {name: REASON, value: "{{workflow.parameters.reason}}"}
+          - {name: CLOSED, value: "{{workflow.parameters.closed}}"}
+          - {name: CODE, value: "{{workflow.parameters.code}}"}
+          - {name: DEEPSEEK, value: "{{workflow.parameters.deepseek}}"}
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {cpu: 500m, memory: 128Mi}
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile: {type: RuntimeDefault}
+        source: |
+          import datetime, json, os, pathlib, re, sys, zoneinfo
+
+          # USD per hour of one replica, checked against serving/prices.yaml by the test
+          PRICES = {"closed": 1.80, "code": 1.80, "deepseek": 43.20}
+          MAX_HOURS = 16
+
+
+          def refuse(message):
+              sys.exit(f"night shift refused: {message}")
+
+
+          until = os.environ["UNTIL"]
+          if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", until):
+              refuse("until must be a time as HH:MM")
+          chosen = {pool: os.environ[pool.upper()] for pool in PRICES}
+          if set(chosen.values()) - {"yes", "no"}:
+              refuse("pool fields take yes or no")
+          pools = [pool for pool, value in chosen.items() if value == "yes"]
+          if not pools:
+              refuse("choose at least one pool")
+          reason = os.environ["REASON"].strip()
+          if not reason or len(reason) > 200 or "{{" in reason or "}}" in reason:
+              refuse("reason must be 1 to 200 characters without double braces")
+
+          kyiv = zoneinfo.ZoneInfo("Europe/Kyiv")
+          now = datetime.datetime.fromisoformat(os.environ["NOW"].replace("Z", "+00:00")).astimezone(kyiv)
+          hour, minute = map(int, until.split(":"))
+          end = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+          if end <= now:
+              end = (now + datetime.timedelta(days=1)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+          # timestamps, because wall-clock subtraction ignores daylight saving changes
+          seconds = int(end.timestamp() - now.timestamp())
+          if seconds > MAX_HOURS * 3600:
+              refuse(f"the shift cannot be longer than {MAX_HOURS} hours")
+
+          outputs = {
+              "seconds": seconds,
+              "until": end.isoformat(),
+              "pools": ",".join(pools),
+              "cost": f"{sum(PRICES[p] for p in pools) * seconds / 3600:.2f}",
+              "reason": json.dumps(reason),
+          }
+          for name, value in outputs.items():
+              pathlib.Path(os.environ["OUT"], name).write_text(str(value), encoding="utf-8")
+      outputs:
+        parameters:
+          - {name: seconds, valueFrom: {path: /tmp/seconds}}
+          - {name: until, valueFrom: {path: /tmp/until}}
+          - {name: pools, valueFrom: {path: /tmp/pools}}
+          - {name: cost, valueFrom: {path: /tmp/cost}}
+          - {name: reason, valueFrom: {path: /tmp/reason}}
+
+    # A marker pod counted by the KEDA trigger of serving/chart; the Job deadline removes it.
+    - name: hold
+      inputs:
+        parameters:
+          - {name: pool}
+          - {name: seconds}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: batch/v1
+          kind: Job
+          metadata:
+            generateName: night-shift-{{inputs.parameters.pool}}-
+            namespace: models
+            labels:
+              app.kubernetes.io/name: night-shift
+              ai-platform/night-shift-pool: {{inputs.parameters.pool}}
+          spec:
+            activeDeadlineSeconds: {{inputs.parameters.seconds}}
+            ttlSecondsAfterFinished: 3600
+            # an evicted marker is replaced until the deadline
+            backoffLimit: 100
+            template:
+              metadata:
+                labels:
+                  app.kubernetes.io/name: night-shift
+                  ai-platform/night-shift-pool: {{inputs.parameters.pool}}
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                enableServiceLinks: false
+                terminationGracePeriodSeconds: 0
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 65534
+                  seccompProfile: {type: RuntimeDefault}
+                containers:
+                  - name: hold
+                    image: docker.io/library/busybox:1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c
+                    command: [sleep, "86400"]
+                    resources:
+                      requests: {cpu: 1m, memory: 4Mi}
+                      limits: {cpu: 10m, memory: 16Mi}
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: [ALL]

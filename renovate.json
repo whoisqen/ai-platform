@@ -21,6 +21,7 @@
       "managerFilePatterns": [
         "/^scripts/local/[^/]+\\.sh$/",
         "/^(apps|platform|serving)/.+/values[^/]*\\.yaml$/",
+        "/^platform/automation/night-shift/[^/]+\\.yaml$/",
         "/^clusters/.+\\.yaml$/",
         "/^\\.github/workflows/[^/]+\\.ya?ml$/"
       ],
