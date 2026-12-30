@@ -346,6 +346,8 @@ ai-platform-config/
 │   ├── chart/                             # 005
 │   │   ├── Chart.yaml                     # 005
 │   │   ├── values.yaml                    # 005
+│   │   ├── files/                         # 006
+│   │   │   └── warmup.py                  # 006 · symlink to ../../warmup/warmup.py
 │   │   └── templates/                     # 005
 │   │       ├── deployment.yaml            # 005
 │   │       ├── network-policy.yaml        # 005
@@ -405,6 +407,7 @@ ai-platform-config/
 │   │   └── restore-check.sh               # 004
 │   ├── checks/                            # 001 · перевірки репозиторію
 │   │   ├── gpu-budget.py                  # 005
+│   │   ├── disaster_runbook_test.py       # 009
 │   │   ├── infra_policy.py                # 001
 │   │   ├── infra_policy.rego              # 001
 │   │   ├── infra_policy_test.py           # 001
@@ -459,6 +462,9 @@ ai-platform-config/
 │   │   ├── restore_test.sh                # 004
 │   │   └── retention_test.sh              # 004
 │   ├── chaos/                             # 009
+│   │   ├── README.md                      # 009
+│   │   ├── component_stop_script_test.py  # 009
+│   │   └── component_stop_test.sh         # 009
 │   ├── chat/                              # 007
 │   │   ├── actions_test.py                # 007
 │   │   └── chat_test.py                   # 007
@@ -501,7 +507,10 @@ ai-platform-config/
 │   ├── load/                              # 009
 │   │   ├── README.md                      # 009
 │   │   ├── model.md                       # 009
-│   │   └── workday.js                     # 009
+│   │   ├── evaluate.py                    # 009
+│   │   ├── run.sh                         # 009
+│   │   ├── workday.js                     # 009
+│   │   └── workday_test.py                # 009
 │   ├── network/                           # 003
 │   │   ├── assistants_test.sh             # 007
 │   │   ├── monitoring_test.sh             # 004
@@ -548,6 +557,7 @@ ai-platform-config/
 │   ├── secrets/                           # 003
 │   │   └── unseal_test.sh                 # 003
 │   └── serving/                           # 005
+│       ├── gpu_types_test.py              # 009
 │       └── gpu_sharing_test.sh            # 005
 ├── docs/                                  # документація
 │   ├── runbooks/                          # 001 · інструкції для чергового
