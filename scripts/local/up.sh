@@ -98,6 +98,66 @@ if [[ ${1:-} == cluster-args ]]; then
   exit
 fi
 
+# random keys of Agent Router, created once and kept only in the cluster
+agent_router_seeds() {
+  local namespace=envoy-gateway-system name
+  kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  # the gateway accepts routes only from labelled namespaces
+  kubectl label namespace "$namespace" ai-platform/gateway-access=true --overwrite >/dev/null
+  for name in ai-gateway-mcp-seed ai-gateway-file-id-seed; do
+    kubectl -n "$namespace" get secret "$name" >/dev/null 2>&1 ||
+      openssl rand -hex 32 | tr -d '\n' | kubectl -n "$namespace" create secret generic "$name" --from-file=seed=/dev/stdin >/dev/null
+  done
+}
+
+# Secrets the applications need are created outside Git before Argo CD syncs them.
+platform_secrets() {
+  local keycloak=http://keycloak.invalid/realms/platform/protocol/openid-connect
+  PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/keys.sh" apply
+  kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  # placeholder values: Grafana starts, but nobody can log in until Keycloak exists
+  kubectl -n monitoring get secret grafana-oidc >/dev/null 2>&1 ||
+    kubectl -n monitoring create secret generic grafana-oidc \
+      --from-file=secret-key=<(openssl rand -hex 32 | tr -d '\n') \
+      --from-file=client-secret=<(openssl rand -hex 32 | tr -d '\n') \
+      --from-literal=root-url=http://localhost:3000 \
+      --from-literal=auth-url=$keycloak/auth \
+      --from-literal=token-url=$keycloak/token \
+      --from-literal=api-url=$keycloak/userinfo \
+      --from-literal=jwks-url=$keycloak/certs >/dev/null
+}
+
+# the model image goes to the local registry; its tag is the hash of the only build input
+publish_model_image() {
+  local context=$repo/images/local-model tag reference push_address
+  tag=df-$(sha256sum "$context/Dockerfile" | cut -c1-12)
+  push_address=$("$repo/scripts/local/registry.sh" push-address)
+  if curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.index.v1+json' -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+    -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' "http://$push_address/v2/local-model/manifests/$tag" 2>/dev/null; then
+    echo "local-model:$tag is already in the registry"
+    return
+  fi
+  docker image inspect "local-model:$tag" >/dev/null 2>&1 || docker build -t "local-model:$tag" "$context"
+  reference=$push_address/local-model:$tag
+  docker tag "local-model:$tag" "$reference"
+  docker push --quiet "$reference" >/dev/null
+  docker rmi "$reference" >/dev/null
+}
+
+# publishes the model image and exits, used by scripts/local/dev.sh
+if [[ ${1:-} == model-image ]]; then
+  publish_model_image
+  exit
+fi
+
+# creates the Secrets of an existing cluster and exits, used by scripts/ci/deploy.sh
+if [[ ${1:-} == secrets ]]; then
+  [[ -f $KUBECONFIG ]] || die "no $KUBECONFIG, create the cluster first"
+  agent_router_seeds
+  platform_secrets
+  exit
+fi
+
 [[ $cluster == ai-platform* ]] || die "cluster name must start with ai-platform"
 [[ $dir == */.local/* ]] || die "state directory must be inside a .local directory: $dir"
 for tool in docker talosctl kubectl helm curl sha256sum openssl git; do
@@ -120,14 +180,13 @@ else
     die "cannot create network $cluster with subnet $subnet (is another cluster running?)"
 fi
 
-# Argo CD, make dev and backups use these; ci starts none, it deploys the checked commit and gets a temporary registry (T015, T016)
-local_args=()
+# Argo CD and make dev use these, backups use S3; ci starts no storage here, scripts/ci/ adds it later (002 T015, T016)
+local_args=(--config-patch "@$dir/local-registry.yaml")
 if [[ $profile != ci ]]; then
   stage local Git storage, registry and S3
   "$repo/scripts/local/git.sh" start
   "$repo/scripts/local/registry.sh" start
   "$repo/scripts/local/s3.sh" start
-  local_args=(--config-patch "@$dir/local-registry.yaml")
 fi
 
 mirror_args=()
@@ -180,7 +239,7 @@ else
   resolver_patch >"$dir/resolver.yaml"
   image_patch all >"$dir/images.yaml"
   image_patch controlplane >"$dir/images-controlplane.yaml"
-  [[ $profile == ci ]] || "$repo/scripts/local/registry.sh" mirror-patch >"$dir/local-registry.yaml"
+  "$repo/scripts/local/registry.sh" mirror-patch >"$dir/local-registry.yaml"
   talosctl cluster create docker --name "$cluster" --state "$dir/state" --talosconfig-destination "$TALOSCONFIG" \
     --host-ip 127.0.0.1 --subnet "$subnet" --image "$talos_image" --kubernetes-version "$kubernetes_version" \
     --workers "$workers" --cpus-controlplanes "$(param cpus)" --cpus-workers "$(param cpus)" \
@@ -294,52 +353,6 @@ install_chart local-path "$repo/platform/data/storage/local"
 kubectl apply -f "$repo/platform/data/storage/local/network-policy.yaml"
 kubectl -n local-path-storage rollout status deployment/local-path-provisioner --timeout=600s
 
-# the model image goes to the local registry; its tag is the hash of the only build input
-publish_model_image() {
-  local context=$repo/images/local-model tag reference push_address
-  tag=df-$(sha256sum "$context/Dockerfile" | cut -c1-12)
-  push_address=$("$repo/scripts/local/registry.sh" push-address)
-  if curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.index.v1+json' -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
-    -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' "http://$push_address/v2/local-model/manifests/$tag" 2>/dev/null; then
-    echo "local-model:$tag is already in the registry"
-    return
-  fi
-  docker image inspect "local-model:$tag" >/dev/null 2>&1 || docker build -t "local-model:$tag" "$context"
-  reference=$push_address/local-model:$tag
-  docker tag "local-model:$tag" "$reference"
-  docker push --quiet "$reference" >/dev/null
-  docker rmi "$reference" >/dev/null
-}
-
-# random keys of Agent Router, created once and kept only in the cluster
-agent_router_seeds() {
-  local namespace=envoy-gateway-system name
-  kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  # the gateway accepts routes only from labelled namespaces
-  kubectl label namespace "$namespace" ai-platform/gateway-access=true --overwrite >/dev/null
-  for name in ai-gateway-mcp-seed ai-gateway-file-id-seed; do
-    kubectl -n "$namespace" get secret "$name" >/dev/null 2>&1 ||
-      openssl rand -hex 32 | tr -d '\n' | kubectl -n "$namespace" create secret generic "$name" --from-file=seed=/dev/stdin >/dev/null
-  done
-}
-
-# Secrets the applications need are created outside Git before Argo CD syncs them.
-platform_secrets() {
-  local keycloak=http://keycloak.invalid/realms/platform/protocol/openid-connect
-  PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/keys.sh" apply
-  kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  # placeholder values: Grafana starts, but nobody can log in until Keycloak exists
-  kubectl -n monitoring get secret grafana-oidc >/dev/null 2>&1 ||
-    kubectl -n monitoring create secret generic grafana-oidc \
-      --from-file=secret-key=<(openssl rand -hex 32 | tr -d '\n') \
-      --from-file=client-secret=<(openssl rand -hex 32 | tr -d '\n') \
-      --from-literal=root-url=http://localhost:3000 \
-      --from-literal=auth-url=$keycloak/auth \
-      --from-literal=token-url=$keycloak/token \
-      --from-literal=api-url=$keycloak/userinfo \
-      --from-literal=jwks-url=$keycloak/certs >/dev/null
-}
-
 if [[ $profile != ci ]]; then
   stage model image
   publish_model_image
@@ -357,7 +370,7 @@ if [[ $profile != ci ]]; then
   "$repo/scripts/local/git.sh" push HEAD main
   # AIP_ROOT=0 leaves the applications to be applied by hand, one at a time
   if [[ ${AIP_ROOT:-1} == 1 ]]; then
-    kubectl apply -f "$repo/clusters/local/root.yaml" >/dev/null
+    kubectl apply -f "$repo/clusters/$profile/root.yaml" >/dev/null
     kubectl -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null
 
     # OpenBao comes from Argo CD, so the script waits for it.
