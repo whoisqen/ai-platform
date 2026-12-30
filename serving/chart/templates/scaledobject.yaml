@@ -138,8 +138,8 @@ spec:
         serverAddress: {{ .Values.autoscaling.prometheusAddress }}
         query: {{ printf "sum(vllm:kv_cache_usage_perc%s)" $labels | quote }}
         threshold: {{ .Values.autoscaling.kvCacheRatio | quote }}
-        # a ratio never exceeds 1, so cached blocks alone do not keep a model awake
-        activationThreshold: "1"
+        # the sum over all replicas cannot exceed the maximum, so cached blocks alone do not keep a model awake
+        activationThreshold: {{ $max | quote }}
         ignoreNullValues: "false"
     {{- range $crons }}
     - type: cron

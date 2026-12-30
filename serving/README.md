@@ -69,17 +69,17 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 - Вхідний трафік заборонено, доки не задано `network.ingressFrom`; вихідний заборонено повністю.
 - Межі CPU і пам'яті у `values.yaml` є припущеннями, вимірювань ще немає.
 
-Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Сервер vLLM стає готовим лише після контрольного запиту, див. [`warmup/`](warmup/README.md). У кластері `local` із цим чартом запускались симулятор і llama.cpp (образ `local-model` з вагами всередині); vLLM не запускався.
+Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). A vLLM server becomes ready only after a control request, see [`warmup/`](warmup/README.md). У кластері `local` із цим чартом запускались симулятор і llama.cpp (образ `local-model` з вагами всередині); vLLM не запускався.
 
 ## Autoscaling
 
 `autoscaling.enabled: true` (типово вимкнено) додає три речі:
 
-- `ScaledObject` KEDA з межами `replicas.min` і `replicas.max` запису. Навантаження з Prometheus: `vllm:num_requests_waiting` (`waitingPerReplica` запитів на репліку), `vllm:num_requests_running` (`busyRatio` від `slotsPerReplica`, тобто від `--max-num-seqs`) і `vllm:kv_cache_usage_perc` (`kvCacheRatio`). Без Prometheus KEDA лишає поточну кількість, а розклад далі може додати репліку. Розклад: cron-тригери, див. нижче.
+- A KEDA `ScaledObject` bounded by `replicas.min` and `replicas.max` of the record. Load from Prometheus: `vllm:num_requests_waiting` (`waitingPerReplica` requests per replica), `vllm:num_requests_running` (`busyRatio` of `slotsPerReplica`, which is `--max-num-seqs`) and `vllm:kv_cache_usage_perc` (`kvCacheRatio`). Without Prometheus KEDA keeps the current count, and the schedule can still add a replica. Schedule: cron triggers, see below.
 - headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
 - дозвіл входу від Prometheus у `NetworkPolicy`.
 
-Для `llamacpp`, а також для `replicas.min: 0` без запланованих запусків, рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` знаходить так лише `local-simulator`. У `local` масштабування 1→3→1 симулятора перевіряє `make demo`.
+The render fails for `llamacpp`, and for `replicas.min: 0` without scheduled starts. Prometheus must scrape `<name>-metrics` itself: the `platform/monitoring/prometheus` chart finds only `local-simulator` this way. In `local`, `make demo` checks the 1 to 3 to 1 scaling of the simulator.
 
 The technical limit (006 FR-005) is `replicas.max`, and `catalog/schema.json` caps it at 4 per record. The chart itself does not check the cap.
 

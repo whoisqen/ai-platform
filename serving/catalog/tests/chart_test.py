@@ -460,7 +460,7 @@ class QueueAutoscalingTest(unittest.TestCase):
         self.assertEqual(found["num_requests_waiting"]["metadata"]["threshold"], "2")
         self.assertEqual(found["kv_cache_usage_perc"]["metadata"]["threshold"], "0.7")
         # cached blocks alone must not keep a model awake
-        self.assertEqual(found["kv_cache_usage_perc"]["metadata"]["activationThreshold"], "1")
+        self.assertEqual(found["kv_cache_usage_perc"]["metadata"]["activationThreshold"], "3")
 
     def test_a_replica_is_added_at_seventy_percent_of_the_slots(self):
         record = local_record("local-simulator")
