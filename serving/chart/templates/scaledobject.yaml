@@ -34,4 +34,11 @@ spec:
         threshold: {{ .Values.autoscaling.waitingPerReplica | quote }}
         # a missing series is an error, so KEDA keeps the current replica count
         ignoreNullValues: "false"
+    {{- if .Values.autoscaling.nightShift }}
+    # any number of night shift markers asks for one replica, so a second launch adds no server
+    - type: kubernetes-workload
+      metadata:
+        podSelector: {{ printf "ai-platform/night-shift-pool=%s" (required "pool: required catalog field" .Values.pool) | quote }}
+        value: "1000"
+    {{- end }}
 {{- end }}

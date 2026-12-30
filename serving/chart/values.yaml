@@ -54,6 +54,8 @@ autoscaling:
   # KEDA polling and HPA scale-down stabilization; the defaults of both projects
   pollingSeconds: 30
   scaleDownSeconds: 300
+  # keep one replica while a "Night shift" marker pod of the pool exists (006 T023)
+  nightShift: false
 
 # порожній список забороняє весь вхідний трафік
 network:
