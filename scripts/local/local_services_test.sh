@@ -15,6 +15,8 @@ s3_sh=$repo/scripts/local/s3.sh
 export AIP_S3_EXPIRY_INTERVAL=10
 # the node side of the network is played by containers with git and wget
 client_git=quay.io/argoproj/argocd:v3.6.7@sha256:a7a33ec4006a976e962585ba7333777e5c065ba92e7860b4d5f8a91f6e826910
+# the backup jobs upload with this image
+rclone=$(sed -n 's/^ *upload: *\(.*rclone.*\)$/\1/p' "$repo/platform/data/backup/values.yaml")
 busybox=docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -116,6 +118,31 @@ denied "suspend versioning" writer put-bucket-versioning --bucket backups --vers
 s3 writer put-object --bucket backups --key 6h/kept --body "$work/other" >/dev/null
 s3 reader get-object --bucket backups --key 6h/kept --version-id "$version" "$work/got" >/dev/null
 cmp -s "$work/copy" "$work/got" || fail "overwriting destroyed the copy"
+# the client of the backup charts, with their flags, in one part and in several
+rclone_upload() { # file-directory extra-flags...
+  local source=$1
+  shift
+  RCLONE_S3_ACCESS_KEY_ID=$WRITER_KEY RCLONE_S3_SECRET_ACCESS_KEY=$WRITER_SECRET \
+    on_network -v "$source:/work:ro" -e RCLONE_CONFIG=/dev/null -e RCLONE_S3_PROVIDER=Other \
+    -e "RCLONE_S3_ENDPOINT=http://$("$s3_sh" address)" -e RCLONE_S3_ACCESS_KEY_ID -e RCLONE_S3_SECRET_ACCESS_KEY \
+    "$rclone" copy /work ":s3:backups/6h/rclone" --no-check-dest --no-traverse --s3-no-check-bucket --s3-no-head --s3-no-head-object "$@"
+}
+mkdir -m 755 "$work/small" "$work/large"
+echo small >"$work/small/small.dump"
+head -c 12000000 /dev/urandom >"$work/large/large.dump"
+chmod 644 "$work/small/small.dump" "$work/large/large.dump"
+chmod 755 "$work"
+rclone_upload "$work/small" || fail "rclone cannot upload with the writer key"
+rclone_upload "$work/large" --s3-upload-cutoff 5M --s3-chunk-size 5M || fail "rclone cannot upload in parts with the writer key"
+chmod 700 "$work"
+for file in small/small.dump large/large.dump; do
+  s3 reader get-object --bucket backups --key "6h/rclone/${file#*/}" "$work/got" >/dev/null
+  cmp -s "$work/$file" "$work/got" || fail "${file#*/} differs after the upload"
+done
+[[ $(s3 reader head-object --bucket backups --key 6h/rclone/large.dump --query ETag --output text) == *-* ]] ||
+  fail "large.dump was not uploaded in parts"
+denied "delete an uploaded dump" writer delete-object --bucket backups --key 6h/rclone/large.dump
+ok "S3: rclone uploads with the writer key in one part and in several"
 denied "delete by the reader" reader delete-object --bucket backups --key 6h/kept
 ok "S3: the writer uploads and cannot delete, read or reconfigure"
 
@@ -127,9 +154,8 @@ ok "S3: retention rules of retention.tf are applied"
 
 [[ $(on_network "$busybox" wget -S -O /dev/null "http://$("$s3_sh" address)/backups/6h/kept" 2>&1) == *" 403 "* ]] ||
   fail "an anonymous request is not denied"
-for port in 8888 9333 8080 18888 19333 18080; do
-  ! on_network "$busybox" nc -z -w 2 "$prefix.232" "$port" 2>/dev/null || fail "port $port is open to the network"
-done
+listening=$(docker exec "$s3_name" netstat -ltn | awk '$1 ~ /^tcp/ {print $4}' | grep -v '^127\.' | sed 's/.*://' | sort -n | xargs)
+[[ $listening == "8333 18333" ]] || fail "ports listening outside loopback: $listening"
 # the S3 gRPC port can delete without S3 keys, so it must demand a client certificate
 reply=$( (sleep 2) | openssl s_client -connect "$prefix.232:18333" -alpn h2 2>&1 || true)
 grep -qi "certificate required" <<<"$reply" || fail "the S3 gRPC port accepts a client without a certificate"
@@ -217,6 +243,15 @@ while grep -qx 6h/old/copy <<<"$(listed)" || [[ $(versions) == *"$replaced"* ]];
   sleep 5
 done
 grep -qx 6h/fresh/copy <<<"$(listed)" || fail "a copy inside its term is gone"
+# a backup name is never reused: the expired copy must also lose its data and then its delete marker
+remaining() { s3 admin list-object-versions --bucket backups --prefix 6h/old/ --query '[Versions,DeleteMarkers][][].VersionId' --output text | sed 's/None//g'; }
+[[ -n $(remaining) ]] || fail "an expired copy must stay recoverable for the noncurrent days"
+age 6h/old 8
+deadline=$((SECONDS + 180))
+while [[ -n $(remaining) ]]; do
+  ((SECONDS < deadline)) || fail "data of an expired copy stays: $(s3 admin list-object-versions --bucket backups --prefix 6h/old/ --output json)"
+  sleep 5
+done
 ok "S3: expired and long-replaced copies are removed unattended"
 
 # git: push from the host, read from the network
