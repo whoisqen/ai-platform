@@ -28,7 +28,7 @@
 - [ ] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`. While `canaryHold` is set on a release (008 T015), its minimum is one replica, also in night schedules
 - [ ] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
 - [x] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`
-- [ ] T028 [US1] Alert on a workday when DeepSeek has fewer than two ready replicas from 10:00 to 17:00, in `observability/alerts/models.yaml`
+- [x] T028 [US1] Alert on a workday when DeepSeek has fewer than two ready replicas from 10:00 to 17:00, in `observability/alerts/models.yaml`
 
 ## Phase 4: User Story 2 - Нуль, пік і повернення (P1)
 
