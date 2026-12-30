@@ -373,8 +373,8 @@ test-dora:
 
 COST_VENV := .local/venv-cost
 
-# Offline: cost report and the no-blocking check (009 US3); AIP_LIVE= keeps the live chat request off.
-test-cost:
+# Offline: alert rules (test-alerts), cost report and no-blocking check (009 US3); AIP_LIVE= keeps the live chat request off.
+test-cost: test-alerts
 	python3 -m venv $(COST_VENV)
 	$(COST_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(COST_VENV)/bin/python -B scripts/reports/cost_test.py

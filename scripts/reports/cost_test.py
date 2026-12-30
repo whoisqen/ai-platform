@@ -5,6 +5,7 @@ import io
 import json
 import pathlib
 import re
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -71,6 +72,12 @@ class CostTest(unittest.TestCase):
         holidays = [date.fromisoformat(d) for d in schedule["calendar"]["holidays"]]
         weekdays = {int(d.strftime("%Y%m%d")) for d in holidays if d.weekday() < 5 and d.day > 1}
         self.assertEqual({int(d) for d in re.findall(r"< bool (20\d{6})", forecast)}, weekdays)
+
+    def test_make_test_cost_runs_the_alert_rule_tests(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        # quickstart: `make test-cost` shows that the notification arrives, so the promtool cases must run
+        recipe = subprocess.run(["make", "-n", "test-cost"], cwd=root, capture_output=True, text=True, check=True)
+        self.assertIn("observability/alerts/tests/alerts_test.py", recipe.stdout)
 
     def test_hours_and_cost_by_pool(self):
         start = stamp("2027-01-13 07:00")
