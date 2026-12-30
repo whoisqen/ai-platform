@@ -24,6 +24,7 @@
   "instructions": ["/etc/opencode/AGENTS.md"],
   "plugin": [
     "file:///opt/agent/plugins/action-log/index.ts",
+    "file:///opt/agent/plugins/loop-guard/index.ts",
     "file:///opt/agent/plugins/token-refresh/index.ts"
   ],
   "mcp": {

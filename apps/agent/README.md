@@ -60,7 +60,19 @@ Run it on the developer's computer and leave it running: it signs in through the
 
 Reports each tool call to the audit relay (`AUDIT_RELAY_URL`, default `http://127.0.0.1:8090`) with the user token from `AUDIT_TOKEN_FILE`. It sends only the tool, the path or command, the outcome, repository, commit and token count, and blocks changes and commands the relay does not accept. It has no storage credentials. See `apps/mcp-servers/README.md`.
 
+## plugins/loop-guard
+
+Stops a session that is stuck. A message of the employee resets it.
+
+| Stuck when | Effect |
+| --- | --- |
+| The same call gives the same result three times on the same workspace content (last 20 calls) | Advice on the third result, the next such call is refused |
+| The same command fails three times in a row with the same error (times and numbers ignored) | Advice to commit and ask, the command is refused |
+| No file in any worktree has changed for 30 minutes | Every call is refused until the employee writes |
+
+The 30-minute rule also stops a long read-only investigation; answer the agent to let it continue. The rules are tested on generated logs, not on recorded sessions of a real model.
+
 ## Tests
 
-- `make test-agent`: offline checks; `AIP_CONTAINER=1` also builds both images and runs the container in Docker. `AGENT_IMAGE` and `AGENT_RELAY_IMAGE` skip the builds.
+- `make test-agent`: loop guard (Node) and offline safety checks; `AIP_CONTAINER=1` also builds both images and runs the container in Docker. `AGENT_IMAGE` and `AGENT_RELAY_IMAGE` skip the builds.
 - `make test-agent-audit`: the action log.

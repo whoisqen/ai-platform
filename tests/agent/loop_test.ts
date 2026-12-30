@@ -18,9 +18,11 @@ function replay(steps: Step[]): number {
   let at = 0;
   for (const [index, step] of steps.entries()) {
     at += (step.minutes ?? 0.5) * 60_000;
-    if (guard.before({ tool: step.tool, args: step.args, state, at })) return index;
+    // after() gets the action as before() saw it, with the state it started from.
+    const action = { tool: step.tool, args: step.args, state, at };
+    if (guard.before(action)) return index;
     state = step.to ?? state;
-    guard.after({ tool: step.tool, args: step.args, state, at }, { output: step.output ?? "ok", failed: step.failed ?? false });
+    guard.after(action, { output: step.output ?? "ok", failed: step.failed ?? false });
   }
   return -1;
 }
@@ -130,7 +132,7 @@ test("after three equal errors the agent is told to save the work and ask", () =
   };
   run("a");
   run("b");
-  assert.match(run("c")!, /save.*ask/);
+  assert.match(run("c")!, /save.*ask/i);
   assert.match(guard.before({ tool: "bash", args: { command: "make test" }, state: "d", at: 0 })!, /same error/);
   assert.equal(guard.before({ tool: "bash", args: { command: "git commit -am wip" }, state: "d", at: 0 }), undefined);
 });
