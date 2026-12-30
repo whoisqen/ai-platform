@@ -65,3 +65,7 @@ spec:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   connection:
     bufferLimit: 50Mi
+  # vLLM takes this header over the priority set in the body (../queue.yaml).
+  headers:
+    earlyRequestHeaders:
+      remove: [x-vllm-priority]

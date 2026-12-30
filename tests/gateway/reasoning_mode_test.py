@@ -74,6 +74,11 @@ class ReasoningModeTest(unittest.TestCase):
                 _, body = gateway.upstream(self.docs, model, body={"priority": -100}, attempt=attempt)
                 self.assertEqual(body["priority"], 0 if model == "code" else 10, model)
 
+    def test_client_cannot_set_the_priority_by_header(self):
+        # vLLM prefers this header over the body field.
+        (policy,) = gateway.kind(self.docs, "ClientTrafficPolicy")
+        self.assertIn("x-vllm-priority", policy["spec"]["headers"]["earlyRequestHeaders"]["remove"])
+
     def test_a_forged_model_header_is_authorized_like_the_route(self):
         headers = {gateway.MODEL_HEADER: "code", EFFORT: "xhigh"}
         self.assertFalse(gateway.allowed(self.docs, headers, ["support"]))
