@@ -423,6 +423,7 @@ ai-platform-config/
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
+│   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001

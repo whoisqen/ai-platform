@@ -35,6 +35,10 @@ test-doctor:
 test-local-pins:
 	bash tests/images/cluster_images_test.sh
 
+# Stub cluster and stub OpenBao; no Docker needed.
+test-bootstrap-secrets:
+	bash scripts/local/bootstrap_secrets_test.sh
+
 # Cluster arguments per profile; no Docker needed.
 test-local-up:
 	bash scripts/local/up_test.sh

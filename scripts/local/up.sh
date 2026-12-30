@@ -359,6 +359,12 @@ if [[ $profile != ci ]]; then
   if [[ ${AIP_ROOT:-1} == 1 ]]; then
     kubectl apply -f "$repo/clusters/local/root.yaml" >/dev/null
     kubectl -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null
+
+    # OpenBao comes from Argo CD, so the script waits for it.
+    stage initial passwords
+    PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" generate
+    stage addresses and test accounts
+    PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" summary
   fi
 fi
 
