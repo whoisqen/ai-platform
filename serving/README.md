@@ -69,7 +69,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 - Вхідний трафік заборонено, доки не задано `network.ingressFrom`; вихідний заборонено повністю.
 - Межі CPU і пам'яті у `values.yaml` є припущеннями, вимірювань ще немає.
 
-Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Контрольного запиту чарт ще не робить, тому под стає готовим лише за `/health`. У кластері `local` із цим чартом запускались симулятор і llama.cpp (образ `local-model` з вагами всередині); vLLM не запускався.
+Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Сервер vLLM стає готовим лише після контрольного запиту, див. [`warmup/`](warmup/README.md). У кластері `local` із цим чартом запускались симулятор і llama.cpp (образ `local-model` з вагами всередині); vLLM не запускався.
 
 ## Autoscaling
 
@@ -127,6 +127,7 @@ The model layer is split between two directories:
 | `serving/catalog/<profile>/` | One file per model, validated by `catalog/schema.json` |
 | `serving/chart/` | One model server per release, configured by a catalog entry |
 | `serving/weights/` | Weight download and checksum verification |
+| `serving/warmup/` | Control request that gates traffic to a vLLM pod |
 | `serving/bench/` | Speed and cost measurements on one GPU |
 | `serving/prices.yaml`, `serving/schedule.yaml` | GPU hour prices and working hours |
 | `apps/gateway/` | The single entry point to the models: `chart/` and `routes.yaml`, see [its README](../apps/gateway/README.md) |

@@ -207,7 +207,19 @@ spec:
           ports:
             - {name: http, containerPort: 8000}
           startupProbe:
+            {{- if and (eq $engine "vllm") $context.output }}
+            # serving/warmup: no traffic before the control request succeeds
+            exec:
+              command:
+                - python3
+                - -c
+                - {{ .Files.Get "files/warmup.py" | required "files/warmup.py is missing" | quote }}
+                - http://127.0.0.1:8000
+                - {{ $name | quote }}
+            timeoutSeconds: 300
+            {{- else }}
             httpGet: {path: {{ $health }}, port: http}
+            {{- end }}
             periodSeconds: 10
             failureThreshold: {{ int .Values.startupFailureThreshold }}
           readinessProbe:

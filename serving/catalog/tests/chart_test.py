@@ -305,8 +305,10 @@ class WorkloadTest(unittest.TestCase):
                 self.assertEqual(security["capabilities"], {"drop": ["ALL"]})
                 for kind in ("requests", "limits"):
                     self.assertLessEqual({"cpu", "memory"}, set(container["resources"][kind]))
-                for probe in ("startupProbe", "readinessProbe", "livenessProbe"):
+                for probe in ("readinessProbe", "livenessProbe"):
                     self.assertEqual(container[probe]["httpGet"]["port"], "http")
+                # the vllm startup probe is the warm-up script (006 T009)
+                self.assertIn("exec" if engine == "vllm" else "httpGet", container["startupProbe"])
 
     def test_gpu_is_requested_only_when_the_record_has_it(self):
         self.assertEqual(server(render(CHAT))["resources"]["limits"]["nvidia.com/gpu"], 1)
