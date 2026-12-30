@@ -46,6 +46,15 @@ const (
 	sparseVector = "text"
 )
 
+// Stored is what the index holds about one chunk.
+type Stored struct {
+	ID     string
+	DocID  string
+	Source string
+	Path   string
+	Groups []string
+}
+
 // Index is the vector store. Every call is durable when it returns.
 type Index interface {
 	Upsert(ctx context.Context, points []Point) error

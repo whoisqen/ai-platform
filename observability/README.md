@@ -3,7 +3,7 @@
 Вміст моніторингу: панелі, цілі та правила алертів.
 Prometheus і Grafana встановлює `platform/monitoring/`.
 Панель стану платформи: `dashboards/platform.json`; перевірка: `python3 -B observability/dashboards/dashboards_test.py`.
-Алерти: `alerts/platform.yaml`, `alerts/backup.yaml`, `alerts/models.yaml` і `alerts/cost.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
+Алерти: `alerts/platform.yaml`, `alerts/backup.yaml`, `alerts/models.yaml`, `alerts/cost.yaml` і `alerts/index.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
 Availability and latency targets: `slo/`; check: `python3 -B observability/slo/slo_test.py` (part of `make test-alerts`). Nothing computes compliance over the window yet.
 Перед увімкненням GPU загального пулу мають отримати мітку `pool="shared"` (relabel, не підтв.), інакше `gpu.idle_at_night` будитиме чергового щоночі.
 
@@ -137,6 +137,13 @@ Prometheus keeps 24 hours, so month and day totals are recording rules that add 
 | `backup.restore_last_success` | час і результат щотижневого відновлення | 004 FR-009, US3 | немає | власна: 004 T023 |
 
 Успішний CronJob не доводить, що копія є в сховищі. Відновлення йде в тимчасовому кластері, тому основний Prometheus отримує лише «успіх» або «помилка».
+
+## Knowledge index
+
+| Показник | Метрика | Вимога | Джерело | Статус |
+| --- | --- | --- | --- | --- |
+| `index.lag` | `indexer_lag_seconds` | 007 US3.1, T025 (15 minutes) | `apps/indexer` | не підтв.: in our code and unit tests, not scraped yet (the indexer has no chart) |
+| `index.mismatch` | `indexer_reconcile_mismatch_ratio` | 007 T024, T025 (0.5%) | `apps/indexer` | не підтв.: in our code and unit tests, not scraped yet |
 
 ## Моніторинг і мережа
 

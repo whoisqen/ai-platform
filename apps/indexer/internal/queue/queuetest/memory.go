@@ -24,6 +24,7 @@ type pending struct {
 	target              string
 	priority            int
 	available, lockedTo time.Time
+	queued              time.Time
 }
 
 // NewMemory returns an empty store.
@@ -84,13 +85,23 @@ func (m *Memory) Enqueue(_ context.Context, changes []queue.Change) error {
 		switch {
 		case !ok:
 			m.next++
-			m.events[key] = &pending{Event: queue.Event{ID: m.next, Source: c.Source, Path: c.Path, Generation: 1}, target: c.Target, priority: c.Priority}
+			m.events[key] = &pending{Event: queue.Event{ID: m.next, Source: c.Source, Path: c.Path, Generation: 1}, target: c.Target, priority: c.Priority, queued: time.Now()}
 		case e.target != c.Target:
 			e.target, e.priority, e.available, e.Attempts = c.Target, min(e.priority, c.Priority), time.Time{}, 0
 			e.Generation++
 		}
 	}
 	return nil
+}
+
+func (m *Memory) Lag(context.Context) (time.Duration, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var oldest time.Duration
+	for _, e := range m.events {
+		oldest = max(oldest, time.Since(e.queued))
+	}
+	return oldest, nil
 }
 
 func (m *Memory) Claim(_ context.Context, lease time.Duration, maxPriority int) (*queue.Event, error) {

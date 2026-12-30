@@ -48,6 +48,39 @@ A document not modified for more than 12 months is marked `stale`. For files thi
 
 Removing a source from the list removes its documents from the index. An empty list is refused. Git sources need the `git` command.
 
+## Nightly reconciliation
+
+At 02:00 UTC the indexer reads every document again and compares chunk IDs and groups with the collection. Differences (lost or extra chunks, wrong groups, chunks of deleted documents or removed sources) are queued and repaired by the workers. Nothing is deleted for a source or document that cannot be read, but chunks readable by more groups than configured are queued anyway. A change younger than 15 minutes is not counted, except such chunks.
+
+## Unanswered questions
+
+`internal/gaps` turns a list of unanswered questions into one weekly digest per section owner (previous Monday to Monday, UTC): repeats are counted once, questions are cut to 300 characters, no asker is kept, and an owner gets only questions of groups that read their section. **It is not connected yet:** nothing records unanswered questions, there is no delivery channel and no schedule. Storing question text needs a decision on retention and masking first.
+
+## Metrics
+
+With `INDEXER_METRICS_ADDR` (for example `:9090`) the indexer serves `/metrics`: `indexer_lag_seconds`, the longer of the oldest queued change and the time since the least recently listed source was listed, and `indexer_reconcile_mismatch_ratio` after a complete nightly run. Alerts: `observability/alerts/index.yaml`.
+
+## Index versions
+
+Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each version is a separate indexer with its own `QDRANT_COLLECTION` (`documents_v1`, `documents_v2`) and its own `DATABASE_URL`, so every version applies deletions and revoked access by itself. The alias name must not be the name of a collection.
+
+```sh
+indexer versions switch documents_v2  # refused if it answers fewer control questions than the current one
+indexer versions check                # morning run; fails if the current version got worse, changes nothing
+indexer versions rollback             # within 7 days of the switch
+```
+
+**Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text. Neither `rollback` nor `switch` compares the rights of the two collections, so check this before running them.
+
+| Variable | Meaning |
+| --- | --- |
+| `VERSIONS_QUESTIONS` | JSON list of `{"question", "groups", "source", "path"}`, required |
+| `QDRANT_ALIAS` | Default `documents` |
+| `DATABASE_URL` | Where the last switch is recorded; the same value for all three commands |
+| `QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | As for the indexer; the model name is read from the collection |
+
+A question is answered when its document is among the first 5 results of the hybrid query, without the reranker. Search embeds with its own configured model, so a new model also needs search reconfigured; until then it finds the new version by words only. Not done: the CronJob for the morning check and a chart for a second indexer.
+
 ## Chunk payload
 
 `doc_id` (`<source>/<path>`), `source`, `path`, `heading`, `text`, `groups`, `owner`, `modified_at`, `stale`, `model`, `model_version`. Search (T018) filters by `groups`. Each point has two named vectors: `dense` (the embedding, cosine) and `text` (sparse keyword terms of the heading and text, IDF applied by Qdrant). A collection created without them must be deleted; a new tokenizer version (`lexical.Version`) indexes every document again, so an index built before this change fills the new collection.
@@ -55,7 +88,7 @@ Removing a source from the list removes its documents from the index. An empty l
 ## Not done yet
 
 - No chart.
-- Index versions and switching (T022), nightly reconciliation (T024): chunks lost from Qdrant are not noticed until the document changes.
+- Chunks lost from Qdrant are noticed by the nightly reconciliation, not before; a change of text in the store with the same ID is not noticed.
 - A new model with another vector size needs a new collection.
 - Real priority of employee queries over indexing needs the gateway queue (005). The indexer only sends small sequential batches and backs off on `429` and `503`.
 - Owners are not notified about rejected documents, and the 2000-page limit is not checked (only 500 MB).

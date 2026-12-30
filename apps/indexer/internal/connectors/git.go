@@ -20,6 +20,9 @@ type Git struct {
 	URL, Branch, Dir string
 	MaxBytes         int64
 
+	// One clone or fetch at a time: polling and reconciliation share the mirror.
+	syncing sync.Mutex
+
 	mu     sync.Mutex
 	commit string
 	times  map[string]int64
@@ -117,25 +120,35 @@ func gitMeta(e entry, stamp int64) Meta {
 	return Meta{Path: e.path, Version: fmt.Sprintf("%s-%d", e.sha, stamp), ModifiedAt: time.Unix(stamp, 0).UTC()}
 }
 
-// List fetches the branch and lists its files.
-func (g *Git) List(ctx context.Context) (Listing, error) {
+// update clones or fetches the mirror.
+func (g *Git) update(ctx context.Context) error {
+	g.syncing.Lock()
+	defer g.syncing.Unlock()
 	if !g.cloned() {
 		if err := os.RemoveAll(g.Dir); err != nil {
-			return Listing{}, fmt.Errorf("clear unfinished mirror: %w", err)
+			return fmt.Errorf("clear unfinished mirror: %w", err)
 		}
 		if _, err := g.run(ctx, "clone", "--quiet", "--mirror", "--", g.URL, g.Dir); err != nil {
-			return Listing{}, err
+			return err
 		}
 		if err := os.WriteFile(filepath.Join(g.Dir, complete), nil, 0o600); err != nil {
-			return Listing{}, fmt.Errorf("mark mirror: %w", err)
+			return fmt.Errorf("mark mirror: %w", err)
 		}
 	} else {
 		if _, err := g.run(ctx, "-C", g.Dir, "remote", "set-url", "origin", g.URL); err != nil {
-			return Listing{}, err
+			return err
 		}
 		if _, err := g.run(ctx, "-C", g.Dir, "fetch", "--quiet", "--prune", "origin"); err != nil {
-			return Listing{}, err
+			return err
 		}
+	}
+	return nil
+}
+
+// List fetches the branch and lists its files.
+func (g *Git) List(ctx context.Context) (Listing, error) {
+	if err := g.update(ctx); err != nil {
+		return Listing{}, err
 	}
 	commit, err := g.head(ctx)
 	if err != nil {

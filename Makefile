@@ -453,6 +453,11 @@ test-agent-audit:
 test-actions:
 	python3 -B tests/chat/actions_test.py
 
+# Offline: real servers against fakes; needs Go and openssl. index_test.py runs only with INDEXER_TEST_DATABASE_URL.
+test-knowledge:
+	python3 -B tests/knowledge/leak_test.py
+	python3 -B tests/knowledge/index_test.py
+
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
 
