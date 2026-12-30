@@ -30,6 +30,11 @@ class Runbook(unittest.TestCase):
             code = (ROOT / "infra/modules" / module / "main.tf").read_text(encoding="utf-8")
             self.assertIn(f'resource "{kind}" "{name}"', code)
 
+    def test_vpn_restore_sets_every_variable_an_untargeted_apply_needs(self):
+        section = self.text().split("## Restore the VPN", 1)[1].split("\n## ", 1)[0]
+        for name in ("system_user_data", "vpn_user_data", "state_replication_secrets"):
+            self.assertIn(f"export TF_VAR_{name}=", section)
+
     def test_local_links_resolve(self):
         for target in re.findall(r"\]\((?!https?:)([^)#]+)", self.text()):
             self.assertTrue((RUNBOOK.parent / target).exists(), target)

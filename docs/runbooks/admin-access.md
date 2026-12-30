@@ -7,7 +7,7 @@ For the case where Keycloak or the VPN is down and `prod` has to be repaired (00
 Keep outside the cluster, in the root key store ([secrets.md](../secrets.md)):
 
 - `talosconfig` and `kubeconfig` (D2), and `secrets.yaml` (R5) to create them again;
-- the state password (R1), the state access key (R2) and the Nebius login (R4);
+- the state password (R1), the state access key (R2), the replication keys (R3) and the Nebius login (R4);
 - the values of the `cluster` state: the private `tfvars`, `controlplane.yaml` (D1) and the current VPN user data;
 - for the VPN: `store_encryption_key`, `backup_passphrase` and the other secrets of S9, and a key that reads the copies (S11).
 
@@ -56,10 +56,12 @@ Do this as soon as the repair is done. The expiry does not close anything by its
 The server is built again from code and its database comes from the 6-hourly copy ([NetBird](../../infra/modules/netbird/README.md#restore-after-a-lost-server)). The VPN server has a public address of its own, so this needs no temporary access.
 
 1. Build the user data with the same `secrets` as before and `restore` set to the reading key. The module is not wired into `infra/envs/` yet, so take its `user_data` output from the root that calls it.
-2. Replace the server, and its boot disk if the disk is lost or damaged:
+2. Replace the server, and its boot disk if the disk is lost or damaged. This apply has no `-target`, so it needs every variable that is not in `cluster.tfvars`; the replication keys only if `state_replication` is set there. Read the plan before you confirm it:
 
    ```bash
+   export TF_VAR_system_user_data="$(cat <private>/controlplane.yaml)"
    export TF_VAR_vpn_user_data="$(cat <private>/vpn-user-data-restore)"
+   read -rs TF_VAR_state_replication_secrets && export TF_VAR_state_replication_secrets="$TF_VAR_state_replication_secrets"  # {source="<key>",destination="<key>"}
    tofu -chdir=infra/envs/prod/cluster apply -var-file=<private>/cluster.tfvars \
      -replace=module.nodes.nebius_compute_v1_instance.vpn \
      -replace=module.nodes.nebius_compute_v1_disk.vpn
@@ -67,7 +69,7 @@ The server is built again from code and its database comes from the 6-hourly cop
 
    Leave out the second `-replace` to keep a healthy disk: the database is on it and is then not restored from a copy.
 3. After a restore on an empty disk, give the routing peer a new setup key as the NetBird README describes.
-4. Build the user data again without `restore` and apply, so the reading key leaves the server's user data.
+4. Build the user data again without `restore`, set `TF_VAR_vpn_user_data` to it and apply in the same shell, so the reading key leaves the server's user data.
 
 ## Not verified
 
