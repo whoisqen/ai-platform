@@ -61,16 +61,21 @@ def chat(*messages):
 
 
 class RenderTest(unittest.TestCase):
+    @staticmethod
+    def scripts(*extra):
+        return [lua for d in render(*extra) if d["kind"] == "EnvoyExtensionPolicy" for lua in d["spec"]["lua"]]
+
     def test_policy_targets_the_gateway(self):
         (policy,) = [d for d in render("--values", str(LIMITS)) if d["kind"] == "EnvoyExtensionPolicy"]
         self.assertEqual(policy["spec"]["targetRefs"],
                          [{"group": "gateway.networking.k8s.io", "kind": "Gateway", "name": "models"}])
-        (lua,) = policy["spec"]["lua"]
+        # The last script: the department label of the token check comes before it.
+        lua = policy["spec"]["lua"][-1]
         self.assertEqual(lua["type"], "Inline")
-        self.assertIn("envoy_on_request", lua["inline"])
+        self.assertIn("file_limit", lua["inline"])
 
     def test_absent_without_its_values(self):
-        self.assertNotIn("EnvoyExtensionPolicy", [d["kind"] for d in render()])
+        self.assertEqual([lua for lua in self.scripts() if "file_limit" in lua["inline"]], [])
 
 
 class FilterTest(unittest.TestCase):

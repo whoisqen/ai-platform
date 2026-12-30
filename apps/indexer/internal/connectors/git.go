@@ -19,6 +19,8 @@ import (
 type Git struct {
 	URL, Branch, Dir string
 	MaxBytes         int64
+	// Match selects other files than the documents the index supports.
+	Match func(string) bool
 
 	// One clone or fetch at a time: polling and reconciliation share the mirror.
 	syncing sync.Mutex
@@ -167,7 +169,7 @@ func (g *Git) List(ctx context.Context) (Listing, error) {
 		switch {
 		case !utf8.ValidString(e.path):
 			out.Skipped = append(out.Skipped, e.path)
-		case visible(e.path):
+		case visible(e.path, g.Match):
 			out.Documents = append(out.Documents, gitMeta(e, times[e.path]))
 		}
 	}
@@ -183,7 +185,7 @@ func (g *Git) Read(ctx context.Context, name string) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	if !visible(name) {
+	if !visible(name, g.Match) {
 		return Document{}, ErrNotFound
 	}
 	entries, err := g.tree(ctx, commit, "--", name)

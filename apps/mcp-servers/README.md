@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc`, `search` і `actions` (лише на імітаціях). Програма `audit` веде журнал дій агента (не є MCP-сервером).
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc`, `search`, `graph` і `actions` (лише на імітаціях). Програма `audit` веде журнал дій агента (не є MCP-сервером).
 
 ## Перевірка токена
 
@@ -31,6 +31,19 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 | `MCP_SEARCH_LINKS` | JSON object, source name to base URL; a source without it has no `link` |
 
 `make test-search-qdrant` (needs Docker) writes with the indexer and reads with search against a real Qdrant.
+
+## query_graph tool
+
+`query_graph` takes `entity` (a name, case-insensitive, or an id such as `service:billing-api`), `relation` (`calls`, `about` or `for`; all by default) and `depth` (1 by default, 3 at most). It returns what depends on or refers to the entity: `nodes` with `owner` and `distance`, `relations` (`from` calls `to`), `owners` and `truncated`. It does not list what the entity itself depends on.
+
+Groups come only from the verified token. Closed nodes and links are not shown, not counted and not passed through; a closed entity answers `not_found` like a missing one. Every row is checked again in the server. An answer holds 200 nodes at most. Errors: `not_found`, `invalid_query`, `unavailable`.
+
+| Variable | Meaning |
+| --- | --- |
+| `NEO4J_URL` | HTTP address; without it the tool answers `unavailable` |
+| `NEO4J_USER`, `NEO4J_PASSWORD` | Required with the URL |
+
+`make test-knowledge` (needs Docker) builds a graph with the indexer in a real Neo4j and reads it through this server.
 
 ## actions tools
 

@@ -50,7 +50,7 @@ helm template gateway "$gateway" --namespace envoy-gateway-system -f "$gateway/v
 
 # The file limits are off in every profile; only their schema is checked here.
 helm template gateway "$gateway" --namespace envoy-gateway-system -f apps/gateway/routes.yaml -f apps/gateway/file-limits/values.yaml \
-  --show-only templates/file-limits.yaml >"$work/file-limits.yaml"
+  --show-only templates/lua.yaml >"$work/file-limits.yaml"
 
 # Model Services from serving/chart: same names and port as in the routes.
 for model in "local-chat llamacpp" "local-simulator simulator"; do
@@ -133,7 +133,8 @@ for image in images:
     check(pinned.search(image), f"image without digest: {image}")
 
 # Envoy Gateway configuration required by Agent Router.
-check(config["extensionApis"] == {"enableBackend": True}, "extensionApis: only enableBackend is needed")
+# enableLua is for the department label filter of apps/gateway.
+check(config["extensionApis"] == {"enableBackend": True, "enableLua": True}, "extensionApis: only enableBackend and enableLua are needed")
 check(config.get("proxyTopologyInjector", {}).get("disabled") is True, "topology injector is not disabled")
 manager = config["extensionManager"]
 check(manager["hooks"]["xdsTranslator"]["post"] == ["Translation", "Cluster", "Route"], "extensionManager: hooks")

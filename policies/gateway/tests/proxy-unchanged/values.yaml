@@ -1,0 +1,7 @@
+# The CLI passes the resource as oldObject, so this is an update that leaves spec unchanged.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Values
+metadata:
+  name: update
+globalValues:
+  request.operation: UPDATE

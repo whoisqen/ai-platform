@@ -25,7 +25,7 @@ LOCAL_ADDRESS = re.compile(r"\b10\.5\.0\.\d+")
 MODEL_CHART = "serving/chart"
 PROD_SERVICES = {
     "prometheus", "keda", "ingress", "agent-router", "gateway", "kyverno", "postgres", "external-secrets",
-    "openbao", "loki", "grafana", "alertmanager", "datadog", "gpu-operator", "storage", "keycloak",
+    "openbao", "loki", "grafana", "alertmanager", "datadog", "gpu-operator", "storage", "keycloak", "gateway-admission",
 }
 
 
@@ -78,6 +78,9 @@ class ProfileTest(unittest.TestCase):
                     if name == "root":
                         continue
                     chart = ROOT / spec["source"]["path"]
+                    if spec["source"]["path"].startswith("policies/"):
+                        self.assertTrue(list(chart.glob("*.yaml")), f"no rules in {chart}")
+                        continue
                     self.assertTrue((chart / "Chart.yaml").is_file(), f"no chart in {chart}")
                     for values in helm(app).get("valueFiles", []):
                         self.assertTrue((chart / values).is_file(), f"no values file {values}")

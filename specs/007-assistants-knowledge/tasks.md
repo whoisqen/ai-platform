@@ -66,10 +66,10 @@
 
 **Independent Test**: На демонстраційних репозиторіях порівняти відповідь із відомим списком.
 
-- [ ] T027 [US4] Написати тести відомих залежностей і закритих вузлів у `tests/knowledge/graph_test.py`
+- [x] T027 [US4] Написати тести відомих залежностей і закритих вузлів у `tests/knowledge/graph_test.py`
 - [ ] T028 [US4] Розгорнути Neo4j у `platform/data/neo4j/`
-- [ ] T029 [US4] Будувати технічні зв'язки з коду й бізнес-зв'язки з полів CRM, helpdesk і Jira без LLM у `apps/indexer/internal/graph/`
-- [ ] T030 [US4] Реалізувати `query_graph` із фільтром груп у `apps/mcp-servers/internal/graph/`
+- [x] T029 [US4] Будувати технічні зв'язки з коду й бізнес-зв'язки з полів CRM, helpdesk і Jira без LLM у `apps/indexer/internal/graph/`
+- [x] T030 [US4] Реалізувати `query_graph` із фільтром груп у `apps/mcp-servers/internal/graph/`
 
 ## Phase 7: User Story 5 - Агент для коду (P1)
 

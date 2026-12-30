@@ -60,9 +60,14 @@ func Supported(name string) (markdown, ok bool) {
 	return false, false
 }
 
-// visible rejects unsupported and hidden paths.
-func visible(name string) bool {
-	_, ok := Supported(name)
+// visible rejects hidden paths and those match refuses; without match only supported documents pass.
+func visible(name string, match func(string) bool) bool {
+	ok := false
+	if match != nil {
+		ok = match(name)
+	} else {
+		_, ok = Supported(name)
+	}
 	return ok && !strings.HasPrefix(name, ".") && !strings.Contains(name, "/.")
 }
 

@@ -1,6 +1,6 @@
 # indexer
 
-Keeps the Qdrant search index in step with document sources (stage 007, T015 and T016).
+Keeps the Qdrant search index in step with document sources (stage 007, T015 and T016) and builds the graph of links (T029).
 
 **The first version indexes Markdown (`.md`, `.markdown`) and plain text (`.txt`) only** in directories and Git. Other files are ignored: no PDF, Word, spreadsheets or scans. Confluence, Jira, CRM and helpdesk records are turned into Markdown (see Remote sources).
 
@@ -112,6 +112,25 @@ indexer versions rollback             # within 7 days of the switch
 | `QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | As for the indexer; the model name is read from the collection |
 
 A question is answered when its document is among the first 5 results of the hybrid query, without the reranker. Search embeds with its own configured model, so a new model also needs search reconfigured; until then it finds the new version by words only. Not done: the CronJob for the morning check and a chart for a second indexer.
+
+## Graph of links (T029)
+
+With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minutes, without a model. `indexer graph-once` builds it a single time and needs only `INDEXER_CONFIG` and the `NEO4J_*` variables. A source takes part when it has one of these fields; both need `groups` (no `path_groups`).
+
+| Field | Meaning |
+| --- | --- |
+| `"service": "billing-api"` | The source is the code of this service; `owner` (the team) is required |
+| `"records": true` | The source holds `.json` exports from CRM, helpdesk or Jira |
+
+- **Technical links.** A service `calls` another when its code or configuration holds an `http`, `https` or `grpc` URL with the other service's name as host (`http://billing-api`, `http://billing-api.payments.svc.cluster.local`). Public domains, `host:port` values without a scheme, addresses assembled at run time and test files are not seen.
+- **Business links.** An export is `{"records": [{"kind", "id", "name", "owner", "service", "customer"}]}`, `kind` being `customer`, `ticket`, `issue` or `deal`. A record is `about` its service and `for` its customer. The remote connectors (T023) do not produce this format yet.
+- **Access.** Nodes and links carry the groups of their source. A node declared by two sources keeps only the groups both have. Links to undeclared nodes are dropped.
+- **Failures.** Each build replaces the whole graph in one transaction. A source or file that cannot be read is left out, so revoked access never stays behind; it returns with the next successful build. A cancelled build writes nothing. If Neo4j is unreachable the old graph stays, with its old groups, until a write succeeds.
+
+| Variable | Meaning |
+| --- | --- |
+| `NEO4J_URL` | HTTP address, for example `http://neo4j.neo4j:7474` |
+| `NEO4J_USER`, `NEO4J_PASSWORD` | Required with the URL |
 
 ## Chunk payload
 

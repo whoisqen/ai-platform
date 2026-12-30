@@ -21,6 +21,8 @@ from dashboards_test import (  # noqa: E402
     query_labels,
     query_metrics,
     readme_indicators,
+    deployment_prices,
+    selects,
 )
 
 REPO = "https://github.com/whoisqen/ai-platform/blob/main/"
@@ -29,6 +31,8 @@ ROOT = ALERTS.parent.parent
 # Labels for filtering and grouping that the dashboards do not have.
 QUERY_LABELS = SAFE_LABELS | {"service", "cronjob", "pool", "statefulset", "pod"}
 QUERY_LABELS |= {"condition", "owner_kind", "owner_name", "poddisruptionbudget"}
+# The department is a group name from the verified token, never an employee (004 FR-016).
+QUERY_LABELS |= {"department", "gen_ai_backend", "gen_ai_token_type"}
 QUERY_LABELS |= {"scaledObject", "scaler"}
 SHOWN_LABELS = {"namespace", "service", "instance", "gpu"}
 
@@ -122,6 +126,20 @@ class AlertsTest(unittest.TestCase):
         self.assertTrue(lists)
         for days in lists:
             self.assertEqual(days, expected)
+
+    def test_cost_rule_prices_match_catalog_and_prices_file(self):
+        rules = yaml.safe_load((ALERTS / "cost-estimate.yaml").read_text(encoding="utf-8"))
+        rules = [r for group in rules["groups"] for r in group["rules"]]
+        (expr,) = [r["expr"] for r in rules if r.get("record") == "gateway:deployment_cost_dollars:hourly"]
+        terms = re.findall(r"kube_deployment_status_replicas_ready\{([^}]*)\}\s*\* (\d+\.\d+)", expr)
+        self.assertEqual(expr.count("kube_deployment_status_replicas_ready"), len(terms))
+        for name, price in deployment_prices().items():
+            self.assertEqual([float(v) for sel, v in terms if selects(sel, name)], [price], name)
+
+    def test_cost_rule_backends_are_catalog_deployments(self):
+        # The rule joins the gateway backend name to the Deployment name; a mismatch would drop the cost silently.
+        routes = yaml.safe_load((ROOT / "apps" / "gateway" / "routes.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(set(routes["departments"]["backends"]), set(deployment_prices()))
 
     def test_only_idle_spend_pages_at_night(self):
         paged = {r["alert"] for r in self.alerts if r.get("labels", {}).get("night_page")}
