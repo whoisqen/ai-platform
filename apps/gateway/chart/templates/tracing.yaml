@@ -1,4 +1,4 @@
-{{- $tracing := .Values.tracing | default (.Files.Get "tracing.yaml" | fromYaml).tracing }}
+{{- $tracing := include "gateway.tracing" . | fromYaml }}
 {{- if and $tracing.enabled (not .Values.canaryOnly) }}
 # Lets the extProc sidecar of Envoy send traces to Langfuse.
 apiVersion: networking.k8s.io/v1

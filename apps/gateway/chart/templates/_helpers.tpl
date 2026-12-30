@@ -10,3 +10,12 @@
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{/* tracing.yaml with values overrides applied per key, so a lone enabled=true keeps env. */}}
+{{- define "gateway.tracing" -}}
+{{- $tracing := (.Files.Get "tracing.yaml" | fromYaml).tracing }}
+{{- range $key, $value := .Values.tracing }}
+{{- $_ := set $tracing $key $value }}
+{{- end }}
+{{- toYaml $tracing }}
+{{- end }}

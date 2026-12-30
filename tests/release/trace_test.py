@@ -77,6 +77,15 @@ class TraceRenderTest(unittest.TestCase):
         self.assertIsNone(self.env_of(docs))
         self.assertEqual(self.egress(docs), [])
 
+    def test_a_values_override_of_the_switch_keeps_the_settings_file(self):
+        # The cluster applications render without -f tracing.yaml, so a partial override must not drop env.
+        args = ["helm", "template", "gateway", str(CHART), "-n", "envoy-gateway-system",
+                "-f", str(GATEWAY / "routes.yaml"), "--set", "tracing.enabled=true"]
+        out = subprocess.run(args, capture_output=True, encoding="utf-8", check=True).stdout
+        docs = [doc for doc in yaml.safe_load_all(out) if doc]
+        self.assertEqual(self.env_of(docs), settings()["env"])
+        self.assertEqual(len(self.egress(docs)), 1)
+
     def test_enabled_sets_the_exporter_and_opens_langfuse_only(self):
         docs = self.render("true")
         self.assertEqual(self.env_of(docs), settings()["env"])

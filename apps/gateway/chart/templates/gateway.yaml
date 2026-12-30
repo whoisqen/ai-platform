@@ -34,7 +34,7 @@ spec:
     kubernetes:
       resources:
         {{- toYaml .Values.resources.extProc | nindent 8 }}
-      {{- $tracing := .Values.tracing | default (.Files.Get "tracing.yaml" | fromYaml).tracing }}
+      {{- $tracing := include "gateway.tracing" . | fromYaml }}
       {{- if $tracing.enabled }}
       env:
         {{- toYaml $tracing.env | nindent 8 }}
