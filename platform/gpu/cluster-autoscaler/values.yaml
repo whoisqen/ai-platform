@@ -17,6 +17,8 @@ cluster-autoscaler:
     max-node-provision-time: 5m
     scale-down-enabled: true
     scale-down-unneeded-time: 10m
+    # a model server drains for up to 930 seconds; the default of 600 would cut its answers
+    max-graceful-termination-sec: 960
 
   # Limits were not measured and must be checked on a live cluster.
   resources:

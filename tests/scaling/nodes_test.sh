@@ -77,6 +77,11 @@ for profile in local prod; do
   has "$work/$profile.yaml" '"\.\*-preemptible\$"' "$profile priorities"
 done
 
+# FR-004: a drained model server gets its 930 seconds, the autoscaler default is 600
+for profile in local prod; do
+  has "$work/$profile.yaml" '- --max-graceful-termination-sec=960$' "$profile autoscaler"
+done
+
 autoscaler="$(grep -l 'image: "*registry.k8s.io/autoscaling/' "$work/local"/*)"
 has "$work/local.yaml" '--cloud-provider=kwok$' local
 # simulated nodes have no CSINode object, and without this flag every autoscaler loop aborts
