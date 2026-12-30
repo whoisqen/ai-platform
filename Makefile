@@ -371,6 +371,15 @@ renovate-validate:
 test-dora:
 	python3 -B scripts/reports/dora_test.py
 
+COST_VENV := .local/venv-cost
+
+# Offline: cost report and the no-blocking check (009 US3); AIP_LIVE= keeps the live chat request off.
+test-cost:
+	python3 -m venv $(COST_VENV)
+	$(COST_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(COST_VENV)/bin/python -B scripts/reports/cost_test.py
+	AIP_LIVE= $(COST_VENV)/bin/python -B tests/cost/no_block_test.py
+
 # Reads the GitHub API; GITHUB_TOKEN raises the rate limit.
 DORA_REPO ?= whoisqen/ai-platform
 .PHONY: dora-report
