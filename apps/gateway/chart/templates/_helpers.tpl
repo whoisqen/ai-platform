@@ -16,7 +16,8 @@
 {{- $rule := .rule }}
 {{- $salts := .salts }}
 {{- $queue := .queue }}
-{{- $limits := .limits -}}
+{{- $limits := .limits }}
+{{- $files := .files -}}
 - matches:
     - headers:
         - {type: Exact, name: x-ai-eg-model, value: {{ $rule.model | quote }}}
@@ -34,6 +35,11 @@
       {{- end }}
       {{- if $ref.kwargs }}
       {{- $salt := index $salts $rule.model }}
+      {{- $record := $files.Get (printf "catalog/%s.yaml" $ref.backend) | fromYaml }}
+      {{- if not $record.repetitionDetection }}
+      {{- fail (printf "catalog: no entry with repetitionDetection for the server %s" $ref.backend) }}
+      {{- end }}
+      {{- $repeats := $record.repetitionDetection }}
       modelNameOverride: {{ $ref.modelName | default $ref.backend }}
       bodyMutation:
         # A top-level reasoning_effort or chat_template would override the mode below.
@@ -43,13 +49,15 @@
             value: {{ toJson $ref.kwargs | quote }}
           - path: priority
             value: {{ (hasKey $queue.models $rule.model | ternary (index $queue.models $rule.model) $queue.default) | toString | quote }}
+          - path: repetition_detection
+            value: {{ dict "min_pattern_size" (int $repeats.minPatternSize) "max_pattern_size" (int $repeats.maxPatternSize) "min_count" (int $repeats.minCount) | toJson | quote }}
           {{- if $salt }}
           - path: cache_salt
             value: {{ toJson $salt | quote }}
           {{- end }}
           {{- if has $rule.model $limits.models }}
           - path: thinking_token_budget
-            value: {{ $limits.thinkingTokenBudget | int | toString | quote }}
+            value: {{ required (printf "catalog: %s has no thinkingTokenBudget" $ref.backend) $record.thinkingTokenBudget | int | toString | quote }}
           {{- end }}
       {{- end }}
     {{- end }}

@@ -8,6 +8,7 @@
 {{- $salts := ($.Files.Get "cache-salt.yaml" | fromYaml).salts }}
 {{- $queue := $.Files.Get "queue.yaml" | fromYaml }}
 {{- $limits := ($.Files.Get "limits.yaml" | fromYaml).reasoning }}
+{{- $request := ($.Files.Get "limits.yaml" | fromYaml).request }}
 {{- $found := dict }}
 {{- range $.Values.departments.models }}
 {{- if eq .name $cache.model }}
@@ -41,7 +42,7 @@ spec:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   rules:
     {{- range $rule := $rules }}
-    {{- include "gateway.rule" (dict "rule" $rule "salts" $salts "queue" $queue "limits" $limits "timeout" $.Values.requestTimeout) | nindent 4 }}
+    {{- include "gateway.rule" (dict "rule" $rule "salts" $salts "queue" $queue "limits" $limits "timeout" $request.timeout "files" $.Files) | nindent 4 }}
     {{- end }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
@@ -105,7 +106,7 @@ spec:
       backendRefs:
         - {group: gateway.envoyproxy.io, kind: Backend, name: {{ $model }}, port: 8000}
       timeouts:
-        request: {{ $.Values.requestTimeout }}
+        request: {{ $request.timeout }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyExtensionPolicy

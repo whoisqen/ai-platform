@@ -70,7 +70,8 @@ Rendered only with the token check. One `BackendTrafficPolicy` per model name.
 | `fallback.yaml` | `code` and `reasoning` move from `deepseek` to `qwen-shared` (thinking on) on connect failure, 502 or 503; never the other way |
 | `affinity.yaml` | consistent hash on the `x-conversation-id` request header |
 | `cache-salt.yaml` | `cache_salt: developers` on `code` and `reasoning`; removed from requests to shared models |
-| `limits.yaml` | `reasoning`: concurrent requests (the rest wait) and `thinking_token_budget`; values are assumptions |
+| `limits.yaml` | `reasoning`: concurrent requests (the rest wait); `request`: body up to 200 MiB and 3600 s for a whole answer; values are assumptions |
+| `chart/catalog/` | links to `serving/catalog/prod/`: `repetition_detection` of the server on every request and its `thinking_token_budget` on `reasoning` |
 | `queue.yaml` | sets the vLLM `priority` of every request, `code` first; the `X-Vllm-Priority` client header is removed |
 
 The model servers provide the rest, set in `serving/catalog/prod/` (checked by render only, not on a GPU):
@@ -82,8 +83,9 @@ The model servers provide the rest, set in `serving/catalog/prod/` (checked by r
 Limitations:
 
 - `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`. The `x-department` header of the label below is set after the route is chosen, so it cannot select a salt as it is; no other path is implemented or tested.
-- The repeated JSON key bypass above also applies to `cache_salt`, `priority` and `thinking_token_budget`.
-- The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against `requestTimeout`, so a long queue ends in a timeout error.
+- The repeated JSON key bypass above also applies to `cache_salt`, `priority`, `thinking_token_budget` and `repetition_detection`.
+- The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against the request timeout, so a long queue ends in a timeout error.
+- A request is held in memory, so only a few of the largest size fit the 1 GiB limit at once. A request above the retry buffer of Envoy is not expected to be repeated on the fallback model. Neither is verified on a live cluster.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
 
 ## Semantic cache
