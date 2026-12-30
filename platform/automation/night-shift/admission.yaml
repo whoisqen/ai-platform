@@ -28,6 +28,12 @@ spec:
         || object.spec.arguments.parameters.all(p, p.all(k, k in ['name', 'value'])
         && (!has(p.value) || !string(p.value).contains('{{')))
       message: a parameter is a name and a plain value without double braces
+    - expression: >-
+        !has(object.spec.arguments) || !has(object.spec.arguments.parameters)
+        || object.spec.arguments.parameters.all(p, has(p.name)
+        && (p.name in ['until', 'reason']
+        || (p.name in ['closed', 'code', 'deepseek'] && has(p.value) && string(p.value) in ['yes', 'no'])))
+      message: only the fields of the form, and yes or no for a pool
     - expression: "!has(object.status) || object.status.all(k, k in ['startedAt', 'finishedAt'])"
       message: a new workflow cannot carry a stored specification
 ---

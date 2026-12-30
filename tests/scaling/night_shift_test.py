@@ -174,6 +174,10 @@ class Admission(unittest.TestCase):
             ("tag", {"name": "reason", "value": "{{workflow.name}}"}),
             ("config map value", {"name": "reason", "valueFrom": {"configMapKeyRef": {"name": "a", "key": "b"}}}),
             ("templated default", {"name": "code", "value": "no", "default": "{{=1}}"}),
+            ("templated name", {"name": "{{=sprig.now()}}", "value": "yes"}),
+            ("unknown name", {"name": "extra", "value": "yes"}),
+            ("pool value outside the choices", {"name": "closed", "value": "maybe"}),
+            ("pool without a value", {"name": "closed"}),
         ):
             with self.subTest(name):
                 self.assertFalse(self.admitted({"arguments": {"parameters": full + [parameter]}}))
