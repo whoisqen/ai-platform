@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Automatic rollback with a fake cluster, repository and clock."""
 
+import base64
 import os
 import pathlib
 import sys
 import unittest
+import urllib.error
 from unittest import mock
 
 import yaml
@@ -166,6 +168,68 @@ class RetryTest(unittest.TestCase):
                 self.assertFalse(cluster.route)
                 self.assertTrue(cluster.automated)
                 self.assertIsNotNone(repository.proposed)
+
+
+class FakeGitHub:
+    """Only what open_pull_request calls; the chosen call fails once, before or after it took effect."""
+
+    def __init__(self, failing, applied):
+        self.failing, self.applied = failing, applied
+        self.branches, self.pulls, self.files = set(), [], {("main", path): text for path, text in Repository([]).files.items()}
+
+    def __call__(self, path, method="GET", body=None):
+        fail = self.failing == (method, path.split("?")[0].split("/")[1])
+        if fail:
+            self.failing = None
+            if not self.applied:
+                raise OSError("down")
+        result = self.handle(path, method, body)
+        if fail:
+            raise OSError("response lost")
+        return result
+
+    def handle(self, path, method, body):
+        if path == "/git/ref/heads/main":
+            return {"object": {"sha": "head"}}
+        if path == "/git/refs":
+            branch = body["ref"].removeprefix("refs/heads/")
+            if branch in self.branches:
+                raise urllib.error.HTTPError(path, 422, "exists", None, None)
+            self.branches.add(branch)
+            for file in (rollback.CANARY_FILE, rollback.STABLE_APP_FILE):
+                self.files[branch, file] = self.files["main", file]
+            return {}
+        if path.startswith("/contents/"):
+            file, _, branch = path.removeprefix("/contents/").partition("?ref=")
+            if method == "PUT":
+                self.files[body["branch"], file] = base64.b64decode(body["content"]).decode()
+                return {}
+            return {"sha": "blob", "content": base64.b64encode(self.files[branch, file].encode()).decode()}
+        if method == "POST":
+            self.pulls.append(body["head"])
+            return {"number": len(self.pulls)}
+        return [{"number": n + 1} for n, head in enumerate(self.pulls) if path.endswith(f":{head}&state=all")]
+
+
+class ResumeTest(unittest.TestCase):
+    def test_a_failure_halfway_leaves_one_branch_and_one_pull_request(self):
+        for failing in (("POST", "git"), ("PUT", "contents"), ("POST", "pulls")):
+            for applied in (False, True):
+                with self.subTest(failing=failing, applied=applied):
+                    log, clock = [], Clock()
+                    github = FakeGitHub(failing, applied)
+                    repository = rollback.Repository("owner/name", "token")
+                    repository._call, repository.merged = github, lambda number: number == 1
+
+                    def sleep(seconds):
+                        clock.now += seconds
+                        self.assertLess(clock.now, 1000, "the rollback does not finish")
+
+                    with mock.patch.object(rollback.time, "time", lambda: clock.now):
+                        rollback.watch(lambda: healthy(error_ratio=0.5), Cluster(log), repository, clock=clock, sleep=sleep)
+                    self.assertEqual((len(github.branches), len(github.pulls)), (1, 1))
+                    (branch,) = github.branches
+                    self.assertIn("share: 0", github.files[branch, rollback.CANARY_FILE])
 
 
 def run_script(manifest, environment):

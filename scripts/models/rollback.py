@@ -60,7 +60,8 @@ def retry(step, sleep, interval):
         try:
             return step()
         except API_ERRORS as error:
-            print(f"rollback: API call failed: {type(error).__name__}", file=sys.stderr)
+            # The status tells a missing permission from an outage.
+            print(f"rollback: API call failed: {type(error).__name__} {getattr(error, 'code', '')}", file=sys.stderr)
             sleep(interval)
 
 
@@ -68,8 +69,10 @@ def roll_back(cluster, repository, reason, sleep, interval):
     def until_done(step):
         return retry(step, sleep, interval)
 
+    branch = f"release/rollback-{int(time.time())}"
+
     def propose():
-        return repository.open_pull_request(f"release/rollback-{int(time.time())}", f"Roll back the canary: {reason}", pull_request_files(repository.read))
+        return repository.open_pull_request(branch, f"Roll back the canary: {reason}", pull_request_files(repository.read))
 
     # Sync goes off first, otherwise Argo CD would recreate the route at once.
     until_done(lambda: cluster.set_auto_sync(False))
@@ -130,7 +133,7 @@ class Cluster:
 
 class Repository:
     def __init__(self, name, token):
-        self.base, self.token = f"https://api.github.com/repos/{name}", token
+        self.base, self.token, self.owner = f"https://api.github.com/repos/{name}", token, name.split("/")[0]
 
     def _call(self, path, method="GET", body=None):
         return request(self.base + path, self.token, method, body)
@@ -139,11 +142,20 @@ class Repository:
         return base64.b64decode(self._call(f"/contents/{path}?ref=main")["content"]).decode()
 
     def open_pull_request(self, branch, title, files):
+        """Safe to repeat with the same branch: whatever an earlier attempt did is kept."""
         head = self._call("/git/ref/heads/main")["object"]["sha"]
-        self._call("/git/refs", "POST", {"ref": f"refs/heads/{branch}", "sha": head})
+        try:
+            self._call("/git/refs", "POST", {"ref": f"refs/heads/{branch}", "sha": head})
+        except urllib.error.HTTPError as error:
+            if error.code != 422:
+                raise
         for path, text in files.items():
-            sha = self._call(f"/contents/{path}?ref={branch}")["sha"]
-            self._call(f"/contents/{path}", "PUT", {"message": title, "branch": branch, "sha": sha, "content": base64.b64encode(text.encode()).decode()})
+            current = self._call(f"/contents/{path}?ref={branch}")
+            if base64.b64decode(current["content"]).decode() != text:
+                self._call(f"/contents/{path}", "PUT", {"message": title, "branch": branch, "sha": current["sha"], "content": base64.b64encode(text.encode()).decode()})
+        existing = self._call(f"/pulls?head={self.owner}:{branch}&state=all")
+        if existing:
+            return existing[0]["number"]
         return self._call("/pulls", "POST", {"title": title, "head": branch, "base": "main", "body": "Opened by the automatic canary rollback."})["number"]
 
     def merged(self, number):
