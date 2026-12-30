@@ -4,11 +4,14 @@
 import io
 import json
 import pathlib
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
+
+import yaml
 
 import cost
 
@@ -17,6 +20,11 @@ KYIV = ZoneInfo("Europe/Kyiv")
 
 def stamp(text):
     return int(datetime.fromisoformat(text).replace(tzinfo=KYIV).timestamp())
+
+
+def minutes_between(start, end):
+    minutes = [int(value[:2]) * 60 + int(value[3:]) for value in (start, end)]
+    return minutes[1] - minutes[0]
 
 
 def series(deployment, start, minutes, replicas):
@@ -38,6 +46,29 @@ class CostTest(unittest.TestCase):
             {pool: round(price, 2) for pool, price in self.rates.items()},
             {"shared": 1.8, "closed": 1.8, "code": 1.8, "deepseek": 43.2},
         )
+
+    def test_alert_rules_use_the_same_prices_and_schedule(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        text = (root / "observability" / "alerts" / "cost.yaml").read_text(encoding="utf-8")
+        rules = [r for g in yaml.safe_load(text)["groups"] for r in g["rules"]]
+        prices = {r["labels"]["pool"]: float(r["expr"].rsplit("*", 1)[1])
+                  for r in rules if r.get("record") == "pool_cost:usd_per_hour"}
+        self.assertEqual(prices, {pool: round(price, 2) for pool, price in self.rates.items()})
+        schedule = yaml.safe_load((root / "serving" / "schedule.yaml").read_text(encoding="utf-8"))["schedule"]
+        day = {}
+        for pool, plan in schedule["pools"].items():
+            if "starts" not in plan:
+                continue
+            steps = [(s["at"], s["replicas"]) for s in plan["starts"]] + [(schedule["dayEnd"], 0)]
+            day[pool] = sum(minutes_between(a, b) / 60 * n for (a, n), (b, _) in zip(steps, steps[1:])) * self.rates[pool]
+        forecast = next(r["expr"] for r in rules if r.get("record") == "pool_cost:month_forecast_usd")
+        self.assertIn(f"883.8 * (", forecast)
+        self.assertEqual(round(sum(day.values()), 1), 883.8)
+        self.assertIn("+ 43.2 * (days_in_month", forecast)
+        self.assertEqual(round(24 * self.rates["shared"] * schedule["pools"]["shared"]["always"], 1), 43.2)
+        holidays = [date.fromisoformat(d) for d in schedule["calendar"]["holidays"]]
+        weekdays = {int(d.strftime("%Y%m%d")) for d in holidays if d.weekday() < 5 and d.day > 1}
+        self.assertEqual({int(d) for d in re.findall(r"< bool (20\d{6})", forecast)}, weekdays)
 
     def test_hours_and_cost_by_pool(self):
         start = stamp("2027-01-13 07:00")

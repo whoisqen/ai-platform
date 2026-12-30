@@ -5,6 +5,8 @@ rule_files:
   - ../cost.yaml
 
 evaluation_interval: 1m
+# platform.yaml first: the totals read the Kyiv clock it records
+group_eval_order: [availability, gpu, pool-cost]
 
 tests:
   # US3.1: artificial spend of $720 a minute crosses 50%, 80% and 100% of $20,000
@@ -55,7 +57,7 @@ tests:
     start_timestamp: 1799834400
     input_series:
       - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
-        values: '1000x14'
+        values: '1000x14 stale'
     promql_expr_test:
       - expr: 'round(pool_cost:month_usd)'
         eval_time: 14m
@@ -149,10 +151,19 @@ tests:
     promql_expr_test:
       - expr: 'round(pool_cost:month_forecast_usd)'
         eval_time: 0m
-        exp_samples: [{labels: '{}', value: 19015}]
+        exp_samples: [{labels: '{}', value: 18886}]
       - expr: 'count(ALERTS{alertname="cost.forecast",alertstate="firing"}) or vector(0)'
         eval_time: 10m
         exp_samples: [{labels: '{}', value: 0}]
+
+  # forecast counts the rest of today from the schedule
+  - interval: 1m
+    start_timestamp: 1799834400
+    input_series: []
+    promql_expr_test:
+      - expr: 'round(pool_cost:month_forecast_usd)'
+        eval_time: 0m
+        exp_samples: [{labels: '{}', value: 11948}]
 
   # US3.2: pools running at 20:00 on a workday page after 30 minutes, shared never
   - interval: 1m

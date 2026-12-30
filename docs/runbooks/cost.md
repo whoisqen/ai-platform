@@ -1,0 +1,33 @@
+# GPU cost alerts
+
+Alerts `cost.*` from [cost.yaml](../../observability/alerts/cost.yaml); the dashboard is "GPU cost". No cost alert blocks anyone: chat keeps working over the budget, and a person decides what to stop.
+
+Spend is the desired replicas of the model Deployments multiplied by the server price from [prices.yaml](../../serving/prices.yaml). Disks, CPU nodes, network, storage, drain and empty-node delay are not included, so the provider invoice is higher. Nothing here has been run on a cluster with GPU.
+
+For the hours and cost by pool of the last 24 hours, with Prometheus reachable at `localhost:9090`:
+
+```bash
+python3 scripts/reports/cost.py --prometheus http://localhost:9090
+```
+
+The script needs PyYAML. Compare `covered_hours` with 24: hours without samples are unknown, not free.
+
+## Monthly budget
+
+`cost.budget_50`, `cost.budget_80` and `cost.budget_100`: the month total (Europe/Kyiv) reached $10,000, $16,000 or $20,000.
+
+1. Find the pool that spent the most on the dashboard.
+2. Check [schedule.yaml](../../serving/schedule.yaml) and running night shifts or canary releases.
+3. Tell the budget owner. Change the schedule or the replica limits only through a pull request.
+
+The total restarts from zero if Prometheus has no data for more than 23 hours or loses its volume; then compare with the provider invoice.
+
+## Forecast
+
+`cost.forecast`: the month total plus the schedule for the rest of the month is over $20,000. A month with 22 workdays is over the budget on the schedule alone. Load, night shifts and canary releases are not predicted. Act as for the monthly budget, while there is still time to change the schedule.
+
+## DeepSeek daily cost
+
+`cost.deepseek_day`: DeepSeek cost over $900 since midnight (Europe/Kyiv); a scheduled workday costs about $842.
+
+Check the number of replicas and why it grew: load, a manual start or a night shift. A day with a canary release is excluded only if the new release is a Deployment named `deepseek-<suffix>` (unverified, 008 T011).

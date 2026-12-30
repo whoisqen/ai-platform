@@ -1,0 +1,127 @@
+# GPU cost by pool (009 T013, T014); hours are desired replicas, disks and CPU nodes are not counted.
+groups:
+  - name: pool-cost
+    interval: 1m
+    rules:
+      # USD per hour of one server from serving/prices.yaml (scripts/reports/cost_test.py compares); assumption: one replica is one server
+      - record: pool_cost:usd_per_hour
+        expr: |
+          sum(kube_deployment_spec_replicas{namespace="models", deployment=~"deepseek(-.+)?"}) * 43.2
+        labels:
+          pool: deepseek
+      - record: pool_cost:usd_per_hour
+        expr: |
+          sum(kube_deployment_spec_replicas{namespace="models", deployment=~"qwen-shared(-.+)?"}) * 1.8
+        labels:
+          pool: shared
+      - record: pool_cost:usd_per_hour
+        expr: |
+          sum(kube_deployment_spec_replicas{namespace="models", deployment=~"qwen-closed(-.+)?"}) * 1.8
+        labels:
+          pool: closed
+      - record: pool_cost:usd_per_hour
+        expr: |
+          sum(kube_deployment_spec_replicas{namespace="models", deployment=~"qwen-code(-.+)?"}) * 1.8
+        labels:
+          pool: code
+      # Prometheus keeps 24h, so totals add one minute of spend to their previous value; a gap longer than 23h loses them.
+      - record: pool_cost:month_usd
+        expr: |
+          (
+            sum(last_over_time(pool_cost:month_usd[23h]))
+              unless on () (floor(last_over_time(pool_cost:date[23h]) / 100) != on () floor((year(kyiv:timestamp_seconds) * 10000 + month(kyiv:timestamp_seconds) * 100 + day_of_month(kyiv:timestamp_seconds)) / 100))
+            or vector(0)
+          )
+          + (sum(pool_cost:usd_per_hour) or vector(0)) / 60
+      - record: pool_cost:deepseek_day_usd
+        expr: |
+          (
+            sum(last_over_time(pool_cost:deepseek_day_usd[23h]))
+              unless on () (last_over_time(pool_cost:date[23h]) != on () (year(kyiv:timestamp_seconds) * 10000 + month(kyiv:timestamp_seconds) * 100 + day_of_month(kyiv:timestamp_seconds)))
+            or vector(0)
+          )
+          + (sum(pool_cost:usd_per_hour{pool="deepseek"}) or vector(0)) / 60
+      # the Kyiv date of the last day with two DeepSeek releases; assumption: a canary release is named deepseek-<suffix> (008 T011)
+      - record: pool_cost:canary_day
+        expr: |
+          (year(kyiv:timestamp_seconds) * 10000 + month(kyiv:timestamp_seconds) * 100 + day_of_month(kyiv:timestamp_seconds))
+            and on () (count(kube_deployment_spec_replicas{namespace="models", deployment=~"deepseek(-.+)?"} > 0) > 1)
+          or last_over_time(pool_cost:canary_day[23h])
+      # keep after the totals: they read the previous value to start a new day or month
+      - record: pool_cost:date
+        expr: |
+          (year(kyiv:timestamp_seconds) * 10000 + month(kyiv:timestamp_seconds) * 100 + day_of_month(kyiv:timestamp_seconds))
+      - record: pool_cost:kyiv_hour
+        expr: |
+          hour(kyiv:timestamp_seconds) + minute(kyiv:timestamp_seconds) / 60
+      # has a value only on a working day of serving/schedule.yaml
+      - record: pool_cost:workday
+        expr: |
+          ((year(kyiv:timestamp_seconds) * 10000 + month(kyiv:timestamp_seconds) * 100 + day_of_month(kyiv:timestamp_seconds))
+            != 20270101 != 20270308 != 20270501 != 20270502 != 20270508 != 20270620 != 20270628 != 20270715 != 20270824 != 20271001 != 20271225)
+            and on () (day_of_week(kyiv:timestamp_seconds) >= 1)
+            and on () (day_of_week(kyiv:timestamp_seconds) <= 5)
+      # month total, the rest of today (883.8 a workday), remaining weekdays without holidays and the always-on shared pool; load is not predicted
+      - record: pool_cost:month_forecast_usd
+        expr: |
+          pool_cost:month_usd
+          + (
+            (883.8 - 43.2 * (clamp(pool_cost:kyiv_hour - 7, 0, 2.5) + 2 * clamp(pool_cost:kyiv_hour - 9.5, 0, 7.5) + clamp(pool_cost:kyiv_hour - 17, 0, 2))
+              - 3.6 * clamp(pool_cost:kyiv_hour - 7.5, 0, 11.5))
+              and on () pool_cost:workday
+            or vector(0)
+          )
+          + 883.8 * (
+            5 * floor((day_of_week(kyiv:timestamp_seconds) + days_in_month(kyiv:timestamp_seconds) - day_of_month(kyiv:timestamp_seconds)) / 7) + clamp_max((day_of_week(kyiv:timestamp_seconds) + days_in_month(kyiv:timestamp_seconds) - day_of_month(kyiv:timestamp_seconds)) % 7, 5) - clamp_max(day_of_week(kyiv:timestamp_seconds), 5)
+            - (vector(0)
+            + (pool_cost:date < bool 20270308) * (floor(pool_cost:date / 100) == bool 202703)
+            + (pool_cost:date < bool 20270628) * (floor(pool_cost:date / 100) == bool 202706)
+            + (pool_cost:date < bool 20270715) * (floor(pool_cost:date / 100) == bool 202707)
+            + (pool_cost:date < bool 20270824) * (floor(pool_cost:date / 100) == bool 202708)
+            )
+          )
+          + 43.2 * (days_in_month(kyiv:timestamp_seconds) - day_of_month(kyiv:timestamp_seconds) + 1 - pool_cost:kyiv_hour / 24)
+      - alert: cost.budget_50
+        # US3.1: the alerts only notify, nothing is blocked (FR-007)
+        expr: |
+          pool_cost:month_usd >= 10000
+        labels:
+          service: cost
+        annotations:
+          summary: "GPU spend this month reached 50% of the $20,000 budget"
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/cost.md#monthly-budget
+      - alert: cost.budget_80
+        expr: |
+          pool_cost:month_usd >= 16000
+        labels:
+          service: cost
+        annotations:
+          summary: "GPU spend this month reached 80% of the $20,000 budget"
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/cost.md#monthly-budget
+      - alert: cost.budget_100
+        expr: |
+          pool_cost:month_usd >= 20000
+        labels:
+          service: cost
+        annotations:
+          summary: "GPU spend this month reached the $20,000 budget"
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/cost.md#monthly-budget
+      - alert: cost.forecast
+        expr: |
+          pool_cost:month_forecast_usd > 20000
+        for: 5m
+        labels:
+          service: cost
+        annotations:
+          summary: "The GPU forecast for this month is over $20,000"
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/cost.md#forecast
+      - alert: cost.deepseek_day
+        expr: |
+          pool_cost:deepseek_day_usd > 900
+            unless on () (pool_cost:canary_day == on () (year(kyiv:timestamp_seconds) * 10000 + month(kyiv:timestamp_seconds) * 100 + day_of_month(kyiv:timestamp_seconds)))
+        labels:
+          service: cost
+        annotations:
+          summary: "DeepSeek cost over $900 today, a scheduled workday costs about $842"
+          description: "Canary days are excluded by a second deepseek-<suffix> Deployment; that name is unverified."
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/cost.md#deepseek-daily-cost

@@ -3,7 +3,7 @@
 Вміст моніторингу: панелі, цілі та правила алертів.
 Prometheus і Grafana встановлює `platform/monitoring/`.
 Панель стану платформи: `dashboards/platform.json`; перевірка: `python3 -B observability/dashboards/dashboards_test.py`.
-Алерти: `alerts/platform.yaml`, `alerts/backup.yaml` і `alerts/models.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
+Алерти: `alerts/platform.yaml`, `alerts/backup.yaml`, `alerts/models.yaml` і `alerts/cost.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
 Availability and latency targets: `slo/`; check: `python3 -B observability/slo/slo_test.py` (part of `make test-alerts`). Nothing computes compliance over the window yet.
 Перед увімкненням GPU загального пулу мають отримати мітку `pool="shared"` (relabel, не підтв.), інакше `gpu.idle_at_night` будитиме чергового щоночі.
 
@@ -103,6 +103,18 @@ llama.cpp у `local` віддає `/metrics`: образ `local-model` вмик�
 | `nodes.errors` | `cluster_autoscaler_errors_total` | 006 US3 | [ca] | підтв. |
 
 Назви Cluster Autoscaler звірено з документом пропозиції у тегу 1.37.0, не з кодом.
+
+## Витрати
+
+Rules: `alerts/cost.yaml`; the dashboard is `dashboards/cost.json`. Spend is desired replicas multiplied by the server price of `serving/prices.yaml`; disks, CPU nodes, network, storage, drain and empty-node delay are not included.
+Prometheus keeps 24 hours, so month and day totals are recording rules that add to their previous value: a gap longer than 23 hours or a lost Prometheus volume restarts them from zero.
+
+| Показник | Метрика | Вимога | Джерело | Статус |
+| --- | --- | --- | --- | --- |
+| `cost.budget_50`, `cost.budget_80`, `cost.budget_100` | `pool_cost:month_usd` | 009 US3.1 | `alerts/cost.yaml` | підтв. власне правило |
+| `cost.forecast` | `pool_cost:month_forecast_usd` | 009 T013, SC-008 | `alerts/cost.yaml` | підтв. власне правило |
+| `cost.deepseek_day` | `pool_cost:deepseek_day_usd` | 009 T013 | `alerts/cost.yaml` | підтв. власне правило |
+| `cost.pool_hourly` | `pool_cost:usd_per_hour` | 009 US3 | `alerts/cost.yaml` | підтв. власне правило |
 
 ## Копії
 
