@@ -291,6 +291,7 @@ test-release:
 	$(RELEASE_VENV)/bin/python -B scripts/models/compare_test.py
 	$(RELEASE_VENV)/bin/python -B tests/quality/run_test.py
 	$(RELEASE_VENV)/bin/python -B tests/release/premerge_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/admission_test.py
 
 # Needs helm; the split is computed from the rendered routes, not from live traffic.
 test-canary:

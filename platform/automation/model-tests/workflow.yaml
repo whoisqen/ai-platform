@@ -62,6 +62,23 @@ spec:
       script:
         image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
         command: [python3]
+        env:
+          # Parameters arrive as data, never as part of the source.
+          - {name: CLIENT, value: "{{workflow.parameters.client}}"}
+          - {name: JUDGE, value: "{{workflow.parameters.judge}}"}
+          - {name: REPOSITORY, value: "{{workflow.parameters.repository}}"}
+          - {name: CANDIDATE_CLIENT, value: "{{workflow.parameters.candidate-client}}"}
+          - {name: JUDGE_MODEL, value: "{{workflow.parameters.judge-model}}"}
+          - {name: JUDGE_VERSION, value: "{{workflow.parameters.judge-version}}"}
+          - {name: CHANGE, value: "{{workflow.parameters.change}}"}
+          - {name: CURRENT_MODEL, value: "{{workflow.parameters.current-model}}"}
+          - {name: CURRENT_PROMPT, value: "{{workflow.parameters.current-prompt}}"}
+          - {name: CURRENT_INDEX, value: "{{workflow.parameters.current-index}}"}
+          - {name: CANDIDATE_MODEL, value: "{{workflow.parameters.candidate-model}}"}
+          - {name: CANDIDATE_PROMPT, value: "{{workflow.parameters.candidate-prompt}}"}
+          - {name: CANDIDATE_INDEX, value: "{{workflow.parameters.candidate-index}}"}
+          - {name: SLO_MS, value: "{{workflow.parameters.slo-ms}}"}
+          - {name: WORKFLOW_NAME, value: "{{workflow.name}}"}
         resources:
           requests: {cpu: 100m, memory: 256Mi}
           limits: {cpu: "1", memory: 512Mi}
@@ -76,7 +93,7 @@ spec:
           - {name: tmp, mountPath: /tmp}
         source: |
           import io, os, subprocess, sys, tarfile, urllib.request
-          url = "https://codeload.github.com/{{workflow.parameters.repository}}/tar.gz/refs/heads/main"
+          url = f"https://codeload.github.com/{os.environ['REPOSITORY']}/tar.gz/refs/heads/main"
           with urllib.request.urlopen(url, timeout=60) as response:
               tarfile.open(fileobj=io.BytesIO(response.read()), mode="r:gz").extractall("/work", filter="data")
           (name,) = os.listdir("/work")
@@ -85,19 +102,19 @@ spec:
                           "-r", "tests/quality/requirements.txt"], check=True)
           os.environ["PYTHONPATH"] = "/tmp/deps"
           def run(label, client, side):
-              command = [sys.executable, "-B", "tests/quality/run.py", "--client", client, "--run-id", label + "-{{workflow.name}}",
-                         "--judge", "{{workflow.parameters.judge}}", "--judge-model", "{{workflow.parameters.judge-model}}",
-                         "--judge-version", "{{workflow.parameters.judge-version}}", "--change", "{{workflow.parameters.change}}",
-                         "--slo-ms", "{{workflow.parameters.slo-ms}}"]
+              command = [sys.executable, "-B", "tests/quality/run.py", "--client", client, "--run-id", label + "-" + os.environ["WORKFLOW_NAME"],
+                         "--judge", os.environ["JUDGE"], "--judge-model", os.environ["JUDGE_MODEL"],
+                         "--judge-version", os.environ["JUDGE_VERSION"], "--change", os.environ["CHANGE"],
+                         "--slo-ms", os.environ["SLO_MS"]]
               versions = {
-                  "current": ("{{workflow.parameters.current-model}}", "{{workflow.parameters.current-prompt}}", "{{workflow.parameters.current-index}}"),
-                  "candidate": ("{{workflow.parameters.candidate-model}}", "{{workflow.parameters.candidate-prompt}}", "{{workflow.parameters.candidate-index}}"),
+                  "current": (os.environ["CURRENT_MODEL"], os.environ["CURRENT_PROMPT"], os.environ["CURRENT_INDEX"]),
+                  "candidate": (os.environ["CANDIDATE_MODEL"], os.environ["CANDIDATE_PROMPT"], os.environ["CANDIDATE_INDEX"]),
               }[side]
               for name, value in zip(("model", "prompt", "index"), versions):
                   command += [f"--{name}-version", value]
               with open(f"/tmp/{side}.json", "w") as out:
                   subprocess.run(command, stdout=out, stderr=subprocess.DEVNULL, check=True)
-          run("current", "{{workflow.parameters.client}}", "current")
-          run("candidate", "{{workflow.parameters.candidate-client}}", "candidate")
+          run("current", os.environ["CLIENT"], "current")
+          run("candidate", os.environ["CANDIDATE_CLIENT"], "candidate")
           sys.exit(subprocess.run([sys.executable, "-B", "scripts/models/compare.py", "--current", "/tmp/current.json",
                                    "--candidate", "/tmp/candidate.json"]).returncode)

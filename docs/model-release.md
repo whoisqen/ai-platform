@@ -21,7 +21,13 @@ Rollback: [runbooks/model-rollback.md](runbooks/model-rollback.md).
 
 The gateway reads the `x-conversation-id` header. The share of 10% is the conversations whose ID ends in a byte below `0x1a` (26 of 256). Conversation IDs are random UUIDs, so that byte serves as the hash; the gateway cannot compute one without an extension. `apps/mcp-servers/internal/release` applies the same rule. A request without the header stays on the previous version until the share is 100.
 
+## Admission rules
+
+`policies/release/` limits what the release account may do: only the auto-sync switch of `model-canary`, and only the `model-tests` workflow. No application installs `policies/` yet (stage 002), so apply them before the release workflows run.
+
 ## Known limits
+
+- With token checks on (prod), the canary route carries no cache salt, priority or reasoning limit, so the chart refuses a share above 0 there.
 
 - A conversation that is already open moves to the new version when the share becomes 10 (if it falls in the share) or 100. The requirement that a conversation never changes version (FR-004) holds only within one step.
 - The chat does not send `x-conversation-id` yet; prompt and index versions are not switched per conversation.

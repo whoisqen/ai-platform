@@ -370,6 +370,10 @@ ai-platform-config/
 │   │   └── default-deny.yaml              # 003
 │   ├── pods/                              # 003
 │   │   └── tests/                         # 003
+│   ├── release/                           # 008
+│   │   ├── tests/                         # 008
+│   │   ├── model-release-workflows.yaml   # 008
+│   │   └── model-rollback-sync.yaml       # 008
 │   └── secrets/                           # 003
 ├── observability/                         # вміст моніторингу: панелі, цілі, правила
 │   ├── alerts/                            # 004
@@ -522,6 +526,7 @@ ai-platform-config/
 │   │   └── result.schema.json             # 008
 │   ├── release/                           # 008
 │   │   ├── fixtures/                      # 008
+│   │   ├── admission_test.py              # 008
 │   │   ├── canary_test.py                 # 008
 │   │   ├── fixtures_test.py               # 008
 │   │   ├── premerge_test.py               # 008
