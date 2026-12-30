@@ -102,8 +102,31 @@ func heredocCommand(tokens []token) string {
 
 // openBrackets reports whether the text ends inside arithmetic, a subscript or a parameter expansion.
 func openBrackets(text string) bool {
-	return strings.Count(text, "((") > strings.Count(text, "))") || strings.Count(text, "[") > strings.Count(text, "]") ||
-		strings.LastIndex(text, "${") > strings.LastIndex(text, "}")
+	// Each closer takes the latest opener, so an extra one cannot cancel a later "((" or "[".
+	var parens []bool
+	double, square := 0, 0
+	for i := 0; i < len(text); i++ {
+		switch text[i] {
+		case '(':
+			arithmetic := i+1 < len(text) && text[i+1] == '('
+			parens = append(parens, arithmetic)
+			if arithmetic {
+				double++
+			}
+		case ')':
+			if n := len(parens); n > 0 {
+				if parens[n-1] {
+					double--
+				}
+				parens = parens[:n-1]
+			}
+		case '[':
+			square++
+		case ']':
+			square = max(0, square-1)
+		}
+	}
+	return double > 0 || square > 0 || strings.LastIndex(text, "${") > strings.LastIndex(text, "}")
 }
 
 // substitution reports whether the text is inside a command substitution rather than plain or arithmetic.
