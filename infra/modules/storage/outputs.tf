@@ -21,3 +21,7 @@ output "weights_filesystem_id" {
 output "state_replication_id" {
   value = one(nebius_storage_v1_transfer.state[*].id)
 }
+
+output "backup_bucket_policy" {
+  value = nebius_storage_v1_bucket.backup.bucket_policy
+}

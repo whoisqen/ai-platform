@@ -1,5 +1,6 @@
 # Ціни пулів GPU (006 T003, звірка 009 T002); перевірка: serving/catalog/tests/prices_test.py.
 # Ціна сервера за годину: pools.<пул>.gpus * platforms.<platform>.onDemand; диски сюди не входять.
+# A pool with its own platform and region overrides the global ones, including on relocation (009).
 currency: USD
 unit: gpu-hour
 taxesIncluded: false
@@ -35,4 +36,5 @@ pools:
   shared: {preset: 1gpu-24vcpu-218gb, gpus: 1}
   closed: {preset: 1gpu-24vcpu-218gb, gpus: 1}
   code: {preset: 1gpu-24vcpu-218gb, gpus: 1}
-  deepseek: {preset: 8gpu-192vcpu-1744gb, gpus: 8}
+  # DeepSeek runs on 8 x H200, which Nebius offers only outside the RTX PRO 6000 region (005 T043)
+  deepseek: {platform: gpu-h200-sxm, region: eu-north1, preset: 8gpu-128vcpu-1600gb, gpus: 8}
