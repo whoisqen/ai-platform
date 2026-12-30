@@ -47,8 +47,9 @@ Limitations:
 
 ## Department label
 
-`metrics.yaml` maps the `groups` claim of the verified token to one department. `chart/templates/department.yaml` puts it into `x-department` with a Lua filter, and Agent Router turns the header into the metric label `department` (`platform/network/agent-router/values.yaml`). A client value of this header is removed before any filter, in every profile.
+`metrics.yaml` maps the `groups` claim of the verified token to one department. `chart/templates/lua.yaml` puts it into `x-department` with a Lua filter, and Agent Router turns the header into the metric label `department` (`platform/network/agent-router/values.yaml`). A client value of this header is removed before any filter, in every profile.
 
+- The same policy carries the file limits script (`file-limits/`): Envoy Gateway rejects a second policy on one target.
 - The policy must stay attached to the Gateway: Envoy builds the filter chain before Agent Router knows the model, so the catch-all route needs the filter too.
 - Several groups: the first match in the `groups` list of `metrics.yaml` wins, closed departments first.
 - `platform-admins` and `gpu-operators` are roles: a member of only these has no department.

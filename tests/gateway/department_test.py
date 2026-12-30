@@ -57,6 +57,14 @@ class DepartmentTest(unittest.TestCase):
         (policy,) = policies(self.docs)
         self.assertEqual(policy["spec"]["targetRefs"], [{"group": "gateway.networking.k8s.io", "kind": "Gateway", "name": "models"}])
 
+    def test_one_policy_holds_every_lua_script(self):
+        # Envoy Gateway attaches one EnvoyExtensionPolicy per target; a second one is rejected as conflicted.
+        limits = gateway.REPO / "apps" / "gateway" / "file-limits" / "values.yaml"
+        (policy,) = policies(gateway.render("-f", str(limits)))
+        first, second = [script["inline"] for script in policy["spec"]["lua"]]
+        self.assertIn(HEADER, first)
+        self.assertEqual(second.strip(), yaml.safe_load(limits.read_text())["fileLimits"]["lua"].strip())
+
     def test_department_is_the_verified_group(self):
         for group in gateway.GROUPS:
             self.assertEqual(department(self.docs, [group]), "" if group in IGNORED else group, group)

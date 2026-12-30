@@ -1,0 +1,51 @@
+{{- $department := dict }}
+{{- if .Values.auth.enabled }}
+{{- $department = (.Files.Get "metrics.yaml" | fromYaml).department }}
+{{- if or (not $department) (not $department.header) (not $department.groups) }}
+{{- fail "metrics.yaml: missing or has no department header and groups" }}
+{{- end }}
+{{- end }}
+{{- $fileLimits := (.Values.fileLimits).lua }}
+{{- if or $department $fileLimits }}
+# One policy for every Lua script: Envoy Gateway attaches only one EnvoyExtensionPolicy to the Gateway.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: models
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
+  lua:
+    {{- with $department }}
+    # Department label: after the token check, before the Agent Router upstream filter records the metrics.
+    - type: Inline
+      inline: |
+        local departments = { {{- range $i, $group := .groups }}{{ if $i }}, {{ end }}{{ $group | quote }}{{ end -}} }
+
+        function envoy_on_request(handle)
+          handle:headers():remove({{ .header | quote }})
+          local jwt = handle:streamInfo():dynamicMetadata():get("envoy.filters.http.jwt_authn")
+          local claims = jwt and jwt["keycloak"]
+          local groups = claims and claims["groups"]
+          if type(groups) ~= "table" then
+            return
+          end
+          local member = {}
+          for _, group in ipairs(groups) do
+            member[group] = true
+          end
+          for _, department in ipairs(departments) do
+            if member[department] then
+              handle:headers():add({{ .header | quote }}, department)
+              return
+            end
+          end
+        end
+    {{- end }}
+    {{- with $fileLimits }}
+    # File limits: present only with ../file-limits/values.yaml.
+    - type: Inline
+      inline: |
+        {{- . | nindent 8 }}
+    {{- end }}
+{{- end }}
