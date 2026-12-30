@@ -172,6 +172,11 @@ class DatabasesTest(unittest.TestCase):
         self.assertIn(f"database: {entry['database']}\n", template)
         self.assertLessEqual(len(f"{entry['name']}-backup-weekly"), 52)
 
+    def test_the_prod_application_loads_the_database_list(self):
+        text = (REPO / "clusters" / "prod" / "apps" / "postgres.yaml").read_text(encoding="utf-8")
+        source = yaml.safe_load(text)["spec"]["source"]
+        self.assertEqual(source.get("helm", {}).get("valueFiles"), ["values.yaml", "values-prod.yaml"])
+
     def test_the_keycloak_dump_uses_the_image_of_its_server(self):
         # Output of a newer pg_dump is not guaranteed to restore into an older major version.
         keycloak = self.load("security/keycloak/values.yaml")
