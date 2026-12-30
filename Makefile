@@ -79,6 +79,10 @@ test-metric-names:
 test-simulator-metrics:
 	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
 
+# Needs gitleaks on PATH.
+test-secret-scan:
+	python3 -B tests/ci/secret_scan_test.py
+
 test-fork-secrets:
 	python3 -m venv .local/venv-manifests
 	.local/venv-manifests/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
