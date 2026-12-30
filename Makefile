@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits
 NETWORK_TESTS := test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -339,6 +339,14 @@ test-restore-mongo:
 	python3 -m venv $(CHAT_VENV)
 	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	PYTHON="$(CHAT_VENV)/bin/python" tests/backup/restore_mongo_test.sh
+
+FILE_LIMITS_VENV := .local/venv-file-limits
+
+# Runs the filter in the Envoy image of apps/gateway.
+test-gateway-file-limits:
+	python3 -m venv $(FILE_LIMITS_VENV)
+	$(FILE_LIMITS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(FILE_LIMITS_VENV)/bin/python -B tests/gateway/file_limits_test.py
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...

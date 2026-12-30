@@ -48,5 +48,6 @@ The gateway has no own code: only configuration, a chart and this file.
 - `routes.yaml`: one route per model; `model` equals the catalog entry name in `serving/catalog/`.
 - `chart/`: GatewayClass, Gateway, routes and network policy.
 - `chart/values-local.yaml`: settings of the `local` profile.
+- `file-limits/`: request limits, off until its values file is added ([README](file-limits/README.md)).
 
 The model servers behind the routes are described in [serving/README.md](../../serving/README.md).
