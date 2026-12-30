@@ -25,11 +25,30 @@ network:
 
 ## Access
 
-There are no tokens or groups yet (T012). In `local`, `https://chat.localhost:8443/v1` answers anyone who can reach the port on `127.0.0.1`. Without `values-local.yaml` there is no external route.
+`auth.enabled` (default `true`) checks the Keycloak token on the whole Gateway: issuer, audience `chat` or `agent-api`, and the `groups` claim. `auth.yaml` lists which groups may call each model name; everything else is refused.
+
+| Model name | Server | Groups | Mode |
+| --- | --- | --- | --- |
+| `code` | `deepseek` | `developers` | thinking on, effort `high`; header `x-reasoning-effort: low` or `xhigh` |
+| `reasoning` | `deepseek` | `developers` | thinking on, effort `max` |
+| `general` | `qwen-shared` | `developers`, `product`, `support`, `sales`, `marketing`, `platform-admins` | thinking off; header `x-reasoning: on` |
+| `qwen-closed` | `qwen-closed` | `hr`, `accounting`, `management` | as `general` |
+
+Only `POST /v1/chat/completions` is open. A member of `hr`, `accounting` or `management` gets only `qwen-closed`, whatever other groups they have.
+
+The gateway overwrites `chat_template_kwargs` and removes `reasoning_effort` and `chat_template` from the request body. The mode is selected only by headers, never by the body.
+
+In `local` the check is off (there is no token flow yet): only the models of `routes` are served, to anyone who can reach the port on `127.0.0.1`, and the department routes are not rendered.
+
+Limitations:
+
+- `general` cannot pick the closed pool by group: `claimToHeaders` of Envoy Gateway does not support the array claim `groups`. Closed departments call `qwen-closed`.
+- Known bypass: Agent Router v1.3.0 rewrites only the first of repeated JSON keys, so a client who sends `chat_template_kwargs` or `reasoning_effort` twice can override the mode (not the server or the access check). It has no declarative fix.
+- Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
 
 ## Check
 
-Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh`.
+Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh`, `python3 -B tests/gateway/routing_test.py` and `python3 -B tests/gateway/reasoning_mode_test.py` (PyYAML, helm, kubeconform).
 
 ```bash
 curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completions \
@@ -39,14 +58,15 @@ curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completion
 
 Verified live by the request from `tests/e2e/demo_test.sh` (host port 18443) for `local-chat` and `local-simulator`.
 
-Not there yet: two replicas, fair queueing, `cache_salt`, fallback models, department routes.
+Not there yet: two replicas, fair queueing, `cache_salt`, fallback models. The token check and the department routes are not verified on a live cluster.
 
 ## Layout
 
 The gateway has no own code: only configuration, a chart and this file.
 
 - `routes.yaml`: one route per model; `model` equals the catalog entry name in `serving/catalog/`.
-- `chart/`: GatewayClass, Gateway, routes and network policy.
+- `auth.yaml`: which groups may call each model name.
+- `chart/`: GatewayClass, Gateway, routes, token check and network policy.
 - `chart/values-local.yaml`: settings of the `local` profile.
 
 The model servers behind the routes are described in [serving/README.md](../../serving/README.md).
