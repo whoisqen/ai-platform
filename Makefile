@@ -186,6 +186,10 @@ test-drift:
 test-netbird-backup:
 	bash tests/backup/netbird_backup_test.sh
 
+# Offline: retention periods of backup copies; needs helm. AIP_CONTAINER=1 adds container checks.
+test-retention:
+	bash tests/backup/retention_test.sh
+
 ACCESS_VENV := .local/venv-access
 
 test-agent-access:
@@ -322,6 +326,10 @@ test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
 	out="$$(gofmt -l apps/mcp-servers)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/mcp-servers test -race ./...
+
+# AIP_CONTAINER=1 adds PostgreSQL in Docker, the collector and the archive job.
+test-agent-audit:
+	python3 -B tests/agent/audit_test.py
 
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
