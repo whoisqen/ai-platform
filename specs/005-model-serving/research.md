@@ -112,3 +112,28 @@
 ### Open after the route decision
 
 - `code` now targets DeepSeek, which supersedes `qwen-code` as its model. The `qwen-code` entry, the `code` pool and the `qwen-shared` fallback to it remain in the contract, schedule, alerts and Datadog; whether to retire the pool or keep it as a fallback is undecided.
+
+### Semantic cache: evaluation of vLLM Semantic Router (T044)
+
+Evaluated on 2026-12-30 by reading the documentation and source of [vLLM Semantic Router v0.5.0](https://github.com/vllm-project/semantic-router/tree/v0.5.0) (commit `c7973f0a`, Apache-2.0). Nothing was run.
+
+**Decision**: Use its `response_cache` plugin as an Envoy external processor (`extproc` mode), only behind gateway rules that match eligible `general` requests. The gateway decides eligibility and the department; the router only reads and writes the cache. Disabled by default.
+
+| Question | What v0.5.0 provides | What the platform adds |
+| --- | --- | --- |
+| Agent Router | A [documented topology](https://github.com/vllm-project/semantic-router/blob/v0.5.0/website/docs/installation/k8s/ai-gateway.md), for Agent Router `v1.0.x` with Envoy Gateway `v1.8.x` | The repository pins Agent Router v1.3.0 and Envoy Gateway v1.10.1: compatibility is not verified |
+| Similarity | [`semantic.match.recall.min_similarity`](https://github.com/vllm-project/semantic-router/blob/v0.5.0/website/docs/tutorials/plugin/response-cache.md), a cosine; the upstream high-recall example uses 0.92 | 0.95, to be measured (T049) |
+| Departments | `scope: tenant` partitions by the `x-authz-tenant-id` header; with [no identity the cache is off](https://github.com/vllm-project/semantic-router/blob/v0.5.0/src/semantic-router/pkg/extproc/semantic_cache_scope.go) | The gateway accepts the header only if the token has that group |
+| Eligibility | No notion of access-restricted documents; request directives only bypass | A request mark matched by the gateway; unmarked requests never reach the router |
+| Agent tool calls | Tools only narrow the cache key; tool-call answers are [replayed](https://github.com/vllm-project/semantic-router/blob/v0.5.0/website/docs/tutorials/plugin/response-cache.md) | A decision that excludes requests with tools or tool results, using the [`conversation` signal](https://github.com/vllm-project/semantic-router/blob/v0.5.0/website/docs/tutorials/signal/heuristic/conversation.md) |
+| TTL | `ttl_seconds` per decision | 3600, an assumption |
+| Invalidation | [Epoch-based API](https://github.com/vllm-project/semantic-router/blob/v0.5.0/website/docs/api/apiserver.md#operate-the-response-cache): per replica and lost on restart; [`revision` values are part of the key](https://github.com/vllm-project/semantic-router/blob/v0.5.0/website/docs/tutorials/plugin/response-cache.md) | `revision.cache_epoch` carries the index revision |
+| False hits | A lexical [negation guard](https://github.com/vllm-project/semantic-router/blob/v0.5.0/website/docs/tutorials/global/stores-and-tools.md#negation-guard) that recognizes English only | The test set has Ukrainian pairs; an optional `same_request` judge needs a decision model and is not configured |
+
+**Rationale**: A ready component covers similarity, TTL, partitioning and revisioned keys. Its gaps are all on the request side, where the gateway and a router decision can fail closed.
+
+**Alternatives considered**: An own cache service (rejected: constitution VII). `mode: exact` only: no false hits, but paraphrases would miss, which US6 requires; it is the fallback if the thresholds are missed. The invalidation API as the only mechanism: it does not survive a restart with a persistent store.
+
+**Not verified**: Behaviour on a live cluster; filter order relative to the Agent Router processor; immediate responses and streaming behind Agent Router v1.3.0; the chart and image of v0.5.0 (the upstream guide installs `0.0.0-latest`); quality of its default embedding model (Vela Embedding) on Ukrainian, and its download without internet access; whether the router keeps prompts out of its logs and metrics.
+
+**Open**: The router is not deployed by this repository (chart, pinned images, Kyverno signature policy, network rules). The stage 007 indexer emits no reindex event, so the index revision is raised by hand. The stage 007 chat does not send the mark yet.
