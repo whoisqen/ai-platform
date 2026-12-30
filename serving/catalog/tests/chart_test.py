@@ -27,6 +27,11 @@ VLLM_FLAGS = {
     "--gpu-memory-utilization",
     "--tensor-parallel-size",
     "--no-enable-log-requests",
+    "--kv-cache-dtype",
+    "--override-generation-config",
+    "--limit-mm-per-prompt",
+    "--media-io-kwargs",
+    "--speculative-config",
 }
 
 
@@ -89,6 +94,10 @@ class VllmArgumentsTest(unittest.TestCase):
                 "--gpu-memory-utilization": "0.72",
                 "--tensor-parallel-size": "1",
                 "--no-enable-log-requests": None,
+                "--kv-cache-dtype": "nvfp4",
+                "--override-generation-config": '{"max_new_tokens":32000}',
+                "--limit-mm-per-prompt": '{"audio":0,"image":50,"video":1}',
+                "--media-io-kwargs": '{"video":{"num_frames":128}}',
             },
         )
 
@@ -114,6 +123,21 @@ class VllmArgumentsTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("weights.claimName", result.stderr)
 
+    def test_inputs_not_listed_are_closed(self):
+        args = server(render({**CHAT, "inputs": ["text"], "limits": {"images": 0}}))["args"]
+        self.assertEqual(options(args)["--limit-mm-per-prompt"], '{"audio":0,"image":0,"video":0}')
+        self.assertNotIn("--media-io-kwargs", options(args))
+
+    def test_speculative_decoding_follows_the_record(self):
+        self.assertNotIn("--speculative-config", server(render(CHAT))["args"])
+        args = server(render(CHAT, {"speculative": {"method": "mtp", "tokens": 3}}))["args"]
+        self.assertEqual(options(args)["--speculative-config"], '{"method":"mtp","num_speculative_tokens":3}')
+
+    def test_cache_offload_to_ram_is_rejected(self):
+        result = helm(CHAT, {"cache": {"format": "auto", "offload": True}})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cache.offload", result.stderr)
+
     def test_extra_arguments_are_appended(self):
         args = server(render(CHAT, {"extraArgs": ["--runner", "pooling"]}))["args"]
         self.assertEqual(args[-2:], ["--runner", "pooling"])
@@ -126,6 +150,16 @@ class VllmArgumentsTest(unittest.TestCase):
             "--enable-log-requests",
             "--config",
             "-tp",
+            "-sc",
+            "--kv-cache-dtype=nvfp4",
+            "--kv-offloading-size",
+            "--cpu-offload-gb",
+            "--kv-transfer-config",
+            "--generation-config",
+            "--override-generation-config.max_new_tokens",
+            "--limit-mm-per-prompt.image",
+            "--media-io-kwargs",
+            "--spec-method",
         ):
             with self.subTest(flag=flag):
                 result = helm(CHAT, {"extraArgs": [flag]})
@@ -330,6 +364,25 @@ class WorkloadTest(unittest.TestCase):
         peer = {"podSelector": {"matchLabels": {"app": "example-gateway"}}}
         spec = render(CHAT, {"network": {"ingressFrom": [peer]}})["NetworkPolicy"]["spec"]
         self.assertEqual(spec["ingress"], [{"from": [peer], "ports": [{"port": 8000, "protocol": "TCP"}]}])
+
+
+class ProdRenderTest(unittest.TestCase):
+    def test_weights_chart_accepts_every_vllm_record_with_its_list(self):
+        for path in sorted(CATALOG.glob("prod/*.yaml")):
+            record = yaml.safe_load(path.read_text(encoding="utf-8"))
+            listing = CATALOG.parent / "weights" / "sums" / f"{record['sourceRepo'].split('/')[1]}.sha256"
+            with self.subTest(record=path.stem):
+                result = subprocess.run(
+                    ["helm", "template", "release", str(CATALOG.parent / "weights"), "--values", str(path),
+                     "--set-file", f"sums={listing}"],
+                    capture_output=True, encoding="utf-8", check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_deepseek_memory_share_uses_the_h200_card(self):
+        args = server(render(yaml.safe_load((CATALOG / "prod" / "deepseek.yaml").read_text(encoding="utf-8"))))["args"]
+        self.assertEqual(options(args)["--gpu-memory-utilization"], "0.63")
+        self.assertEqual(options(args)["--tensor-parallel-size"], "8")
 
 
 def autoscaled(*records):

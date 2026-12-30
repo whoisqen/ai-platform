@@ -9,14 +9,15 @@
 
 {{- /* прапорці, якими чарт гарантує межі каталогу й приватність */}}
 {{- $managed := dict
-  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config")
+  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens")
   "llamacpp" (list "--model" "-m" "--alias" "-a" "--ctx-size" "-c" "--parallel" "-np" "--host" "--port" "--verbose" "--log-verbose" "-v" "--verbosity" "--log-verbosity" "-lv" "--log-prompts-dir" "--cache-ram" "-cram" "--ctx-checkpoints" "-ctxcp" "--swa-checkpoints" "--threads" "-t")
   "simulator" (list "--model" "--served-model-name" "--port" "--max-model-len" "--config" "--log-http")
 }}
 {{- range $arg := .Values.extraArgs }}
 {{- $flag := first (splitList "=" (toString $arg)) }}
 {{- if hasPrefix "-" $flag }}
-{{- $flag = replace "_" "-" $flag }}
+{{- /* vllm also accepts the dotted form --flag.key */}}
+{{- $flag = first (splitList "." (replace "_" "-" $flag)) }}
 {{- range $reserved := get $managed $engine }}
 {{- /* argparse приймає скорочення довгих прапорців */}}
 {{- if or (eq $flag $reserved) (and (hasPrefix "--" $flag) (hasPrefix $flag $reserved)) }}
@@ -51,6 +52,37 @@
   "--tensor-parallel-size" (toString (int $gpu.count))
   "--no-enable-log-requests"
 }}
+{{- with .Values.cache }}
+{{- if .offload }}
+{{- fail "cache.offload: moving the KV cache to RAM is disabled" }}
+{{- end }}
+{{- $args = concat $args (list "--kv-cache-dtype" .format) }}
+{{- end }}
+{{- /* max_new_tokens in the generation config caps the output of every request */}}
+{{- with $context.output }}
+{{- $args = concat $args (list "--override-generation-config" (dict "max_new_tokens" (int64 .) | toJson)) }}
+{{- end }}
+{{- with .Values.limits }}
+{{- $inputs := required "inputs: required catalog field" $.Values.inputs }}
+{{- $counts := dict "image" 0 "video" 0 "audio" 0 }}
+{{- if has "image" $inputs }}
+{{- $_ := set $counts "image" (int (required "limits.images: required for image input" .images)) }}
+{{- end }}
+{{- if has "video" $inputs }}
+{{- $_ := set $counts "video" (int (required "limits.videos: required for video input" .videos)) }}
+{{- end }}
+{{- if has "audio" $inputs }}
+{{- fail "inputs: the chart has no vllm audio limit" }}
+{{- end }}
+{{- $args = concat $args (list "--limit-mm-per-prompt" (toJson $counts)) }}
+{{- /* a sampling default for server-side video decoding */}}
+{{- if and (has "video" $inputs) .videoFrames }}
+{{- $args = concat $args (list "--media-io-kwargs" (dict "video" (dict "num_frames" (int .videoFrames)) | toJson)) }}
+{{- end }}
+{{- end }}
+{{- with .Values.speculative }}
+{{- $args = concat $args (list "--speculative-config" (dict "method" .method "num_speculative_tokens" (int .tokens) | toJson)) }}
+{{- end }}
 {{- else if eq $engine "llamacpp" }}
 {{- $parallel := int64 .Values.llamacpp.parallel }}
 {{- /* --ctx-size ділиться між слотами */}}
