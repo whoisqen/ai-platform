@@ -59,7 +59,7 @@ func TestSanitizeCommandKeepsTheCommand(t *testing.T) {
 		"go test -race ./...":          "go test -race ./...",
 		"rm -rf build && make test":    "rm -rf build && make test",
 		"echo hi > out.txt; ls":        "echo [REMOVED] > out.txt ; ls",
-		"cat <<EOF > a\nbody\nEOF\nls": "cat << [REMOVED] > a ; ls",
+		"cat <<EOF > a\nbody\nEOF\nls": "cat [REMOVED] > a ; ls",
 	} {
 		if got := SanitizeCommand(in); got != want {
 			t.Errorf("SanitizeCommand(%q) = %q, want %q", in, got, want)
@@ -78,20 +78,52 @@ func TestSanitizeCommandIsStable(t *testing.T) {
 	}
 }
 
-func TestSanitizeCommandKeepsLaterCommands(t *testing.T) {
-	for _, command := range []string{
-		"echo $((1<<n))\nrm -rf /srv/data",
-		"((x=1<<2))\nrm -rf /srv/data",
-		"(( x = y << z ))\nrm -rf /srv/data",
-		"for ((i=0;i<1<<n;i++)); do true; done\nrm -rf /srv/data",
-		"let x=1<<n\nrm -rf /srv/data",
-		"grep \"<<<<<<< HEAD\" a.go; rm -rf /srv/data",
-		"grep \"a << b\" a.go\nrm -rf /srv/data",
-		"echo \"$((1<<n))\"\nrm -rf /srv/data",
-		"x \"$(cat <<EOF\nsay \"hi\nEOF\n)\"; rm -rf /srv/data",
+func TestEveryCommandStaysVisibleWithoutBodies(t *testing.T) {
+	const marker = "CANARY"
+	for command, names := range map[string][]string{
+		"curl -H Authorization:CANARY https://a\nrm -rf /srv/data":      {"curl", "rm"},
+		"grep authorization=CANARY f && rm -rf /srv/data":               {"grep", "rm"},
+		"authorization=CANARY rm -rf /srv/data":                         {"rm"},
+		"curl https://a?sig=CANARY&key=CANARY; rm -rf /srv/data":        {"curl", "rm"},
+		"a[1<<2]=1\nrm -rf /srv/data":                                   {"rm"},
+		"echo $[1<<n]\nrm -rf /srv/data":                                {"echo", "rm"},
+		"declare -i x=1<<n\nkubectl delete pod x":                       {"declare", "kubectl delete"},
+		"echo ${v:1<<2}\nrm -rf /srv/data":                              {"echo", "rm"},
+		"(( a b << c ))\nrm -rf /srv/data":                              {"rm"},
+		"echo $((1<<n))\nrm -rf /srv/data":                              {"echo", "rm"},
+		"((x=1<<2))\nkubectl delete pod x":                              {"kubectl delete"},
+		"for ((i=0;i<1<<n;i++)); do true; done\nrm -rf /srv/data":       {"rm"},
+		"let x=1<<n\nrm -rf /srv/data\nn":                               {"let", "rm"},
+		"cat > let <<EOF\nCANARY\nEOF\nrm -rf /srv/data":                {"cat", "rm"},
+		"grep let <<EOF\nCANARY\nEOF\nrm -rf /srv/data":                 {"grep", "rm"},
+		"cat <<EOF\nCANARY\nrm -rf /srv/data":                           {"cat", "rm"},
+		"grep \"<<<<<<< HEAD\" a.go; rm -rf /srv/data":                  {"grep", "rm"},
+		"grep \"a << b\" a.go\nrm -rf /srv/data":                        {"grep", "rm"},
+		"x \"$(cat <<EOF\nCANARY \"q\nEOF\n)\"; rm -rf /srv/data":       {"rm"},
+		"tool 'CANARY\nrm -rf /srv/data":                                {"rm"},
+		"> a.txt rm -rf /srv/data":                                      {"rm"},
+		"psql -Atc CANARY\nrm -rf /srv/data":                            {"psql", "rm"},
+		"mysql -BeCANARY && rm -rf /srv/data":                           {"mysql", "rm"},
+		"ls " + strings.Repeat("x ", 900) + "; rm -rf /srv/data":        {"ls", "rm"},
+		"ls " + strings.Repeat("x ", maxCommand) + "; rm -rf /srv/data": {"ls", "rm"},
 	} {
-		if got := SanitizeCommand(command); !strings.HasSuffix(got, "rm -rf /srv/data") {
-			t.Errorf("%q: command lost in %q", command, got)
+		record := valid()
+		record.Target = command
+		if err := Clean(&record); err != nil {
+			t.Fatal(err)
+		}
+		label := command[:min(len(command), 60)]
+		if strings.Contains(record.Target, marker) {
+			t.Errorf("%q: content kept in %q", label, record.Target)
+		}
+		for _, name := range names {
+			if !strings.Contains(" "+record.Target+" ", " "+name+" ") {
+				t.Errorf("%q: %s lost in %q", label, name, record.Target)
+			}
+		}
+		again := record
+		if err := Clean(&again); err != nil || again.Target != record.Target {
+			t.Errorf("%q: %q became %q", label, record.Target, again.Target)
 		}
 	}
 }

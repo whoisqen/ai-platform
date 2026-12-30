@@ -71,16 +71,27 @@ func Clean(r *Record) error {
 	r.At = r.At.UTC().Truncate(time.Microsecond)
 	r.Repository = clip(mask(firstLine(r.Repository)), maxRepository)
 	// Anything that is not a known path tool is treated as shell text, the stricter rule.
-	switch {
-	case slices.Contains(pathTools, r.Tool):
-		r.Target = firstLine(r.Target)
-	case len(r.Target) > maxCommand:
-		r.Target = removed
-	default:
-		r.Target = SanitizeCommand(r.Target)
+	if slices.Contains(pathTools, r.Tool) {
+		r.Target = clip(mask(firstLine(r.Target)), maxTarget)
+	} else {
+		r.Target = commandTarget(r.Target)
 	}
-	r.Target = clip(mask(r.Target), maxTarget)
 	return nil
+}
+
+// commandTarget cleans shell text; what does not fit is reduced to command names rather than cut off.
+func commandTarget(command string) string {
+	var target string
+	if len(command) > maxCommand {
+		target = strings.Join(safeLines(command), " ")
+	} else {
+		target = SanitizeCommand(command)
+	}
+	if len(target) <= maxTarget {
+		return target
+	}
+	head := clip(target, maxTarget/2)
+	return clip(head+" ; "+strings.Join(safeLines(target[len(head):]), " "), maxTarget)
 }
 
 // mask never returns the raw value when masking fails.

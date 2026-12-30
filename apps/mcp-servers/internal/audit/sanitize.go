@@ -37,29 +37,72 @@ var clientFlags = map[string][]string{
 	"mongosh": {"--eval"}, "mongo": {"--eval"},
 }
 
+// A delimiter that cannot be read as the right side of a shift.
+var delimiter = regexp.MustCompile(`^<<(-?)[ \t]*(?:'([A-Za-z_][\w-]*)'|"([A-Za-z_][\w-]*)"|\\?([A-Za-z_][\w-]*))`)
+
+// Names kept from text that cannot be parsed; anything else might be a line of a body.
 var (
-	adjacentWords = regexp.MustCompile(`\w\s+\w`)
-	delimiter     = regexp.MustCompile(`^<<-?[ \t]*["'\\]?([A-Za-z_][\w-]*)`)
+	knownCommands = strings.Fields("rm mv cp mkdir rmdir chmod chown ln dd truncate shred mkfs mount umount kill pkill killall reboot shutdown " +
+		"systemctl service kubectl helm docker podman git gh tofu terraform aws nebius gcloud az talosctl argocd cilium kyverno vault bao " +
+		"psql mysql redis-cli curl wget ssh scp rsync tar make go npm pnpm yarn pip uv cargo python python3 node bash sh zsh " +
+		"cat tee sed awk grep find ls cd echo printf apt apt-get crontab iptables useradd userdel passwd let declare")
+	knownSubcommands = strings.Fields("delete apply create destroy push reset clean rm remove uninstall install upgrade rollback drain cordon " +
+		"scale patch replace exec run stop restart kill prune checkout rebase merge commit get describe logs")
+	arithmeticCommands = []string{"", "let", "declare", "typeset", "local", "export", "readonly", "expr", "for", "[", "[["}
 )
 
-// arithmetic returns the length of a leading "((...))" expression, or 0; "<<" there is a shift.
-func arithmetic(s string) int {
-	depth := 0
-	for i := 0; i < len(s); i++ {
-		switch s[i] {
-		case '(':
-			depth++
-		case ')':
-			depth--
-			if depth == 0 {
-				if s[i-1] != ')' || adjacentWords.MatchString(s[:i]) || strings.ContainsAny(s[:i], "\"'\n`") {
-					return 0
-				}
-				return i + 1
+// safeLines reduces text to command and subcommand names; every argument is removed.
+func safeLines(s string) []string {
+	var out []string
+	for _, line := range strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(";&|()<>`\n", r) }) {
+		words := strings.Fields(line)
+		for len(words) > 1 && (assignment.MatchString(words[0]) || slices.Contains(wrappers, words[0]) || strings.HasPrefix(words[0], "-")) {
+			words = words[1:]
+		}
+		if len(words) == 0 {
+			continue
+		}
+		var kept []string
+		if name := path.Base(strings.Trim(words[0], `"'$`)); slices.Contains(knownCommands, name) {
+			kept = append(kept, name)
+			words = words[1:]
+			if len(words) > 0 && slices.Contains(knownSubcommands, words[0]) {
+				kept = append(kept, words[0])
+				words = words[1:]
 			}
 		}
+		if len(words) > 0 && !(len(words) == 1 && words[0] == removed && len(kept) == 0) || len(words) == 1 {
+			kept = append(kept, removed)
+		}
+		if len(out) > 0 {
+			if len(kept) == 1 && kept[0] == removed && out[len(out)-1] == removed {
+				continue
+			}
+			out = append(out, ";")
+		}
+		out = append(out, kept...)
 	}
-	return 0
+	return out
+}
+
+// heredocCommand returns the name of the command that the redirection at the end of tokens belongs to.
+func heredocCommand(tokens []token) string {
+	start := len(tokens)
+	for start > 0 && (!tokens[start-1].operator || strings.ContainsAny(tokens[start-1].text, "<>")) {
+		start--
+	}
+	for _, t := range tokens[start:] {
+		if !t.operator && !assignment.MatchString(t.text) && !slices.Contains(wrappers, t.text) && !strings.HasPrefix(t.text, "-") {
+			return t.text
+		}
+	}
+	return ""
+}
+
+// openBrackets reports whether the line is inside arithmetic, a subscript or a parameter expansion.
+func openBrackets(line string) bool {
+	return strings.Count(line, "((") > strings.Count(line, "))") || strings.Count(line, "[") > strings.Count(line, "]") ||
+		strings.LastIndex(line, "${") > strings.LastIndex(line, "}")
 }
 
 // substitution reports whether the text is inside a command substitution rather than plain or arithmetic.
@@ -67,34 +110,75 @@ func substitution(word string) bool {
 	return strings.Count(word, "$(") > strings.Count(word, "$((") || strings.Contains(word, "`")
 }
 
-// SanitizeCommand keeps the shape of a shell command and drops inline bodies; it errs towards removing.
+// SanitizeCommand keeps the shape of a shell command, drops inline bodies and masks each command on its own.
 func SanitizeCommand(command string) string {
 	var out, segment []string
-	redirected := false
+	before, named := "", false
 	flush := func() {
-		if redirected && len(segment) > 1 {
-			segment = []string{segment[0], removed}
+		if len(segment) == 0 {
+			return
 		}
-		if redirected {
-			for _, word := range segment {
-				out = append(out, cleanWord(word))
+		var words []string
+		switch redirected := before == ">" || before == ">>"; {
+		case redirected && named:
+			// Words after the target are more arguments of the same command.
+			words = []string{cleanWord(segment[0])}
+			if len(segment) > 1 {
+				words = append(words, removed)
 			}
-		} else {
-			out = append(out, simpleCommand(segment)...)
+		case redirected:
+			words = append([]string{cleanWord(segment[0])}, simpleCommand(segment[1:])...)
+			named = len(segment) > 1
+		default:
+			words, named = simpleCommand(segment), true
 		}
+		out = append(out, maskCommand(before, words))
 		segment = nil
 	}
-	for _, t := range tokenize(command) {
+	tokens, unparsed := tokenize(command)
+	for _, t := range tokens {
 		if !t.operator {
 			segment = append(segment, t.text)
 			continue
 		}
 		flush()
+		if !strings.ContainsAny(t.text, "<>") {
+			named = false
+		}
 		out = append(out, t.text)
-		redirected = t.text == ">" || t.text == ">>"
+		before = t.text
 	}
 	flush()
-	return strings.TrimSuffix(strings.TrimSpace(strings.Join(out, " ")), " ;")
+	if safe := safeLines(unparsed); len(safe) > 0 {
+		if len(out) > 0 && out[len(out)-1] != ";" {
+			out = append(out, ";")
+		}
+		out = append(out, safe...)
+	}
+	return strings.Trim(strings.Join(out, " "), " ;")
+}
+
+// maskCommand masks one command, so that a mask never reaches into the next one.
+func maskCommand(before string, words []string) string {
+	// The "&" tells the URL rules that a query parameter starts here.
+	prefix := ""
+	if before == "&" {
+		prefix = "&"
+	}
+	var out []string
+	masked := func(text string) {
+		out = append(out, strings.TrimPrefix(mask(prefix+text), prefix))
+		prefix = ""
+	}
+	// Leading assignments are masked alone: a value must not take the command name with it.
+	for len(words) > 0 && assignment.MatchString(words[0]) {
+		masked(words[0])
+		words = words[1:]
+	}
+	if len(words) > 0 {
+		masked(strings.Join(words, " "))
+	}
+	return strings.Join(out, " ")
 }
 
 // simpleCommand cleans the words between two operators.
@@ -132,12 +216,14 @@ func simpleCommand(words []string) []string {
 			out[len(out)-1] = flag + "=" + removed
 			continue
 		}
-		if rest && slices.Contains(statements, word) {
-			return append(out, removed)
-		}
-		if len(word) > 2 && word[0] == '-' && word[1] != '-' && slices.Contains(statements, word[:2]) {
-			out[len(out)-1] = word[:2] + removed
-			continue
+		if at := statementFlag(word, statements); at > 0 {
+			if at < len(word) {
+				out[len(out)-1] = word[:at] + removed
+				continue
+			}
+			if rest {
+				return append(out, removed)
+			}
 		}
 		takesText := interpreter || name == "curl" || name == "git"
 		if takesText && len(word) > 2 && attachedFlag(interpreter, name).MatchString(word) {
@@ -157,6 +243,22 @@ func simpleCommand(words []string) []string {
 		}
 	}
 	return out
+}
+
+// statementFlag returns where the statement flag ends in the word, or 0.
+func statementFlag(word string, flags []string) int {
+	if slices.Contains(flags, word) {
+		return len(word)
+	}
+	if len(flags) == 0 || len(word) < 3 || word[0] != '-' || word[1] == '-' {
+		return 0
+	}
+	for i := 1; i < len(word) && (word[i]|0x20 >= 'a' && word[i]|0x20 <= 'z'); i++ {
+		if slices.Contains(flags, "-"+word[i:i+1]) {
+			return i + 1
+		}
+	}
+	return 0
 }
 
 // attachedFlag matches a short flag with its text glued to it.
@@ -181,18 +283,20 @@ func cleanWord(word string) string {
 	return word
 }
 
-// tokenize splits a command into words and operators, skipping comments, here strings and heredoc bodies.
-func tokenize(s string) []token {
+type heredoc struct {
+	end  string
+	tabs bool
+}
+
+// tokenize splits a command into words and operators; unparsed is the text it cannot read for sure.
+func tokenize(s string) (tokens []token, unparsed string) {
 	var (
-		tokens   []token
 		word     strings.Builder
-		heredocs []string
+		heredocs []heredoc
 		quote    byte
+		start    int
 		dropNext bool
-		delim    bool
 		ansi     bool
-		// Heredocs opened by a substitution inside a quoted word.
-		quoted []string
 	)
 	emit := func() {
 		if word.Len() == 0 {
@@ -200,11 +304,7 @@ func tokenize(s string) []token {
 		}
 		text := word.String()
 		word.Reset()
-		switch {
-		case delim:
-			heredocs = append(heredocs, strings.NewReplacer(`"`, "", `'`, "", `\`, "").Replace(text))
-			text, delim = removed, false
-		case dropNext:
+		if dropNext {
 			text, dropNext = removed, false
 		}
 		tokens = append(tokens, token{text: text})
@@ -213,27 +313,12 @@ func tokenize(s string) []token {
 		emit()
 		tokens = append(tokens, token{text: text, operator: true})
 	}
-	// fail keeps what was read and drops the rest, where quoting cannot be followed.
-	fail := func() []token { return append(tokens, token{text: removed}) }
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		if quote != 0 {
-			// A heredoc inside a quoted substitution has its own quoting, so its body is skipped.
-			if quote == '"' && substitution(word.String()) {
-				if match := delimiter.FindStringSubmatch(s[i:]); match != nil {
-					quoted = append(quoted, match[1])
-					word.WriteString(match[0])
-					i += len(match[0]) - 1
-					continue
-				}
-				if c == '\n' && len(quoted) > 0 {
-					word.WriteByte(c)
-					for _, end := range quoted {
-						i = skipBody(s, i, end)
-					}
-					quoted = nil
-					continue
-				}
+			// A heredoc inside a quoted substitution has its own quoting, which is not followed.
+			if quote == '"' && strings.HasPrefix(s[i:], "<<") && substitution(word.String()) {
+				return tokens, s[start:]
 			}
 			word.WriteByte(c)
 			if c == '\\' && (quote == '"' || ansi) && i+1 < len(s) {
@@ -246,7 +331,7 @@ func tokenize(s string) []token {
 		}
 		switch c {
 		case '\'', '"':
-			quote, ansi = c, c == '\'' && i > 0 && s[i-1] == '$'
+			quote, ansi, start = c, c == '\'' && i > 0 && s[i-1] == '$', i
 			word.WriteByte(c)
 		case '\\':
 			if i+1 < len(s) {
@@ -268,37 +353,34 @@ func tokenize(s string) []token {
 			}
 		case '\n':
 			operator(";")
-			for _, end := range heredocs {
-				i = skipBody(s, i, end)
+			for _, h := range heredocs {
+				end, found := skipBody(s, i, h)
+				if !found {
+					return tokens, s[i+1:]
+				}
+				i = end
 			}
 			heredocs = nil
 		case '<':
-			letting := false
-			for j := len(tokens) - 1; j >= 0 && !tokens[j].operator; j-- {
-				letting = letting || tokens[j].text == "let"
-			}
 			switch {
 			case strings.HasPrefix(s[i:], "<<<"):
-				operator("<<<")
+				emit()
 				dropNext, i = true, i+2
-			case strings.HasPrefix(s[i:], "<<") && letting:
-				word.WriteString("<<")
-				i++
 			case strings.HasPrefix(s[i:], "<<"):
-				operator("<<")
-				delim, i = true, i+1
-				if i+1 < len(s) && s[i+1] == '-' {
-					i++
+				emit()
+				match := delimiter.FindStringSubmatch(s[i:])
+				line := s[strings.LastIndexByte(s[:i], '\n')+1 : i]
+				if match == nil || openBrackets(line) || slices.Contains(arithmeticCommands, heredocCommand(tokens)) ||
+					i+len(match[0]) < len(s) && !strings.ContainsRune(" \t\r\n;&|<>)", rune(s[i+len(match[0])])) {
+					return tokens, s[i:]
 				}
+				heredocs = append(heredocs, heredoc{end: match[2] + match[3] + match[4], tabs: match[1] == "-"})
+				tokens = append(tokens, token{text: removed})
+				i += len(match[0]) - 1
 			default:
 				operator("<")
 			}
 		case ';', '&', '|', '(', ')', '>', '`':
-			if n := arithmetic(s[i:]); c == '(' && n > 0 {
-				word.WriteString(s[i : i+n])
-				i += n - 1
-				continue
-			}
 			// Redirections stay inside the simple command, so that echo does not swallow them.
 			if i+1 < len(s) && s[i+1] == c && strings.IndexByte("&|>", c) >= 0 {
 				operator(s[i : i+2])
@@ -311,24 +393,29 @@ func tokenize(s string) []token {
 		}
 	}
 	if quote != 0 {
-		return fail()
+		return tokens, s[start:]
 	}
 	emit()
-	return tokens
+	return tokens, ""
 }
 
-// skipBody returns the index of the newline that ends the heredoc, or the end of the text.
-func skipBody(s string, i int, end string) int {
+// skipBody returns the index of the newline that ends the heredoc, and whether its delimiter was found.
+func skipBody(s string, i int, h heredoc) (int, bool) {
 	for i < len(s)-1 {
-		next := strings.IndexByte(s[i+1:], '\n')
-		if next < 0 {
-			return len(s) - 1
+		line, _, more := strings.Cut(s[i+1:], "\n")
+		i += len(line)
+		if more {
+			i++
 		}
-		line := s[i+1 : i+1+next]
-		i += 1 + next
-		if strings.TrimLeft(line, "\t") == end {
-			return i
+		if h.tabs {
+			line = strings.TrimLeft(line, "\t")
+		}
+		if line == h.end {
+			return i, true
+		}
+		if !more {
+			break
 		}
 	}
-	return len(s) - 1
+	return len(s) - 1, false
 }
