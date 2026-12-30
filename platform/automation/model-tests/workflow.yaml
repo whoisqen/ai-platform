@@ -1,0 +1,103 @@
+# Quality and speed tests of the current and the new version (008 T006); needs Argo Workflows from stage 006.
+# The client and judge modules are parameters: the assistant path they call is not in the repository yet.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: model-tests
+  namespace: model-tests
+---
+# The Argo executor reports step results with the pod's own account.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: model-tests-executor
+  namespace: model-tests
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: model-tests-executor
+  namespace: model-tests
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-tests-executor}
+subjects:
+  - {kind: ServiceAccount, name: model-tests, namespace: model-tests}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: model-tests
+  namespace: model-tests
+spec:
+  entrypoint: compare
+  serviceAccountName: model-tests
+  arguments:
+    parameters:
+      - {name: repository, value: whoisqen/ai-platform}
+      - {name: client}
+      - {name: candidate-client}
+      - {name: judge}
+      - {name: judge-model, value: google/gemma-4-31B-it}
+      - {name: judge-version, value: 842da3794eaa0b77d5f08bae87a17459d91ff475}
+      - {name: change}
+      - {name: current-model}
+      - {name: current-prompt}
+      - {name: current-index}
+      - {name: candidate-model}
+      - {name: candidate-prompt}
+      - {name: candidate-index}
+      - {name: slo-ms}
+  volumes:
+    - name: work
+      emptyDir: {sizeLimit: 1Gi}
+    - name: tmp
+      emptyDir: {sizeLimit: 1Gi}
+  templates:
+    - name: compare
+      metadata:
+        labels: {ai-platform/job: model-tests}
+      script:
+        image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+        command: [python3]
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+          - {name: work, mountPath: /work}
+          - {name: tmp, mountPath: /tmp}
+        source: |
+          import io, os, subprocess, sys, tarfile, urllib.request
+          url = "https://codeload.github.com/{{workflow.parameters.repository}}/tar.gz/refs/heads/main"
+          with urllib.request.urlopen(url, timeout=60) as response:
+              tarfile.open(fileobj=io.BytesIO(response.read()), mode="r:gz").extractall("/work", filter="data")
+          (name,) = os.listdir("/work")
+          os.chdir(os.path.join("/work", name))
+          subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
+                          "-r", "tests/quality/requirements.txt"], check=True)
+          os.environ["PYTHONPATH"] = "/tmp/deps"
+          def run(label, client, side):
+              command = [sys.executable, "-B", "tests/quality/run.py", "--client", client, "--run-id", label + "-{{workflow.name}}",
+                         "--judge", "{{workflow.parameters.judge}}", "--judge-model", "{{workflow.parameters.judge-model}}",
+                         "--judge-version", "{{workflow.parameters.judge-version}}", "--change", "{{workflow.parameters.change}}",
+                         "--slo-ms", "{{workflow.parameters.slo-ms}}"]
+              versions = {
+                  "current": ("{{workflow.parameters.current-model}}", "{{workflow.parameters.current-prompt}}", "{{workflow.parameters.current-index}}"),
+                  "candidate": ("{{workflow.parameters.candidate-model}}", "{{workflow.parameters.candidate-prompt}}", "{{workflow.parameters.candidate-index}}"),
+              }[side]
+              for name, value in zip(("model", "prompt", "index"), versions):
+                  command += [f"--{name}-version", value]
+              with open(f"/tmp/{side}.json", "w") as out:
+                  subprocess.run(command, stdout=out, stderr=subprocess.DEVNULL, check=True)
+          run("current", "{{workflow.parameters.client}}", "current")
+          run("candidate", "{{workflow.parameters.candidate-client}}", "candidate")
+          sys.exit(subprocess.run([sys.executable, "-B", "scripts/models/compare.py", "--current", "/tmp/current.json",
+                                   "--candidate", "/tmp/candidate.json"]).returncode)
