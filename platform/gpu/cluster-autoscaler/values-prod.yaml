@@ -1,0 +1,22 @@
+# Cluster Autoscaler talks to the Nebius adapter (apps/nebius-autoscaler) over mutual TLS.
+cluster-autoscaler:
+  cloudProvider: externalgrpc
+  # the upstream chart renders the Deployment only if an auto-discovery field is set
+  autoDiscovery: {namespace: cluster-autoscaler}
+  extraArgs:
+    cloud-config: /etc/cloud-config/cloud-config
+  extraVolumes:
+    - name: cloud-config
+      configMap: {name: cluster-autoscaler-cloud-config}
+    - name: tls
+      secret: {secretName: cluster-autoscaler-client-tls}
+  extraVolumeMounts:
+    - {name: cloud-config, mountPath: /etc/cloud-config, readOnly: true}
+    - {name: tls, mountPath: /etc/autoscaler-tls, readOnly: true}
+
+# Certificates come from cert-manager (platform/network/ingress); no key is stored in Git.
+adapter:
+  enabled: true
+  # Service of the adapter in the namespace of this release; the adapter is not deployed by this chart.
+  service: nebius-autoscaler
+  port: 8086

@@ -250,7 +250,14 @@ done
 # --- no plaintext secrets in manifests ---
 plaintext() {
   local rc=0
-  if grep -HnE '^kind: *Secret *$|PRIVATE KEY-----' "$@"; then rc=1; fi
+  if grep -HnE 'PRIVATE KEY-----' "$@"; then rc=1; fi
+  awk 'function flush() { if (at && (!request || data)) { print file ":" at ": kind: Secret"; bad = 1 } at = request = data = 0 }
+    FNR == 1 { flush(); file = FILENAME }
+    /^---/ { flush(); next }
+    /^kind: *Secret *$/ { at = FNR }
+    /^type: *kubernetes\.io\/service-account-token *$/ { request = 1 }
+    /^["\047]?(data|stringData)["\047]? *:/ { data = 1 }
+    END { flush(); exit bad }' "$@" || rc=1
   if grep -HniE "(^|[^a-z])(password|passwd|client_secret|api_?key|token|current_key)[\"']? *[:=] *[\"']?[^ \"'{\$#]" "$@" |
     grep -vE 'file://|[:=] *(true|false) *(#.*)?$'; then rc=1; fi
   awk 'FNR == 1 { name = "" }
@@ -266,6 +273,13 @@ printf 'kind: Secret\n' >"$work/bad-1"
 printf '    env:\n      - name: DB_PASSWORD\n        value: %s\n' "$planted" >"$work/bad-2"
 printf 'data:\n  password: %s\n' "$planted" >"$work/bad-3"
 printf 'token = "%s"\n' "$planted" >"$work/bad-4"
+# A token request holds no value: Kubernetes fills it in; with data of its own it is a secret.
+token_secret=$'apiVersion: v1\nkind: Secret\nmetadata:\n  name: a\ntype: kubernetes.io/service-account-token\n'
+printf '%sdata:\n  other: %s\n' "$token_secret" "$planted" >"$work/bad-5"
+printf '%sstringData: {other: %s}\n' "$token_secret" "$planted" >"$work/bad-6"
+printf '%s---\nkind: Secret\n' "$token_secret" >"$work/bad-7"
+printf '%s' "$token_secret" >"$work/good-1"
+plaintext "$work/good-1" >/dev/null || fail "the detector rejects an empty service account token request"
 for file in "$work"/bad-*; do
   if plaintext "$file" >/dev/null; then fail "the detector missed $(head -1 "$file")"; fi
 done

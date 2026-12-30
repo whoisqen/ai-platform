@@ -1,0 +1,31 @@
+# Cluster Autoscaler with the KWOK provider: nodes are simulated, no containers run on them.
+cluster-autoscaler:
+  # Not "kwok": with that value the upstream chart creates its own sample node templates.
+  cloudProvider: simulated
+  # the upstream chart renders the Deployment only if an auto-discovery field is set
+  autoDiscovery: {namespace: cluster-autoscaler}
+  customArgs: ["--cloud-provider=kwok"]
+  extraArgs:
+    # simulated nodes have no CSINode object
+    enable-csi-node-aware-scheduling: false
+    # an unavailable temporary server is a registered node that never becomes ready (default 15m)
+    max-node-startup-time: 5m
+  extraEnv:
+    KWOK_PROVIDER_CONFIGMAP: kwok-provider-config
+  rbac:
+    additionalRules:
+      - apiGroups: [""]
+        resources: [nodes]
+        verbs: [create, delete]
+
+kwok:
+  enabled: true
+  # one temporary and one regular node group per pool; maxNodes is the limit of each group
+  maxNodes: 4
+  pools:
+    shared: {gpus: 1, gpuType: rtx6000}
+    closed: {gpus: 1, gpuType: rtx6000}
+    code: {gpus: 1, gpuType: rtx6000}
+    deepseek: {gpus: 8, gpuType: h200}
+    # only for tests/scaling/nodes_test.sh: temporary nodes of this pool never become ready
+    fallback: {gpus: 1, gpuType: rtx6000, temporaryUnavailable: true}
