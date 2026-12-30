@@ -137,15 +137,15 @@ spec:
     name: model-tests
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model
 status:
   storedWorkflowTemplateSpec:
     serviceAccountName: model-premerge
     templates:
-    - name: x
-      container:
-        image: x
+      - name: x
+        container:
+          image: x
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
@@ -157,7 +157,7 @@ spec:
     name: model-tests
   arguments:
     parameters:
-    - name: change
-      value: model
-    - name: repository
-      value: someone/else
+      - name: change
+        value: model
+      - name: repository
+        value: someone/else
