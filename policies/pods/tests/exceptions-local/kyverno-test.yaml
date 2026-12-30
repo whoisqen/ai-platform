@@ -1,0 +1,148 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: exceptions-local
+policies:
+- ../../require-non-root.yaml
+- ../../disallow-privileges.yaml
+- ../../require-limits.yaml
+resources:
+- ../exceptions/resources.yaml
+exceptions:
+- ../../../../clusters/local/policies.yaml
+results:
+- policy: require-non-root
+  isValidatingPolicy: true
+  kind: Pod
+  result: skip
+  resources:
+  - helper-pod-create-pvc-1
+  - cilium-agent-pod
+  - cilium-operator-pod
+- policy: disallow-privileges
+  isValidatingPolicy: true
+  kind: Pod
+  result: skip
+  resources:
+  - helper-pod-create-pvc-1
+  - cilium-agent-pod
+  - cilium-operator-pod
+- policy: require-limits
+  isValidatingPolicy: true
+  kind: Pod
+  result: skip
+  resources:
+  - helper-pod-create-pvc-1
+  - cilium-agent-pod
+  - cilium-operator-pod
+- policy: require-non-root
+  isValidatingPolicy: true
+  kind: Pod
+  result: fail
+  resources:
+  - helper-pod-other-image
+  - helper-pod-other-path
+  - helper-pod-path-escape
+  - helper-pod-privileged
+  - helper-pod-host-network
+  - helper-pod-other-account
+  - helper-pod-other-namespace
+  - impostor
+  - cilium-other-image
+  - cilium-other-account
+  - cilium-other-namespace
+  - datadog-node
+  - datadog-runtime-socket
+  - datadog-privileged
+  - datadog-capability
+  - datadog-host-pid
+  - datadog-other-image
+  - csi-node
+  - csi-other-image
+  - csi-other-label
+  - csi-host-network
+  - csi-other-namespace
+- policy: disallow-privileges
+  isValidatingPolicy: true
+  kind: Pod
+  result: fail
+  resources:
+  - helper-pod-other-image
+  - helper-pod-other-path
+  - helper-pod-path-escape
+  - helper-pod-privileged
+  - helper-pod-host-network
+  - helper-pod-other-account
+  - helper-pod-other-namespace
+  - impostor
+  - cilium-other-image
+  - cilium-other-account
+  - cilium-other-namespace
+  - datadog-node
+  - datadog-runtime-socket
+  - datadog-privileged
+  - datadog-capability
+  - datadog-host-pid
+  - datadog-other-image
+  - csi-node
+  - csi-other-image
+  - csi-other-label
+  - csi-host-network
+  - csi-other-namespace
+- policy: require-limits
+  isValidatingPolicy: true
+  kind: Pod
+  result: fail
+  resources:
+  - helper-pod-other-image
+  - helper-pod-other-path
+  - helper-pod-path-escape
+  - helper-pod-privileged
+  - helper-pod-host-network
+  - helper-pod-other-account
+  - helper-pod-other-namespace
+  - impostor
+  - cilium-other-image
+  - cilium-other-account
+  - cilium-other-namespace
+  - csi-node
+  - csi-other-image
+  - csi-other-label
+  - csi-host-network
+  - csi-other-namespace
+- policy: require-non-root
+  isValidatingPolicy: true
+  kind: DaemonSet
+  result: skip
+  resources:
+  - cilium
+- policy: disallow-privileges
+  isValidatingPolicy: true
+  kind: DaemonSet
+  result: skip
+  resources:
+  - cilium
+- policy: require-limits
+  isValidatingPolicy: true
+  kind: DaemonSet
+  result: skip
+  resources:
+  - cilium
+- policy: require-non-root
+  isValidatingPolicy: true
+  kind: Deployment
+  result: skip
+  resources:
+  - cilium-operator
+- policy: disallow-privileges
+  isValidatingPolicy: true
+  kind: Deployment
+  result: skip
+  resources:
+  - cilium-operator
+- policy: require-limits
+  isValidatingPolicy: true
+  kind: Deployment
+  result: skip
+  resources:
+  - cilium-operator

@@ -1,0 +1,601 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-create-pvc-1
+  namespace: local-path-storage
+spec:
+  serviceAccountName: local-path-provisioner-service-account
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    resources:
+      limits:
+        memory: 64Mi
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/local-path-provisioner/
+  - name: script
+    configMap:
+      name: local-path-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-other-image
+  namespace: local-path-storage
+spec:
+  serviceAccountName: local-path-provisioner-service-account
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.38@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    resources:
+      limits:
+        memory: 64Mi
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/local-path-provisioner/
+  - name: script
+    configMap:
+      name: local-path-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-other-path
+  namespace: local-path-storage
+spec:
+  serviceAccountName: local-path-provisioner-service-account
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    resources:
+      limits:
+        memory: 64Mi
+  volumes:
+  - name: data
+    hostPath:
+      path: /etc/
+  - name: script
+    configMap:
+      name: local-path-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-path-escape
+  namespace: local-path-storage
+spec:
+  serviceAccountName: local-path-provisioner-service-account
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    resources:
+      limits:
+        memory: 64Mi
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/local-path-provisioner/../lib/
+  - name: script
+    configMap:
+      name: local-path-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-privileged
+  namespace: local-path-storage
+spec:
+  serviceAccountName: local-path-provisioner-service-account
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    resources:
+      limits:
+        memory: 64Mi
+    securityContext:
+      privileged: true
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/local-path-provisioner/
+  - name: script
+    configMap:
+      name: local-path-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-host-network
+  namespace: local-path-storage
+spec:
+  serviceAccountName: local-path-provisioner-service-account
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    resources:
+      limits:
+        memory: 64Mi
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/local-path-provisioner/
+  - name: script
+    configMap:
+      name: local-path-config
+  hostNetwork: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-other-account
+  namespace: local-path-storage
+spec:
+  serviceAccountName: default
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    resources:
+      limits:
+        memory: 64Mi
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/local-path-provisioner/
+  - name: script
+    configMap:
+      name: local-path-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-other-namespace
+  namespace: default
+spec:
+  serviceAccountName: local-path-provisioner-service-account
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    resources:
+      limits:
+        memory: 64Mi
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/local-path-provisioner/
+  - name: script
+    configMap:
+      name: local-path-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: impostor
+  namespace: local-path-storage
+spec:
+  serviceAccountName: local-path-provisioner-service-account
+  containers:
+  - name: helper-pod
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    resources:
+      limits:
+        memory: 64Mi
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/local-path-provisioner/
+  - name: script
+    configMap:
+      name: local-path-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cilium-agent-pod
+  namespace: kube-system
+spec:
+  serviceAccountName: cilium
+  hostNetwork: true
+  containers:
+  - name: cilium-agent
+    image: quay.io/cilium/cilium:v1.20.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cilium-operator-pod
+  namespace: kube-system
+spec:
+  serviceAccountName: cilium-operator
+  hostNetwork: true
+  containers:
+  - name: op
+    image: quay.io/cilium/operator-generic:v1.20.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: cilium
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app: cilium
+  template:
+    metadata:
+      labels:
+        app: cilium
+    spec:
+      serviceAccountName: cilium
+      hostNetwork: true
+      containers:
+      - name: cilium-agent
+        image: quay.io/cilium/cilium:v1.20.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
+        securityContext:
+          privileged: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cilium-operator
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app: cilium-operator
+  template:
+    metadata:
+      labels:
+        app: cilium-operator
+    spec:
+      serviceAccountName: cilium-operator
+      hostNetwork: true
+      containers:
+      - name: op
+        image: quay.io/cilium/operator-generic:v1.20.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cilium-other-image
+  namespace: kube-system
+spec:
+  serviceAccountName: cilium
+  hostNetwork: true
+  containers:
+  - name: cilium-agent
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    securityContext:
+      privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cilium-other-account
+  namespace: kube-system
+spec:
+  serviceAccountName: default
+  hostNetwork: true
+  containers:
+  - name: cilium-agent
+    image: quay.io/cilium/cilium:v1.20.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cilium-other-namespace
+  namespace: default
+spec:
+  serviceAccountName: cilium
+  hostNetwork: true
+  containers:
+  - name: cilium-agent
+    image: quay.io/cilium/cilium:v1.20.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: datadog-node
+  namespace: datadog
+spec:
+  serviceAccountName: datadog
+  securityContext:
+    runAsUser: 0
+  containers:
+  - name: agent
+    image: docker.io/datadog/agent:7.86.3@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+    resources:
+      limits:
+        cpu: '1'
+        memory: 1Gi
+  volumes:
+  - name: proc
+    hostPath:
+      path: /proc
+  - name: cgroup
+    hostPath:
+      path: /sys/fs/cgroup
+  - name: os
+    hostPath:
+      path: /etc/os-release
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: datadog-runtime-socket
+  namespace: datadog
+spec:
+  serviceAccountName: datadog
+  securityContext:
+    runAsUser: 0
+  containers:
+  - name: agent
+    image: docker.io/datadog/agent:7.86.3@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+    resources:
+      limits:
+        cpu: '1'
+        memory: 1Gi
+  volumes:
+  - name: proc
+    hostPath:
+      path: /proc
+  - name: cgroup
+    hostPath:
+      path: /sys/fs/cgroup
+  - name: os
+    hostPath:
+      path: /etc/os-release
+  - name: run
+    hostPath:
+      path: /var/run
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: datadog-privileged
+  namespace: datadog
+spec:
+  serviceAccountName: datadog
+  securityContext:
+    runAsUser: 0
+  containers:
+  - name: agent
+    image: docker.io/datadog/agent:7.86.3@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      privileged: true
+    resources:
+      limits:
+        cpu: '1'
+        memory: 1Gi
+  volumes:
+  - name: proc
+    hostPath:
+      path: /proc
+  - name: cgroup
+    hostPath:
+      path: /sys/fs/cgroup
+  - name: os
+    hostPath:
+      path: /etc/os-release
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: datadog-capability
+  namespace: datadog
+spec:
+  serviceAccountName: datadog
+  securityContext:
+    runAsUser: 0
+  containers:
+  - name: agent
+    image: docker.io/datadog/agent:7.86.3@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+        add:
+        - SYS_ADMIN
+    resources:
+      limits:
+        cpu: '1'
+        memory: 1Gi
+  volumes:
+  - name: proc
+    hostPath:
+      path: /proc
+  - name: cgroup
+    hostPath:
+      path: /sys/fs/cgroup
+  - name: os
+    hostPath:
+      path: /etc/os-release
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: datadog-host-pid
+  namespace: datadog
+spec:
+  serviceAccountName: datadog
+  securityContext:
+    runAsUser: 0
+  containers:
+  - name: agent
+    image: docker.io/datadog/agent:7.86.3@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+    resources:
+      limits:
+        cpu: '1'
+        memory: 1Gi
+  volumes:
+  - name: proc
+    hostPath:
+      path: /proc
+  - name: cgroup
+    hostPath:
+      path: /sys/fs/cgroup
+  - name: os
+    hostPath:
+      path: /etc/os-release
+  hostPID: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: datadog-other-image
+  namespace: datadog
+spec:
+  serviceAccountName: datadog
+  securityContext:
+    runAsUser: 0
+  containers:
+  - name: agent
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+    resources:
+      limits:
+        cpu: '1'
+        memory: 1Gi
+  volumes:
+  - name: proc
+    hostPath:
+      path: /proc
+  - name: cgroup
+    hostPath:
+      path: /sys/fs/cgroup
+  - name: os
+    hostPath:
+      path: /etc/os-release
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: csi-node
+  namespace: storage
+  labels:
+    app.kubernetes.io/name: csi-mounted-fs-path
+spec:
+  containers:
+  - name: driver
+    image: cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:0.1.10@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      privileged: true
+  - name: registrar
+    image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.2.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/mnt/weights/csi-mounted-fs-path-data/
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: csi-other-image
+  namespace: storage
+  labels:
+    app.kubernetes.io/name: csi-mounted-fs-path
+spec:
+  containers:
+  - name: driver
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    securityContext:
+      privileged: true
+  - name: registrar
+    image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.2.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/mnt/weights/csi-mounted-fs-path-data/
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: csi-other-label
+  namespace: storage
+  labels:
+    app.kubernetes.io/name: other
+spec:
+  containers:
+  - name: driver
+    image: cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:0.1.10@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      privileged: true
+  - name: registrar
+    image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.2.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/mnt/weights/csi-mounted-fs-path-data/
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: csi-host-network
+  namespace: storage
+  labels:
+    app.kubernetes.io/name: csi-mounted-fs-path
+spec:
+  containers:
+  - name: driver
+    image: cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:0.1.10@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      privileged: true
+  - name: registrar
+    image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.2.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/mnt/weights/csi-mounted-fs-path-data/
+  hostNetwork: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: csi-other-namespace
+  namespace: default
+  labels:
+    app.kubernetes.io/name: csi-mounted-fs-path
+spec:
+  containers:
+  - name: driver
+    image: cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:0.1.10@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    securityContext:
+      privileged: true
+  - name: registrar
+    image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.2.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  volumes:
+  - name: data
+    hostPath:
+      path: /var/mnt/weights/csi-mounted-fs-path-data/

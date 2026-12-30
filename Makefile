@@ -137,6 +137,11 @@ test-mcp-servers-image:
 test-policies:
 	kyverno test policies --require-tests
 
+test-policy-exceptions:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NETWORK_VENV)/bin/python -B policies/pods/tests/exceptions_test.py
+
 test-policy-signatures:
 	policies/images/tests/signature_test.sh
 
