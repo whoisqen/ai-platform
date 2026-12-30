@@ -24,7 +24,7 @@
 {{- range $department := $cache.departments }}
 {{- $match := dict $cache.mark.header $cache.mark.value $cache.departmentHeader $department }}
 {{- /* The cache is first; the model answers directly when the cache path fails. */}}
-{{- $refs := list (dict "backend" (printf "semantic-cache-%s" $department) "modelName" $cache.model "kwargs" $found.chatTemplateKwargs) (dict "backend" $model "kwargs" $found.chatTemplateKwargs) }}
+{{- $refs := list (dict "backend" (printf "semantic-cache-%s" $department) "server" $model "modelName" $cache.model "kwargs" $found.chatTemplateKwargs) (dict "backend" $model "kwargs" $found.chatTemplateKwargs) }}
 {{- $rules = append $rules (dict "model" $cache.model "name" (printf "%s-%s" $cache.model $department) "headers" $match "refs" $refs) }}
 {{- /* Variants such as reasoning must stay more specific than the cache rule and skip the cache. */}}
 {{- range $i, $variant := $found.variants }}
@@ -249,7 +249,10 @@ spec:
   targetRefs:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models-cache}
   connection:
-    bufferLimit: 50Mi
+    bufferLimit: {{ $request.maxBodyBytes }}
+  timeout:
+    http:
+      streamIdleTimeout: {{ $request.timeout }}
   # Identity and cache controls the router would trust from a client.
   headers:
     earlyRequestHeaders:

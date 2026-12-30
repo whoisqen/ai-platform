@@ -283,6 +283,11 @@ class RenderTest(Enabled):
         self.assertEqual(plugin(config)["ttl_seconds"], 3600)
         self.assertEqual(config["global"]["stores"]["response_cache"]["ttl_seconds"], 3600)
 
+    def test_the_cache_gateway_takes_what_the_model_gateway_takes(self):
+        outer, inner = (spec(self.docs, "ClientTrafficPolicy", n) for n in ["models", "models-cache"])
+        self.assertEqual(inner["connection"], outer["connection"])
+        self.assertEqual(inner["timeout"], outer["timeout"])
+
     def test_routes_stay_within_the_rule_limit(self):
         for route in gateway.kind(self.docs, "AIGatewayRoute"):
             self.assertLessEqual(len(route["spec"]["rules"]), 15, route["metadata"]["name"])
