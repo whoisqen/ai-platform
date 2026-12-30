@@ -98,6 +98,43 @@ if [[ ${1:-} == cluster-args ]]; then
   exit
 fi
 
+# random keys of Agent Router, created once and kept only in the cluster
+agent_router_seeds() {
+  local namespace=envoy-gateway-system name
+  kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  # the gateway accepts routes only from labelled namespaces
+  kubectl label namespace "$namespace" ai-platform/gateway-access=true --overwrite >/dev/null
+  for name in ai-gateway-mcp-seed ai-gateway-file-id-seed; do
+    kubectl -n "$namespace" get secret "$name" >/dev/null 2>&1 ||
+      openssl rand -hex 32 | tr -d '\n' | kubectl -n "$namespace" create secret generic "$name" --from-file=seed=/dev/stdin >/dev/null
+  done
+}
+
+# Secrets the applications need are created outside Git before Argo CD syncs them.
+platform_secrets() {
+  local keycloak=http://keycloak.invalid/realms/platform/protocol/openid-connect
+  PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/keys.sh" apply
+  kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  # placeholder values: Grafana starts, but nobody can log in until Keycloak exists
+  kubectl -n monitoring get secret grafana-oidc >/dev/null 2>&1 ||
+    kubectl -n monitoring create secret generic grafana-oidc \
+      --from-file=secret-key=<(openssl rand -hex 32 | tr -d '\n') \
+      --from-file=client-secret=<(openssl rand -hex 32 | tr -d '\n') \
+      --from-literal=root-url=http://localhost:3000 \
+      --from-literal=auth-url=$keycloak/auth \
+      --from-literal=token-url=$keycloak/token \
+      --from-literal=api-url=$keycloak/userinfo \
+      --from-literal=jwks-url=$keycloak/certs >/dev/null
+}
+
+# creates the Secrets of an existing cluster and exits, used by scripts/ci/deploy.sh
+if [[ ${1:-} == secrets ]]; then
+  [[ -f $KUBECONFIG ]] || die "no $KUBECONFIG, create the cluster first"
+  agent_router_seeds
+  platform_secrets
+  exit
+fi
+
 [[ $cluster == ai-platform* ]] || die "cluster name must start with ai-platform"
 [[ $dir == */.local/* ]] || die "state directory must be inside a .local directory: $dir"
 for tool in docker talosctl kubectl helm curl sha256sum openssl git; do
@@ -120,13 +157,12 @@ else
     die "cannot create network $cluster with subnet $subnet (is another cluster running?)"
 fi
 
-# Argo CD and make dev use these; ci starts neither, it deploys the checked commit and gets a temporary registry (T015, T016)
-local_args=()
+# Argo CD and make dev use these; ci starts them later from scripts/ci/ (002, T015, T016)
+local_args=(--config-patch "@$dir/local-registry.yaml")
 if [[ $profile != ci ]]; then
   stage local Git storage and registry
   "$repo/scripts/local/git.sh" start
   "$repo/scripts/local/registry.sh" start
-  local_args=(--config-patch "@$dir/local-registry.yaml")
 fi
 
 mirror_args=()
@@ -179,7 +215,7 @@ else
   resolver_patch >"$dir/resolver.yaml"
   image_patch all >"$dir/images.yaml"
   image_patch controlplane >"$dir/images-controlplane.yaml"
-  [[ $profile == ci ]] || "$repo/scripts/local/registry.sh" mirror-patch >"$dir/local-registry.yaml"
+  "$repo/scripts/local/registry.sh" mirror-patch >"$dir/local-registry.yaml"
   talosctl cluster create docker --name "$cluster" --state "$dir/state" --talosconfig-destination "$TALOSCONFIG" \
     --host-ip 127.0.0.1 --subnet "$subnet" --image "$talos_image" --kubernetes-version "$kubernetes_version" \
     --workers "$workers" --cpus-controlplanes "$(param cpus)" --cpus-workers "$(param cpus)" \
@@ -308,35 +344,6 @@ publish_model_image() {
   docker tag "local-model:$tag" "$reference"
   docker push --quiet "$reference" >/dev/null
   docker rmi "$reference" >/dev/null
-}
-
-# random keys of Agent Router, created once and kept only in the cluster
-agent_router_seeds() {
-  local namespace=envoy-gateway-system name
-  kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  # the gateway accepts routes only from labelled namespaces
-  kubectl label namespace "$namespace" ai-platform/gateway-access=true --overwrite >/dev/null
-  for name in ai-gateway-mcp-seed ai-gateway-file-id-seed; do
-    kubectl -n "$namespace" get secret "$name" >/dev/null 2>&1 ||
-      openssl rand -hex 32 | tr -d '\n' | kubectl -n "$namespace" create secret generic "$name" --from-file=seed=/dev/stdin >/dev/null
-  done
-}
-
-# Secrets the applications need are created outside Git before Argo CD syncs them.
-platform_secrets() {
-  local keycloak=http://keycloak.invalid/realms/platform/protocol/openid-connect
-  PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/keys.sh" apply
-  kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  # placeholder values: Grafana starts, but nobody can log in until Keycloak exists
-  kubectl -n monitoring get secret grafana-oidc >/dev/null 2>&1 ||
-    kubectl -n monitoring create secret generic grafana-oidc \
-      --from-file=secret-key=<(openssl rand -hex 32 | tr -d '\n') \
-      --from-file=client-secret=<(openssl rand -hex 32 | tr -d '\n') \
-      --from-literal=root-url=http://localhost:3000 \
-      --from-literal=auth-url=$keycloak/auth \
-      --from-literal=token-url=$keycloak/token \
-      --from-literal=api-url=$keycloak/userinfo \
-      --from-literal=jwks-url=$keycloak/certs >/dev/null
 }
 
 if [[ $profile != ci ]]; then

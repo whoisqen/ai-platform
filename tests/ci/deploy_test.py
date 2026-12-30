@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Checks scripts/ci/deploy.sh on a copy of the repository; the cluster tools are stubs."""
+
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import yaml
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+COPIED = ("apps", "clusters", "observability", "platform", "policies", "scripts", "serving")
+# Logs every call; applications report the commit of their manifest as synced.
+KUBECTL = """#!/usr/bin/env bash
+echo "kubectl $*" >>"$STUB_LOG"
+[[ " $* " != *" -f - "* ]] || { cat; echo ---; } >>"$STUB_LOG.stdin"
+if [[ $* == *"get application"* ]]; then printf '%s' "Synced/${STUB_HEALTH:-Healthy}/$STUB_SHA"; fi
+"""
+RECORD = """#!/usr/bin/env bash
+echo "$(basename "$0") $*" >>"$STUB_LOG"
+"""
+ALL = [
+    "prometheus", "keda", "ingress", "agent-router", "example", "local-simulator", "gateway", "kyverno",
+    "postgres", "external-secrets", "openbao", "grafana", "loki",
+]
+
+
+class DeployTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="deploy-")
+        self.addCleanup(temporary.cleanup)
+        self.work = pathlib.Path(temporary.name)
+        self.repo = self.work / "repo"
+        for top in COPIED:
+            shutil.copytree(REPO / top, self.repo / top, symlinks=True, ignore=shutil.ignore_patterns("charts", "__pycache__"))
+        for name, text in (("git.sh", RECORD), ("up.sh", RECORD)):
+            (self.repo / "scripts" / "local" / name).write_text(text, encoding="utf-8")
+        self.git("init", "-q", "-b", "main")
+        self.base = self.commit()
+        self.stubs = self.work / "bin"
+        self.stubs.mkdir()
+        for name, text in (("kubectl", KUBECTL), ("helm", RECORD)):
+            (self.stubs / name).write_text(text, encoding="utf-8")
+            (self.stubs / name).chmod(0o755)
+        self.log = self.work / "log"
+
+    def git(self, *args):
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+        result = subprocess.run(["git", "-C", str(self.repo), *identity, *args], check=True, capture_output=True, encoding="utf-8")
+        return result.stdout.strip()
+
+    def commit(self, *changed):
+        for path in changed:
+            with (self.repo / path).open("a", encoding="utf-8") as file:
+                file.write("\n# changed\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change", "--allow-empty")
+        return self.git("rev-parse", "HEAD")
+
+    def deploy(self, *args, **extra):
+        env = {
+            **os.environ, "AIP_REPO": str(self.repo), "AIP_PYTHON": sys.executable,
+            "PATH": f"{self.stubs}:{os.environ['PATH']}", "STUB_LOG": str(self.log), **extra,
+        }
+        script = REPO / "scripts" / "ci" / "deploy.sh"
+        self.assertTrue(script.is_file(), "scripts/ci/deploy.sh is missing")
+        return subprocess.run(["bash", str(script), *args], env=env, capture_output=True, encoding="utf-8", check=False, timeout=120)
+
+    def plan(self, *changed, base=None, images=None):
+        sha = self.commit(*changed)
+        out = self.work / f"plan-{sha}"
+        args = ["plan", "--sha", sha, "--base", self.base if base is None else base, "--out", str(out)]
+        if images:
+            args += ["--images", str(images)]
+        result = self.deploy(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.git("reset", "-q", "--hard", self.base)
+        return sha, out, (out / "selected").read_text(encoding="utf-8").split()
+
+    def test_only_the_changed_component_with_the_checked_commit(self):
+        sha, out, selected = self.plan("platform/delivery/example/values.yaml")
+        self.assertEqual(selected, ["example"])
+        app = yaml.safe_load((out / "apps" / "example.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(app["spec"]["source"]["targetRevision"], sha)
+        self.assertEqual([p.name for p in (out / "apps").iterdir()], ["example.yaml"])
+
+    def test_dependencies_come_first(self):
+        _, _, selected = self.plan("serving/catalog/local/local-simulator.yaml")
+        self.assertEqual(selected, ["prometheus", "keda", "local-simulator"])
+        _, _, selected = self.plan("apps/gateway/chart/values.yaml")
+        self.assertEqual(selected, ["prometheus", "keda", "ingress", "agent-router", "local-simulator", "gateway"])
+
+    def test_files_reached_through_links_count(self):
+        _, _, selected = self.plan("observability/dashboards/platform.json")
+        self.assertEqual(selected, ["prometheus", "grafana"])
+
+    def test_nothing_to_deploy_for_documents_and_other_profiles(self):
+        for path in ("apps/README.md", "clusters/prod/apps/keda.yaml", "apps/gateway/routes.yaml"):
+            with self.subTest(path):
+                self.assertEqual(self.plan(path)[2], [])
+
+    def test_policies_and_images_need_kyverno(self):
+        self.assertEqual(self.plan("policies/images/public-images.yaml")[2], ["kyverno"])
+        images = self.work / "images"
+        images.mkdir()
+        (images / "images.txt").write_text(f"demo 10.5.0.230:5000/demo@sha256:{'a' * 64}\n", encoding="utf-8")
+        self.assertEqual(self.plan("apps/README.md", images=images)[2], ["kyverno"])
+
+    def test_without_a_base_or_after_a_delivery_change_everything_is_deployed(self):
+        for arguments in ({"base": ""}, {"base": "0" * 40}):
+            self.assertEqual(sorted(self.plan(**arguments)[2]), sorted(ALL))
+        self.assertEqual(sorted(self.plan("platform/delivery/argocd/values.yaml")[2]), sorted(ALL))
+
+    def test_another_commit_than_the_checkout_is_refused(self):
+        other = self.commit("apps/README.md")
+        self.git("reset", "-q", "--hard", self.base)
+        result = self.deploy("plan", "--sha", other, "--base", self.base, "--out", str(self.work / "no"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checkout", result.stderr)
+
+    def apply(self, **extra):
+        images = self.work / "images"
+        images.mkdir()
+        reference = f"10.5.0.230:5000/demo@sha256:{'a' * 64}"
+        (images / "images.txt").write_text(f"demo {reference}\n", encoding="utf-8")
+        (images / "signer.pub").write_text("-----BEGIN PUBLIC KEY-----\nSAMPLE\n-----END PUBLIC KEY-----\n", encoding="utf-8")
+        sha = self.commit("serving/catalog/local/local-simulator.yaml")
+        result = self.deploy("apply", "--sha", sha, "--base", self.base, "--images", str(images),
+                             STUB_SHA=sha, AIP_WAIT_SECONDS="2", **extra)
+        return sha, reference, result
+
+    def test_apply_delivers_the_commit_wave_by_wave_and_probes_the_images(self):
+        sha, reference, result = self.apply()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        log = self.log.read_text(encoding="utf-8")
+        self.assertIn(f"git.sh push {sha} checked", log)
+        self.assertIn("up.sh secrets", log)
+        positions = [log.index(f"apps/{name}.yaml") for name in ("prometheus", "keda", "local-simulator", "kyverno")]
+        self.assertEqual(positions, sorted(positions))
+        stdin = pathlib.Path(f"{self.log}.stdin").read_text(encoding="utf-8")
+        self.assertIn("name: ci-images", stdin)
+        self.assertIn("SAMPLE", stdin)
+        self.assertNotIn("__SIGNER_PUBLIC_KEY__", stdin)
+        self.assertIn(reference, stdin)
+        self.assertIn("--dry-run=server", log)
+
+    def test_apply_fails_when_an_application_does_not_become_healthy(self):
+        _, _, result = self.apply(STUB_HEALTH="Degraded")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("prometheus", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

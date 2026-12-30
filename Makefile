@@ -372,6 +372,14 @@ test-image-sign:
 test-policy-profiles:
 	policies/images/tests/profile_test.sh
 
+DEPLOY_VENV := .local/venv-deploy
+
+# Offline after the hashed install: deploy.sh on a copy of the repository with stub cluster tools.
+test-deploy:
+	python3 -m venv $(DEPLOY_VENV)
+	$(DEPLOY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(DEPLOY_VENV)/bin/python -B tests/ci/deploy_test.py
+
 # Offline: renovate.json covers every pinned chart, image and provider.
 .PHONY: renovate-validate
 test-renovate:
