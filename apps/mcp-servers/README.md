@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки має лише `calc`.
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки має лише `calc`. Програма `audit` веде журнал дій агента (не є MCP-сервером).
 
 ## Перевірка токена
 
@@ -67,6 +67,23 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 
 `internal/redact` provides `redact.Text`, which replaces passwords, tokens, keys, cookies and URL credentials with `[REDACTED]`, including ones inside shell commands and URLs. `infra_logs` (T034) must pass the whole log text through it before returning it: a private key spans several lines. Masking is by pattern and best effort, so a secret with no recognisable name, shape or command around it is not found.
 
+## Coding agent action log
+
+`audit` implements FR-012 to FR-017. The OpenCode plugin (`apps/agent/plugins/action-log/`) reports to the relay, the relay delivers to the collector, the collector inserts into PostgreSQL.
+
+| Mode | Runs as | Settings |
+| --- | --- | --- |
+| `collector` (default) | service outside the agent | `MCP_OIDC_*`, `AUDIT_RELAY_SUBJECT`, `AUDIT_DATABASE_URL` (login in role `audit_writer`) |
+| `relay` | separate container next to the agent, with its own queue volume | `MCP_OIDC_*`, `AUDIT_COLLECTOR_URL`, `AUDIT_TOKEN_FILE` (relay's own credential), `AUDIT_QUEUE_DIR`, `AUDIT_QUEUE_MAX` (1000), `AUDIT_FLUSH_INTERVAL` (10s), `MCP_LISTEN_ADDR` (`127.0.0.1:8090`) |
+| `migrate` | one-off job, table owner with `CREATEROLE` | `AUDIT_DATABASE_URL` |
+| `archive` | daily job | `AUDIT_DATABASE_URL` (login in role `audit_archiver`), `AUDIT_S3_ENDPOINT`, `AUDIT_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` |
+
+- The starter is the `sub` of the user token the relay verified (group `developers` or `platform-admins`). The token is not stored; the relay delivers with its own credential. One relay and queue serve one agent container.
+- Every action gets a `started` record and then `succeeded`, `failed` or `denied`, linked by `call_id`. Nothing is updated.
+- Commands keep their shape only: heredocs, inline scripts, `echo` and `printf` arguments, request bodies, messages, comments and quoted text with spaces are replaced by `[REMOVED]` before `redact.Text`. A short unquoted value of an unknown command is not recognised as content.
+- While the collector is down, a change or command needs room for its record and its outcome. Reads are queued only in the first half of the queue and are never blocked, so a read can be missing from the log after a long outage. A blocked action leaves no record.
+- The archive job drops a day older than 30 days after its upload is read back, and deletes objects 355 days after the day of the action.
+
 ## Налаштування
 
 | Змінна | Значення |
@@ -87,7 +104,7 @@ go test -race ./...
 
 ## Образ
 
-Один образ `mcp-servers` містить усі програми: `/usr/local/bin/{search,graph,actions,calc,infra}`. `ENTRYPOINT` немає, маніфест обирає сервер через `command`.
+Один образ `mcp-servers` містить усі програми: `/usr/local/bin/{search,graph,actions,calc,infra,audit}`. `ENTRYPOINT` немає, маніфест обирає сервер через `command`.
 
 ```sh
 docker build -t mcp-servers:dev apps/mcp-servers

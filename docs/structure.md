@@ -239,10 +239,12 @@ ai-platform-config/
 │       └── openbao/                       # 003
 ├── apps/                                  # сервіси платформи з нашим кодом або конфігурацією
 │   ├── agent/                             # 007 · контейнер агента для коду
+│   │   ├── README.md                      # 007
 │   │   ├── config/                        # 007
 │   │   │   └── AGENTS.md                  # 007
 │   │   ├── plugins/                       # 007
 │   │   │   └── loop-guard/                # 007
+│   │   │   └── action-log/                # 007
 │   │   └── token/                         # 007
 │   ├── gateway/                           # 005 · єдиний вхід до моделей
 │   │   ├── file-limits/                   # 007
@@ -277,6 +279,8 @@ ai-platform-config/
 │   │   ├── cmd/                           # 007
 │   │   │   ├── actions/                   # 007
 │   │   │   │   └── main.go                # 007
+│   │   │   ├── audit/                     # 007 · action log
+│   │   │   │   └── main.go                # 007
 │   │   │   ├── calc/                      # 007
 │   │   │   │   └── main.go                # 007
 │   │   │   ├── graph/                     # 007
@@ -288,6 +292,7 @@ ai-platform-config/
 │   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── actions/                   # 007
+│   │       ├── audit/                     # 007
 │   │       ├── auth/                      # 007
 │   │       ├── calc/                      # 007
 │   │       ├── graph/                     # 007
@@ -433,6 +438,7 @@ ai-platform-config/
 │   │   └── groups_test.py                 # 003
 │   ├── agent/                             # 007
 │   │   ├── loop_test.ts                   # 007
+│   │   ├── audit_test.py                  # 007
 │   │   └── safety_test.py                 # 007
 │   ├── backup/                            # 004
 │   │   ├── restore_mongo_test.sh          # 007
