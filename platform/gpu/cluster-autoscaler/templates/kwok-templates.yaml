@@ -1,0 +1,50 @@
+{{- if .Values.kwok.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kwok-provider-config
+data:
+  config: |
+    apiVersion: v1alpha1
+    readNodesFrom: configmap
+    nodegroups:
+      fromNodeLabelKey: ai-platform/node-group
+    nodes:
+      gpuConfig:
+        gpuLabelKey: ai-platform/gpu-type
+        availableGPUTypes: {rtx6000: {}, h200: {}}
+    configmap:
+      name: kwok-provider-templates
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kwok-provider-templates
+data:
+  templates: |
+    {{- range $pool, $spec := .Values.kwok.pools }}
+    {{- range $suffix := list "-preemptible" "" }}
+    {{- $group := printf "%s%s" $pool $suffix }}
+    {{- $ready := not (and $suffix $spec.temporaryUnavailable) }}
+    ---
+    apiVersion: v1
+    kind: Node
+    metadata:
+      name: {{ $group }}
+      annotations:
+        cluster-autoscaler.kwok.nodegroup/min-count: "0"
+        cluster-autoscaler.kwok.nodegroup/max-count: {{ $.Values.kwok.maxNodes | quote }}
+      labels:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+        ai-platform/node-group: {{ $group }}
+        ai-platform/pool: {{ $pool }}
+        ai-platform/gpu-type: {{ $spec.gpuType }}
+        # the KWOK controller makes only these nodes ready
+        ai-platform/kwok: {{ ternary "ready" "unavailable" $ready | quote }}
+    status:
+      allocatable: {cpu: "64", memory: 512Gi, pods: "110", nvidia.com/gpu: {{ $spec.gpus | quote }}}
+      capacity: {cpu: "64", memory: 512Gi, pods: "110", nvidia.com/gpu: {{ $spec.gpus | quote }}}
+    {{- end }}
+    {{- end }}
+{{- end }}

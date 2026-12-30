@@ -89,6 +89,13 @@
     },
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/cluster-autoscaler/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "registry.k8s.io/autoscaling/cluster-autoscaler",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": ["/^platform/security/external-secrets/values\\.yaml$/"],
       "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+podSpecExtra:"],
       "depNameTemplate": "ghcr.io/external-secrets/external-secrets",
@@ -297,6 +304,11 @@
     {
       "matchFileNames": ["platform/gpu/gpu-operator/**"],
       "groupName": "gpu-operator",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/gpu/cluster-autoscaler/**"],
+      "groupName": "cluster-autoscaler",
       "separateMajorMinor": false
     },
     {
