@@ -1,0 +1,23 @@
+# First application: creates the others from clusters/ci/apps (002, T009).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: clusters/ci/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # Without this a failed sync is not retried for the same commit and later waves are never created.
+    retry:
+      limit: 20
+      backoff: {duration: 30s, factor: 2, maxDuration: 5m}
