@@ -78,7 +78,7 @@ With `QDRANT_SUMMARIES_COLLECTION` set (not the documents collection) and `SUMMA
 - a digest of the last day's tickets,
 - a draft of a daily report from the last day's changes. Drafts are only indexed, never sent.
 
-A summary has only the groups common to all its sources; without one the model is not called. Every 2 minutes summaries whose source changed, was deleted or lost all common groups are removed, and lost groups are taken off the rest. Digests and drafts expire after 7 days. `search_docs` reads them when it has the same `QDRANT_SUMMARIES_COLLECTION`. Keep the variable set while the collection exists, even without a model: without it nothing prunes. The quality of summaries with a real model is not checked.
+A summary has only the groups common to all its sources; without one the model is not called. Every 2 minutes summaries whose source changed, was deleted or lost all common groups are removed, and lost groups are taken off the rest. Digests and drafts expire after 7 days. `search_docs` reads them when it has the same `QDRANT_SUMMARIES_COLLECTION`. Keep the variable set while the collection exists, even without a model: without it nothing prunes. The quality of summaries with a real model is not checked. Set the variable on one indexer only: with several index versions, each would remove the summaries of the others, whose source revisions it does not know.
 
 ## Nightly reconciliation
 

@@ -267,6 +267,7 @@ ai-platform-config/
 │   │   ├── cmd/                           # 007
 │   │   │   ├── main.go                    # 007
 │   │   │   ├── metrics.go                 # 007
+│   │   │   ├── summaries.go               # 007
 │   │   │   └── versions.go                # 007
 │   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
