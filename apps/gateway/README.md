@@ -74,6 +74,16 @@ Limitations:
 - The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against `requestTimeout`, so a long queue ends in a timeout error.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
 
+## Traces
+
+`tracing.yaml` is off (`tracing.enabled: false`) until Langfuse is deployed (004 T009). Nothing below is verified on a running gateway or Langfuse.
+
+- Model version: the answering model, from the `gen_ai` response attributes.
+- Prompt and index versions: the `x-prompt-version` and `x-index-version` request headers, mapped in `platform/network/agent-router/values.yaml`. No client sends them yet, and the gateway does not check their values.
+- `x-conversation-id` becomes `session.id`, the key a rating can be matched on (008 T019).
+- Message content capture is off. Whether error response bodies reach a trace is not verified: check it before enabling.
+- Enabling needs `enabled: true` in `tracing.yaml`, the Secret `langfuse-gateway` in `envoy-gateway-system` and Langfuse ingress from the Envoy pods.
+
 ## Check
 
 Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).

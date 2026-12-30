@@ -53,6 +53,8 @@ ai-gateway-helm:
     image:
       tag: v1.3.0@sha256:6df5c4eb99ede8a6e6f774bb2af543bf18dd7f557c222c1c0001f2d3cf30d8fe
   controller:
+    # Request headers kept on traces (apps/gateway/tracing.yaml); the model version comes from the response.
+    spanRequestHeaderAttributes: "x-conversation-id:session.id,x-prompt-version:langfuse.trace.metadata.prompt_version,x-index-version:langfuse.trace.metadata.index_version"
     image:
       tag: v1.3.0@sha256:10849676ab2b9015d456a30ec4c56e3b974f601116714adf63a5a45fe80564a0
     resources:

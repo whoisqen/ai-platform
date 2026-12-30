@@ -33,6 +33,11 @@ spec:
     kubernetes:
       resources:
         {{- toYaml .Values.resources.extProc | nindent 8 }}
+      {{- $tracing := .Values.tracing | default (.Files.Get "tracing.yaml" | fromYaml).tracing }}
+      {{- if $tracing.enabled }}
+      env:
+        {{- toYaml $tracing.env | nindent 8 }}
+      {{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
