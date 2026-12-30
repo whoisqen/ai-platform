@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -147,6 +148,8 @@ type Builder struct {
 	ModelName, ModelVersion string
 	States                  States
 	Now                     func() time.Time
+	// storing keeps Prune from acting on chunks that Build is replacing.
+	storing sync.Mutex
 }
 
 // common returns the groups that may read every source.
@@ -224,6 +227,8 @@ func (b *Builder) build(ctx context.Context, job Job) error {
 	if err != nil {
 		return err
 	}
+	b.storing.Lock()
+	defer b.storing.Unlock()
 	// Checked after the slow calls: a source may have changed or lost a group meanwhile.
 	groups, err := b.current(ctx, refs)
 	if err != nil {
@@ -254,6 +259,8 @@ func (b *Builder) build(ctx context.Context, job Job) error {
 
 // Prune removes summaries of changed or deleted sources and takes away lost groups; it never adds one.
 func (b *Builder) Prune(ctx context.Context) error {
+	b.storing.Lock()
+	defer b.storing.Unlock()
 	if err := b.Index.DeleteExpired(ctx, b.Now()); err != nil {
 		return err
 	}

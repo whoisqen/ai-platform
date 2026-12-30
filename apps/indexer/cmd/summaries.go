@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/index"
@@ -31,7 +32,7 @@ func loadSummaryConfig(getenv func(string) string, documents string) (*summaryCo
 	return &c, nil
 }
 
-// runSummaries prunes with every poll and writes once a night, in one loop so the two never overlap.
+// runSummaries prunes with every poll and writes once a night.
 func runSummaries(ctx context.Context, c *summaryConfig, ix *pipeline.Indexer, qdrantURL string, tickets []string, log *slog.Logger) {
 	builder := &summaries.Builder{
 		Index: &index.Qdrant{URL: qdrantURL, APIKey: os.Getenv("QDRANT_API_KEY"), Collection: c.collection},
@@ -54,18 +55,36 @@ func runSummaries(ctx context.Context, c *summaryConfig, ix *pipeline.Indexer, q
 	}
 	prune := time.NewTicker(pollEvery)
 	defer prune.Stop()
-	night := time.NewTimer(untilHour(time.Now(), summaryHour))
-	defer night.Stop()
-	for ctx.Err() == nil {
-		report("summaries not pruned", builder.Prune(ctx))
-		select {
-		case <-ctx.Done():
-		case <-prune.C:
-		case <-night.C:
+	summaryLoop(ctx,
+		func() { report("summaries not pruned", builder.Prune(ctx)) },
+		func() {
 			if c.url != "" {
 				write()
 			}
-			night.Reset(untilHour(time.Now(), summaryHour))
+		},
+		prune.C,
+		func() <-chan time.Time { return time.After(untilHour(time.Now(), summaryHour)) })
+}
+
+// summaryLoop prunes on every tick; a write takes hours, so it runs beside the pruning, one at a time.
+func summaryLoop(ctx context.Context, prune, write func(), tick <-chan time.Time, night func() <-chan time.Time) {
+	var writer sync.WaitGroup
+	defer writer.Wait()
+	writer.Go(func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-night():
+				write()
+			}
+		}
+	})
+	for ctx.Err() == nil {
+		prune()
+		select {
+		case <-ctx.Done():
+		case <-tick:
 		}
 	}
 }
