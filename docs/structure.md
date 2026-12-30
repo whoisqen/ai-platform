@@ -240,6 +240,9 @@ ai-platform-config/
 ├── apps/                                  # сервіси платформи з нашим кодом або конфігурацією
 │   ├── agent/                             # 007 · контейнер агента для коду
 │   │   ├── README.md                      # 007
+│   │   ├── Dockerfile                     # 007
+│   │   ├── smoke_test.sh                  # 007
+│   │   ├── container/                     # 007 · compose, egress proxy, sign-in and pinned packages
 │   │   ├── config/                        # 007
 │   │   │   └── AGENTS.md                  # 007
 │   │   ├── plugins/                       # 007

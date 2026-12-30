@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -290,6 +291,13 @@ class Running(unittest.TestCase):
         for direct in ("http://outside.example.test:8080/", "https://1.1.1.1/", "http://host.docker.internal/"):
             self.assertNotEqual(self.inside(curl + "--noproxy '*' " + direct)[0], 0, direct)
         self.assertNotEqual(self.inside("getent hosts github.com")[0], 0)
+        # A service of the developer's computer must not answer on the closed network.
+        with socket.socket() as host:
+            host.bind(("0.0.0.0", 0))
+            host.listen()
+            gateway = "ip=$(hostname -i); echo ${ip%.*}.1"
+            address = self.inside(gateway)[1].strip()
+            self.assertNotEqual(self.inside(curl + f"--noproxy '*' http://{address}:{host.getsockname()[1]}/")[0], 0, address)
         self.assertEqual(self.lines("received", "outside"), [])
 
     def test_2_secrets_and_guards_are_out_of_reach(self):

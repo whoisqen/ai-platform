@@ -1,15 +1,51 @@
 # agent
 
-Coding agent of stage 007. Only the action log plugin exists so far; the container (T036) and the OpenCode setup (T037) are not done.
+Coding agent of stage 007: OpenCode in a container on the developer's computer.
+
+## Container
+
+`Dockerfile` builds OpenCode 1.19.6 on a pinned Node image. `container/compose.yaml` runs it with a read-only root, without capabilities and on a closed network, so the only ways out are:
+
+- `proxy`: Envoy, which forwards only the `host:port` addresses given to `container/egress.py`;
+- `relay`: the action log relay (`audit relay` from `apps/mcp-servers`), with its own queue volume and credential.
+
+```sh
+docker build -t agent:dev apps/agent
+docker build -t mcp-servers:dev apps/mcp-servers
+export AGENT_ALLOWED_HOSTS="gateway.example.test:443 sso.example.test:443"
+python3 apps/agent/container/egress.py > .local/agent-proxy.json
+export AGENT_IMAGE=agent:dev AGENT_RELAY_IMAGE=mcp-servers:dev AGENT_PROXY_CONFIG="$PWD/.local/agent-proxy.json"
+# Set the variables of the table below, then:
+docker compose -f apps/agent/container/compose.yaml up -d
+docker compose -f apps/agent/container/compose.yaml exec agent opencode
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `AGENT_WORKSPACE` | Clone of one repository, mounted at `/workspace`; it must belong to UID 1000 |
+| `AGENT_TOKEN_DIR` | Directory with the file `token`, the employee's access token; readable by UID 1000 and 65532 |
+| `AGENT_RELAY_TOKEN_DIR` | Directory with the file `token`, the relay's own credential; readable by UID 65532 |
+| `AGENT_GATEWAY_URL` | Model gateway, ending in `/v1` |
+| `AGENT_MCP_SEARCH_URL`, `AGENT_MCP_GRAPH_URL`, `AGENT_MCP_INFRA_URL` | MCP servers |
+| `AGENT_OIDC_ISSUER`, `AGENT_OIDC_JWKS_URL` | Issuer that the relay checks the employee token against |
+| `AGENT_COLLECTOR_URL` | Action log collector |
+| `AGENT_GIT_NAME`, `AGENT_GIT_EMAIL` | Author of the agent's commits |
+
+Every gateway, MCP and issuer address the agent uses must be in `AGENT_ALLOWED_HOSTS`. No Git host or package registry is in the example: the agent has no push credential until T039, and each added host is a place data can be sent to.
+
+The closed network needs Docker 28 or newer (`gateway_mode_ipv4: isolated`).
+
+### What the container does not protect against
+
+- The agent can read the employee's access token, which OpenCode itself uses, and can send data to every allowed address.
+- Files the agent writes in the workspace are later opened on the developer's computer. `.git/hooks` and `.git/config` are read-only; anything else, such as a `Makefile`, needs review before it is run.
+- Linked worktrees created by the agent record container paths, so Git on the developer's computer sees them as missing. Their branches are usable.
 
 ## plugins/action-log
 
-Reports each tool call to the audit relay (`AUDIT_RELAY_URL`, default `http://127.0.0.1:8090`) with the user token from `AUDIT_TOKEN_FILE`. It sends only the tool, the path or command, the outcome, repository, commit and token count, and blocks changes and commands the relay does not accept. It has no storage credentials.
-
-The hooks follow the types of `@opencode-ai/plugin` 1.19.6. Not verified against a running OpenCode: that hooks cover subagents, and how denials appear.
-
-The container must make the plugin and its configuration read-only for the agent, run the relay separately, and allow the relay as the only audit address. See `apps/mcp-servers/README.md`.
+Reports each tool call to the audit relay (`AUDIT_RELAY_URL`, default `http://127.0.0.1:8090`) with the user token from `AUDIT_TOKEN_FILE`. It sends only the tool, the path or command, the outcome, repository, commit and token count, and blocks changes and commands the relay does not accept. It has no storage credentials. See `apps/mcp-servers/README.md`.
 
 ## Tests
 
-`python3 tests/agent/audit_test.py`; `AIP_CONTAINER=1` adds PostgreSQL in Docker, the collector and the archive job.
+- `make test-agent`: offline checks; `AIP_CONTAINER=1` also builds both images and runs the container in Docker. `AGENT_IMAGE` and `AGENT_RELAY_IMAGE` skip the builds.
+- `make test-agent-audit`: the action log.
