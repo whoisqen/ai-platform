@@ -129,7 +129,8 @@ for image in images:
     check(pinned.search(image), f"image without digest: {image}")
 
 # Envoy Gateway configuration required by Agent Router.
-check(config["extensionApis"] == {"enableBackend": True}, "extensionApis: only enableBackend is needed")
+# enableLua is for the department label filter of apps/gateway.
+check(config["extensionApis"] == {"enableBackend": True, "enableLua": True}, "extensionApis: only enableBackend and enableLua are needed")
 check(config.get("proxyTopologyInjector", {}).get("disabled") is True, "topology injector is not disabled")
 manager = config["extensionManager"]
 check(manager["hooks"]["xdsTranslator"]["post"] == ["Translation", "Cluster", "Route"], "extensionManager: hooks")

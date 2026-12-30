@@ -23,6 +23,7 @@ done
 
 - Ролі беруться з чартів. Контролер Agent Router читає й змінює `Secret`, `Service`, `Pod` і `Deployment` в усіх просторах: свідоме відхилення від найменших прав.
 - Prometheus scrapes the Agent Router sidecar on port 1064 of the Envoy pods through the headless Service `model-gateway-metrics`.
+- Lua in `EnvoyExtensionPolicy` is enabled (`enableLua`) for the department label of `apps/gateway`. Whoever can create such a policy can run code in Envoy, so this right must stay limited to the platform (Argo CD).
 - Дозволені DNS, порт 6443, xDS 18000 від Envoy, 1063 між контролерами та вхід вебхука 9443.
 
 ## Перевірка

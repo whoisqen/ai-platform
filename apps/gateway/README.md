@@ -45,6 +45,16 @@ Limitations:
 - `general` cannot pick the closed pool by group: `claimToHeaders` of Envoy Gateway does not support the array claim `groups`. Closed departments call `qwen-closed`.
 - Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
 
+## Department label
+
+`metrics.yaml` maps the `groups` claim of the verified token to one department. `chart/templates/department.yaml` puts it into `x-department` with a Lua filter, and Agent Router turns the header into the metric label `department` (`platform/network/agent-router/values.yaml`). A client value of this header is removed before any filter, in every profile.
+
+- Several groups: the first match in the `groups` list of `metrics.yaml` wins, closed departments first.
+- `platform-admins` and `gpu-operators` are roles: a member of only these has no department.
+- A retried request, including a fallback from `deepseek` to `qwen-shared`, has no department: Agent Router v1.3.0 drops headers added after its router filter. Read from the sources, not observed.
+
+Not verified on a live cluster: the filter and the metric label.
+
 ## Known limitation
 
 Duplicated `chat_template_kwargs` or `reasoning_effort` keys in the request body survive Agent Router v1.3.0, which rewrites only the first one. A client can change the reasoning mode this way, but not access: the server and the access check stay the same. There is no declarative fix.
@@ -94,6 +104,7 @@ The gateway has no own code: only configuration, a chart and this file.
 
 - `routes.yaml`: one route per model; `model` equals the catalog entry name in `serving/catalog/`.
 - `auth.yaml`: which groups may call each model name.
+- `metrics.yaml`: which token group becomes the department metric label.
 - `chart/`: GatewayClass, Gateway, routes, token check and network policy.
 - `chart/values-local.yaml`: settings of the `local` profile.
 
