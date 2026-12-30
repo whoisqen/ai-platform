@@ -260,6 +260,7 @@ ai-platform-config/
 │   ├── indexer/                           # 007 · індексація документів і граф
 │   │   ├── cmd/                           # 007
 │   │   │   └── main.go                    # 007
+│   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── connectors/                # 007
 │   │       ├── gaps/                      # 007

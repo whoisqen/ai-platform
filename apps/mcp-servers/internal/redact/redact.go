@@ -10,20 +10,42 @@ import (
 const Mask = "[REDACTED]"
 
 const (
-	keyword = `(?:password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|credentials?|session[_-]?id|signature)`
+	keyword = `(?:password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|encryption[_-]?key|credentials?|session[_-]?id|signature)`
 	// argSep also matches the comma between two elements of an argv array.
-	argSep = `(?:\\*["']?\s*,\s*|\s+|=)`
+	argSep = `(?:\\*["']?\s*,\s*|(?:\s|\\\r?\n)+|=)`
+	// element is a quoted string, possibly inside a JSON string or cut off.
+	element = `(?:\\"(?:[^\\"\r\n]|\\{2,}.|\\[^"\\\r\n])*(?:\\")?|"(?:\\.|[^"\\\r\n])*"?|'(?:\\.|[^'\\\r\n])*'?)`
+	// assign follows the name of a setting.
+	assign = `(?:\\*["'])?\s*(?::=|=>|=|:)\s*`
 	// pemEdge is the tail of a PEM BEGIN or END line.
 	pemEdge = ` [A-Z ]*PRIVATE KEY(?: BLOCK)?-----`
 )
 
-type rule struct {
-	pattern     *regexp.Regexp
-	replacement string
-}
+type rule func(string) string
 
 func replace(pattern, replacement string) rule {
-	return rule{regexp.MustCompile(pattern), replacement}
+	re := regexp.MustCompile(pattern)
+	return func(s string) string { return re.ReplaceAllString(s, replacement) }
+}
+
+var (
+	arrayPattern   = regexp.MustCompile(`(?i)((?:` + keyword + `|_pass|authorization|cookie)` + assign + `\[)((?:\s*` + element + `\s*,?)+)`)
+	elementPattern = regexp.MustCompile(element)
+)
+
+// arrays masks every string of an array assigned to a secret name.
+func arrays(s string) string {
+	return arrayPattern.ReplaceAllStringFunc(s, func(found string) string {
+		parts := arrayPattern.FindStringSubmatch(found)
+		return parts[1] + elementPattern.ReplaceAllStringFunc(parts[2], func(e string) string {
+			open := e[:strings.IndexAny(e, `"'`)+1]
+			end := ""
+			if len(e) >= 2*len(open) && strings.HasSuffix(e, open) {
+				end = open
+			}
+			return open + Mask + end
+		})
+	})
 }
 
 // values masks what follows prefix, keeping the quotes; prefix must not capture.
@@ -48,10 +70,14 @@ func build() []rule {
 
 		// Tokens recognised by their shape.
 		replace(`\beyJ[\w-]+\.eyJ[\w-]+\.[\w-]*`, Mask),
-		replace(`\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[\w-]{20,}|hv[sbr]\.[\w-]{20,})`, Mask),
+		replace(`\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[\w-]{20,}|hv[sbr]\.[\w-]{20,}|glpat-[\w-]{20,}(?:\.[\w-]+)*)`, Mask),
 		replace(`(hooks\.slack\.com/services/)[\w/-]+`, `${1}`+Mask),
+		// Telegram bot API URLs carry the token in the path.
+		replace(`(/bot)\d+:[\w-]{10,}`, `${1}`+Mask),
 
-		replace(`(?i)((?:authorization|cookie)\\*["']?\s*[:=]\s*\\*["']?)[^"'\r\n\\]+`, `${1}`+Mask),
+		arrays,
+
+		replace(`(?i)((?:authorization|cookie)\\*["']?\s*[:=]\s*\\*["']?)(?:\[[ \t]*[^"' \t\r\n\\\[]|[^"'\r\n\\\[])[^"'\r\n\\]*`, `${1}`+Mask),
 		replace(`(?i)\b(bearer\s+)[\w.~+/=-]{8,}`, `${1}`+Mask),
 
 		// URL user information; the second form allows /, ? and # in the password but not a port.
@@ -65,13 +91,28 @@ func build() []rule {
 	list = append(list, values(`\bmysql(?:dump|admin)?\b[^\n|;&]*?[\s"',]-p`, `[^\s"'\\,]+`)...)
 	list = append(list, values(`\bsshpass\b["']?\s*,?\s*["']?-p(?:`+argSep+`)?`, attached)...)
 	list = append(list, values(`\bredis-cli\b[^\n|;]*?[\s"',](?:-a|--pass)`+argSep, attached)...)
-	list = append(list, values(`\b(?:docker|podman|oras|helm\s+registry)\b["',\s]+login\b[^\n|;]*?[\s"',]-p`+argSep, attached)...)
-	list = append(list, values(`\bcurl\b[^\n]*?[\s"',](?:-u|-U|--user|--proxy-user)`+argSep, `[^\s"'\\]*:[^\s"'\\]*`)...)
+	list = append(list, values(`\b(?:docker|podman|oras|helm\s+registry)\b["',\s]+login\b[^\n|;]*?[\s"',]-p(?:`+argSep+`)?`, attached)...)
+	// curl may continue on the next line after a backslash.
+	curl := `\bcurl\b(?:[^\n]|\\\r?\n)*?[\s"',]`
+	list = append(list, values(curl+`(?:-[a-zA-Z]*?[uU](?:`+argSep+`)?|(?:--user|--proxy-user)`+argSep+`)`, `[^\s"'\\]*:[^\s"'\\]*`)...)
+	// A cookie argument without "=" is a file name.
+	cookie := `(` + curl + `(?:-[a-zA-Z]*?b(?:` + argSep + `)?|--cookie` + argSep + `))`
+	list = append(list,
+		replace(cookie+`(\\*["'])[^"'\\\r\n=]*=[^"'\\\r\n]*`, `${1}${2}`+Mask),
+		replace(cookie+`[^\s"'\\=]+=[^\s"'\\]*`, `${1}`+Mask),
+	)
 	list = append(list,
 		replace(`\b((?:echo|printf)\s+(?:-n\s+|["']%s["']\s+)?)[^|\n]+?(\s*\|[^\n]*--(?:password|token)-stdin)`, `${1}`+Mask+`${2}`),
 	)
+	// A bare value may start with "[" but not open an array of strings.
+	scalar := `(?:\[[^\s"'\\,;&\[]|[^\s"'\\,;&\[])[^\s"'\\,;&]*`
+	// A name and value pair, as in a container environment in JSON or YAML.
+	name := `(?i)\bname(?:\\*["'])?\s*:\s*(?:\\*["'])?[\w.-]*(?:` + keyword + `|_pass|sshpass|authorization|cookie)`
+	list = append(list, values(name+`(?:\\*["'])?(?:\s|,|\\n)+(?:\\*["'])?value(?:\\*["'])?\s*:\s*`, `[^\s"'\\,;&{}\[\]|>][^"'\\\r\n,}]*`)...)
 	// Assignments in environment, YAML, JSON and key=value logs.
-	list = append(list, values(`(?i)`+keyword+`(?:\\*["'])?\s*(?::=|=>|=|:)\s*`, `[^\s"'\\,;&][^\s"'\\,;&]*`)...)
+	list = append(list, values(`(?i)`+keyword+assign, scalar)...)
+	// "pass" alone is an ordinary word, so only these forms count.
+	list = append(list, values(`(?i)(?:[_-]pass`+assign+`|\bsshpass=|[?&]pass=)`, scalar)...)
 	return list
 }
 
@@ -81,7 +122,7 @@ func Text(s string) string {
 		return s
 	}
 	for _, r := range rules {
-		s = r.pattern.ReplaceAllString(s, r.replacement)
+		s = r(s)
 	}
 	return s
 }

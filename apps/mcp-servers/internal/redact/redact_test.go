@@ -68,6 +68,41 @@ func TestMasksSecrets(t *testing.T) {
 		"private key cut":       {"-----BEGIN OPENSSH PRIVATE " + "KEY-----\n" + long, long},
 		"private key only end":  {long + "\n-----END PRIVATE " + "KEY-----", long},
 	}
+	s, q := secret, `"`
+	tg := "123456789:" + strings.Repeat("Ab3d", 9)
+	for name, c := range map[string]struct{ line, hidden string }{
+		"db pass":              {"DB_PASS=" + s + " up", s},
+		"root pass":            {"MYSQL_ROOT_PASS=" + s, s},
+		"sshpass env":          {"SSHPASS=" + s + " sshpass -e ssh h", s},
+		"query pass":           {"GET /x?a=1&pass=" + s + "&b=2", s},
+		"query pass first":     {"GET /x?pass=" + s, s},
+		"curl attached":        {"curl -" + "uadmin:" + s + " h.example", s},
+		"curl bundled":         {"curl -s" + "u admin:" + s + " h.example", s},
+		"curl continued":       {"curl -s \\\n  -" + "u admin:" + s + " h.example", s},
+		"curl value continued": {"curl -" + "u \\\n  admin:" + s + " h.example", s},
+		"docker attached":      {"docker login -u a -p" + s + " ghcr.io", s},
+		"name value":           {`{"name":"DB_PASSWORD","value":"` + s + q + `}`, s},
+		"name value pretty":    {"{\n  \"name\": \"API_TOKEN\",\n  \"value\": \"" + s + "\"\n}", s},
+		"name value escaped":   {`{"m":"{\"name\":\"DB_PASS\",\"value\":\"` + s + `\"}"}`, s},
+		"name value header":    {`{"name":"Authorization","value":"Basic ` + s + `"}`, s},
+		"name value yaml":      {"- name: DB_PASSWORD\n  value: " + s, s},
+		"name value yaml q":    {"- name: \"CLIENT_SECRET\"\n  value: '" + s + "'", s},
+		"header array":         {`{"Authorization":["Basic ` + s + `"]}`, s},
+		"password array":       {`{"password":["` + s + `"]}`, s},
+		"array second":         {`{"token":["aaaa", "` + s + `"],"n":1}`, s},
+		"array pretty":         {"{\"Cookie\": [\n  \"sid=" + s + "\"\n]}", s},
+		"array escaped":        {`{"m":"{\"password\":[\"` + s + `\"]}"}`, s},
+		"array cut":            {`{"password":["` + s, s},
+		"encryption key":       {"ENCRYPTION_KEY=" + s, s},
+		"gitlab token":         {"using glp" + "at-" + long, long},
+		"curl cookie":          {"curl -b sid=" + s + " h.example", s},
+		"curl cookie quoted":   {`curl -b "a=1; sid=` + s + `" h.example`, s},
+		"curl cookie long":     {"curl --cookie 'sid=" + s + "' h.example", s},
+		"curl cookie bundled":  {"curl -sb sid=" + s + " h.example", s},
+		"telegram":             {"POST https://api.telegram.org/bot" + tg + "/sendMessage", tg},
+	} {
+		cases[name] = c
+	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			got := Text(c.line)
@@ -88,6 +123,9 @@ func TestKeepsContext(t *testing.T) {
 		"postgres://app:" + secret + "@db:5432/x":                          "postgres://" + Mask + "@db:5432/x",
 		"/cb?token=" + secret + "&page=2":                                  "/cb?token=" + Mask + "&page=2",
 		`curl -H "Authorization: Bearer ` + secret + `" https://a.example`: `curl -H "Authorization: ` + Mask + `" https://a.example`,
+		`{"password":["` + secret + `","` + secret + `"],"user":"a"}`:      `{"password":["` + Mask + `","` + Mask + `"],"user":"a"}`,
+		`{"name":"DB_PASSWORD","value":"` + secret + `","n":1}`:            `{"name":"DB_PASSWORD","value":"` + Mask + `","n":1}`,
+		"- name: DB_PASS\n  value: " + secret + "\n- name: A\n  value: b":  "- name: DB_PASS\n  value: " + Mask + "\n- name: A\n  value: b",
 	}
 	for line, want := range cases {
 		if got := Text(line); got != want {
@@ -111,6 +149,20 @@ func TestLeavesOrdinaryLines(t *testing.T) {
 		"mail to ops@example.com: http://h.example/@user",
 		"secretName: tls-cert is missing",
 		"GET http://h.example:8080/a@b 200",
+		"bypass=true compass=north",
+		"--- PASS: TestX (0.00s)",
+		"tests pass: 12",
+		"sshpass: command not found",
+		"curl -b cookies.txt -c jar.txt https://a.example",
+		"curl -sS --url https://a.example/health",
+		"curl https://a.example\nsort -u a:b",
+		"curl https://a.example\n&& id -u",
+		`{"name":"LOG_LEVEL","value":"debug"}`,
+		"- name: MAX_TOKENS\n  value: 128",
+		"- name: DB_PASSWORD\n  valueFrom:\n    secretKeyRef:\n      name: db",
+		`{"tags":["a","b"],"password_policy":["min"]}`,
+		"GET https://a.example/bot/status 200",
+		"docker login ghcr.io -u robot --password-stdin",
 	} {
 		if got := Text(line); got != line {
 			t.Errorf("Text(%q) = %q", line, got)
