@@ -438,6 +438,9 @@ ai-platform-config/
 │   │   ├── restore_test.sh                # 004
 │   │   └── retention_test.sh              # 004
 │   ├── chaos/                             # 009
+│   │   ├── README.md                      # 009
+│   │   ├── component_stop_script_test.py  # 009
+│   │   └── component_stop_test.sh         # 009
 │   ├── chat/                              # 007
 │   │   ├── actions_test.py                # 007
 │   │   └── chat_test.py                   # 007
