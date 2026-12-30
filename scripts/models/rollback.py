@@ -21,7 +21,8 @@ import canary
 CANARY_FILE = "apps/gateway/canary.yaml"
 STABLE_APP_FILE = "clusters/local/apps/local-simulator.yaml"
 INTERVAL = 15
-API_ERRORS = (OSError, KeyError, http.client.HTTPException)
+# A garbled reply is transient; a plain ValueError is a wrong file in Git and must stop the script.
+API_ERRORS = (OSError, KeyError, http.client.HTTPException, json.JSONDecodeError)
 
 
 def pull_request_files(read):
@@ -161,7 +162,7 @@ class Repository:
     def merged(self, number):
         try:
             return bool(self._call(f"/pulls/{number}")["merged"])
-        except OSError:
+        except API_ERRORS:
             return False
 
 
