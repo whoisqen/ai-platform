@@ -129,6 +129,9 @@ class AccessBeforeCacheTest(Enabled):
     def test_the_model_gateway_runs_no_cache_processor(self):
         for policy in gateway.kind(self.docs, "EnvoyExtensionPolicy"):
             for ref in policy["spec"]["targetRefs"]:
+                if ref == {"group": "gateway.networking.k8s.io", "kind": "Gateway", "name": "models"}:
+                    self.assertNotIn("extProc", policy["spec"])
+                    continue
                 self.assertEqual(ref["kind"], "HTTPRoute")
                 self.assertTrue(ref["name"].startswith("models-cache-"), ref)
 
