@@ -20,7 +20,7 @@ The script needs PyYAML. Compare `covered_hours` with 24: hours without samples 
 2. Check [schedule.yaml](../../serving/schedule.yaml) and running night shifts or canary releases.
 3. Tell the budget owner. Change the schedule or the replica limits only through a pull request.
 
-The total restarts from zero if Prometheus has no data for more than 23 hours or loses its volume; then compare with the provider invoice.
+Any gap in Prometheus or kube-state-metrics data is spend that is not counted. The total restarts from zero if Prometheus has no data for more than 23 hours or loses its volume. Compare with the provider invoice.
 
 ## Forecast
 
@@ -48,4 +48,4 @@ mise exec -- kubectl -n "$NS" get horizontalpodautoscalers
 3. If nobody needs it, fix the schedule or the scaling rule through a pull request. Scaling by hand is allowed only during an incident: `mise exec -- kubectl -n "$NS" scale deployment/<name> --replicas=0`.
 4. Check that the node was removed: a stopped replica alone does not stop the payment.
 
-While two releases of a model run (canary), this alert stays silent for that model.
+A replica that `canaryHold` keeps at night also fires this alert, because no metric shows the hold yet: silence it in Alertmanager for the canary period.

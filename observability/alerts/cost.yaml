@@ -126,7 +126,7 @@ groups:
           description: "Canary days are excluded by a second deepseek-<suffix> Deployment; that name is unverified."
           runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/cost.md#deepseek-daily-cost
       - alert: cost.pool_off_schedule
-        # US3.2: times are serving/schedule.yaml; count 1 skips a canary, where canaryHold keeps a replica at night
+        # US3.2: times are serving/schedule.yaml; one alert per model, canary releases included
         expr: |
           (
             count by (namespace, service) (
@@ -134,7 +134,7 @@ groups:
                 kube_deployment_spec_replicas{namespace="models", deployment=~"(deepseek)(-.+)?"} > 0,
                 "service", "$1", "deployment", "(deepseek)(-.+)?"
               )
-            ) == 1
+            )
               unless on () (pool_cost:workday and on () (pool_cost:kyiv_hour >= 7) and on () (pool_cost:kyiv_hour < 19))
             or
             count by (namespace, service) (
@@ -142,7 +142,7 @@ groups:
                 kube_deployment_spec_replicas{namespace="models", deployment=~"(qwen-closed|qwen-code)(-.+)?"} > 0,
                 "service", "$1", "deployment", "(qwen-closed|qwen-code)(-.+)?"
               )
-            ) == 1
+            )
               unless on () (pool_cost:workday and on () (pool_cost:kyiv_hour >= 7.5) and on () (pool_cost:kyiv_hour < 19))
           )
             unless on (service) label_replace(
@@ -154,5 +154,5 @@ groups:
           night_page: "true"
         annotations:
           summary: "Pool of {{ $labels.service }} has been running outside the schedule for 30 minutes"
-          description: "The night-shift trigger name (006 T023) and Deployment names are unverified; with two releases of a model (canary) it stays silent."
+          description: "The night-shift trigger name (006 T023) and Deployment names are unverified."
           runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/cost.md#pool-running-outside-the-schedule

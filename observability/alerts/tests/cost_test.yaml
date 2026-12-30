@@ -247,7 +247,7 @@ tests:
         eval_time: 31m
         exp_samples: [{labels: '{}', value: 0}]
 
-  # canaryHold keeps a replica at night while two releases run
+  # two releases of a model left on at night page once
   - interval: 1m
     start_timestamp: 1799863200
     input_series:
@@ -258,4 +258,4 @@ tests:
     promql_expr_test:
       - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
         eval_time: 31m
-        exp_samples: [{labels: '{}', value: 0}]
+        exp_samples: [{labels: '{}', value: 1}]

@@ -94,7 +94,7 @@ llama.cpp у `local` віддає `/metrics`: образ `local-model` вмик�
 | `scale.replicas_ready` | `kube_deployment_status_replicas_ready` | 006 US2, US1.3 | [ksm-deploy] | підтв. |
 | `scale.replicas_max` | `kube_horizontalpodautoscaler_spec_max_replicas` | 006 FR-005, US2.4 | [ksm-hpa] | підтв. |
 | `scale.model_not_ready` | 0 готових реплік о 07:50 робочого дня в кожної моделі, яка за розкладом уже мала запуститися | 006 US1.3 | [ksm-deploy] | власна (правило у `alerts/models.yaml`); назви Deployment не підтв., прогрів (006 T009) ще не входить у готовність |
-| `scale.second_replica_not_ready` | `kube_deployment_status_replicas_ready` | 006 US1, T028 | [ksm-deploy] | власна (правило у `alerts/models.yaml`); назву Deployment не підтв. |
+| `scale.second_replica_not_ready` | `kube_deployment_status_replicas_ready` | 006 US1, T028 | [ksm-deploy] | власна (rule in `alerts/models.yaml`); Deployment name unverified |
 | `scale.schedule_active` | `keda_scaler_active{scaledObject,scaler}` | 006 US1.4 (свята) | [keda] | підтв. назву; придатність для календаря не перевірено |
 | `scale.scaler_errors` | `keda_scaler_detail_errors_total`, `keda_scaled_object_errors_total` | 006 US2.5 і недоступний Prometheus | [keda] | підтв. |
 | `scale.night_shift` | `keda_scaler_active` тригера нічної зміни | 006 US4.1 | [keda] | не підтв.: тригер ще не описаний (006 T023) |
@@ -105,18 +105,18 @@ llama.cpp у `local` віддає `/metrics`: образ `local-model` вмик�
 
 Назви Cluster Autoscaler звірено з документом пропозиції у тегу 1.37.0, не з кодом.
 
-## Витрати
+## Cost
 
 Rules: `alerts/cost.yaml`; the dashboard is `dashboards/cost.json`. Spend is desired replicas multiplied by the server price of `serving/prices.yaml`; disks, CPU nodes, network, storage, drain and empty-node delay are not included.
 Prometheus keeps 24 hours, so month and day totals are recording rules that add to their previous value: a gap longer than 23 hours or a lost Prometheus volume restarts them from zero.
 
 | Показник | Метрика | Вимога | Джерело | Статус |
 | --- | --- | --- | --- | --- |
-| `cost.budget_50`, `cost.budget_80`, `cost.budget_100` | `pool_cost:month_usd` | 009 US3.1 | `alerts/cost.yaml` | підтв. власне правило |
-| `cost.forecast` | `pool_cost:month_forecast_usd` | 009 T013, SC-008 | `alerts/cost.yaml` | підтв. власне правило |
-| `cost.deepseek_day` | `pool_cost:deepseek_day_usd` | 009 T013 | `alerts/cost.yaml` | підтв. власне правило |
-| `cost.pool_hourly` | `pool_cost:usd_per_hour` | 009 US3 | `alerts/cost.yaml` | підтв. власне правило |
-| `cost.pool_off_schedule` | `kube_deployment_spec_replicas`, `keda_scaler_active` | 009 US3.2, T014 | [ksm-deploy], [keda] | не підтв.: назву тригера нічної зміни (006 T023) і Deployment не підтверджено |
+| `cost.budget_50`, `cost.budget_80`, `cost.budget_100` | `pool_cost:month_usd` | 009 US3.1 | `alerts/cost.yaml` | підтв. |
+| `cost.forecast` | `pool_cost:month_forecast_usd` | 009 T013, SC-008 | `alerts/cost.yaml` | підтв. |
+| `cost.deepseek_day` | `pool_cost:deepseek_day_usd` | 009 T013 | `alerts/cost.yaml` | підтв. |
+| `cost.pool_hourly` | `pool_cost:usd_per_hour` | 009 US3 | `alerts/cost.yaml` | підтв. |
+| `cost.pool_off_schedule` | `kube_deployment_spec_replicas`, `keda_scaler_active` | 009 US3.2, T014 | [ksm-deploy], [keda] | не підтв.: night-shift trigger name (006 T023) and Deployment names |
 
 ## Копії
 
