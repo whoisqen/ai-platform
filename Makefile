@@ -259,6 +259,11 @@ test-alert-routing:
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ACCESS_VENV)/bin/python -B tests/observability/alertmanager_routing_test.py
 
+test-loki-scrape:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/observability/loki_scrape_test.py
+
 # Downloads the chart and amtool from github.com, so it is a network test.
 test-alertmanager:
 	python3 -m venv $(MONITORING_VENV)

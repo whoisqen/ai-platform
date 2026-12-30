@@ -7,9 +7,10 @@
 ## Залежить від
 
 - StorageClass за замовчуванням (`local-path` у `local`) і DNS кластера.
-- Grafana: читатиме журнали. Prometheus: збиратиме метрики. Чарти обох є, але не розгорнуті; джерела Loki в Grafana, цілі Loki в Prometheus і відповідного egress у них ще немає. Політика припускає простір `monitoring` і мітки `app.kubernetes.io/name: grafana` та `prometheus`.
-- Збирач журналів: його ще немає, тому Loki нічого не отримує.
-- Argo CD: `clusters/local/apps/loki.yaml` ще не додано.
+- Prometheus collects Loki metrics (job `loki`, egress to port 3100). Not verified on a cluster.
+- Grafana has **no** Loki data source. [CVE-2026-111019](https://grafana.com/security/security-advisories/cve-2026-111019/) lets a Viewer make the data source call paths outside the Loki API, and every Grafana user here is a Viewer. Checked 2026-12-31 by web search only (grafana.com is not reachable from the session): no fixed version found. Connect it only after the advisory names a fixed version that this chart ships; `make test-loki-scrape` fails until then if it is added.
+- Log collector: there is none yet, so Loki receives nothing.
+- Argo CD: `clusters/*/apps/loki.yaml`.
 
 ## Тексти запитів і відповідей
 
@@ -40,6 +41,6 @@
 
 ## Перевірка
 
-Без кластера (потрібен доступ до репозиторію чарта): `mise exec -- tests/gitops/loki_test.sh`.
+Без кластера (потрібен доступ до репозиторію чарта): `mise exec -- tests/gitops/loki_test.sh`. The Prometheus wiring without helm: `make test-loki-scrape`.
 
 Маніфести проходять перевірку схем Kubernetes 1.37.1; чарт заявляє лише `>=1.25`. Встановлення, PVC, видалення старих журналів, мережеві напрямки й межі ресурсів на живому кластері не перевірено.

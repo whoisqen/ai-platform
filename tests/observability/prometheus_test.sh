@@ -118,7 +118,7 @@ check("remote_write" not in config, "remote_write is not part of T005")
 targets = [t for a in config.get("alerting", {}).get("alertmanagers", []) for s in a.get("static_configs", []) for t in s["targets"]]
 check(targets == ["alertmanager.monitoring.svc:9093"], f"alerts are not sent to Alertmanager: {targets}")
 jobs = {j["job_name"]: j for j in config["scrape_configs"]}
-check(set(jobs) == {"prometheus", "kube-state-metrics", "keda-operator", "local-simulator", "model-gateway"}, f"jobs: {sorted(jobs)}")
+check(set(jobs) == {"prometheus", "kube-state-metrics", "loki", "keda-operator", "local-simulator", "model-gateway"}, f"jobs: {sorted(jobs)}")
 for name, job in jobs.items():
     check(job.get("scrape_interval", "30s") in ("15s", "30s"), f"{name}: scrape_interval понад 30s")
     allowed_keys = {"job_name", "scrape_interval", "honor_labels", "static_configs", "dns_sd_configs", "relabel_configs"}

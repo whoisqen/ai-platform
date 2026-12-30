@@ -520,6 +520,7 @@ ai-platform-config/
 │   │   └── serving_test.sh                # 005
 │   ├── observability/                     # 004
 │   │   ├── grafana_test.sh                # 004
+│   │   ├── loki_scrape_test.py            # 004
 │   │   ├── prometheus_test.sh             # 004
 │   │   ├── no_prompts_chat_test.py        # 007
 │   │   └── no_prompts_test.py             # 004

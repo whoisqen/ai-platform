@@ -45,6 +45,14 @@ spec:
               app.kubernetes.io/name: alertmanager
       ports:
         - {protocol: TCP, port: 9093}
+    # Loki metrics; Loki has one port, so this also reaches its read and write API.
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: loki
+              app.kubernetes.io/instance: loki
+      ports:
+        - {protocol: TCP, port: 3100}
     - to:
         - podSelector:
             matchLabels:
