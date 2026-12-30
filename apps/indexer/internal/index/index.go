@@ -22,6 +22,9 @@ type Payload struct {
 	Stale        bool      `json:"stale"`
 	Model        string    `json:"model"`
 	ModelVersion string    `json:"model_version"`
+	// Uploader and ExpiresAt are set only on chunks of the temporary upload index.
+	Uploader  string `json:"uploader,omitempty"`
+	ExpiresAt int64  `json:"expires_at,omitempty"`
 }
 
 // Point is one indexed chunk.

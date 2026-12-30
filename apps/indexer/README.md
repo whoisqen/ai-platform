@@ -48,6 +48,10 @@ A document not modified for more than 12 months is marked `stale`. For files thi
 
 Removing a source from the list removes its documents from the index. An empty list is refused. Git sources need the `git` command.
 
+## Temporary uploads
+
+`internal/uploads` indexes an oversized chat document into a collection of its own, for its owner only (the subject of a verified token). The chunks have no access groups, carry `uploader` and `expires_at` (24 hours), and are searched by `search_docs` when `QDRANT_UPLOADS_COLLECTION` is set. Vectors of uploads are not cached. Only Markdown and plain text, up to 100 MB. **It is not connected yet:** no endpoint receives files from the chat, so nothing calls it or its purge.
+
 ## Nightly reconciliation
 
 At 02:00 UTC the indexer reads every document again and compares chunk IDs and groups with the collection. Differences (lost or extra chunks, wrong groups, chunks of deleted documents or removed sources) are queued and repaired by the workers. A source that cannot be listed is left alone. A change younger than 15 minutes is not counted, except chunks readable by too many groups.

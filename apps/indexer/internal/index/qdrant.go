@@ -58,6 +58,16 @@ func (q *Qdrant) DeleteExcept(ctx context.Context, docID string, keep []string) 
 	return nil
 }
 
+// DeleteExpired removes temporary chunks whose expiry has passed.
+func (q *Qdrant) DeleteExpired(ctx context.Context, now time.Time) error {
+	filter := map[string]any{"must": []any{map[string]any{"key": "expires_at", "range": map[string]any{"lte": now.Unix()}}}}
+	err := q.call(ctx, http.MethodPost, "/points/delete?wait=true", map[string]any{"filter": filter})
+	if err != nil && !errors.Is(err, errMissing) {
+		return fmt.Errorf("delete expired points: %w", err)
+	}
+	return nil
+}
+
 // SetGroups replaces the access groups of every chunk of the document.
 func (q *Qdrant) SetGroups(ctx context.Context, docID string, groups []string) error {
 	body := map[string]any{"payload": map[string]any{"groups": groups}, "filter": documentFilter(docID)}

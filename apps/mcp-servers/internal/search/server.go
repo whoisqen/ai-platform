@@ -34,7 +34,7 @@ func Register(server *mcp.Server, searcher *Searcher) {
 			}
 			ctx, cancel := auth.BindToRequest(ctx)
 			defer cancel()
-			response, err := searcher.Search(ctx, identity.Groups, in.Query, in.Limit)
+			response, err := searcher.Search(ctx, identity.Subject, identity.Groups, in.Query, in.Limit)
 			return nil, response, err
 		})
 }

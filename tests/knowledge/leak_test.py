@@ -59,6 +59,19 @@ def demo_points():
     return {p["id"]: p for p in points}
 
 
+# Both employees are in one department; an upload belongs to one of them.
+OWN, FOREIGN = "Власний файл: знижка для клієнта 3%.", "Чужий файл: знижка для клієнта 9%."
+
+
+def upload_points():
+    points = []
+    for number, (owner, text) in enumerate((("employee", OWN), ("colleague", FOREIGN))):
+        upload = point(9000 + number, f"{owner}.md", text, [])
+        upload["payload"].update(source="upload", uploader=owner, expires_at=4102444800)
+        points.append(upload)
+    return {p["id"]: p for p in points}
+
+
 class Checks:
     """Assertions shared by the offline and live runs."""
 
@@ -93,12 +106,13 @@ class SearchLeaks(Checks, unittest.TestCase):
         work = pathlib.Path(cls.directory.name)
         cls.issuer, cls.models, cls.qdrant = harness.Issuer(work), harness.Models(), harness.Qdrant()
         cls.qdrant.collections["documents"] = demo_points()
+        cls.qdrant.collections["uploads"] = upload_points()
         harness.build("apps/mcp-servers", "./cmd/search", work / "search")
         port = harness.free_port()
         cls.server = harness.Process(work / "search", {
             **cls.issuer.environment(), "MCP_LISTEN_ADDR": f"127.0.0.1:{port}", "QDRANT_URL": cls.qdrant.url,
             "EMBEDDINGS_URL": cls.models.url, "EMBEDDINGS_MODEL": "embed", "EMBEDDINGS_MODEL_VERSION": "1",
-            "RERANK_URL": cls.models.url, "RERANK_MODEL": "rerank",
+            "RERANK_URL": cls.models.url, "RERANK_MODEL": "rerank", "QDRANT_UPLOADS_COLLECTION": "uploads",
         }, work / "search.log", port)
         cls.addClassCleanup(cls.server.stop)
         cls.search_url = f"http://127.0.0.1:{port}/"
@@ -120,8 +134,10 @@ class SearchLeaks(Checks, unittest.TestCase):
         self.assertTrue(self.qdrant.queries)
         for query in self.qdrant.queries:
             for branch in [query, *query.get("prefetch", [])]:
-                groups = [c["match"]["any"] for c in branch["filter"]["must"] if c["key"] == "groups"]
-                self.assertEqual(groups, [["support"]], branch.keys())
+                must = branch["filter"]["must"]
+                groups = [c["match"]["any"] for c in must if c["key"] == "groups"]
+                owner = [c["match"]["value"] for c in must if c["key"] == "uploader"]
+                self.assertEqual((groups, owner) if groups else owner, ([["support"]], []) if groups else ["tester"])
 
     def test_forged_groups_in_arguments_are_ignored(self):
         for forged in ({"groups": ["sales"]}, {"group": "sales"}, {"Authorization": self.tokens["sales"]}):
@@ -136,6 +152,14 @@ class SearchLeaks(Checks, unittest.TestCase):
         for group in DEPARTMENTS:
             found = self.fragments(self.tokens[group], "Зведення двох відділів")
             self.assertNotIn(MIXED, [f["text"] for f in found])
+
+    def test_upload_is_seen_only_by_its_owner(self):
+        for self.qdrant.leaky in (False, True):
+            for subject, own, foreign in (("employee", OWN, FOREIGN), ("colleague", FOREIGN, OWN)):
+                token = self.issuer.token(["sales"], subject=subject)
+                texts = [f["text"] for f in self.fragments(token, "знижка для клієнта", uploader="colleague")]
+                self.assertIn(own, texts)
+                self.assertNotIn(foreign, texts)
 
     def test_rejected_tokens_get_nothing(self):
         for name, token, want in (("none", None, 401), ("expired", self.issuer.token(["sales"], -60), 401),

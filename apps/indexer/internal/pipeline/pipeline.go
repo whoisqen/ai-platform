@@ -352,7 +352,7 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State
 		return state, false, ix.Index.DeleteExcept(ctx, docID, nil)
 	}
 
-	ids, chunks := split(docID, event.Path, document.Content)
+	ids, chunks := Split(docID, event.Path, document.Content)
 	var (
 		points []index.Point
 		texts  []string
@@ -409,8 +409,8 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State
 	return state, false, nil
 }
 
-// split returns the chunks of a document and their point IDs.
-func split(docID, path string, content []byte) (ids []string, chunks []chunk.Chunk) {
+// Split returns the chunks of a document and their point IDs.
+func Split(docID, path string, content []byte) (ids []string, chunks []chunk.Chunk) {
 	markdown, _ := connectors.Supported(path)
 	chunks = chunk.Split(string(content), markdown, maxRunes)
 	seen := map[string]int{}
@@ -424,7 +424,7 @@ func split(docID, path string, content []byte) (ids []string, chunks []chunk.Chu
 
 // PointIDs are the chunk IDs the index must hold for a document.
 func PointIDs(docID, path string, content []byte) []string {
-	ids, _ := split(docID, path, content)
+	ids, _ := Split(docID, path, content)
 	return ids
 }
 
