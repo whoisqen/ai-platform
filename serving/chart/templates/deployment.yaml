@@ -167,6 +167,16 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if .Values.gpu }}
+      # 005 T017: shared nodes have one time-sliced card, so two replicas on one node would share it
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- toYaml $selector | nindent 18 }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: {{ $uid }}

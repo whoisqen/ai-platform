@@ -315,6 +315,14 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(server(render(CHAT))["resources"]["limits"]["nvidia.com/gpu"], 1)
         self.assertNotIn("nvidia.com/gpu", server(render(EMBED))["resources"]["limits"])
 
+    def test_two_replicas_of_a_gpu_model_never_share_a_card(self):
+        # 005 T017: pools below DeepSeek have one card per node, so one replica per node is one per card
+        rule = pod(render(CHAT))["affinity"]["podAntiAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]
+        labels = render(CHAT)["Deployment"]["spec"]["selector"]["matchLabels"]
+        self.assertEqual(rule, [{"topologyKey": "kubernetes.io/hostname", "labelSelector": {"matchLabels": labels}}])
+        # no GPU request, no card to protect
+        self.assertNotIn("affinity", pod(render(EMBED)))
+
     def test_weights_are_read_only_and_tied_to_the_revision(self):
         objects = render(CHAT)
         (mount,) = [m for m in server(objects)["volumeMounts"] if m["name"] == "weights"]
