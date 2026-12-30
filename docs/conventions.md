@@ -21,6 +21,7 @@
 - `test-prometheus` і `test-grafana` (`tests/observability/`) перевіряють чарти без кластера, завантажують їхні архіви з `prometheus-community.github.io` і `grafana-community.github.io` та схеми Kubernetes для `kubeconform`, тому не входять ні в `make test`, ні в `checks-test`. PyYAML ставиться за хешами з `observability/alerts/tests/requirements.txt` у `.local/venv-monitoring`, тому потрібен і доступ до PyPI. Локально їх запускають після зміни `platform/monitoring/prometheus/` чи `platform/monitoring/grafana/`, `observability/`, тесту, політики образів або версій інструментів. У CI це окремий крок `checks.yml`, який працює лише коли pull request або push у main змінює чарт сервісу, `observability/`, його тест, `policies/images/public-images.yaml`, `mise.toml` чи `mise.lock`.
 - `test-external-secrets` (`tests/gitops/external_secrets_test.sh`) перевіряє чарт External Secrets і Reloader без кластера й завантажує архіви з `github.com` та `stakater.github.io`, тому не входить ні в `make test`, ні в `checks-test`. Локально її запускають після зміни `platform/security/external-secrets/`, тесту, політики образів, `scripts/local/up.sh` або версій інструментів. У CI це окремий крок `checks.yml`, який працює лише коли pull request або push у main змінює `platform/security/external-secrets/`, `tests/gitops/external_secrets_test.sh`, `policies/images/public-images.yaml`, `scripts/local/up.sh`, `mise.toml` чи `mise.lock`.
 - `test-ingress` (`tests/gitops/ingress_test.sh`) перевіряє шлюз, сертифікати й Gateway API без кластера, але завантажує чарти з `charts.jetstack.io` і `helm.cilium.io` та CRD з GitHub, тому не входить ні в `make test`, ні в `checks-test`. Локально її запускають після зміни `platform/network/ingress/`, `platform/network/cilium/`, тесту, політики образів, `scripts/local/up.sh` або версій інструментів. У CI це окремий крок `checks.yml`, який працює лише коли pull request або push у main змінює `platform/network/ingress/`, `platform/network/cilium/`, `tests/gitops/ingress_test.sh`, `policies/images/public-images.yaml`, `scripts/local/up.sh`, `mise.toml` чи `mise.lock`.
+- `test-drift` (`tests/gitops/drift_test.sh`) renders every application of `clusters/local` and checks it without a cluster. It downloads charts, schemas and PyYAML, yet it is part of `make test` and `checks-test`, so both need network access. The live part (`AIP_LIVE=1`) is run by hand against the local cluster.
 - `test-local-up` (`scripts/local/up_test.sh`) перевіряє, який порт `up.sh` публікує для кожного профілю, без Docker.
 - `test-alerts` перевіряє правила алертів і запускає `promtool`, який має бути в `PATH`. PyYAML ставиться за хешами з `observability/alerts/tests/requirements.txt` у `.local/venv-alerts`, тому перший запуск потребує доступу до PyPI.
 - Тести образів не входять ні в `make test`, ні в `checks-test`, бо потребують Docker і готових образів:
@@ -51,3 +52,32 @@ mise exec -- pre-commit install
 ```
 
 Хуки `shellcheck`, `actionlint` і `gitleaks` беруть програми з `PATH`, тому під час `git commit` інструменти mise мають бути активовані (`mise activate`), або коміт робиться через `mise exec -- git commit`. Усі файли перевіряє `mise exec -- pre-commit run --all-files`.
+
+## Names in the cluster
+
+- An application has one name everywhere: the directory in `platform/<group>/<name>/` or `apps/<name>/`, the file `clusters/<profile>/apps/<name>.yaml` and `metadata.name` of its `Application`. Exception: `local-chat` and `local-simulator` are releases of `serving/chart`.
+- The Helm release name equals the application name unless `spec.source.helm.releaseName` says otherwise.
+- A model has one name: the catalog entry, its release and Service, and the `model` field of the gateway route.
+- Namespaces are lowercase with hyphens and are set in `spec.destination.namespace`.
+- A CronJob that makes a six-hourly backup has `backup` in its name. Other tiers add `-daily` or `-weekly`. The alert `backup.job_last_success` selects jobs by these names.
+
+## Labels
+
+| Label | On | Meaning |
+| --- | --- | --- |
+| `app.kubernetes.io/name` | workloads and pods | Component name; network policies select pods by it |
+| `app.kubernetes.io/instance` | workloads and pods | Release or database that owns the pod |
+| `app.kubernetes.io/component` | workloads and pods | Part of an application with several parts |
+| `ai-platform/pool` | GPU nodes and model pods | Node pool |
+| `ai-platform/gpu-type` | GPU nodes | Card type |
+| `ai-platform/gateway-access: "true"` | namespaces | The namespace may attach routes to the `platform` Gateway |
+| `ai-platform/engine` | model pods | Model server from the catalog entry |
+
+Labels never carry an employee name, an address or any request content.
+
+## Sync waves
+
+- Every `Application` except `root` has the annotation `argocd.argoproj.io/sync-wave`, and the value matches the table in [waves.md](../platform/delivery/argocd/waves.md). `make test-drift` compares them.
+- A new application gets a wave after everything it depends on. Add its row to `waves.md` in the same change.
+- A chart may order its own resources with the same annotation; these waves apply only inside that application.
+- Every `Application` enables `automated` with `prune` and `selfHeal`. `/spec/replicas` is ignored only where an autoscaler owns the replicas.

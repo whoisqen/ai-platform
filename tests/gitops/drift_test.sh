@@ -9,6 +9,8 @@ fail() {
   exit 1
 }
 
+python3 -c 'import yaml' 2>/dev/null || fail "PyYAML is missing, run make test-drift"
+
 apps=clusters/local/apps
 root=clusters/local/root.yaml
 argocd=platform/delivery/argocd
