@@ -3,6 +3,9 @@
 {{- if not (has (toString $c.share) (list "0" "10" "100")) }}
 {{- fail (printf "canary.share: %v is not one of 0, 10, 100" $c.share) }}
 {{- end }}
+{{- if and .Values.auth.enabled (ne (toString $c.share) "0") }}
+{{- fail "canary: with auth enabled the canary route lacks the cache salt, priority and limits of routes.yaml, so it takes no traffic" }}
+{{- end }}
 # Reaches the new version by its own model name at any share, so it is tested before it gets traffic.
 apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIGatewayRoute

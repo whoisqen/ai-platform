@@ -35,9 +35,9 @@ def render(*extra):
     return [d for d in yaml.safe_load_all(result.stdout) if d]
 
 
-def canary_render(share):
+def canary_render(share, **values):
     with tempfile.NamedTemporaryFile("w", suffix=".yaml") as override:
-        override.write(yaml.safe_dump({"canary": {"share": share}}))
+        override.write(yaml.safe_dump({"canary": {"share": share}, **values}))
         override.flush()
         return render(CANARY, override.name)
 
@@ -111,6 +111,17 @@ class SplitTest(unittest.TestCase):
         kinds = {d["kind"] for d in canary_render(10)}
         self.assertEqual(kinds, {"AIGatewayRoute", "AIServiceBackend", "Backend", "NetworkPolicy"})
         self.assertNotIn("models", [d["metadata"]["name"] for d in canary_render(10)])
+
+
+class AuthTest(unittest.TestCase):
+    AUTH = {"auth": {"enabled": True, "issuer": ""}}
+
+    def test_the_canary_render_holds_no_token_policy(self):
+        self.assertNotIn("SecurityPolicy", {d["kind"] for d in canary_render(0, **self.AUTH)})
+
+    def test_traffic_is_refused_while_the_route_lacks_the_department_settings(self):
+        with self.assertRaisesRegex(AssertionError, "auth"):
+            canary_render(10, **self.AUTH)
 
 
 def metrics(requests=500, errors=0.0, stable_errors=0.0, p95=800.0, slo=1000.0):
