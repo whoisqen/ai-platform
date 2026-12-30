@@ -1,0 +1,6 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: UserInfo
+metadata:
+  name: other-user
+userInfo:
+  username: system:serviceaccount:envoy-gateway-system:ai-gateway-controller
