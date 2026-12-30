@@ -24,6 +24,8 @@ locals {
     "cost.forecast"                  = "month_forecast_usd (>) (\\d+)"
     "cost.deepseek_day"              = "deepseek_day_usd (>) (\\d+)"
     "cost.pool_off_schedule"         = "\\} (>) (\\d+)"
+    "index.lag"                      = "(>) (\\d+)"
+    "index.mismatch"                 = "(>) ([\\d.]+)"
   }
 
   expr = { for rule in local.rules : rule.alert => rule.expr }

@@ -20,6 +20,7 @@
 | `cost.forecast` | one | `pool_cost.month_forecast_usd` |
 | `cost.deepseek_day` | one | `pool_cost.deepseek_day_usd` |
 | `cost.pool_off_schedule` | one monitor and a downtime 07:00-19:30 on working days | `kubernetes_state.deployment.replicas_desired` |
+| `index.lag`, `index.mismatch` | one each | `indexer.lag_seconds`, `indexer.reconcile_mismatch_ratio` |
 
 ## Що відтворено не повністю
 
@@ -67,6 +68,10 @@ Cost alerts:
 - the night-shift KEDA exception is missing, so a night shift notifies;
 - it alerts per Deployment, not per model; wildcards in the `IN` filter are not verified;
 - the downtime hides `qwen-closed` and `qwen-code` running 07:00-07:30, and any pool running in working hours on a holiday.
+
+Index alerts:
+
+- both monitors are blind: the indexer has no chart, nothing scrapes it, and the metric names are unverified; missing data does not notify.
 
 Загалом:
 

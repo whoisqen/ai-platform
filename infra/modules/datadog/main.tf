@@ -125,6 +125,23 @@ locals {
       summary = "Pool Deployment {{kube_deployment.name}} ({{kube_namespace.name}}) has been running outside the schedule for 30 minutes"
       runbook = "cost.md#pool-running-outside-the-schedule"
     }
+    # indexer metric names are unverified: the indexer has no chart and nothing scrapes it yet
+    index_lag = {
+      name     = "index.lag"
+      signal   = "index-lag"
+      critical = "900"
+      query    = "min(last_1m):max:indexer.lag_seconds{*} by {kube_namespace} > 900"
+      summary  = "The search index ({{kube_namespace.name}}) is more than 15 minutes behind its sources"
+      runbook  = "index-behind.md"
+    }
+    index_mismatch = {
+      name     = "index.mismatch"
+      signal   = "index-mismatch"
+      critical = "0.005"
+      query    = "min(last_1m):max:indexer.reconcile_mismatch_ratio{*} by {kube_namespace} > 0.005"
+      summary  = "Nightly reconciliation ({{kube_namespace.name}}) found more than 0.5% of documents out of step"
+      runbook  = "index-behind.md"
+    }
   }
 
   # windows outside 10:00-17:00 on working days
