@@ -205,6 +205,9 @@ test-admin-rights:
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ACCESS_VENV)/bin/python -B tests/access/admin_rights_test.py
 
+test-admin-runbook:
+	python3 -B tests/access/admin_runbook_test.py
+
 test-priorities:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
