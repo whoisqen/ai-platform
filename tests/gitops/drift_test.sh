@@ -188,6 +188,9 @@ for name in ("restrict-lua", "restrict-envoyproxy"):
     expressions = " ".join(v["expression"] for v in rule["spec"]["validations"])
     check(f"'{account}'" in expressions, f"{name}: the requester is not {account}")
     check(f"'{namespace}'" in expressions, f"{name}: the namespace is not {namespace}")
+    # The CLI cannot give a different oldObject, so the equality of the update exception is pinned as text.
+    unchanged = "(request.operation == 'UPDATE' && object.?spec == oldObject.?spec)"
+    check(unchanged in " ".join(expressions.split()), f"{name}: an update is allowed only with an unchanged spec")
 
 # Both profiles install the controller and the rule; a directory source applies the rule.
 for profile in ("local", "prod"):
