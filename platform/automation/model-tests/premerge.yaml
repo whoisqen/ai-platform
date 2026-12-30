@@ -1,0 +1,115 @@
+# Polls pull requests and tests an approved commit (008 T028); the cluster accepts no incoming connections.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: model-premerge
+value: -10
+# A candidate never pushes a working model off a GPU (FR-016).
+preemptionPolicy: Never
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: model-premerge
+  namespace: model-tests
+---
+# Read-only: free GPUs are counted from nodes and pods.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: model-premerge
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: model-premerge
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: model-premerge}
+subjects:
+  - {kind: ServiceAccount, name: model-premerge, namespace: model-tests}
+---
+# The Argo executor reports step results with the pod's own account.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: model-premerge-executor
+  namespace: model-tests
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: model-premerge-executor
+  namespace: model-tests
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-premerge-executor}
+subjects:
+  - {kind: ServiceAccount, name: model-premerge, namespace: model-tests}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: model-premerge
+  namespace: model-tests
+spec:
+  schedules: ["*/5 * * * *"]
+  concurrencyPolicy: Forbid
+  workflowSpec:
+    entrypoint: poll
+    serviceAccountName: model-premerge
+    podPriorityClassName: model-premerge
+    arguments:
+      parameters:
+        - {name: repository, value: whoisqen/ai-platform}
+        - {name: maintainer, value: whoisqen}
+        # Command from main that deploys the candidate with the given data files, tests it and removes it.
+        - {name: evaluate}
+    volumes:
+      - name: work
+        emptyDir: {sizeLimit: 1Gi}
+      - name: tmp
+        emptyDir: {sizeLimit: 1Gi}
+    templates:
+      - name: poll
+        metadata:
+          labels: {ai-platform/job: model-tests}
+        script:
+          image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+          command: [python3]
+          env:
+            # Parameters arrive as data, never as part of the source.
+            - {name: REPOSITORY, value: "{{workflow.parameters.repository}}"}
+            - {name: MAINTAINER, value: "{{workflow.parameters.maintainer}}"}
+            - {name: EVALUATE, value: "{{workflow.parameters.evaluate}}"}
+            - name: GITHUB_TOKEN
+              valueFrom: {secretKeyRef: {name: model-release-github, key: token}}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+          source: |
+            import io, os, subprocess, sys, tarfile, urllib.request
+            url = f"https://codeload.github.com/{os.environ['REPOSITORY']}/tar.gz/refs/heads/main"
+            with urllib.request.urlopen(url, timeout=60) as response:
+                tarfile.open(fileobj=io.BytesIO(response.read()), mode="r:gz").extractall("/work", filter="data")
+            (name,) = os.listdir("/work")
+            os.chdir(os.path.join("/work", name))
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
+                            "-r", "tests/quality/requirements.txt"], env={k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN"}, check=True)
+            os.environ["PYTHONPATH"] = "/tmp/deps"
+            command = [sys.executable, "-B", "scripts/models/premerge.py", "--repository", os.environ["REPOSITORY"],
+                       "--maintainer", os.environ["MAINTAINER"], "--evaluate", *os.environ["EVALUATE"].split()]
+            sys.exit(subprocess.run(command).returncode)

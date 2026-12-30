@@ -22,6 +22,7 @@
         "/^scripts/local/[^/]+\\.sh$/",
         "/^Makefile$/",
         "/^(apps|platform|serving)/.+/values[^/]*\\.yaml$/",
+        "/^platform/automation/.+\\.yaml$/",
         "/^clusters/.+\\.yaml$/",
         "/^\\.github/workflows/[^/]+\\.ya?ml$/"
       ],

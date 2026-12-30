@@ -131,3 +131,94 @@ run "rejects_region_outside_eu" {
 
   expect_failures = [var.region]
 }
+
+run "no_temporary_access_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(nebius_vpc_v1_security_rule.temporary_admin) == 0
+    error_message = "Temporary access must be closed unless it is asked for."
+  }
+}
+
+run "clock" {
+  module {
+    source = "./tests/clock"
+  }
+}
+
+run "temporary_access_opens_the_two_apis_to_one_address" {
+  command = apply
+
+  variables {
+    temporary_admin_access = { cidr = "203.0.113.7/32", expires_at = run.clock.soon }
+  }
+
+  assert {
+    condition     = length(nebius_vpc_v1_security_rule.temporary_admin) == 1
+    error_message = "One rule is added."
+  }
+
+  assert {
+    condition = (
+      nebius_vpc_v1_security_rule.temporary_admin[0].parent_id == nebius_vpc_v1_security_group.nodes.id &&
+      nebius_vpc_v1_security_rule.temporary_admin[0].protocol == "TCP" &&
+      tolist(nebius_vpc_v1_security_rule.temporary_admin[0].ingress.source_cidrs) == tolist(["203.0.113.7/32"]) &&
+      tolist(nebius_vpc_v1_security_rule.temporary_admin[0].ingress.destination_ports) == tolist([6443, 50000])
+    )
+    error_message = "Only the Kubernetes and Talos APIs of the nodes, only from the given address."
+  }
+}
+
+run "expired_access_is_closed" {
+  command = plan
+
+  variables {
+    temporary_admin_access = { cidr = "203.0.113.7/32", expires_at = "2020-01-01T00:00:00Z" }
+  }
+
+  assert {
+    condition     = length(nebius_vpc_v1_security_rule.temporary_admin) == 0
+    error_message = "After the expiry the next plan removes the rule."
+  }
+}
+
+run "rejects_a_network_instead_of_one_address" {
+  command = plan
+
+  variables {
+    temporary_admin_access = { cidr = "203.0.113.0/24", expires_at = run.clock.soon }
+  }
+
+  expect_failures = [var.temporary_admin_access]
+}
+
+run "rejects_any_address" {
+  command = plan
+
+  variables {
+    temporary_admin_access = { cidr = "0.0.0.0/32", expires_at = run.clock.soon }
+  }
+
+  expect_failures = [var.temporary_admin_access]
+}
+
+run "rejects_a_long_lifetime" {
+  command = plan
+
+  variables {
+    temporary_admin_access = { cidr = "203.0.113.7/32", expires_at = run.clock.too_late }
+  }
+
+  expect_failures = [var.temporary_admin_access]
+}
+
+run "rejects_a_malformed_expiry" {
+  command = plan
+
+  variables {
+    temporary_admin_access = { cidr = "203.0.113.7/32", expires_at = "tomorrow" }
+  }
+
+  expect_failures = [var.temporary_admin_access]
+}

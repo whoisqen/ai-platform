@@ -1,4 +1,4 @@
-# Ingress (gateway) and egress to Keycloak are not described yet, so they are denied.
+# Ingress from the gateway is not described yet, so it is denied.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -25,3 +25,13 @@ spec:
               app.kubernetes.io/name: prometheus
       ports:
         - {protocol: TCP, port: 9090}
+    # Token, key and user info requests of the Keycloak sign-in, inside the cluster.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keycloak
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {protocol: TCP, port: 8080}
