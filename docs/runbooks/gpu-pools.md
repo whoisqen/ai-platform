@@ -4,7 +4,7 @@ Use this when a pool is needed outside its hours in [schedule.yaml](../../servin
 
 ## Not built yet
 
-The model releases of the closed, code, shared and DeepSeek pools are not deployed, the KEDA schedule (006 T008) does not exist, and Argo Workflows is not installed. The commands below have not been run against real models.
+No model is running in any pool yet: the prod Applications for `qwen-shared`, `qwen-closed` and `deepseek` are not deployed, and there is none for `qwen-code`. The KEDA schedule exists in `serving/chart` and [schedule.yaml](../../serving/schedule.yaml), but no prod Application passes it to the chart or enables autoscaling, so in prod nothing turns a pool on or off by time. Argo Workflows is not installed. The commands below have not been run against real models.
 
 ## First choice: the form
 
@@ -21,7 +21,7 @@ Needs cluster administrator rights (`platform-admins`). `KUBECONFIG` must point 
    mise exec -- kubectl -n models get deployment/"$NAME" scaledobject/"$NAME"
    ```
 
-2. Keep one replica. With a `ScaledObject`, a plain `kubectl scale` is undone by KEDA, so pause it at one replica:
+2. Keep one replica. With a `ScaledObject`, a plain `kubectl scale` is undone by KEDA, so pause it at one replica. The pause overrides the schedule and load triggers, so if the model already runs more replicas, put that number instead of 1:
 
    ```bash
    mise exec -- kubectl -n models annotate scaledobject/"$NAME" autoscaling.keda.sh/paused-replicas=1 --overwrite
