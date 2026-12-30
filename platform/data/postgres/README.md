@@ -49,7 +49,7 @@ CRD `clusters` і `poolers` більші за межу анотації кліє
 
 ## Logical backups (004, T020)
 
-`backup.yaml` is one `pg_dump --format=custom` CronJob, rendered by `templates/backup.yaml` three times per database in `backup.databases`. There is no write-ahead log archive. `values-prod.yaml` lists the Keycloak database (`keycloak-db`), the only `Cluster` so far, so the CronJobs are rendered for `prod` only. Other profiles render nothing.
+`backup.yaml` is one `pg_dump --format=custom` CronJob, rendered by `templates/backup.yaml` three times per database in `backup.databases`. There is no write-ahead log archive. `values-prod.yaml` lists the Keycloak database (`keycloak-db`), the only `Cluster` so far, so the CronJobs are rendered for `prod` only. Other profiles render nothing. Its dump runs from the same PostgreSQL 18.7 image as the server (`image` of the entry), because output of a newer `pg_dump` is not guaranteed to restore into an older major version.
 
 | CronJob | Schedule (UTC) | Object key |
 | --- | --- | --- |

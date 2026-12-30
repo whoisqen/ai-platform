@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Logical PostgreSQL backups (004 T020): offline render, policies and script behaviour."""
 
+import copy
 import os
 import pathlib
 import shutil
@@ -148,6 +149,14 @@ class RenderTest(unittest.TestCase):
         self.assertIn(f"pass: {len(POLICIES) * len(pods)}, fail: 0", result.stdout)
 
 
+class DumpImageTest(unittest.TestCase):
+    def test_a_database_can_override_the_dump_image(self):
+        sample = copy.deepcopy(SAMPLE)
+        sample["backup"]["databases"][0]["image"] = "example.test/pg:1@sha256:" + "0" * 64
+        (dump,) = pod(cronjobs(render(sample))["example-db-backup"])["spec"]["initContainers"]
+        self.assertEqual(dump["image"], sample["backup"]["databases"][0]["image"])
+
+
 class DatabasesTest(unittest.TestCase):
     """Reads the files directly, so it runs without helm."""
 
@@ -162,6 +171,12 @@ class DatabasesTest(unittest.TestCase):
         template = (CHART.parents[1] / "security" / "keycloak" / "templates" / "database.yaml").read_text("utf-8")
         self.assertIn(f"database: {entry['database']}\n", template)
         self.assertLessEqual(len(f"{entry['name']}-backup-weekly"), 52)
+
+    def test_the_keycloak_dump_uses_the_image_of_its_server(self):
+        # Output of a newer pg_dump is not guaranteed to restore into an older major version.
+        keycloak = self.load("security/keycloak/values.yaml")
+        (entry,) = self.load("data/postgres/values-prod.yaml")["backup"]["databases"]
+        self.assertEqual(entry.get("image"), keycloak["database"]["image"])
 
     def test_the_keycloak_database_accepts_the_backup_pods(self):
         text = (REPO / "platform" / "security" / "keycloak" / "network-policy.yaml").read_text(encoding="utf-8")
