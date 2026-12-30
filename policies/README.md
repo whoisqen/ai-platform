@@ -1,4 +1,7 @@
 # policies
 
-Правила Kyverno й Cilium, згруповані за темами.
-Тести політик лежать поруч із правилами.
+Kyverno and Cilium rules grouped by topic. Policy tests live next to the rules.
+
+A profile adds exceptions in `clusters/<profile>/policies.yaml`: `ci` trusts the temporary key of one run, `local` the developer key, both for the registry next to the cluster. `prod` and `local-lite` have none. The public key replaces `__SIGNER_PUBLIC_KEY__` when the file is applied.
+
+`make test-policy-profiles` signs images in a temporary registry and checks every profile (Docker, cosign and kyverno).

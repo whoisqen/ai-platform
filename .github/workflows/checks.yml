@@ -80,6 +80,21 @@ jobs:
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
+      # temporary registry from Docker Hub, so only when the policies, exceptions, signing or tool versions change
+      - name: Verify image policy exceptions
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- policies 'clusters/*/policies.yaml' scripts/ci/image.sh scripts/local/registry.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "policies, exceptions, image signing and tool versions unchanged, check skipped" ;;
+            1) make test-policy-profiles ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
       # чарт із kedacore.github.io, тому лише коли змінено KEDA, її тест, політику образів або версії інструментів
       - name: Verify KEDA chart
         env:

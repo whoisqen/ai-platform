@@ -3,6 +3,9 @@
 
 import pathlib
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -117,6 +120,29 @@ class ProfileTest(unittest.TestCase):
         for name, app in apps("ci").items():
             with self.subTest(name):
                 self.assertNotIn("10.5.0.230", yaml.safe_dump(app))
+
+    def test_kyverno_reaches_the_registry_only_where_the_policies_trust_it(self):
+        with tempfile.TemporaryDirectory() as work:
+            chart = pathlib.Path(work) / "kyverno"
+            shutil.copytree(ROOT / "platform" / "security" / "kyverno", chart, ignore=shutil.ignore_patterns("charts", "Chart.lock"))
+            # without the dependency the render is offline and holds only the own templates
+            metadata = load(chart / "Chart.yaml")
+            metadata.pop("dependencies")
+            (chart / "Chart.yaml").write_text(yaml.safe_dump(metadata), encoding="utf-8")
+            for profile in PROFILES:
+                with self.subTest(profile):
+                    command = ["helm", "template", "kyverno", str(chart)]
+                    for values in helm(apps(profile)["kyverno"]).get("valueFiles", []):
+                        command += ["-f", str(chart / values)]
+                    out = subprocess.run(command, capture_output=True, encoding="utf-8", check=True).stdout
+                    egress = [
+                        (to["ipBlock"]["cidr"], port["port"])
+                        for doc in yaml.safe_load_all(out) if doc
+                        for rule in doc["spec"].get("egress", []) for to in rule.get("to", []) if "ipBlock" in to
+                        for port in rule["ports"] if port["port"] == 5000
+                    ]
+                    trusted = (CLUSTERS / profile / "policies.yaml").is_file()
+                    self.assertEqual(egress, [("10.5.0.230/32", 5000)] if trusted else [])
 
     def test_every_application_has_the_same_wave_in_every_profile(self):
         waves = {}
