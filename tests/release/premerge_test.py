@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Pre-merge check: no approval, a new commit, a fork and no free GPU never start it."""
 
+import os
 import pathlib
 import sys
 import unittest
+from unittest import mock
+
+import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "models"))
@@ -76,6 +80,10 @@ class PremergeTest(unittest.TestCase):
     def test_approval_is_the_whole_comment(self):
         self.assert_not_started(Fake(comments=[comment(f"do not /evaluate {SHA}")]), "pending", "awaiting-approval")
 
+    def test_an_edited_comment_is_not_an_approval(self):
+        edited = {**comment(f"/evaluate {SHA}"), "created_at": "2026-12-30T10:00:00Z", "updated_at": "2026-12-30T11:00:00Z"}
+        self.assert_not_started(Fake(comments=[edited]), "pending", "awaiting-approval")
+
     def test_fork_is_refused(self):
         github = Fake()
         self.assertEqual(premerge.check(github, pull(head_repo="other/platform"), ["maintainer"], True, self.fail), ("failure", "fork-rejected"))
@@ -124,6 +132,45 @@ class FreeGpuTest(unittest.TestCase):
 
         self.assertEqual(premerge.free_gpus(nodes, [pod(2), pod(1, "Pending"), pod(4, "Succeeded")]), 5)
         self.assertEqual(premerge.free_gpus([], []), 0)
+
+
+class CommandTest(unittest.TestCase):
+    def test_the_command_may_have_flags(self):
+        argv = ["premerge.py", "--repository", "o/r", "--maintainer", "m", "--evaluate", "python3", "-B", "run.py"]
+        github, cluster = mock.Mock(), mock.Mock()
+        github.open_pulls.return_value, cluster.get.return_value = [], []
+        with mock.patch.object(sys, "argv", argv), mock.patch.dict(os.environ, {"GITHUB_TOKEN": "token"}), \
+                mock.patch.object(premerge, "GitHub", return_value=github), \
+                mock.patch.object(premerge.rollback, "Cluster", return_value=cluster):
+            premerge.main()
+
+    def test_the_evaluation_gets_no_token(self):
+        script = "import os, sys; sys.exit('GITHUB_TOKEN' in os.environ)"
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "token"}):
+            self.assertEqual(premerge.command_evaluator([sys.executable, "-c", script])({})[0], 0)
+
+
+class ScriptTest(unittest.TestCase):
+    def test_parameters_reach_the_script_as_data_and_pip_gets_no_token(self):
+        path = ROOT / "platform" / "automation" / "model-tests" / "premerge.yaml"
+        document = [d for d in yaml.safe_load_all(path.read_text(encoding="utf-8")) if d][-1]
+        (script,) = [t["script"] for t in document["spec"]["workflowSpec"]["templates"]]
+        calls = []
+
+        def run(command, **options):
+            calls.append((command, options.get("env")))
+            return mock.Mock(returncode=0)
+
+        environment = {"GITHUB_TOKEN": "token", "REPOSITORY": "o/r", "MAINTAINER": 'a"b', "EVALUATE": "python3 -B run.py"}
+        with mock.patch.dict(os.environ, environment), mock.patch("urllib.request.urlopen", **{"return_value.__enter__.return_value.read.return_value": b""}), mock.patch("tarfile.open"), \
+                mock.patch("os.listdir", return_value=["repo"]), mock.patch("os.chdir"), mock.patch("subprocess.run", run):
+            with self.assertRaises(SystemExit):
+                exec(script["source"], {})
+        self.assertNotIn("{{", script["source"])
+        (_, pip_env), (command, _) = calls
+        self.assertNotIn("GITHUB_TOKEN", pip_env)
+        self.assertEqual(command[command.index("--maintainer") + 1], 'a"b')
+        self.assertEqual(command[-3:], ["python3", "-B", "run.py"])
 
 
 class ManifestTest(unittest.TestCase):

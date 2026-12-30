@@ -20,8 +20,10 @@ CONTEXT = "model-release/premerge"
 
 
 def approved(comments, sha, maintainers):
-    """An approval is a whole comment by a maintainer that names the exact commit."""
-    return any(c["user"]["login"] in maintainers and c["body"].strip() == f"/evaluate {sha}" for c in comments)
+    """An approval is a whole, never edited comment by a maintainer that names the exact commit."""
+    # Others with write access can edit a comment and it keeps the author's name.
+    return any(c["user"]["login"] in maintainers and c["body"].strip() == f"/evaluate {sha}" and c.get("created_at") == c.get("updated_at")
+               for c in comments)
 
 
 def free_gpus(nodes, pods):
@@ -133,7 +135,8 @@ def command_evaluator(command):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(content)
             # Output is discarded: judge rationales and answers must not reach the workflow log.
-            done = subprocess.run([*command, directory], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            env = {name: value for name, value in os.environ.items() if name != "GITHUB_TOKEN"}
+            done = subprocess.run([*command, directory], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         return done.returncode, ""
 
     return evaluate
@@ -144,8 +147,10 @@ def main():
     parser.add_argument("--repository", required=True, help="owner/name")
     parser.add_argument("--maintainer", action="append", required=True)
     parser.add_argument("--needed-gpus", type=int, default=1)
-    parser.add_argument("--evaluate", nargs="+", required=True, help="command that tests a candidate")
+    parser.add_argument("--evaluate", nargs=argparse.REMAINDER, required=True, help="command that tests a candidate; goes last")
     args = parser.parse_args()
+    if not args.evaluate:
+        parser.error("--evaluate needs a command")
     github = GitHub(args.repository, os.environ["GITHUB_TOKEN"])
     cluster = rollback.Cluster()
     free = free_gpus(cluster.get("/api/v1/nodes"), cluster.get("/api/v1/pods"))

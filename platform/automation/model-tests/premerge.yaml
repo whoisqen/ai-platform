@@ -82,6 +82,10 @@ spec:
           image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
           command: [python3]
           env:
+            # Parameters arrive as data, never as part of the source.
+            - {name: REPOSITORY, value: "{{workflow.parameters.repository}}"}
+            - {name: MAINTAINER, value: "{{workflow.parameters.maintainer}}"}
+            - {name: EVALUATE, value: "{{workflow.parameters.evaluate}}"}
             - name: GITHUB_TOKEN
               valueFrom: {secretKeyRef: {name: model-release-github, key: token}}
           resources:
@@ -98,14 +102,14 @@ spec:
             - {name: tmp, mountPath: /tmp}
           source: |
             import io, os, subprocess, sys, tarfile, urllib.request
-            url = "https://codeload.github.com/{{workflow.parameters.repository}}/tar.gz/refs/heads/main"
+            url = f"https://codeload.github.com/{os.environ['REPOSITORY']}/tar.gz/refs/heads/main"
             with urllib.request.urlopen(url, timeout=60) as response:
                 tarfile.open(fileobj=io.BytesIO(response.read()), mode="r:gz").extractall("/work", filter="data")
             (name,) = os.listdir("/work")
             os.chdir(os.path.join("/work", name))
             subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
-                            "-r", "tests/quality/requirements.txt"], check=True)
+                            "-r", "tests/quality/requirements.txt"], env={k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN"}, check=True)
             os.environ["PYTHONPATH"] = "/tmp/deps"
-            command = [sys.executable, "-B", "scripts/models/premerge.py", "--repository", "{{workflow.parameters.repository}}",
-                       "--maintainer", "{{workflow.parameters.maintainer}}", "--evaluate", *"{{workflow.parameters.evaluate}}".split()]
+            command = [sys.executable, "-B", "scripts/models/premerge.py", "--repository", os.environ["REPOSITORY"],
+                       "--maintainer", os.environ["MAINTAINER"], "--evaluate", *os.environ["EVALUATE"].split()]
             sys.exit(subprocess.run(command).returncode)
