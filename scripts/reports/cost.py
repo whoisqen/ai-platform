@@ -97,7 +97,9 @@ def main(argv=None):
             data = json.loads(pathlib.Path(args.input).read_text(encoding="utf-8"))
         else:
             until = datetime.now(timezone.utc)
-            data = fetch(args.prometheus, until - timedelta(hours=args.hours), until, args.step)
+            # query_range includes both ends, so the window starts one step late
+            since = until - timedelta(hours=args.hours) + timedelta(seconds=args.step)
+            data = fetch(args.prometheus, since, until, args.step)
         result = report(data, rates(load_prices()), args.step)
     except (ReportError, OSError, ValueError, urllib.error.URLError) as error:
         print(f"cost: {error}", file=sys.stderr)

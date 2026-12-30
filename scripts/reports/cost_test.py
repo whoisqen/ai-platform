@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date, datetime
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -97,6 +99,21 @@ class CostTest(unittest.TestCase):
             cost.report(response(), self.rates, 60)
         with self.assertRaises(cost.ReportError):
             cost.report({"status": "error", "error": "boom"}, self.rates, 60)
+
+    def test_a_window_is_not_billed_one_step_too_long(self):
+        def prometheus(url, timeout):
+            query = {key: float(value[0]) for key, value in parse_qs(urlsplit(url).query).items() if key != "query"}
+            # query_range returns both ends of the range
+            count = int((query["end"] - query["start"]) // query["step"]) + 1
+            values = [[query["start"] + query["step"] * i, "1"] for i in range(count)]
+            data = response({"metric": {"deployment": "qwen-shared"}, "values": values})
+            return io.BytesIO(json.dumps(data).encode())
+
+        for step in ("60", "3600"):
+            output = io.StringIO()
+            with patch("urllib.request.urlopen", prometheus), redirect_stdout(output):
+                self.assertEqual(cost.main(["--prometheus", "http://prometheus", "--step", step]), 0)
+            self.assertEqual(sum(row["hours"] for row in json.loads(output.getvalue())["rows"]), 24, step)
 
     def test_command_line_prints_json(self):
         with tempfile.TemporaryDirectory() as directory:
