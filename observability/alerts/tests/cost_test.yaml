@@ -1,0 +1,250 @@
+# Cost rules (009 T011): artificial replica counts stand for billed pool hours.
+rule_files:
+  # platform.yaml records kyiv:timestamp_seconds
+  - ../platform.yaml
+  - ../cost.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # US3.1: artificial spend of $720 a minute crosses 50%, 80% and 100% of $20,000
+  - interval: 1m
+    start_timestamp: 1799834400
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1000x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.budget_50",alertstate="firing"}) or vector(0)'
+        eval_time: 12m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="cost.budget_50",alertstate="firing"}) or vector(0)'
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="cost.budget_80",alertstate="firing"}) or vector(0)'
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="cost.budget_80",alertstate="firing"}) or vector(0)'
+        eval_time: 24m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="cost.budget_100",alertstate="firing"}) or vector(0)'
+        eval_time: 24m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="cost.budget_100",alertstate="firing"}) or vector(0)'
+        eval_time: 30m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # the month total starts again on the first day of the next Kyiv month
+  - interval: 1m
+    start_timestamp: 1801432200
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1000x30'
+    promql_expr_test:
+      - expr: 'round(pool_cost:month_usd)'
+        eval_time: 9m
+        exp_samples: [{labels: '{}', value: 7200}]
+      - expr: 'round(pool_cost:month_usd)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 720}]
+      - expr: 'round(pool_cost:month_usd)'
+        eval_time: 12m
+        exp_samples: [{labels: '{}', value: 2160}]
+
+  # a gap in the source metrics keeps the total and the alert
+  - interval: 1m
+    start_timestamp: 1799834400
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1000x14'
+    promql_expr_test:
+      - expr: 'round(pool_cost:month_usd)'
+        eval_time: 14m
+        exp_samples: [{labels: '{}', value: 10800}]
+      - expr: 'round(pool_cost:month_usd)'
+        eval_time: 60m
+        exp_samples: [{labels: '{}', value: 10800}]
+      - expr: 'count(ALERTS{alertname="cost.budget_50",alertstate="firing"}) or vector(0)'
+        eval_time: 60m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # a scheduled workday costs about $842 and stays under the DeepSeek day threshold
+  - interval: 1m
+    start_timestamp: 1799816400
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1x149 2x449 1x119 0x120'
+    promql_expr_test:
+      - expr: 'round(pool_cost:deepseek_day_usd)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 842}]
+      - expr: 'count(ALERTS{alertname="cost.deepseek_day",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 13h
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # DeepSeek over $900 a day alerts
+  - interval: 1m
+    start_timestamp: 1799834400
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1000x10'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.deepseek_day",alertstate="firing"}) or vector(0)'
+        eval_time: 0m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="cost.deepseek_day",alertstate="firing"}) or vector(0)'
+        eval_time: 5m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # canary day: a second DeepSeek release silences the day threshold, also after it ends
+  - interval: 1m
+    start_timestamp: 1799834400
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1000x30'
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek-next"}'
+        values: '1x5 0x25'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.deepseek_day",alertstate="firing"}) or vector(0)'
+        eval_time: 3m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="cost.deepseek_day",alertstate="firing"}) or vector(0)'
+        eval_time: 25m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # the day after a canary alerts again
+  - interval: 1m
+    start_timestamp: 1799877000
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1000x30'
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek-next"}'
+        values: '1x5 0x25'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.deepseek_day",alertstate="firing"}) or vector(0)'
+        eval_time: 5m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="cost.deepseek_day",alertstate="firing"}) or vector(0)'
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # forecast: March 2027 has 22 workdays, about $20,783
+  - interval: 1m
+    start_timestamp: 1803852000
+    input_series: []
+    promql_expr_test:
+      - expr: 'round(pool_cost:month_forecast_usd)'
+        eval_time: 0m
+        exp_samples: [{labels: '{}', value: 20783}]
+      - expr: 'count(ALERTS{alertname="cost.forecast",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # forecast: January 2027 has 20 workdays and stays under the budget
+  - interval: 1m
+    start_timestamp: 1799013600
+    input_series: []
+    promql_expr_test:
+      - expr: 'round(pool_cost:month_forecast_usd)'
+        eval_time: 0m
+        exp_samples: [{labels: '{}', value: 19015}]
+      - expr: 'count(ALERTS{alertname="cost.forecast",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # US3.2: pools running at 20:00 on a workday page after 30 minutes, shared never
+  - interval: 1m
+    start_timestamp: 1799863200
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="qwen-closed"}'
+        values: '1x60'
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="qwen-code"}'
+        values: '0x60'
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="qwen-shared"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 29m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 31m
+        exp_samples: [{labels: '{}', value: 2}]
+      - expr: 'count by (service, night_page) (ALERTS{alertname="cost.pool_off_schedule",alertstate="firing",service="deepseek"})'
+        eval_time: 31m
+        exp_samples: [{labels: '{service="deepseek", night_page="true"}', value: 1}]
+
+  # working hours: only DeepSeek may start at 07:00, the other pools at 07:30
+  - interval: 1m
+    start_timestamp: 1799816400
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="qwen-closed"}'
+        values: '1x25 0x35'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 40m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # a pool up since 06:00 is off schedule
+  - interval: 1m
+    start_timestamp: 1799812800
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1x45 0x15'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 40m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # a holiday is outside the schedule at noon
+  - interval: 1m
+    start_timestamp: 1798797600
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="qwen-code"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 31m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # a weekend is outside the schedule
+  - interval: 1m
+    start_timestamp: 1800093600
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 31m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # a night shift keeps the pool without an alert
+  - interval: 1m
+    start_timestamp: 1799863200
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+      - series: 'keda_scaler_active{scaledObject="deepseek", scaler="night-shift"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 31m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # canaryHold keeps a replica at night while two releases run
+  - interval: 1m
+    start_timestamp: 1799863200
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+      - series: 'kube_deployment_spec_replicas{namespace="models", deployment="deepseek-next"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="cost.pool_off_schedule",alertstate="firing"}) or vector(0)'
+        eval_time: 31m
+        exp_samples: [{labels: '{}', value: 0}]
