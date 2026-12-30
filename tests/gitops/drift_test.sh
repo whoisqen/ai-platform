@@ -14,7 +14,7 @@ python3 -c 'import yaml' 2>/dev/null || fail "PyYAML is missing, run make test-d
 apps=clusters/local/apps
 root=clusters/local/root.yaml
 argocd=platform/delivery/argocd
-for file in "$root" "$argocd/values-local.yaml" "$argocd/waves.md" "$apps"/{prometheus,keda,ingress,agent-router,local-chat,local-simulator,example,gateway,kyverno,postgres,external-secrets,openbao,loki,grafana}.yaml; do
+for file in "$root" "$argocd/values-local.yaml" "$argocd/waves.md" "$apps"/{prometheus,keda,ingress,agent-router,local-chat,local-simulator,example,gateway,kyverno,postgres,external-secrets,openbao,loki,grafana,gateway-admission}.yaml clusters/prod/apps/{kyverno,gateway-admission}.yaml; do
   [[ -f "$file" ]] || fail "$file: file is missing"
 done
 
@@ -29,7 +29,7 @@ grep -q 'subnet%.0/24}.231' scripts/local/git.sh || fail "scripts/local/git.sh: 
 git_ip="${subnet%.0/24}.231"
 
 # The copy keeps the relative files/ links to observability/.
-cp -R apps platform serving observability "$work/"
+cp -R apps platform policies serving observability "$work/"
 find "$work/platform" -type d -name charts -prune -exec rm -rf {} +
 mkdir "$work/out" "$work/schemas"
 
@@ -57,6 +57,9 @@ import json, pathlib, sys, yaml
 for path in sorted(pathlib.Path(sys.argv[1]).glob("*.yaml")):
     app = yaml.safe_load(path.read_text(encoding="utf-8"))
     source = app["spec"]["source"]
+    if "helm" not in source and source["path"].startswith("policies/"):
+        print(json.dumps([path.stem, source["path"], None, [], None]))
+        continue
     helm = source.get("helm", {})
     print(json.dumps([helm.get("releaseName", app["metadata"]["name"]), source["path"],
                       app["spec"]["destination"]["namespace"], helm.get("valueFiles", []),
@@ -66,6 +69,13 @@ while IFS= read -r line; do
   release=$(jq -r '.[0]' <<<"$line")
   chart=$(jq -r '.[1]' <<<"$line")
   namespace=$(jq -r '.[2]' <<<"$line")
+  # A directory of policies is applied as it is; Argo CD does not read its subdirectories.
+  if [[ $namespace == null ]]; then
+    files=("$work/$chart"/*.yaml)
+    [[ -f ${files[0]} ]] || fail "$release: no manifests in $chart"
+    sed -e '$a---' "${files[@]}" >"$work/out/$release.yaml"
+    continue
+  fi
   [[ -f $work/$chart/Chart.yaml ]] || fail "$release: chart $chart is missing"
   args=()
   while read -r file; do args+=(-f "$work/$chart/$file"); done < <(jq -r '.[3][]' <<<"$line")
@@ -166,13 +176,36 @@ strict(schema)
 schema["properties"]["metadata"] = {"type": "object"}
 (work / "schemas" / "application_v1alpha1.json").write_text(json.dumps(schema), encoding="utf-8")
 
+# The admission rule names the account that applies the gateway, so both must follow the charts.
+(controller,) = [
+    d for d in argocd if d["kind"] == "StatefulSet" and d["metadata"]["name"] == "argocd-application-controller"
+]
+account = f"system:serviceaccount:argocd:{controller['spec']['template']['spec']['serviceAccountName']}"
+check(config["data"].get("application.sync.impersonation.enabled") == "false", "argocd-cm: sync impersonation changes the requester")
+(rule,) = documents("policies/gateway/restrict-lua.yaml")
+expressions = " ".join(v["expression"] for v in rule["spec"]["validations"])
+check(f"'{account}'" in expressions, f"restrict-lua: the requester is not {account}")
+namespace = apps["gateway"]["spec"]["destination"]["namespace"]
+check(f"'{namespace}'" in expressions, f"restrict-lua: the namespace is not {namespace}")
+
+# Both profiles install the controller and the rule; a directory source applies the rule.
+for profile in ("local", "prod"):
+    for name, path in (("kyverno", "platform/security/kyverno"), ("gateway-admission", "policies/gateway")):
+        file = pathlib.Path(f"clusters/{profile}/apps/{name}.yaml")
+        (app,) = documents(file)
+        spec = app["spec"]
+        check(app["metadata"]["name"] == name and app["metadata"]["namespace"] == "argocd", f"{file}: name or namespace")
+        check(spec["source"]["path"] == path and spec["source"]["targetRevision"] == "main", f"{file}: source")
+        check(spec.get("syncPolicy", {}).get("automated") == {"prune": True, "selfHeal": True}, f"{file}: prune and selfHeal are missing")
+    check(int(waves["kyverno"]) < int(waves["gateway-admission"]), "gateway-admission needs the Kyverno CRDs first")
+
 for error in errors:
     print(f"FAIL: {error}", file=sys.stderr)
 sys.exit(bool(errors))
 PY
 
 kubeconform -strict -summary -kubernetes-version "$kube" -schema-location "$work/schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
-  "$root" "$apps"/*.yaml || fail "Application schema"
+  "$root" "$apps"/*.yaml clusters/prod/apps/*.yaml || fail "Application schema"
 # Custom resources (CRD, Gateway, Certificate) have no schema here and are skipped.
 kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version "$kube" "$work"/out/*.yaml || fail "render schemas"
 

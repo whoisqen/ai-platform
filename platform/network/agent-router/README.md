@@ -24,8 +24,9 @@ done
 - Ролі беруться з чартів. Контролер Agent Router читає й змінює `Secret`, `Service`, `Pod` і `Deployment` в усіх просторах: свідоме відхилення від найменших прав.
 - Prometheus scrapes the Agent Router sidecar on port 1064 of the Envoy pods through the headless Service `model-gateway-metrics`.
 - Lua in `EnvoyExtensionPolicy` is enabled (`enableLua`) for the department label and the file limits of `apps/gateway`. Whoever can create such a policy can run unrestricted code in an Envoy pod: the Lua validation of Envoy Gateway runs in the controller against mocks and is not a runtime sandbox.
-- Nothing in the repository enforces who may create it: there is no admission policy, `policies/` is not applied, and the `ai-gateway-controller` role has every verb on `gateway.envoyproxy.io` in all namespaces. No human role grants it; keeping it that way is a convention.
-- `GatewayClass` `ai-gateway` accepts Gateways of any namespace, so write access to Gateway and policy objects in any namespace is enough to run such code.
+- `policies/gateway/restrict-lua.yaml` (application `gateway-admission`) denies create and update of a policy with `spec.lua`, except `models` in `envoy-gateway-system` by the Argo CD application controller. Limits: the Kyverno webhooks skip `kube-system` and `kyverno`; whoever can change what Argo CD syncs, or act as its account, passes; objects created before the rule are not rechecked. Not verified on a live cluster.
+- `EnvoyPatchPolicy` is not enabled (no `enableEnvoyPatchPolicy` in the configuration).
+- The `ai-gateway-controller` role has every verb on `gateway.envoyproxy.io` in all namespaces, and `GatewayClass` `ai-gateway` accepts Gateways of any namespace.
 - Дозволені DNS, порт 6443, xDS 18000 від Envoy, 1063 між контролерами та вхід вебхука 9443.
 
 ## Перевірка

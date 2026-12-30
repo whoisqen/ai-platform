@@ -6,14 +6,14 @@
 
 Кластери профілів `local`, `local-lite` і `ci` створює `make local` (параметр `PROFILE`) за конфігурацією з `talos/local/` та `talos/ci/`.
 
-Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються), його тест `local/users_test.py`, а також застосунки Argo CD: `local/root.yaml` і `local/apps/` (`prometheus`, `grafana`, `loki`, `keda`, `ingress`, `agent-router`, `gateway`, `local-chat`, `local-simulator`, `external-secrets`, `openbao`, `kyverno`, `postgres`, [приклад](../platform/delivery/example/README.md)). Порядок описано у [waves.md](../platform/delivery/argocd/waves.md). Keycloak у цей демонстраційний набір не входить. `make local` встановлює Argo CD і застосовує `local/root.yaml`; `make demo` додатково перевіряє результат ([runbook](../docs/runbooks/local.md#demo)).
+Крім цього файлу, є `local/users.yaml` (вигадані тестові користувачі для `local`, ще ніде не застосовуються), його тест `local/users_test.py`, а також застосунки Argo CD: `local/root.yaml` і `local/apps/` (`prometheus`, `grafana`, `loki`, `keda`, `ingress`, `agent-router`, `gateway`, `local-chat`, `local-simulator`, `external-secrets`, `openbao`, `kyverno`, `gateway-admission`, `postgres`, [приклад](../platform/delivery/example/README.md)). Порядок описано у [waves.md](../platform/delivery/argocd/waves.md). Keycloak у цей демонстраційний набір не входить. `make local` встановлює Argo CD і застосовує `local/root.yaml`; `make demo` додатково перевіряє результат ([runbook](../docs/runbooks/local.md#demo)).
 
 | Що | Стан |
 | --- | --- |
 | Кластери `local` і `ci` в `talos/local/` та `talos/ci/` | є, етап 001 |
 | `make local`, `make local-down`, `make local-purge` | є, етап 001 |
 | Набори застосунків у `clusters/<профіль>/` | є лише демонстраційний набір `local`, етап 002, T009 |
-| `prod` у хмарі | кластер не створювався |
+| `prod` у хмарі | кластер не створювався; in `clusters/prod/apps/` there are only `kyverno` and `gateway-admission`, without `root.yaml` |
 
 ## Профілі
 

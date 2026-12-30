@@ -1,6 +1,6 @@
 # Kyverno
 
-Перевіряє кожен под під час створення за політиками з `policies/` (002, T020). Простір імен і реліз: `kyverno`.
+Перевіряє кожен под під час створення за політиками з `policies/` (002, T020). The only rule installed so far is `policies/gateway/` (application `gateway-admission`). Простір імен і реліз: `kyverno`.
 
 Чарт `kyverno/kyverno` 3.10.0 (Kyverno v1.20.0, як `kyverno` у `mise.toml`), образи з `ghcr.io` за digest, по одній репліці. Типовий реєстр чарта `reg.kyverno.io` не входить до дозволених у `policies/images/public-images.yaml`.
 
@@ -10,7 +10,7 @@
 
 - API-сервера Kubernetes і DNS кластера.
 - `ghcr.io` і Sigstore на порту 443 для перевірки підписів власних образів.
-- Argo CD: `clusters/<профіль>/apps/kyverno.yaml` ще не додано. Політики з `policies/` цей чарт не встановлює.
+- Argo CD: `clusters/local/apps/kyverno.yaml` і `clusters/prod/apps/kyverno.yaml`. Політики з `policies/` цей чарт не встановлює.
 
 ## Встановлення
 
