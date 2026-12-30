@@ -484,6 +484,7 @@ ai-platform-config/
 │   │   ├── cluster_images_test.sh         # 001
 │   │   └── verify_test.sh                 # 001
 │   ├── knowledge/                         # 007
+│   │   ├── harness.py                     # 007 · shared fakes of the knowledge tests
 │   │   ├── graph_test.py                  # 007
 │   │   ├── index_test.py                  # 007
 │   │   └── leak_test.py                   # 007
