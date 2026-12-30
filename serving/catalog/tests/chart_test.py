@@ -33,6 +33,7 @@ VLLM_FLAGS = {
     "--media-io-kwargs",
     "--speculative-config",
     "--max-num-seqs",
+    "--shutdown-timeout",
 }
 
 
@@ -95,6 +96,7 @@ class VllmArgumentsTest(unittest.TestCase):
                 "--gpu-memory-utilization": "0.72",
                 "--tensor-parallel-size": "1",
                 "--no-enable-log-requests": None,
+                "--shutdown-timeout": "900",
                 "--kv-cache-dtype": "nvfp4",
                 "--override-generation-config": '{"max_new_tokens":32000}',
                 "--limit-mm-per-prompt": '{"audio":0,"image":50,"video":1}',
@@ -161,6 +163,7 @@ class VllmArgumentsTest(unittest.TestCase):
             "--limit-mm-per-prompt.image",
             "--media-io-kwargs",
             "--spec-method",
+            "--shutdown-timeout=0",
         ):
             with self.subTest(flag=flag):
                 result = helm(CHAT, {"extraArgs": [flag]})
@@ -322,6 +325,16 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(rule, [{"topologyKey": "kubernetes.io/hostname", "labelSelector": {"matchLabels": labels}}])
         # no GPU request, no card to protect
         self.assertNotIn("affinity", pod(render(EMBED)))
+
+    def test_a_stopping_replica_finishes_its_answers(self):
+        # 005 T026, 006 FR-004: up to 15 minutes of draining
+        self.assertEqual(options(server(render(CHAT))["args"])["--shutdown-timeout"], "900")
+        for engine, record in self.records().items():
+            with self.subTest(engine=engine):
+                objects = render(record)
+                delay = server(objects)["lifecycle"]["preStop"]["sleep"]["seconds"]
+                self.assertGreater(delay, 0)
+                self.assertGreater(pod(objects)["terminationGracePeriodSeconds"], 900 + delay)
 
     def test_weights_are_read_only_and_tied_to_the_revision(self):
         objects = render(CHAT)

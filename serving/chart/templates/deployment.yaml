@@ -9,7 +9,7 @@
 
 {{- /* прапорці, якими чарт гарантує межі каталогу й приватність */}}
 {{- $managed := dict
-  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens")
+  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens" "--shutdown-timeout")
   "llamacpp" (list "--model" "-m" "--alias" "-a" "--ctx-size" "-c" "--parallel" "-np" "--host" "--port" "--verbose" "--log-verbose" "-v" "--verbosity" "--log-verbosity" "-lv" "--log-prompts-dir" "--cache-ram" "-cram" "--ctx-checkpoints" "-ctxcp" "--swa-checkpoints" "--threads" "-t")
   "simulator" (list "--model" "--served-model-name" "--port" "--max-model-len" "--config" "--log-http")
 }}
@@ -51,6 +51,7 @@
   "--gpu-memory-utilization" (toString $fraction)
   "--tensor-parallel-size" (toString (int $gpu.count))
   "--no-enable-log-requests"
+  "--shutdown-timeout" (toString (int .Values.drainSeconds))
 }}
 {{- with .Values.cache }}
 {{- if .offload }}
@@ -154,6 +155,8 @@ spec:
         ai-platform/pool: {{ required "pool: обов'язкове поле запису каталогу" .Values.pool }}
     spec:
       automountServiceAccountToken: false
+      # 005 T026: the endpoint delay, the drain and a margin for the process to exit
+      terminationGracePeriodSeconds: {{ add .Values.drainSeconds 30 }}
       # змінні Service збігаються з VLLM_* і LLAMA_*
       enableServiceLinks: false
       {{- with .Values.runtimeClassName }}
@@ -251,6 +254,10 @@ spec:
             httpGet: {path: /health, port: http}
             periodSeconds: 10
             failureThreshold: 6
+          lifecycle:
+            # requests keep arriving until the endpoint is removed from the Service and the gateway
+            preStop:
+              sleep: {seconds: 10}
           resources:
             {{- toYaml $resources | nindent 12 }}
           securityContext:

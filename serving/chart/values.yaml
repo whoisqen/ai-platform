@@ -38,6 +38,9 @@ resources:
 # minimum of one replica for the previous release during canary; it does not stop a rolling update of the same release
 canaryHold: false
 
+# time a stopping replica has to finish its answers (vllm --shutdown-timeout)
+drainSeconds: 900
+
 shmSizeLimit: 8Gi
 # 10 секунд на спробу: 360 спроб дають годину на завантаження ваг
 startupFailureThreshold: 360
