@@ -230,6 +230,14 @@ test-network:
 	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(NETWORK_VENV)/bin/python -B tests/network/default_deny_test.py
 
+SCALING_NETWORK_VENV := .local/venv-scaling-network
+
+# Offline directions of the scaling services (006 T005); the model policy needs helm, live probes need AIP_LIVE=1.
+test-scaling-network:
+	python3 -m venv $(SCALING_NETWORK_VENV)
+	$(SCALING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	AIP_LIVE= PATH="$(CURDIR)/$(SCALING_NETWORK_VENV)/bin:$$PATH" bash tests/network/scaling_test.sh
+
 ACCESS_VENV := .local/venv-access
 
 test-agent-access:
