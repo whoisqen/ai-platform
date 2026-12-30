@@ -35,6 +35,14 @@ test-doctor:
 test-local-pins:
 	bash tests/images/cluster_images_test.sh
 
+# Stub cluster and stub OpenBao; no Docker needed.
+test-bootstrap-secrets:
+	bash scripts/local/bootstrap_secrets_test.sh
+
+# Stubs of the cluster, OpenTofu and the Keycloak API.
+test-realm:
+	bash scripts/local/realm_test.sh
+
 # Cluster arguments per profile; no Docker needed.
 test-local-up:
 	bash scripts/local/up_test.sh
@@ -553,3 +561,19 @@ DORA_REPO ?= whoisqen/ai-platform
 
 dora-report:
 	python3 -B scripts/reports/dora.py --repo "$(DORA_REPO)"
+
+MONITORING_NETWORK_VENV := .local/venv-monitoring-network
+
+# Offline after the hashed install; the live check of the same directions needs a cluster.
+test-network-monitoring:
+	python3 -m venv $(MONITORING_NETWORK_VENV)
+	$(MONITORING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_NETWORK_VENV)/bin:$$PATH" tests/network/monitoring_test.sh
+
+NO_PROMPTS_VENV := .local/venv-no-prompts
+
+# The live case is skipped without AIP_LIVE=1.
+test-no-prompts:
+	python3 -m venv $(NO_PROMPTS_VENV)
+	$(NO_PROMPTS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NO_PROMPTS_VENV)/bin/python -B tests/observability/no_prompts_test.py
