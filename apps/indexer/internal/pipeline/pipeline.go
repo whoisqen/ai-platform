@@ -40,6 +40,8 @@ type Source struct {
 	Groups     []string
 	PathGroups map[string][]string
 	Owner      string
+	// Tickets marks a helpdesk, whose last day is summarized.
+	Tickets bool
 }
 
 // GroupsFor returns the groups of the longest matching prefix; none means the document is not indexed.

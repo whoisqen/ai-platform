@@ -1,4 +1,4 @@
-// Package connectors reads Markdown and plain text from directories and Git repositories.
+// Package connectors reads documents from directories, Git repositories, Confluence, Jira, CRM and helpdesk.
 package connectors
 
 import (

@@ -1,0 +1,2 @@
+{"id":"101","status":"current","title":"Повернення коштів","spaceId":"42","parentId":"100","parentType":"page","version":{"number":7,"createdAt":"2026-12-02T10:00:00.000Z"},
+ "body":{"storage":{"value":"<h2>Строки</h2><p>Кошти повертають за 5&nbsp;днів.</p><ac:structured-macro ac:name=\"code\"><ac:parameter ac:name=\"language\">bash</ac:parameter><ac:plain-text-body><![CDATA[make refund]]></ac:plain-text-body></ac:structured-macro><ul><li>Перший</li><li>Другий</li></ul>","representation":"storage"}}}

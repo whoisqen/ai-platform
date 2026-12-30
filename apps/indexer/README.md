@@ -2,7 +2,7 @@
 
 Keeps the Qdrant search index in step with document sources (stage 007, T015 and T016).
 
-**The first version indexes Markdown (`.md`, `.markdown`) and plain text (`.txt`) only.** Other files are ignored: no PDF, Word, spreadsheets or scans.
+**The first version indexes Markdown (`.md`, `.markdown`) and plain text (`.txt`) only** in directories and Git. Other files are ignored: no PDF, Word, spreadsheets or scans. Confluence, Jira, CRM and helpdesk records are turned into Markdown (see Remote sources).
 
 ## How it works
 
@@ -25,6 +25,22 @@ Groups come from the source configuration only, never from document content. The
 
 A document not modified for more than 12 months is marked `stale`. For files this is the modification time, for Git the date of the last commit that touched the path.
 
+## Remote sources
+
+**Tested only against hand-written responses (`internal/connectors/testdata`), never against a real system.**
+
+| Type | Settings | Reads | Left out |
+| --- | --- | --- | --- |
+| `confluence` | `url`, `space` (numeric space id) | Cloud REST v2 pages, v1 read restrictions | Restricted pages and pages below them, pages under a folder or other non-page parent, archived pages |
+| `jira` | `url`, `project` | Cloud REST v3 `search/jql` and issue, with description and comments | Issues with a security level, comments with a visibility rule or internal to a service desk; comments beyond the first reply page |
+| `crm`, `helpdesk` | `url` | The imitation contract below; no product is chosen yet | Records with `restricted: true` |
+
+Each needs `groups` (no `path_groups`: paths are record ids) and `token_env`, the name of the variable with the token. With `user_env` basic authentication is used (Atlassian Cloud), otherwise a bearer token. `url` must be `https` (plain `http` only on localhost); redirects are not followed. Access inside a system is not mapped to groups: whatever is not left out is readable by every group of the source.
+
+A listing that fails or does not say that it is complete changes nothing. Confluence asks for the restrictions of every page on every poll, because changing them does not change the page version; a large space needs a longer interval.
+
+Imitation contract: `GET /api/records?cursor=` returns `{"records": [{"id", "updated_at", "title", "body", "fields", "restricted"}], "next_cursor": ""}` (empty cursor on the last page), `GET /api/records/{id}` returns one record or 404.
+
 ## Configuration
 
 | Variable | Meaning |
@@ -41,6 +57,8 @@ A document not modified for more than 12 months is marked `stale`. For files thi
 {"sources": [
   {"name": "docs", "type": "files", "root": "/data/docs",
    "path_groups": {"support/": ["support"], "sales/": ["sales"]}},
+  {"name": "tickets", "type": "helpdesk", "url": "https://helpdesk.example", "token_env": "HELPDESK_TOKEN",
+   "groups": ["support"]},
   {"name": "api", "type": "git", "url": "https://git.example/api.git", "branch": "main",
    "groups": ["developers"], "owner": "platform"}
 ]}

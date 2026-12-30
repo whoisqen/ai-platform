@@ -51,6 +51,45 @@ type sourceConfig struct {
 	Groups     []string            `json:"groups"`
 	PathGroups map[string][]string `json:"path_groups"`
 	Owner      string              `json:"owner"`
+	Space      string              `json:"space"`
+	Project    string              `json:"project"`
+	// TokenEnv and UserEnv name environment variables, so no secret is in the file.
+	TokenEnv string `json:"token_env"`
+	UserEnv  string `json:"user_env"`
+}
+
+var (
+	spaceID    = regexp.MustCompile(`^[0-9]+$`)
+	projectKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+)
+
+// remote builds a connector of a system reached over HTTP.
+func remote(c sourceConfig) (connectors.Connector, error) {
+	// Their paths are record ids, so access is set for the whole source.
+	if len(c.Groups) == 0 {
+		return nil, errors.New("needs groups; path_groups do not apply")
+	}
+	if err := connectors.CheckBaseURL(c.URL); err != nil {
+		return nil, err
+	}
+	api := connectors.API{BaseURL: c.URL, Token: os.Getenv(c.TokenEnv)}
+	if api.Token == "" {
+		return nil, errors.New("needs token_env naming a set variable")
+	}
+	if c.UserEnv != "" {
+		if api.User = os.Getenv(c.UserEnv); api.User == "" {
+			return nil, errors.New("user_env names an unset variable")
+		}
+	}
+	switch {
+	case c.Type == "confluence" && spaceID.MatchString(c.Space):
+		return &connectors.Confluence{API: api, Space: c.Space}, nil
+	case c.Type == "jira" && projectKey.MatchString(c.Project):
+		return &connectors.Jira{API: api, Project: c.Project}, nil
+	case c.Type == "crm" || c.Type == "helpdesk":
+		return &connectors.Records{API: api}, nil
+	}
+	return nil, errors.New("confluence needs a numeric space and jira a project key")
 }
 
 func loadSources(file, cacheDir string) ([]pipeline.Source, error) {
@@ -97,12 +136,18 @@ func loadSources(file, cacheDir string) ([]pipeline.Source, error) {
 		}
 		source := pipeline.Source{Name: c.Name, Groups: c.Groups, PathGroups: c.PathGroups, Owner: c.Owner}
 		switch {
+		case c.Type == "confluence" || c.Type == "jira" || c.Type == "crm" || c.Type == "helpdesk":
+			connector, err := remote(c)
+			if err != nil {
+				return nil, fmt.Errorf("source %s: %w", c.Name, err)
+			}
+			source.Connector, source.Tickets = connector, c.Type == "helpdesk"
 		case c.Type == "files" && c.Root != "":
 			source.Connector = &connectors.Files{Root: c.Root}
 		case c.Type == "git" && c.URL != "" && c.Branch != "":
 			source.Connector = &connectors.Git{URL: c.URL, Branch: c.Branch, Dir: filepath.Join(cacheDir, c.Name+".git")}
 		default:
-			return nil, fmt.Errorf("source %s: needs type files with root, or type git with url and branch", c.Name)
+			return nil, fmt.Errorf("source %s: needs type files with root, git with url and branch, or confluence, jira, crm or helpdesk", c.Name)
 		}
 		sources = append(sources, source)
 	}
@@ -264,7 +309,13 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	every("removed sources", indexer.PurgeRemoved)
 	if summary != nil {
-		workers.Go(func() { runSummaries(ctx, summary, indexer, qdrant, nil, log) })
+		var tickets []string
+		for _, source := range sources {
+			if source.Tickets {
+				tickets = append(tickets, source.Name)
+			}
+		}
+		workers.Go(func() { runSummaries(ctx, summary, indexer, qdrant, tickets, log) })
 	}
 	workers.Go(func() {
 		reconcileNightly(ctx, &reconcile.Reconciler{Indexer: indexer, Index: vectors, Now: time.Now}, measured, log)
