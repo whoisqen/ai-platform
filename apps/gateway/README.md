@@ -58,11 +58,11 @@ Rendered only with the token check. One `BackendTrafficPolicy` per model name.
 | `limits.yaml` | `reasoning`: concurrent requests (the rest wait) and `thinking_token_budget`; values are assumptions |
 | `queue.yaml` | sets the vLLM `priority` of every request, `code` first; the `X-Vllm-Priority` client header is removed |
 
-The model servers have to provide the rest:
+The model servers provide the rest, set in `serving/catalog/prod/` (checked by render only, not on a GPU):
 
-- `--reasoning-parser` on `deepseek` and `qwen-shared`: without it vLLM 0.36.0 rejects `thinking_token_budget`.
-- `--scheduling-policy priority` on `deepseek`, `qwen-shared` and `qwen-closed`, before rollout: the vLLM 0.36.0 field description says a non-zero priority is rejected without it (no such check was found in the code, not tested).
-- A headless Service per model: the backends now point to a ClusterIP Service, so Envoy sees one endpoint and affinity has no effect.
+- `reasoningParser` on `deepseek`, `qwen-shared` and `qwen-closed`: without it vLLM 0.36.0 rejects `thinking_token_budget`.
+- `schedulingPolicy: priority` on all three: the vLLM 0.36.0 field description says a non-zero priority is rejected without it (no such check was found in the code, not tested).
+- A headless Service for every `vllm` server, so that Envoy sees each replica. Affinity across replicas is not verified on a live cluster, and no client in this repository sends `x-conversation-id` yet.
 
 Limitations:
 

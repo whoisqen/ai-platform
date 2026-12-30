@@ -396,7 +396,7 @@ class WorkloadTest(unittest.TestCase):
 
 class ProdRenderTest(unittest.TestCase):
     def test_server_flags_the_gateway_relies_on(self):
-        parsers = {"deepseek": "deepseek_v41", "qwen-shared": "qwen4", "qwen-closed": None}
+        parsers = {"deepseek": "deepseek_v41", "qwen-shared": "qwen4", "qwen-closed": "qwen4"}
         for name, parser in parsers.items():
             with self.subTest(record=name):
                 record = yaml.safe_load((CATALOG / "prod" / f"{name}.yaml").read_text(encoding="utf-8"))
