@@ -26,6 +26,8 @@ var serverGroups = map[string][]string{
 	"actions": allGroups,
 	"calc":    allGroups,
 	"infra":   {"developers", "platform-admins"},
+	// The action log relay accepts reports of coding agent users only.
+	"audit": {"developers", "platform-admins"},
 }
 
 const (
@@ -65,15 +67,10 @@ func Protect(server string, cfg Config) (func(http.Handler) http.Handler, error)
 	if !ok {
 		return nil, fmt.Errorf("unknown server %q", server)
 	}
-	if cfg.Issuer == "" || cfg.JWKSURL == "" || cfg.Audience == "" {
-		return nil, errors.New("issuer, JWKS URL and audience are required")
+	verifier, err := newVerifier(cfg)
+	if err != nil {
+		return nil, err
 	}
-	// The key set context lives as long as the process; the timeout is set by the HTTP client.
-	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), &http.Client{Timeout: 10 * time.Second}), cfg.JWKSURL)
-	verifier := oidc.NewVerifier(cfg.Issuer, keys, &oidc.Config{
-		ClientID:             cfg.Audience,
-		SupportedSigningAlgs: []string{oidc.RS256},
-	})
 
 	// The SDK puts TokenInfo into the context itself, and tools read it from there.
 	attach := sdkauth.RequireBearerToken(func(ctx context.Context, _ string, _ *http.Request) (*sdkauth.TokenInfo, error) {
@@ -102,6 +99,44 @@ func Protect(server string, cfg Config) (func(http.Handler) http.Handler, error)
 			verified.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), infoKey{}, info)))
 		})
 	}, nil
+}
+
+// OnlySubject returns middleware that admits only a valid token of one service account.
+func OnlySubject(cfg Config, subject string) (func(http.Handler) http.Handler, error) {
+	verifier, err := newVerifier(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if subject == "" {
+		return nil, errors.New("the allowed subject is required")
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			info, err := verify(r, verifier)
+			switch {
+			case err != nil:
+				slog.Warn("token rejected", "error", err)
+				deny(w, http.StatusUnauthorized, codeUnauthenticated)
+			case info.UserID != subject:
+				slog.Warn("access forbidden", "subject", info.UserID)
+				deny(w, http.StatusForbidden, codeForbidden)
+			default:
+				next.ServeHTTP(w, r)
+			}
+		})
+	}, nil
+}
+
+func newVerifier(cfg Config) (*oidc.IDTokenVerifier, error) {
+	if cfg.Issuer == "" || cfg.JWKSURL == "" || cfg.Audience == "" {
+		return nil, errors.New("issuer, JWKS URL and audience are required")
+	}
+	// The key set context lives as long as the process; the timeout is set by the HTTP client.
+	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), &http.Client{Timeout: 10 * time.Second}), cfg.JWKSURL)
+	return oidc.NewVerifier(cfg.Issuer, keys, &oidc.Config{
+		ClientID:             cfg.Audience,
+		SupportedSigningAlgs: []string{oidc.RS256},
+	}), nil
 }
 
 func verify(r *http.Request, verifier *oidc.IDTokenVerifier) (*sdkauth.TokenInfo, error) {

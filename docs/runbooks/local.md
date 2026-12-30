@@ -33,7 +33,8 @@ make local
 - `make local` installs Argo CD and applies `clusters/local/root.yaml`; the gateway and certificates are then deployed by Argo CD from [platform/network/ingress](../../platform/network/ingress/README.md).
 - The Git repository has a fixed address in the cluster network, and Argo CD only reads from it. `make local` pushes the current commit there as the `main` branch; uncommitted changes are not deployed.
 - The image registry is also outside the cluster: nodes read it at `scripts/local/registry.sh address`, and the computer pushes to it at `scripts/local/registry.sh push-address`.
-- The `ci` profile starts neither the local Git nor the registry.
+- Backups go to SeaweedFS, also outside the cluster: pods reach it at `scripts/local/s3.sh address`, the computer at `scripts/local/s3.sh endpoint`, bucket `backups`. `make local-down` keeps its volume and keys, `make local-purge` removes them. Retention follows `infra/modules/storage/retention.tf`; an expiry pass runs every hour (`AIP_S3_EXPIRY_INTERVAL`, seconds, read when the container is created).
+- The `ci` profile starts none of the local Git, registry and S3.
 
 ## Demo
 

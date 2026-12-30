@@ -27,6 +27,10 @@ The publisher's FP8 checkpoint of Qwen4-35B-A3B is used because the base weights
 
 vLLM flags were checked against the v0.36.0 sources only; no record has been started on a GPU. Not verified: `nvfp4` KV cache with Qwen4, DSpark and MTP speculative decoding, host memory limits for DeepSeek. `limits.videoFrames` is a sampling default, and `limits.audioMB` is not passed to vLLM.
 
+`reasoningParser` (`deepseek_v41` for `deepseek`, `qwen4` for `qwen-shared` and `qwen-closed`) splits reasoning from the answer and enables the `thinking_token_budget` that the gateway sends. `schedulingPolicy: priority` on all three records makes vLLM serve the lower request priority first. The pinned simulator exits on both flags, so only `vllm` servers get them.
+
+The Service of a `vllm` server is headless (`clusterIP: None`): the gateway Backend resolves every ready replica, so conversation affinity can pick one. `llamacpp` and `simulator` keep a ClusterIP. Not verified: affinity across replicas, and DNS refresh when replicas are added, replaced or scaled to 0.
+
 ## Чарт
 
 `chart/` розгортає один сервер моделі: `Deployment`, `Service` і `NetworkPolicy`. Один реліз на модель, запис каталогу передається файлом значень:
@@ -37,7 +41,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 | `engine` | Образ | Аргументи з каталогу | Ваги |
 | --- | --- | --- | --- |
-| `vllm` | `vllm/vllm-openai:v0.36.0` | назва, `context.window`, `gpu.count`, частка пам'яті `gpu.memoryGiB / cardMemoryGiB`, KV cache format, output cap, media limits, speculative decoding | том, `/models` |
+| `vllm` | `vllm/vllm-openai:v0.36.0` | назва, `context.window`, `gpu.count`, частка пам'яті `gpu.memoryGiB / cardMemoryGiB`, KV cache format, output cap, media limits, speculative decoding, reasoning parser, scheduling policy | том, `/models` |
 | `llamacpp` | `llama.cpp:server-v1.2.0` | назва, `context.window` на кожен слот | том, `llamacpp.modelPath`, або в образі |
 | `simulator` | `llm-d-inference-sim:v1.1.0` | назва, `model`, `context.window` | немає |
 

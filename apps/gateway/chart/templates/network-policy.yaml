@@ -26,15 +26,30 @@ spec:
               control-plane: envoy-gateway
       ports:
         - {protocol: TCP, port: 18000}
-    {{- range .Values.routes }}
+    {{- range $name, $namespace := include "gateway.backends" . | fromYaml }}
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: {{ .namespace }}
+              kubernetes.io/metadata.name: {{ $namespace }}
           podSelector:
             matchLabels:
               app.kubernetes.io/name: model-server
-              app.kubernetes.io/instance: {{ .model }}
+              app.kubernetes.io/instance: {{ $name }}
       ports:
         - {protocol: TCP, port: 8000}
     {{- end }}
+    {{- if .Values.auth.enabled }}
+    # Signing keys for the token check.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keycloak
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {protocol: TCP, port: 8080}
+    {{- end }}
+{{- if not (include "gateway.backends" . | fromYaml) }}
+{{- fail "routes: at least one route is required (-f ../routes.yaml)" }}
+{{- end }}

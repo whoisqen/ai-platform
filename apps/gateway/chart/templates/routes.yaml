@@ -1,5 +1,37 @@
-{{- if not .Values.routes }}
-{{- fail "routes: at least one route is required (-f ../routes.yaml)" }}
+{{- $rules := list }}
+{{- $fallback := .Files.Get "fallback.yaml" | fromYaml }}
+{{- $affinity := .Files.Get "affinity.yaml" | fromYaml }}
+{{- $salts := (.Files.Get "cache-salt.yaml" | fromYaml).salts }}
+{{- $limits := (.Files.Get "limits.yaml" | fromYaml).reasoning }}
+{{- $queue := .Files.Get "queue.yaml" | fromYaml }}
+{{- if .Values.auth.enabled }}
+{{- if or (not $fallback.models) (not $affinity.header) (not $salts) (not $limits) (not $queue.models) }}
+{{- fail "fallback, affinity, cache-salt, limits or queue file is missing or empty" }}
+{{- end }}
+{{- range $model := .Values.departments.models }}
+{{- if not (hasKey $.Values.departments.backends $model.backend) }}
+{{- fail (printf "departments: unknown backend %s" $model.backend) }}
+{{- end }}
+{{- $variants := list }}
+{{- range $model.variants }}
+{{- $variants = append $variants (dict "headers" .headers "kwargs" .chatTemplateKwargs) }}
+{{- end }}
+{{- $variants = append $variants (dict "headers" (dict) "kwargs" $model.chatTemplateKwargs) }}
+{{- range $i, $variant := $variants }}
+{{- $refs := list (dict "backend" $model.backend "kwargs" $variant.kwargs) }}
+{{- if has $model.name $fallback.models }}
+{{- if eq $fallback.backend $model.backend }}
+{{- fail (printf "fallback: %s already uses %s" $model.name $fallback.backend) }}
+{{- end }}
+{{- $refs = append $refs (dict "backend" $fallback.backend "kwargs" $fallback.chatTemplateKwargs) }}
+{{- end }}
+{{- $rules = append $rules (dict "model" $model.name "name" (printf "%s-%d" $model.name $i) "headers" $variant.headers "refs" $refs) }}
+{{- end }}
+{{- end }}
+{{- else }}
+{{- range .Values.routes }}
+{{- $rules = append $rules (dict "model" .model "headers" (dict) "refs" (list (dict "backend" .model))) }}
+{{- end }}
 {{- end }}
 apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIGatewayRoute
@@ -9,36 +41,108 @@ spec:
   parentRefs:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   rules:
-    {{- range .Values.routes }}
+    {{- range $rule := $rules }}
     - matches:
         - headers:
-            - {type: Exact, name: x-ai-eg-model, value: {{ .model | quote }}}
+            - {type: Exact, name: x-ai-eg-model, value: {{ $rule.model | quote }}}
+            {{- range $name, $value := $rule.headers }}
+            - {type: Exact, name: {{ $name }}, value: {{ $value | quote }}}
+            {{- end }}
+      {{- if $rule.name }}
+      name: {{ $rule.name }}
+      {{- end }}
       backendRefs:
-        - name: {{ .model }}
+        {{- range $priority, $ref := $rule.refs }}
+        - name: {{ $ref.backend }}
+          {{- if gt (len $rule.refs) 1 }}
+          priority: {{ $priority }}
+          {{- end }}
+          {{- if $ref.kwargs }}
+          {{- $salt := index $salts $rule.model }}
+          modelNameOverride: {{ $ref.backend }}
+          bodyMutation:
+            # A top-level reasoning_effort or chat_template would override the mode below.
+            remove: [reasoning_effort, chat_template{{ if not $salt }}, cache_salt{{ end }}]
+            set:
+              - path: chat_template_kwargs
+                value: {{ toJson $ref.kwargs | quote }}
+              - path: priority
+                value: {{ (hasKey $queue.models $rule.model | ternary (index $queue.models $rule.model) $queue.default) | toString | quote }}
+              {{- if $salt }}
+              - path: cache_salt
+                value: {{ toJson $salt | quote }}
+              {{- end }}
+              {{- if has $rule.model $limits.models }}
+              - path: thinking_token_budget
+                value: {{ $limits.thinkingTokenBudget | int | toString | quote }}
+              {{- end }}
+          {{- end }}
+        {{- end }}
+      {{- if $rule.headers }}
+      excludeFromModelsEndpoint: true
+      {{- end }}
       timeouts:
         request: {{ $.Values.requestTimeout }}
     {{- end }}
-{{- range .Values.routes }}
+{{- if .Values.auth.enabled }}
+{{- range $model := .Values.departments.models }}
+---
+# One policy per model: policies on the same rule would replace each other.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: models-{{ $model.name }}
+spec:
+  targetRefs:
+    {{- range $rules }}
+    {{- if eq .model $model.name }}
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: models, sectionName: {{ .name }}}
+    {{- end }}
+    {{- end }}
+  loadBalancer:
+    type: ConsistentHash
+    consistentHash:
+      type: Headers
+      headers:
+        - {name: {{ $affinity.header }}}
+  {{- if has $model.name $fallback.models }}
+  retry:
+    {{- toYaml $fallback.retry | nindent 4 }}
+  timeout:
+    tcp:
+      connectTimeout: {{ $fallback.connectTimeout }}
+  healthCheck:
+    passive:
+      {{- toYaml $fallback.passiveHealthCheck | nindent 6 }}
+  {{- end }}
+  {{- if has $model.name $limits.models }}
+  circuitBreaker:
+    maxConnections: {{ $limits.maxConcurrent | int }}
+    maxPendingRequests: {{ $limits.maxWaiting | int }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- range $name, $namespace := include "gateway.backends" . | fromYaml }}
 ---
 apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIServiceBackend
 metadata:
-  name: {{ .model }}
+  name: {{ $name }}
 spec:
   schema:
     name: OpenAI
   backendRef:
     group: gateway.envoyproxy.io
     kind: Backend
-    name: {{ .model }}
+    name: {{ $name }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: Backend
 metadata:
-  name: {{ .model }}
+  name: {{ $name }}
 spec:
   endpoints:
     - fqdn:
-        hostname: {{ .model }}.{{ .namespace }}.svc.cluster.local
+        hostname: {{ $name }}.{{ $namespace }}.svc.cluster.local
         port: 8000
 {{- end }}

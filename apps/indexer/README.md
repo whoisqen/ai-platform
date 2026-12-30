@@ -50,16 +50,25 @@ Removing a source from the list removes its documents from the index. An empty l
 
 ## Chunk payload
 
-`doc_id` (`<source>/<path>`), `source`, `path`, `heading`, `text`, `groups`, `owner`, `modified_at`, `stale`, `model`, `model_version`. Search (T018) must filter by `groups`.
+`doc_id` (`<source>/<path>`), `source`, `path`, `heading`, `text`, `groups`, `owner`, `modified_at`, `stale`, `model`, `model_version`. Search (T018) filters by `groups`. Each point has two named vectors: `dense` (the embedding, cosine) and `text` (sparse keyword terms of the heading and text, IDF applied by Qdrant). A collection created without them must be deleted; a new tokenizer version (`lexical.Version`) indexes every document again, so an index built before this change fills the new collection.
 
 ## Not done yet
 
-- No image or chart (T003 adds the image).
+- No chart.
 - Index versions and switching (T022), nightly reconciliation (T024): chunks lost from Qdrant are not noticed until the document changes.
 - A new model with another vector size needs a new collection.
 - Real priority of employee queries over indexing needs the gateway queue (005). The indexer only sends small sequential batches and backs off on `429` and `503`.
 - Owners are not notified about rejected documents, and the 2000-page limit is not checked (only 500 MB).
 - The embedding cache is never cleaned.
+
+## Image
+
+`apps/indexer/Dockerfile` is picked up by the image pipeline, which also runs the smoke test. The runtime base is `cgr.dev/chainguard/git`, because Git sources need the `git` command. The container needs a writable `/tmp` or `INDEXER_CACHE_DIR`.
+
+```sh
+docker build -t indexer:dev apps/indexer
+apps/indexer/smoke_test.sh indexer:dev
+```
 
 ## Tests
 

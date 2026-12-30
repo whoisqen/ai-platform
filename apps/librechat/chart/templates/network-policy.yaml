@@ -1,0 +1,9 @@
+{{ .Files.Get "network-policy.yaml" }}
+{{- with .Values.issuerEgress.cidrs }}
+    - to:
+        {{- range . }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: {{ int $.Values.issuerEgress.port }}}
+{{- end }}

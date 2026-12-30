@@ -3,7 +3,10 @@ package index
 
 import (
 	"context"
+	"encoding/json"
 	"time"
+
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/lexical"
 )
 
 // Payload is what search reads about a chunk.
@@ -23,10 +26,25 @@ type Payload struct {
 
 // Point is one indexed chunk.
 type Point struct {
-	ID      string    `json:"id"`
-	Vector  []float32 `json:"vector"`
-	Payload Payload   `json:"payload"`
+	ID      string
+	Vector  []float32
+	Payload Payload
 }
+
+// MarshalJSON writes both named vectors: the embedding and the keyword terms of the heading and text.
+func (p Point) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]any{
+		"id":      p.ID,
+		"vector":  map[string]any{denseVector: p.Vector, sparseVector: lexical.Vector(p.Payload.Heading + " " + p.Payload.Text)},
+		"payload": p.Payload,
+	})
+}
+
+// Vector names that search queries.
+const (
+	denseVector  = "dense"
+	sparseVector = "text"
+)
 
 // Index is the vector store. Every call is durable when it returns.
 type Index interface {

@@ -1,0 +1,16 @@
+# Token and group check of the gateway; groups follow specs/003-identity-security/contracts/groups.md.
+jwt:
+  # Placeholder: a profile overrides it with auth.issuer.
+  issuer: https://sso.example.test/realms/platform
+  jwksUri: http://keycloak.keycloak.svc.cluster.local:8080/realms/platform/protocol/openid-connect/certs
+  audiences: [chat, agent-api]
+# Public model name to the groups that may call it; every other request is refused.
+models:
+  code: [developers]
+  reasoning: [developers]
+  general: [developers, product, support, sales, marketing, platform-admins]
+  qwen-closed: [hr, accounting, management]
+# Members of these departments get only their closed model, whatever other groups they have.
+closed:
+  groups: [hr, accounting, management]
+  models: [qwen-closed]

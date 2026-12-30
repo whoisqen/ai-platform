@@ -16,6 +16,9 @@ speculative: {method: dspark, tokens: 5}
 # one replica is a whole 8 x H200 server
 cardMemoryGiB: 141
 gpu: {count: 8, memoryGiB: 90}
+# vLLM v0.36.0: the gateway sends priority and thinking_token_budget
+reasoningParser: deepseek_v41
+schedulingPolicy: priority
 inputs: [text]
 fallback: qwen-shared
 groups: [developers]

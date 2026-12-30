@@ -12,7 +12,7 @@
 
 Блокує всі сценарії нижче.
 
-- [ ] T002 Запустити SeaweedFS у Docker поруч із кластером на окремому томі; `make local-down` його не видаляє, для цього є `make local-purge`; у `scripts/local/s3.sh`
+- [x] T002 Запустити SeaweedFS у Docker поруч із кластером на окремому томі; `make local-down` його не видаляє, для цього є `make local-purge`; у `scripts/local/s3.sh`
 - [ ] T003 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/monitoring_test.sh`
 
 ## Phase 3: User Story 1 - Стан платформи видно (P1)
@@ -54,7 +54,7 @@
 - [ ] T019 [US3] Написати тест: прострочені копії видаляються, обліковий запис копій не може видаляти, у `tests/backup/retention_test.sh`
 - [ ] T020 [US3] Налаштувати логічні копії PostgreSQL у префікси `6h/`, `daily/`, `weekly/` без архіву журналів у `platform/data/postgres/backup.yaml`
 - [x] T021 [P] [US3] Налаштувати копії OpenBao в `platform/data/backup/`; копії MongoDB додає етап 007
-- [ ] T022 [US3] Описати строки зберігання й заборону видалення в `infra/modules/storage/retention.tf` і `scripts/local/s3.sh`
+- [x] T022 [US3] Описати строки зберігання й заборону видалення в `infra/modules/storage/retention.tf` і `scripts/local/s3.sh`
 - [ ] T023 [US3] Щотижня створювати тимчасовий кластер на Nebius через `.github/workflows/restore-check.yml`; відновлення виконує завдання всередині кластера, запускач отримує лише «успіх» або «помилка»; у local `scripts/backup/restore-check.sh` запускає `make test-restore`
 - [x] T024 [US3] Додати алерт на вік копії в `observability/alerts/backup.yaml`
 

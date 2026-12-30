@@ -17,9 +17,13 @@ die() {
 user=$(docker image inspect --format '{{.Config.User}}' "$image")
 [ "$user" = 65532:65532 ] || die "image user is '$user', not 65532:65532"
 
-for server in search graph actions calc infra; do
+for server in search graph actions calc infra audit; do
   run=(docker run --name "$container" --read-only --cap-drop ALL --security-opt no-new-privileges
     --memory 128m --entrypoint "/usr/local/bin/$server")
+  # the action log collector also needs these; it connects to the database only on a request
+  settings=()
+  [ "$server" != audit ] ||
+    settings=(-e AUDIT_RELAY_SUBJECT=relay -e AUDIT_DATABASE_URL=postgres://writer@db.invalid/audit)
 
   # the server does not start without its settings
   if timeout 60 "${run[@]}" "$image" >"$work/log" 2>&1; then
@@ -33,13 +37,13 @@ for server in search graph actions calc infra; do
   "${run[@]}" -d -p 127.0.0.1::8080 \
     -e MCP_OIDC_ISSUER=https://issuer.invalid \
     -e MCP_OIDC_JWKS_URL=https://issuer.invalid/keys \
-    -e MCP_OIDC_AUDIENCE=mcp \
+    -e MCP_OIDC_AUDIENCE=mcp ${settings[@]+"${settings[@]}"} \
     "$image" >/dev/null
   address=$(docker port "$container" 8080/tcp | head -n1)
 
   status=000
   for _ in $(seq 30); do
-    status=$(curl -s -m 5 -o "$work/body" -w '%{http_code}' -X POST "http://$address/") && break
+    status=$(curl -s -m 5 -o "$work/body" -w '%{http_code}' -X POST "http://$address/v1/records") && break
     sleep 1
   done
   [ "$status" = 401 ] || die "$server: request without a token returned $status instead of 401"

@@ -1,0 +1,4 @@
+# vLLM cache_salt per model name; only models served to a single department can have one (005 T023).
+salts:
+  code: developers
+  reasoning: developers

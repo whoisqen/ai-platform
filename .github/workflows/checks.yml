@@ -35,7 +35,7 @@ jobs:
         with:
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform k6
+          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform node k6
 
       - name: Run pre-commit
         run: pre-commit run --all-files --show-diff-on-failure
@@ -93,6 +93,21 @@ jobs:
             0) echo "Argo CD, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
             1) make test-argocd ;;
             *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # the chart comes from qdrant.github.io, so only when Qdrant, its test, the image policies or the tools change
+      - name: Verify Qdrant chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/data/qdrant tests/gitops/qdrant_test.sh policies mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Qdrant, the policies and the tools did not change, the check is skipped" ;;
+            1) make test-qdrant ;;
+            *) echo "git diff failed with code $changed" >&2; exit "$changed" ;;
           esac
 
       # чарт із cloudnative-pg.github.io, тому лише коли змінено PostgreSQL, його тест, політику образів, версію Kubernetes або інструментів
