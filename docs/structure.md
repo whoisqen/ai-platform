@@ -271,8 +271,10 @@ ai-platform-config/
 │   │       └── versions/                  # 007
 │   ├── librechat/                         # 007 · чат
 │   │   ├── feedback/                      # 008
+│   │   ├── assistants.yaml                # 007 · generated from assistants/
 │   │   ├── audio.yaml                     # 007
-│   │   └── config.yaml                    # 007
+│   │   ├── config.yaml                    # 007
+│   │   └── render_assistants.py           # 007
 │   ├── mcp-servers/                       # 007 · інструменти для моделей
 │   │   ├── cmd/                           # 007
 │   │   │   ├── actions/                   # 007

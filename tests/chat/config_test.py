@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""LibreChat and MongoDB (007 T006, T008, T020): offline render, limits, token passing and policies."""
+
+import json
+import pathlib
+import re
+import subprocess
+import tempfile
+import unittest
+
+import yaml
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+APP = REPO / "apps" / "librechat"
+CHART = APP / "chart"
+POLICIES = [
+    "policies/images/public-images.yaml",
+    "policies/pods/disallow-privileges.yaml",
+    "policies/pods/require-limits.yaml",
+    "policies/pods/require-non-root.yaml",
+    "policies/secrets/secrets-in-env.yaml",
+    "policies/secrets/secrets-in-configmaps.yaml",
+]
+# The same order as in an Argo CD Application: the profile comes last.
+VALUES = [APP / "config.yaml", APP / "assistants.yaml"]
+TOOL_SERVERS = {"search_docs": "search", "calculate": "calc"}
+
+
+def render(*profile):
+    files = [arg for f in [*VALUES, *profile] for arg in ("--values", str(f))]
+    result = subprocess.run(
+        ["helm", "template", "librechat", str(CHART), "--namespace", "librechat", *files],
+        capture_output=True, encoding="utf-8", check=False,
+    )
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return [doc for doc in yaml.safe_load_all(result.stdout) if doc]
+
+
+def find(docs, kind, name):
+    (doc,) = [d for d in docs if d["kind"] == kind and d["metadata"]["name"] == name]
+    return doc
+
+
+def config(docs):
+    return yaml.safe_load(find(docs, "ConfigMap", "librechat")["data"]["librechat.yaml"])
+
+
+def container(docs, kind, name):
+    (only,) = find(docs, kind, name)["spec"]["template"]["spec"]["containers"]
+    return only
+
+
+class AssistantTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.config = config(render())
+        cls.specs = {s["name"]: s for s in cls.config["modelSpecs"]["list"]}
+
+    def test_each_department_assistant_is_a_model_spec(self):
+        folders = [p for p in (REPO / "assistants").iterdir() if (p / "assistant.json").is_file()]
+        self.assertEqual(sorted(self.specs), sorted(p.name for p in folders))
+        for folder in folders:
+            described = json.loads((folder / "assistant.json").read_text(encoding="utf-8"))
+            spec = self.specs[folder.name]
+            self.assertEqual(spec["label"], described["title"])
+            self.assertEqual(spec["preset"]["model"], described["model"])
+            self.assertEqual(spec["preset"]["promptPrefix"], (folder / "instructions.md").read_text(encoding="utf-8"))
+            self.assertEqual(spec["conversation_starters"], described["examples"])
+            self.assertEqual(spec["mcpServers"], [TOOL_SERVERS[t] for t in described["tools"]])
+
+    def test_users_cannot_pick_a_model(self):
+        self.assertIs(self.config["modelSpecs"]["enforce"], True)
+        self.assertIs(self.config["interface"]["modelSelect"], False)
+
+    def test_generated_file_is_up_to_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "assistants.yaml"
+            subprocess.run(["python3", "-B", str(APP / "render_assistants.py"), str(out)], check=True)
+            self.assertEqual(out.read_text(encoding="utf-8"), (APP / "assistants.yaml").read_text(encoding="utf-8"))
+
+
+class LimitsTest(unittest.TestCase):
+    """specs/007-assistants-knowledge/contracts/file-limits.md, the part LibreChat can enforce."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.config = config(render())
+
+    def test_file_count_and_sizes(self):
+        files = self.config["fileConfig"]
+        self.assertEqual(files["serverFileSizeLimit"], 100)
+        for endpoint in ("Platform", "agents", "default"):
+            limits = files["endpoints"][endpoint]
+            self.assertEqual((limits["fileLimit"], limits["fileSizeLimit"], limits["totalSizeLimit"]), (10, 100, 128))
+
+    def test_archives_and_executables_are_refused(self):
+        patterns = [re.compile(p) for p in self.config["fileConfig"]["endpoints"]["default"]["supportedMimeTypes"]]
+        accepted = [
+            "text/plain", "text/csv", "application/pdf", "image/png", "audio/mpeg", "video/mp4",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ]
+        refused = [
+            "application/zip", "application/gzip", "application/x-tar", "application/x-7z-compressed",
+            "application/vnd.rar", "application/x-msdownload", "application/x-executable",
+            "application/x-sharedlib", "application/octet-stream", "application/java-archive", "text/x-shellscript",
+        ]
+        for mime in accepted:
+            self.assertTrue(any(p.search(mime) for p in patterns), mime)
+        for mime in refused:
+            self.assertFalse(any(p.search(mime) for p in patterns), mime)
+
+    def test_text_limit_and_history_compression(self):
+        for spec in self.config["modelSpecs"]["list"]:
+            self.assertEqual(spec["preset"]["maxContextTokens"], 200000)
+        self.assertIs(self.config["summarization"]["enabled"], True)
+        self.assertEqual(self.config["summarization"]["trigger"]["type"], "token_ratio")
+
+    def test_local_context_fits_the_local_model(self):
+        dockerfile = (REPO / "images/local-model/Dockerfile").read_text(encoding="utf-8")
+        window = int(re.search(r'"--ctx-size",\s*"(\d+)"', dockerfile).group(1))
+        for spec in config(render(CHART / "values-local.yaml"))["modelSpecs"]["list"]:
+            self.assertLess(spec["preset"]["maxContextTokens"], window)
+
+
+class TokenTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = render()
+        cls.config = config(cls.docs)
+        cls.env = {e["name"]: e for e in container(cls.docs, "Deployment", "librechat")["env"]}
+
+    def test_employee_token_goes_to_every_mcp_server(self):
+        servers = self.config["mcpServers"]
+        self.assertEqual(sorted(servers), ["calc", "search"])
+        allowed = self.config["mcpSettings"]["allowedAddresses"]
+        for name, server in servers.items():
+            self.assertEqual(server["type"], "streamable-http")
+            self.assertEqual(server["headers"], {"Authorization": "Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}"})
+            self.assertIs(server["startup"], False)
+            self.assertEqual(server["url"], f"http://mcp-{name}.mcp.svc:8080")
+            self.assertIn(f"mcp-{name}.mcp.svc:8080", allowed)
+
+    def test_login_is_keycloak_only_with_token_reuse(self):
+        want = {
+            "OPENID_REUSE_TOKENS": "true", "OPENID_USE_PKCE": "true", "OPENID_CLIENT_ID": "chat",
+            "ALLOW_EMAIL_LOGIN": "false", "ALLOW_REGISTRATION": "false", "ALLOW_PASSWORD_RESET": "false",
+            "ALLOW_SOCIAL_LOGIN": "true", "SESSION_EXPIRY": "900000", "ALLOW_SHARED_LINKS": "false",
+            "DEBUG_LOGGING": "false", "DEBUG_CONSOLE": "false",
+        }
+        self.assertEqual({k: self.env[k]["value"] for k in want}, want)
+
+    def test_secrets_only_by_reference(self):
+        for name in ("CREDS_KEY", "CREDS_IV", "JWT_SECRET", "JWT_REFRESH_SECRET", "OPENID_SESSION_SECRET",
+                     "OPENID_CLIENT_SECRET", "MONGO_URI"):
+            self.assertIn("secretKeyRef", self.env[name]["valueFrom"], name)
+        self.assertNotIn("Secret", [d["kind"] for d in self.docs])
+
+
+class PodTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = render()
+
+    def test_policies_accept_every_object(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as objects:
+            yaml.safe_dump_all(self.docs, objects)
+            objects.flush()
+            for policy in POLICIES:
+                result = subprocess.run(
+                    ["kyverno", "apply", str(REPO / policy), "--resource", objects.name],
+                    capture_output=True, encoding="utf-8", check=False,
+                )
+                self.assertEqual(result.returncode, 0, f"{policy}: {result.stdout}")
+                self.assertRegex(result.stdout, r"pass: [1-9]\d*, fail: 0, warn: 0, error: 0", policy)
+
+    def test_read_only_roots_without_tokens(self):
+        for kind, name in (("Deployment", "librechat"), ("StatefulSet", "librechat-mongodb")):
+            pod = find(self.docs, kind, name)["spec"]["template"]["spec"]
+            self.assertIs(pod["automountServiceAccountToken"], False)
+            self.assertIs(container(self.docs, kind, name)["securityContext"]["readOnlyRootFilesystem"], True)
+
+    def test_mongodb_requires_authentication_and_keeps_data(self):
+        env = {e["name"]: e for e in container(self.docs, "StatefulSet", "librechat-mongodb")["env"]}
+        for name in ("MONGO_INITDB_ROOT_USERNAME", "MONGO_INITDB_ROOT_PASSWORD"):
+            self.assertIn("secretKeyRef", env[name]["valueFrom"])
+        self.assertTrue(find(self.docs, "StatefulSet", "librechat-mongodb")["spec"]["volumeClaimTemplates"])
+
+    def test_network_is_default_deny(self):
+        for name in ("librechat", "librechat-mongodb"):
+            spec = find(self.docs, "NetworkPolicy", name)["spec"]
+            self.assertEqual(spec["policyTypes"], ["Ingress", "Egress"])
+        database = find(self.docs, "NetworkPolicy", "librechat-mongodb")["spec"]
+        self.assertEqual(database["egress"], [])
+        (rule,) = database["ingress"]
+        clients = [p["podSelector"]["matchLabels"]["app.kubernetes.io/name"] for p in rule["from"]]
+        self.assertEqual(clients, ["librechat", "mongodb-backup"])
+        for rule in find(self.docs, "NetworkPolicy", "librechat")["spec"]["egress"]:
+            self.assertTrue(rule.get("to"), f"egress to anywhere: {rule}")
+
+
+class BackupTest(unittest.TestCase):
+    """MongoDB copies follow the tiers of 004 T020."""
+
+    @classmethod
+    def setUpClass(cls):
+        chart = str(REPO / "platform/data/backup")
+        out = subprocess.run(
+            ["helm", "template", "backup", chart, "--namespace", "backup", "--set", "mongodb.enabled=true"],
+            capture_output=True, encoding="utf-8", check=True,
+        ).stdout
+        cls.docs = [d for d in yaml.safe_load_all(out) if d]
+
+    def jobs(self):
+        return [d for d in self.docs if d["kind"] == "CronJob" and d["metadata"]["name"].startswith("mongodb-backup")]
+
+    def test_three_tiers_under_the_retention_prefixes(self):
+        got = {}
+        for job in self.jobs():
+            pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+            env = {e["name"]: e.get("value") for e in pod["containers"][0]["env"]}
+            got[job["metadata"]["name"]] = (job["spec"]["schedule"], env["PREFIX"])
+        self.assertEqual(got, {
+            "mongodb-backup": ("0 */6 * * *", "6h/mongodb"),
+            "mongodb-backup-daily": ("30 1 * * *", "daily/mongodb"),
+            "mongodb-backup-weekly": ("30 2 * * 0", "weekly/mongodb"),
+        })
+
+    def test_same_database_image_as_the_server(self):
+        server = container(render(), "StatefulSet", "librechat-mongodb")["image"]
+        for job in self.jobs():
+            (dump,) = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]["initContainers"]
+            self.assertEqual(dump["image"], server)
+
+    def test_off_by_default(self):
+        out = subprocess.run(["helm", "template", "backup", str(REPO / "platform/data/backup")],
+                             capture_output=True, encoding="utf-8", check=True).stdout
+        self.assertNotIn("mongodb", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

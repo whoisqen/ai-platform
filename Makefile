@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo
 NETWORK_TESTS := test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -326,6 +326,19 @@ test-search-qdrant:
 	done; \
 	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/indexer test -count=1 -tags qdrant -run LiveQdrant ./internal/index/; \
 	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/mcp-servers test -count=1 -tags qdrant -run LiveQdrant ./internal/search/
+
+CHAT_VENV := .local/venv-chat
+
+# Offline after the hashed install: helm renders the local charts, kyverno applies the policies.
+test-chat-config:
+	python3 -m venv $(CHAT_VENV)
+	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(CHAT_VENV)/bin/python -B tests/chat/config_test.py
+
+test-restore-mongo:
+	python3 -m venv $(CHAT_VENV)
+	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PYTHON="$(CHAT_VENV)/bin/python" tests/backup/restore_mongo_test.sh
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
