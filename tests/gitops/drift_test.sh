@@ -182,11 +182,12 @@ schema["properties"]["metadata"] = {"type": "object"}
 ]
 account = f"system:serviceaccount:argocd:{controller['spec']['template']['spec']['serviceAccountName']}"
 check(config["data"].get("application.sync.impersonation.enabled") == "false", "argocd-cm: sync impersonation changes the requester")
-(rule,) = documents("policies/gateway/restrict-lua.yaml")
-expressions = " ".join(v["expression"] for v in rule["spec"]["validations"])
-check(f"'{account}'" in expressions, f"restrict-lua: the requester is not {account}")
 namespace = apps["gateway"]["spec"]["destination"]["namespace"]
-check(f"'{namespace}'" in expressions, f"restrict-lua: the namespace is not {namespace}")
+for name in ("restrict-lua", "restrict-envoyproxy"):
+    (rule,) = documents(f"policies/gateway/{name}.yaml")
+    expressions = " ".join(v["expression"] for v in rule["spec"]["validations"])
+    check(f"'{account}'" in expressions, f"{name}: the requester is not {account}")
+    check(f"'{namespace}'" in expressions, f"{name}: the namespace is not {namespace}")
 
 # Both profiles install the controller and the rule; a directory source applies the rule.
 for profile in ("local", "prod"):
