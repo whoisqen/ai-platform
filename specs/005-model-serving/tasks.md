@@ -6,7 +6,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Створити каталоги `apps/gateway/` і `serving/` із описом у `serving/README.md`
+- [x] T001 Створити каталоги `apps/gateway/` і `serving/` із описом у `serving/README.md`
 
 ## Phase 2: Foundational
 

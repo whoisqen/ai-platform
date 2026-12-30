@@ -135,3 +135,21 @@ tests:
       - expr: 'count(ALERTS{alertname="backup.job_last_success",alertstate="firing"}) or vector(0)'
         eval_time: 10m
         exp_samples: [{labels: '{}', value: 1}]
+
+  # names rendered by platform/data/postgres and platform/data/backup: only the six-hour jobs count
+  - interval: 5m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="postgres", cronjob="keycloak-backup"}'
+        values: '0x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="backup", cronjob="openbao-backup"}'
+        values: '0x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="postgres", cronjob="keycloak-backup-daily"}'
+        values: '0x200'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="postgres", cronjob="keycloak-backup-weekly"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: 'count by (cronjob) (ALERTS{alertname="backup.job_last_success",alertstate="firing"})'
+        eval_time: 12h10m
+        exp_samples:
+          - {labels: '{cronjob="keycloak-backup"}', value: 1}
+          - {labels: '{cronjob="openbao-backup"}', value: 1}

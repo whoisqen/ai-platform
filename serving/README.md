@@ -77,3 +77,16 @@ python3 serving/bench/report.py --results <каталог> --hour-price <цін�
 ```
 
 Звіт не складається, якщо бракує випадку чи поля, є невдалі запити або кеш префікса не відповідає налаштуванню.
+
+## Layout
+
+The model layer is split between two directories:
+
+| Path | Content |
+| --- | --- |
+| `serving/catalog/<profile>/` | One file per model, validated by `catalog/schema.json` |
+| `serving/chart/` | One model server per release, configured by a catalog entry |
+| `serving/weights/` | Weight download and checksum verification |
+| `serving/bench/` | Speed and cost measurements on one GPU |
+| `serving/prices.yaml`, `serving/schedule.yaml` | GPU hour prices and working hours |
+| `apps/gateway/` | The single entry point to the models: `chart/` and `routes.yaml`, see [its README](../apps/gateway/README.md) |

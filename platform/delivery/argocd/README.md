@@ -40,12 +40,18 @@ CRD `applicationsets` більший за межу анотації клієнт
 
 Без кластера (потрібен доступ до репозиторію чарта): `mise exec -- tests/gitops/argocd_test.sh`.
 
-Застосунки `local`, хвилі й мережевий напрямок до Git (потрібні `helm` із `mise.toml`, `jq`, `kubeconform`, `kyverno`, PyYAML і репозиторії чартів):
+Застосунки `local`, хвилі й мережевий напрямок до Git (потрібні `helm` із `mise.toml`, `jq`, `kubeconform`, `kyverno`, репозиторії чартів і PyPI для PyYAML):
 
 ```bash
-PATH="$(dirname "$(mise which helm)"):$PATH" tests/gitops/drift_test.sh
+mise exec -- make test-drift
 ```
 
-На живому кластері той самий скрипт із `AIP_LIVE=1` і `KUBECONFIG` перевіряє стан Synced, повернення ручної зміни. Масштабування перевіряє `make demo`.
+The same script checks the Synced state and the revert of a manual change on a live cluster. Run `make test-drift` once to create its environment, set `KUBECONFIG`, then:
+
+```bash
+mise exec -- bash -c 'AIP_LIVE=1 PATH="$PWD/.local/venv-drift/bin:$PATH" tests/gitops/drift_test.sh'
+```
+
+Scaling is checked by `make demo`.
 
 Наживо в `local` перевірено встановлення, синхронізацію всіх застосунків і повернення ручної зміни (`make demo`). Заборонні напрямки мережевих політик і межі ресурсів під тривалим навантаженням не перевірялись.
