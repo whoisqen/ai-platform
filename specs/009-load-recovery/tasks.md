@@ -21,8 +21,8 @@
 **Independent Test**: Запустити сценарій робочого дня проти симулятора.
 
 - [x] T003 [US1] Описати модель навантаження 230 користувачів у `tests/load/model.md`
-- [ ] T004 [US1] Створити сценарій дня для чату, агента, пошуку й файлів у `tests/load/workday.js`
-- [ ] T005 [US1] Створити тест зупинки компонентів під навантаженням у `tests/chaos/`
+- [x] T004 [US1] Створити сценарій дня для чату, агента, пошуку й файлів у `tests/load/workday.js`
+- [x] T005 [US1] Створити тест зупинки компонентів під навантаженням у `tests/chaos/`
 - [ ] T006 [US1] Записати результати й вузькі місця в `docs/load-report.md`
 
 ## Phase 4: User Story 2 - Відновлення з Git і копії (P1)
@@ -32,9 +32,9 @@
 **Independent Test**: Виконати `make test-disaster` і порівняти контрольні записи.
 
 - [ ] T007 [US2] Написати повний тест: видалити кластер, залишивши S3, відновити й виміряти кожен крок, у `tests/disaster/full_test.sh`
-- [ ] T008 [US2] Описати відновлення й перенесення в іншу локацію в `docs/runbooks/disaster-recovery.md`
-- [ ] T009 [US2] Перевірити план prod з іншою локацією та H200 у `infra/envs/prod/tests/relocation.tftest.hcl`
-- [ ] T010 [US2] Додати значення пам'яті для H200 у `serving/catalog/gpu-types.yaml`
+- [x] T008 [US2] Описати відновлення й перенесення в іншу локацію в `docs/runbooks/disaster-recovery.md`
+- [x] T009 [US2] Перевірити план prod з іншою локацією та H200 у `infra/envs/prod/tests/relocation.tftest.hcl`
+- [x] T010 [US2] Додати значення пам'яті для H200 у `serving/catalog/gpu-types.yaml`
 
 ## Phase 5: User Story 3 - Витрати під контролем (P2)
 
@@ -42,10 +42,10 @@
 
 **Independent Test**: Подати штучні дані про витрати й перевірити сповіщення.
 
-- [ ] T011 [US3] Написати тести правил витрат у `observability/alerts/tests/cost_test.yaml` і перевірку, що чат працює після перевищення, у `tests/cost/no_block_test.py`
-- [ ] T012 [US3] Рахувати витрати за годинами роботи пулів у `scripts/reports/cost.py`
-- [ ] T013 [US3] Додати панель, сповіщення 50%, 80%, 100% of $20,000 ($10,000, $16,000, $20,000), прогноз понад $20,000 і DeepSeek понад $900 за день (assumption: a scheduled workday costs about $842), крім днів canary, у `observability/`
-- [ ] T014 [US3] Додати алерт про пул поза розкладом у `observability/alerts/cost.yaml`
+- [x] T011 [US3] Написати тести правил витрат у `observability/alerts/tests/cost_test.yaml` і перевірку, що чат працює після перевищення, у `tests/cost/no_block_test.py`
+- [x] T012 [US3] Рахувати витрати за годинами роботи пулів у `scripts/reports/cost.py`
+- [x] T013 [US3] Додати панель, сповіщення 50%, 80%, 100% of $20,000 ($10,000, $16,000, $20,000), прогноз понад $20,000 і DeepSeek понад $900 за день (assumption: a scheduled workday costs about $842), крім днів canary, у `observability/`
+- [x] T014 [US3] Додати алерт про пул поза розкладом у `observability/alerts/cost.yaml`
 
 ## Phase 6: User Story 4 - Готовність до передачі (P3)
 

@@ -10,7 +10,7 @@ Alerts are grouped by `service`. Hours are Europe/Kyiv.
 
 | When | Alert | Receiver |
 | --- | --- | --- |
-| any time | `night_page="true"` (GPU running idle) | `on-call` |
+| any time | `night_page="true"` (money being spent: GPU running idle, a pool outside its schedule) | `on-call` |
 | working hours: Monday to Friday 07:00-19:00, not a holiday | all others | `on-call` |
 | the rest | all others | `jira` |
 
