@@ -37,6 +37,13 @@ argo-cd:
         end
         return hs
 
+    # Rights come from the groups claim; elevation for an hour is platform/security/admin-access (003 T024).
+    rbac:
+      policy.default: ""
+      policy.csv: |
+        g, platform-admins, role:readonly
+      scopes: "[groups]"
+
   # Межі не вимірювались, їх треба перевірити на живому кластері.
   controller:
     resources:

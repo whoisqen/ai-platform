@@ -232,6 +232,8 @@ ai-platform-config/
 │   │   └── ingress/                       # 002
 │   └── security/                          # 002 · доступ, секрети, політики
 │       ├── admin-access/                  # 003
+│       │   ├── admission.yaml             # 003
+│       │   └── role.yaml                  # 003
 │       ├── agent-access/                  # 007
 │       │   └── role.yaml                  # 007
 │       ├── external-secrets/              # 003
