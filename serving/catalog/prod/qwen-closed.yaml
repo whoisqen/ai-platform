@@ -17,6 +17,8 @@ gpu: {count: 1, memoryGiB: 70}
 # vLLM v0.36.0: the gateway sends priority and can turn thinking on
 reasoningParser: qwen4
 schedulingPolicy: priority
+# Sent by the gateway with each request; vLLM then ends with finish_reason "repetition". Sizes are unmeasured assumptions.
+repetitionDetection: {minPatternSize: 10, maxPatternSize: 100, minCount: 5}
 inputs: [text, image, video]
 # hr is named by 006 US2.6; accounting and management are an assumption until the owner lists the closed departments
 groups: [hr, accounting, management]

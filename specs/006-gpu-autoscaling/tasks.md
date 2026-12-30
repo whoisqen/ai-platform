@@ -59,15 +59,15 @@
 
 **Independent Test**: Запустити форму від імені `gpu-operators` і перевірити вимкнення після вказаного часу.
 
-- [ ] T020 [US4] Написати тести прав і завершення зміни в `tests/scaling/night_shift_test.py`
+- [x] T020 [US4] Написати тести прав і завершення зміни в `tests/scaling/night_shift_test.py`
 - [ ] T021 [US4] Встановити Argo Workflows із входом через Keycloak у `platform/automation/argo-workflows/`
 - [ ] T022 [US4] Створити форму з вибором пулів, часу й ціною в `platform/automation/night-shift/template.yaml`
 - [ ] T023 [US4] Утримувати пули ввімкненими через под-мітку й правило KEDA в `platform/automation/night-shift/`
-- [ ] T024 [US4] Записувати, хто й навіщо запустив зміну, у `platform/automation/night-shift/audit.yaml`
+- [x] T024 [US4] Записувати, хто й навіщо запустив зміну, у `platform/automation/night-shift/audit.yaml`
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T025 Описати ручне ввімкнення пулу в `docs/runbooks/gpu-pools.md`
+- [x] T025 Описати ручне ввімкнення пулу в `docs/runbooks/gpu-pools.md`
 
 ## Phase 8: Перевірка на Nebius
 

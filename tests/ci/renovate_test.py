@@ -29,6 +29,8 @@ CUSTOM_PINS = {
     ("platform/gpu/keda/values.yaml", "ghcr.io/kedacore/keda"),
     ("platform/gpu/keda/values.yaml", "ghcr.io/kedacore/keda-metrics-apiserver"),
     ("platform/gpu/keda/values.yaml", "ghcr.io/kedacore/keda-admission-webhooks"),
+    ("platform/gpu/cluster-autoscaler/values.yaml", "registry.k8s.io/autoscaling/cluster-autoscaler"),
+    ("platform/gpu/cluster-autoscaler/values.yaml", "registry.k8s.io/kwok/kwok"),
     ("platform/gpu/gpu-operator/values.yaml", "nvcr.io/nvidia/gpu-operator"),
     ("platform/gpu/gpu-operator/values.yaml", "nvcr.io/nvidia/k8s-device-plugin"),
     ("platform/gpu/gpu-operator/values.yaml", "nvcr.io/nvidia/k8s/dcgm-exporter"),

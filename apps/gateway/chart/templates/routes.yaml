@@ -4,6 +4,7 @@
 {{- $affinity := .Files.Get "affinity.yaml" | fromYaml }}
 {{- $salts := (.Files.Get "cache-salt.yaml" | fromYaml).salts }}
 {{- $limits := (.Files.Get "limits.yaml" | fromYaml).reasoning }}
+{{- $requestTimeout := (.Files.Get "limits.yaml" | fromYaml).request.timeout }}
 {{- $queue := .Files.Get "queue.yaml" | fromYaml }}
 {{- if .Values.auth.enabled }}
 {{- if or (not $fallback.models) (not $affinity.header) (not $salts) (not $limits) (not $queue.models) }}
@@ -60,6 +61,11 @@ spec:
           {{- end }}
           {{- if $ref.kwargs }}
           {{- $salt := index $salts $rule.model }}
+          {{- $record := $.Files.Get (printf "catalog/%s.yaml" $ref.backend) | fromYaml }}
+          {{- if not $record.repetitionDetection }}
+          {{- fail (printf "catalog: no entry with repetitionDetection for the server %s" $ref.backend) }}
+          {{- end }}
+          {{- $repeats := $record.repetitionDetection }}
           modelNameOverride: {{ $ref.backend }}
           bodyMutation:
             # A top-level reasoning_effort or chat_template would override the mode below.
@@ -69,13 +75,15 @@ spec:
                 value: {{ toJson $ref.kwargs | quote }}
               - path: priority
                 value: {{ (hasKey $queue.models $rule.model | ternary (index $queue.models $rule.model) $queue.default) | toString | quote }}
+              - path: repetition_detection
+                value: {{ dict "min_pattern_size" (int $repeats.minPatternSize) "max_pattern_size" (int $repeats.maxPatternSize) "min_count" (int $repeats.minCount) | toJson | quote }}
               {{- if $salt }}
               - path: cache_salt
                 value: {{ toJson $salt | quote }}
               {{- end }}
               {{- if has $rule.model $limits.models }}
               - path: thinking_token_budget
-                value: {{ $limits.thinkingTokenBudget | int | toString | quote }}
+                value: {{ required (printf "catalog: %s has no thinkingTokenBudget" $ref.backend) $record.thinkingTokenBudget | int | toString | quote }}
               {{- end }}
           {{- end }}
         {{- end }}
@@ -83,7 +91,7 @@ spec:
       excludeFromModelsEndpoint: true
       {{- end }}
       timeouts:
-        request: {{ $.Values.requestTimeout }}
+        request: {{ $requestTimeout }}
     {{- end }}
 {{- if .Values.auth.enabled }}
 {{- range $model := .Values.departments.models }}

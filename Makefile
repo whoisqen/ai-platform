@@ -7,7 +7,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo test-load test-chaos
 DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-graph
-NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
+NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -303,6 +303,21 @@ test-grafana:
 	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/observability/grafana_test.sh
 
+test-fake-gpu:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/gitops/fake_gpu_test.py
+
+test-serving-network:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(ACCESS_VENV)/bin:$$PATH" tests/network/serving_test.sh
+
+test-gpu-sharing:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(ACCESS_VENV)/bin:$$PATH" tests/serving/gpu_sharing_test.sh
+
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
 	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
@@ -311,6 +326,7 @@ test-autoscaler:
 MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
 SCHEDULE_VENV := .local/venv-schedule
+NIGHT_SHIFT_VENV := .local/venv-night-shift
 ALERTS_VENV := .local/venv-alerts
 RELEASE_VENV := .local/venv-release
 
@@ -377,6 +393,16 @@ test-schedule:
 	python3 -m venv $(SCHEDULE_VENV)
 	$(SCHEDULE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(SCHEDULE_VENV)/bin/python -B tests/scaling/schedule_test.py
+
+# Downloads the chart from GitHub releases; AIP_LIVE=1 adds KWOK checks on the local cluster.
+test-nodes:
+	tests/scaling/nodes_test.sh
+
+# Needs helm on PATH.
+test-night-shift:
+	python3 -m venv $(NIGHT_SHIFT_VENV)
+	$(NIGHT_SHIFT_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(NIGHT_SHIFT_VENV)/bin/python -B tests/scaling/night_shift_test.py
 
 # promtool бере з PATH.
 test-alerts:
