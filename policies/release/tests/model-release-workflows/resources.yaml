@@ -8,8 +8,8 @@ spec:
     name: model-tests
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
@@ -21,8 +21,8 @@ spec:
     name: model-tests
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model
   serviceAccountName: model-premerge
 ---
 apiVersion: argoproj.io/v1alpha1
@@ -35,12 +35,12 @@ spec:
     name: model-tests
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model
   templates:
-  - name: x
-    container:
-      image: x
+    - name: x
+      container:
+        image: x
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
@@ -52,12 +52,12 @@ spec:
     name: model-tests
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model
   volumes:
-  - name: s
-    secret:
-      secretName: model-release-github
+    - name: s
+      secret:
+        secretName: model-release-github
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
@@ -69,8 +69,8 @@ spec:
     name: model-premerge
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
@@ -83,8 +83,8 @@ spec:
     clusterScope: true
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
@@ -96,8 +96,8 @@ spec:
     name: model-tests
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model
   podSpecPatch: '{}'
 ---
 apiVersion: argoproj.io/v1alpha1
@@ -110,11 +110,11 @@ spec:
     name: model-tests
   arguments:
     parameters:
-    - name: change
-      valueFrom:
-        configMapKeyRef:
-          name: a
-          key: b
+      - name: change
+        valueFrom:
+          configMapKeyRef:
+            name: a
+            key: b
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
@@ -124,5 +124,5 @@ metadata:
 spec:
   arguments:
     parameters:
-    - name: change
-      value: model
+      - name: change
+        value: model

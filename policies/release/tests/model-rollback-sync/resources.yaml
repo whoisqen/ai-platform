@@ -14,10 +14,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
@@ -49,10 +49,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
@@ -80,10 +80,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
@@ -114,10 +114,10 @@ spec:
     path: platform/security/kyverno
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
@@ -148,10 +148,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
       valuesObject:
         canary:
           share: 100
@@ -185,10 +185,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: kube-system
@@ -219,10 +219,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
@@ -253,10 +253,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
@@ -290,10 +290,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
@@ -316,7 +316,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: '7'
   finalizers:
-  - resources-finalizer.argocd.argoproj.io
+    - resources-finalizer.argocd.argoproj.io
   labels: {}
 spec:
   project: default
@@ -326,10 +326,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
