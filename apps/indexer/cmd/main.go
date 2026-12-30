@@ -204,7 +204,16 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, log); err != nil {
+	var err error
+	switch {
+	case len(os.Args) > 1 && os.Args[1] == "versions":
+		err = runVersions(ctx, log, os.Args[2:])
+	case len(os.Args) > 1:
+		err = errors.New(versionsUsage)
+	default:
+		err = run(ctx, log)
+	}
+	if err != nil {
 		log.Error("indexer stopped", "error", err)
 		os.Exit(1)
 	}

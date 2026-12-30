@@ -261,7 +261,8 @@ ai-platform-config/
 │   │   └── tracing.yaml                   # 008
 │   ├── indexer/                           # 007 · індексація документів і граф
 │   │   ├── cmd/                           # 007
-│   │   │   └── main.go                    # 007
+│   │   │   ├── main.go                    # 007
+│   │   │   └── versions.go                # 007
 │   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── connectors/                # 007

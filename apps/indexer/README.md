@@ -48,6 +48,27 @@ A document not modified for more than 12 months is marked `stale`. For files thi
 
 Removing a source from the list removes its documents from the index. An empty list is refused. Git sources need the `git` command.
 
+## Index versions
+
+Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each version is a separate indexer with its own `QDRANT_COLLECTION` (`documents_v1`, `documents_v2`) and its own `DATABASE_URL`, so every version applies deletions and revoked access by itself. The alias name must not be the name of a collection.
+
+```sh
+indexer versions switch documents_v2  # refused if it answers fewer control questions than the current one
+indexer versions check                # morning run; fails and rolls back if the current version got worse
+indexer versions rollback             # within 7 days of the switch
+```
+
+**Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text.
+
+| Variable | Meaning |
+| --- | --- |
+| `VERSIONS_QUESTIONS` | JSON list of `{"question", "groups", "source", "path"}`, required |
+| `QDRANT_ALIAS` | Default `documents` |
+| `DATABASE_URL` | Where the last switch is recorded; the same value for all three commands |
+| `QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | As for the indexer; the model name is read from the collection |
+
+A question is answered when its document is among the first 5 results of the hybrid query, without the reranker. Search embeds with its own configured model, so a new model also needs search reconfigured; until then it finds the new version by words only. Not done: the CronJob for the morning check and a chart for a second indexer.
+
 ## Chunk payload
 
 `doc_id` (`<source>/<path>`), `source`, `path`, `heading`, `text`, `groups`, `owner`, `modified_at`, `stale`, `model`, `model_version`. Search (T018) filters by `groups`. Each point has two named vectors: `dense` (the embedding, cosine) and `text` (sparse keyword terms of the heading and text, IDF applied by Qdrant). A collection created without them must be deleted; a new tokenizer version (`lexical.Version`) indexes every document again, so an index built before this change fills the new collection.
@@ -55,7 +76,7 @@ Removing a source from the list removes its documents from the index. An empty l
 ## Not done yet
 
 - No chart.
-- Index versions and switching (T022), nightly reconciliation (T024): chunks lost from Qdrant are not noticed until the document changes.
+- Nightly reconciliation (T024): chunks lost from Qdrant are not noticed until the document changes.
 - A new model with another vector size needs a new collection.
 - Real priority of employee queries over indexing needs the gateway queue (005). The indexer only sends small sequential batches and backs off on `429` and `503`.
 - Owners are not notified about rejected documents, and the 2000-page limit is not checked (only 500 MB).

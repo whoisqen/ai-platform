@@ -375,9 +375,10 @@ test-mcp-servers:
 test-agent-audit:
 	python3 -B tests/agent/audit_test.py
 
-# Offline: the real search server against fakes; needs Go and openssl.
+# Offline: real servers against fakes; needs Go and openssl. index_test.py runs only with INDEXER_TEST_DATABASE_URL.
 test-knowledge:
 	python3 -B tests/knowledge/leak_test.py
+	python3 -B tests/knowledge/index_test.py
 
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
