@@ -56,6 +56,7 @@ Rendered only with the token check. One `BackendTrafficPolicy` per model name.
 | File | Effect |
 | --- | --- |
 | `fallback.yaml` | `code` and `reasoning` move from `deepseek` to `qwen-shared` (thinking on) on connect failure, 502 or 503; never the other way |
+| `night-routes.yaml` | `qwen-closed` moves to `qwen-shared` when its pool is not serving, with the separate `cache_salt: closed-departments` |
 | `affinity.yaml` | consistent hash on the `x-conversation-id` request header |
 | `cache-salt.yaml` | `cache_salt: developers` on `code` and `reasoning`; removed from requests to shared models |
 | `limits.yaml` | `reasoning`: concurrent requests (the rest wait) and `thinking_token_budget`; values are assumptions |
@@ -73,6 +74,13 @@ Limitations:
 - The repeated JSON key bypass above also applies to `cache_salt`, `priority` and `thinking_token_budget`.
 - The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against `requestTimeout`, so a long queue ends in a timeout error.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
+
+## Pools that are off
+
+`qwen-closed` requests go to `qwen-shared` when the closed pool has no healthy replica, at night or during an outage. The same retry and passive health check as the `deepseek` fallback apply, so connect failures and repeated 502 or 503 also move requests. Department members keep the same access rules, and their requests carry one common `closed-departments` salt: `hr`, `accounting` and `management` share a cache with each other, not with other users of the shared pool.
+
+- `deepseek` uses `fallback.yaml` day and night. There is no code pool (`qwen-code`) in the catalog yet, so it has no daytime replacement by that pool and no route of its own.
+- `local` renders no department routes. Not verified on a live cluster, including the switch with zero endpoints.
 
 ## Demand for a stopped model
 
@@ -103,6 +111,7 @@ The gateway has no own code: only configuration, a chart and this file.
 - `routes.yaml`: one route per model; `model` equals the catalog entry name in `serving/catalog/`.
 - `auth.yaml`: which groups may call each model name.
 - `metrics.yaml`: requests that wake a stopped model.
+- `night-routes.yaml`: the server that replaces a switched-off pool.
 - `chart/`: GatewayClass, Gateway, routes, token check and network policy.
 - `chart/values-local.yaml`: settings of the `local` profile.
 - `file-limits/`: request limits, off until its values file is added ([README](file-limits/README.md)).

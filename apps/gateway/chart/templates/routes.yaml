@@ -1,13 +1,14 @@
 {{- if not .Values.canaryOnly }}
 {{- $rules := list }}
 {{- $fallback := .Files.Get "fallback.yaml" | fromYaml }}
+{{- $night := .Files.Get "night-routes.yaml" | fromYaml }}
 {{- $affinity := .Files.Get "affinity.yaml" | fromYaml }}
 {{- $salts := (.Files.Get "cache-salt.yaml" | fromYaml).salts }}
 {{- $limits := (.Files.Get "limits.yaml" | fromYaml).reasoning }}
 {{- $queue := .Files.Get "queue.yaml" | fromYaml }}
 {{- if .Values.auth.enabled }}
-{{- if or (not $fallback.models) (not $affinity.header) (not $salts) (not $limits) (not $queue.models) }}
-{{- fail "fallback, affinity, cache-salt, limits or queue file is missing or empty" }}
+{{- if or (not $fallback.models) (not $affinity.header) (not $salts) (not $limits) (not $queue.models) (not $night.models) }}
+{{- fail "fallback, affinity, cache-salt, limits, queue or night-routes file is missing or empty" }}
 {{- end }}
 {{- range $model := .Values.departments.models }}
 {{- if not (hasKey $.Values.departments.backends $model.backend) }}
@@ -25,6 +26,13 @@
 {{- fail (printf "fallback: %s already uses %s" $model.name $fallback.backend) }}
 {{- end }}
 {{- $refs = append $refs (dict "backend" $fallback.backend "kwargs" $fallback.chatTemplateKwargs) }}
+{{- end }}
+{{- if has $model.name $night.models }}
+{{- if or (has $model.name $fallback.models) (eq $night.backend $model.backend) (not $night.cacheSalt) }}
+{{- fail (printf "night-routes: %s needs another backend, a cache salt and no entry in fallback.yaml" $model.name) }}
+{{- end }}
+{{- /* the client keeps its own thinking switch, only the server and the cache salt change */}}
+{{- $refs = append $refs (dict "backend" $night.backend "kwargs" $variant.kwargs "salt" $night.cacheSalt) }}
 {{- end }}
 {{- $rules = append $rules (dict "model" $model.name "name" (printf "%s-%d" $model.name $i) "headers" $variant.headers "refs" $refs) }}
 {{- end }}
@@ -59,7 +67,7 @@ spec:
           priority: {{ $priority }}
           {{- end }}
           {{- if $ref.kwargs }}
-          {{- $salt := index $salts $rule.model }}
+          {{- $salt := default (index $salts $rule.model) $ref.salt }}
           modelNameOverride: {{ $ref.backend }}
           bodyMutation:
             # A top-level reasoning_effort or chat_template would override the mode below.
@@ -106,7 +114,7 @@ spec:
       type: Headers
       headers:
         - {name: {{ $affinity.header }}}
-  {{- if has $model.name $fallback.models }}
+  {{- if or (has $model.name $fallback.models) (has $model.name $night.models) }}
   retry:
     {{- toYaml $fallback.retry | nindent 4 }}
   timeout:

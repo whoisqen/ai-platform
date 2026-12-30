@@ -214,6 +214,7 @@ test-gateway:
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/demand_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/night_routes_test.py
 
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
