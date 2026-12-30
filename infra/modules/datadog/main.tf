@@ -65,6 +65,23 @@ locals {
       summary = "Requests are waiting for a free replica of {{model_name.name}} ({{kube_namespace.name}})"
       runbook = "model-queue.md"
     }
+    cache_hit_ratio_agent = {
+      name     = "model.cache_hit_ratio"
+      signal   = "agent"
+      critical = "0.8"
+      # metric and tag names are unverified: the agent does not scrape vLLM yet; the rule's traffic floor is not reproduced
+      query   = "max(last_30m):sum:vllm.prefix_cache.hits{model_name:deepseek} by {kube_namespace,model_name}.as_rate() / sum:vllm.prefix_cache.queries{model_name:deepseek} by {kube_namespace,model_name}.as_rate() < 0.8"
+      summary = "Prefix cache hits of the coding agent ({{model_name.name}}) are below 80%"
+      runbook = "model-cache.md"
+    }
+    cache_hit_ratio_chat = {
+      name     = "model.cache_hit_ratio"
+      signal   = "chat"
+      critical = "0.4"
+      query    = "max(last_30m):sum:vllm.prefix_cache.hits{model_name IN (qwen-shared,qwen-closed)} by {kube_namespace,model_name}.as_rate() / sum:vllm.prefix_cache.queries{model_name IN (qwen-shared,qwen-closed)} by {kube_namespace,model_name}.as_rate() < 0.4"
+      summary  = "Prefix cache hits of the chat ({{model_name.name}}) are below 40%"
+      runbook  = "model-cache.md"
+    }
     scale_second_replica_not_ready = {
       name     = "scale.second_replica_not_ready"
       signal   = "second-replica"

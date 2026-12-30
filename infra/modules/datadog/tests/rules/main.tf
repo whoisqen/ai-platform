@@ -10,6 +10,9 @@ locals {
     ]
   ])
 
+  # one alert name may carry a rule per client, then the client is part of the key
+  keyed = { for rule in local.rules : join("/", compact([rule.alert, try(rule.labels.client, "")])) => rule }
+
   # each pattern captures operator and threshold; a new alert without a pattern deliberately breaks the test here
   threshold_patterns = {
     "service.up"                     = "\\) (==) (\\d+)"
@@ -20,6 +23,7 @@ locals {
     "model.waiting"                  = "(>) (\\d+)"
     "index.lag"                      = "(>) (\\d+)"
     "index.mismatch"                 = "(>) ([0-9.]+)"
+    "model.cache_hit_ratio"          = "\\) (<) ([0-9.]+)"
     "cost.budget_50"                 = "month_usd (>=) (\\d+)"
     "cost.budget_80"                 = "month_usd (>=) (\\d+)"
     "cost.budget_100"                = "month_usd (>=) (\\d+)"
@@ -28,7 +32,7 @@ locals {
     "cost.pool_off_schedule"         = "\\} (>) (\\d+)"
   }
 
-  expr = { for rule in local.rules : rule.alert => rule.expr }
+  expr = { for key, rule in local.keyed : key => rule.expr }
 }
 
 output "names" {
@@ -38,7 +42,7 @@ output "names" {
 locals {
   comparisons = {
     for name, expr in local.expr :
-    name => one(distinct(regexall(local.threshold_patterns[name], expr)))
+    name => one(distinct(regexall(local.threshold_patterns[split("/", name)[0]], expr)))
   }
 }
 
@@ -52,11 +56,11 @@ output "operators" {
 
 output "windows" {
   # a rule without for fires on the first evaluation
-  value = { for rule in local.rules : rule.alert => try(rule["for"], "0s") }
+  value = { for key, rule in local.keyed : key => try(rule["for"], "0s") }
 }
 
 output "runbooks" {
-  value = { for rule in local.rules : rule.alert => rule.annotations.runbook_url }
+  value = { for key, rule in local.keyed : key => rule.annotations.runbook_url }
 }
 
 output "day_hours" {

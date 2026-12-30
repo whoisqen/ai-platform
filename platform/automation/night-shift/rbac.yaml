@@ -1,0 +1,97 @@
+# Who may use the form and what the workflow itself may do (006 T020, T021).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: night-shift
+---
+# Argo SSO maps a login to this account by the groups claim; other users get nothing.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: night-shift-operator
+  namespace: night-shift
+  annotations:
+    workflows.argoproj.io/rbac-rule: "'gpu-operators' in groups || 'platform-admins' in groups"
+    workflows.argoproj.io/rbac-rule-precedence: "1"
+---
+# The Argo server needs a token of the account; Kubernetes fills it in.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: night-shift-operator.service-account-token
+  namespace: night-shift
+  annotations:
+    kubernetes.io/service-account.name: night-shift-operator
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: night-shift-operator
+  namespace: night-shift
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflows]
+    verbs: [create, get, list, watch]
+  - apiGroups: [argoproj.io]
+    resources: [workflowtemplates]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: night-shift-operator
+  namespace: night-shift
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: night-shift-operator}
+subjects:
+  - {kind: ServiceAccount, name: night-shift-operator, namespace: night-shift}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: night-shift-run
+  namespace: night-shift
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: night-shift-run
+  namespace: night-shift
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: night-shift-run
+  namespace: night-shift
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: night-shift-run}
+subjects:
+  - {kind: ServiceAccount, name: night-shift-run, namespace: night-shift}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: night-shift-run
+  namespace: models
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: night-shift-run
+  namespace: models
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: night-shift-run}
+subjects:
+  - {kind: ServiceAccount, name: night-shift-run, namespace: night-shift}

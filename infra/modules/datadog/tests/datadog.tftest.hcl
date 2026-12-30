@@ -34,7 +34,7 @@ run "same_names_and_thresholds" {
 
   assert {
     condition = alltrue([
-      for m in var.monitors : m.critical == output.thresholds[m.name]
+      for m in var.monitors : m.critical == output.thresholds[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]
     ])
     error_message = "A monitor threshold differs from the Prometheus rule threshold."
   }
@@ -42,7 +42,7 @@ run "same_names_and_thresholds" {
   assert {
     condition = alltrue([
       for m in var.monitors :
-      endswith(m.query, " ${output.operators[m.name] == "==" ? "<=" : output.operators[m.name]} ${output.thresholds[m.name]}")
+      endswith(m.query, " ${output.operators[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))] == "==" ? "<=" : output.operators[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]} ${output.thresholds[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]}")
     ])
     error_message = "The query comparison does not match the rule threshold."
   }
@@ -51,7 +51,7 @@ run "same_names_and_thresholds" {
   assert {
     condition = alltrue([
       for m in var.monitors :
-      startswith(m.query, "${contains([">", ">="], output.operators[m.name]) ? "min" : "max"}(last_${contains(["0s", "30s"], output.windows[m.name]) ? "1m" : output.windows[m.name]}):") && m.require_full_window
+      startswith(m.query, "${contains([">", ">="], output.operators[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]) ? "min" : "max"}(last_${contains(["0s", "30s"], output.windows[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]) ? "1m" : output.windows[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]}):") && m.require_full_window
     ])
     error_message = "The monitor window must equal the rule's for."
   }
@@ -59,7 +59,7 @@ run "same_names_and_thresholds" {
   assert {
     condition = alltrue([
       for m in var.monitors :
-      strcontains(m.message, output.runbooks[m.name]) && strcontains(m.message, "@test-oncall")
+      strcontains(m.message, output.runbooks[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]) && strcontains(m.message, "@test-oncall")
     ])
     error_message = "Every monitor has a link to the rule's runbook and a recipient."
   }
