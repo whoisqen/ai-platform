@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo test-load test-chaos
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -213,10 +213,11 @@ GATEWAY_VENV := .local/venv-gateway
 # Pulls the pinned CRD charts but must pass in checks-test, so it is not in NETWORK_TESTS.
 test-gateway:
 	python3 -m venv $(GATEWAY_VENV)
-	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt -r tests/gateway/requirements.txt
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/routing_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/department_test.py
 
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
@@ -419,6 +420,21 @@ test-search-qdrant:
 	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/indexer test -count=1 -tags qdrant -run LiveQdrant ./internal/index/; \
 	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/mcp-servers test -count=1 -tags qdrant -run LiveQdrant ./internal/search/
 
+NEO4J_VENV := .local/venv-neo4j
+
+# Offline after the hashed install: the manifests are plain YAML, kyverno applies the policies.
+test-neo4j:
+	python3 -m venv $(NEO4J_VENV)
+	$(NEO4J_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NEO4J_VENV)/bin/python -B tests/gitops/neo4j_test.py
+
+# Same image as platform/data/neo4j.
+NEO4J_TEST_IMAGE := docker.io/library/neo4j:5.26.35-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
+
+# Builds the graph with the indexer and reads it through the graph server; stops only what it started.
+test-knowledge: test-leaks
+	NEO4J_TEST_IMAGE="$(NEO4J_TEST_IMAGE)" python3 -B tests/knowledge/graph_test.py
+
 CHAT_VENV := .local/venv-chat
 
 # Offline after the hashed install: helm renders the local charts, kyverno applies the policies.
@@ -450,7 +466,7 @@ test-agent-audit:
 	python3 -B tests/agent/audit_test.py
 
 # Offline: real servers against fakes; needs Go and openssl. index_test.py runs only with INDEXER_TEST_DATABASE_URL.
-test-knowledge:
+test-leaks:
 	python3 -B tests/knowledge/leak_test.py
 	python3 -B tests/knowledge/index_test.py
 

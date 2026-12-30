@@ -1,6 +1,6 @@
 # Kyverno
 
-Перевіряє кожен под під час створення за політиками з `policies/` (002, T020). Простір імен і реліз: `kyverno`.
+Перевіряє кожен под під час створення за політиками з `policies/` (002, T020). The only rule installed so far is `policies/gateway/` (application `gateway-admission`). Простір імен і реліз: `kyverno`.
 
 Чарт `kyverno/kyverno` 3.10.0 (Kyverno v1.20.0, як `kyverno` у `mise.toml`), образи з `ghcr.io` за digest, по одній репліці. Типовий реєстр чарта `reg.kyverno.io` не входить до дозволених у `policies/images/public-images.yaml`.
 
@@ -10,7 +10,7 @@
 
 - API-сервера Kubernetes і DNS кластера.
 - `ghcr.io` і Sigstore на порту 443 для перевірки підписів власних образів.
-- Argo CD: `clusters/<профіль>/apps/kyverno.yaml` ще не додано. Політики з `policies/` цей чарт не встановлює.
+- Argo CD: `clusters/<профіль>/apps/kyverno.yaml`. Політики з `policies/` цей чарт не встановлює.
 
 ## Встановлення
 
@@ -79,7 +79,7 @@ System pods that cannot meet the pod policies are listed in `clusters/<profile>/
 | `datadog-node-agent` | `prod` | non-root, privileges | agent image and three host paths; all other privilege rules still apply |
 | `csi-mounted-fs-path` | `prod` | non-root, privileges, limits | namespace `storage`, the driver label and images, no host namespaces |
 
-No Application applies the policies or the exceptions yet. Open before they are enabled:
+Only `policies/gateway/` is applied (application `gateway-admission`); no Application applies the other policies or the exceptions yet. Open before they are enabled:
 
 - The CSI chart could not be rendered here (its registry is not reachable), so its exception rests on `values.yaml` of the chart and the network policy; compare it with the real pods.
 - The Datadog cluster agent does not set `runAsNonRoot` and has no exception: it would be rejected.

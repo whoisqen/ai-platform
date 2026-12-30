@@ -78,9 +78,9 @@
 
 - [x] T030 [US4] Add the gateway token and cost indicators and the department, route and model labels to `observability/README.md`
 - [x] T031 [US4] Extend `observability/dashboards/dashboards_test.py` for the gateway dashboard: required panels, allowed labels and panel types, and the estimate label on cost
-- [ ] T032 [US4] Send the department from the verified token group as a metric label in `apps/gateway/metrics.yaml`
-- [ ] T033 [US4] Add recording rules for the estimated cost by department, with tests, in `observability/alerts/cost-estimate.yaml`
-- [ ] T034 [US4] Describe the gateway dashboard with consistent units, layout and filters in `observability/dashboards/model-gateway.json`, and load it in `platform/monitoring/grafana/`
+- [x] T032 [US4] Send the department from the verified token group as a metric label in `apps/gateway/metrics.yaml`
+- [x] T033 [US4] Add recording rules for the estimated cost by department, with tests, in `observability/alerts/cost-estimate.yaml`
+- [x] T034 [US4] Describe the gateway dashboard with consistent units, layout and filters in `observability/dashboards/model-gateway.json`, and load it in `platform/monitoring/grafana/`
 - [ ] T035 [US4] Check in CI that every panel queries an existing metric: `scripts/checks/dashboard_metrics.py` with `observability/dashboards/metric-names.txt`
 - [ ] T036 [US4] Verify on the demo cluster that every gateway panel returns data for two departments: `tests/observability/gateway_dashboard_test.sh`
 
