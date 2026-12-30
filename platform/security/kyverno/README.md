@@ -53,7 +53,7 @@ kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l 
 
 ## Мережа
 
-Дозволено лише напрямки з `network-policy.yaml`. Порти 9443 і 6443 не обмежені за адресою. Порт 443 відкритий лише до публічних адрес, тому локальний реєстр профілю `local` ще недоступний (T023). Метрики на порту 8000 припускають Prometheus у просторі `monitoring` з міткою `app.kubernetes.io/name: prometheus`.
+Дозволено лише напрямки з `network-policy.yaml`. Порти 9443 і 6443 не обмежені за адресою. Порт 443 відкритий лише до публічних адрес. In `local` and `ci` port 5000 of the registry `10.5.0.230` is also open (`values-local.yaml`, `values-ci.yaml`, 002 T023). Метрики на порту 8000 припускають Prometheus у просторі `monitoring` з міткою `app.kubernetes.io/name: prometheus`.
 
 ## Обмеження
 

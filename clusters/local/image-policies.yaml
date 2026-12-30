@@ -1,0 +1,83 @@
+# Exceptions of local: the local registry and the developer key; no application installs them, as local-model is unsigned (002, T023).
+# Replaces policies/images/public-images.yaml with one more registry.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: public-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+  variables:
+    - name: images
+      expression: >-
+        (object.spec.containers
+        + object.spec.?initContainers.orValue([])
+        + object.spec.?ephemeralContainers.orValue([])).map(c, c.image)
+        + object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)
+    # Whole vendor registries.
+    - name: registries
+      expression: "['index.docker.io', 'ghcr.io', 'quay.io', 'registry.k8s.io']"
+    # Only one namespace is allowed in these registries.
+    - name: prefixes
+      expression: "['gcr.io/distroless/', 'cr.eu-north1.nebius.cloud/mk8s/', '10.5.0.230:5000/']"
+    # NVIDIA publishes the GPU Operator images only here: exact repositories, not a prefix.
+    - name: repositories
+      expression: >-
+        ['nvcr.io/nvidia/gpu-operator', 'nvcr.io/nvidia/k8s-device-plugin',
+        'nvcr.io/nvidia/k8s/dcgm-exporter', 'nvcr.io/nvidia/cloud-native/k8s-driver-manager']
+  validations:
+    - expression: >-
+        variables.images.all(i, image(i).containsDigest())
+      message: The image must be pinned by digest.
+    - expression: >-
+        variables.images.all(i,
+        image(i).registry() in variables.registries
+        || variables.prefixes.exists(p, (image(i).registry() + '/' + image(i).repository()).startsWith(p))
+        || (image(i).registry() + '/' + image(i).repository()) in variables.repositories)
+      message: The image is not from an allowed registry.
+---
+# An image of the developer registry needs a signature of its key and a digest.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: local-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+  matchImageReferences:
+    - glob: 10.5.0.230:5000/*
+  images:
+    - name: volumes
+      expression: >-
+        object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)
+  validationConfigurations:
+    mutateDigest: false
+    verifyDigest: true
+    required: true
+  attestors:
+    - name: signer
+      cosign:
+        key:
+          # replaced with the public key when the policy is applied; unreplaced it rejects everything
+          data: __SIGNER_PUBLIC_KEY__
+        # the key signs without a public transparency log
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+  validations:
+    - expression: >-
+        (images.containers + images.initContainers + images.ephemeralContainers + images.volumes)
+        .all(image, verifyImageSignatures(image, [attestors.signer]) > 0)
+      message: An image of the developer registry must be signed with the developer key.

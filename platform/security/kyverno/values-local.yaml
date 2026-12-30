@@ -1,0 +1,3 @@
+# Address of scripts/local/registry.sh in the cluster network.
+registry:
+  cidr: 10.5.0.230/32

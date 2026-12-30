@@ -12,6 +12,8 @@ spec:
     repoURL: git://10.5.0.231/ai-platform.git
     targetRevision: main
     path: platform/security/kyverno
+    helm:
+      valueFiles: [values.yaml, values-local.yaml]
   destination:
     server: https://kubernetes.default.svc
     namespace: kyverno
