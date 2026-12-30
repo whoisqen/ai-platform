@@ -4,6 +4,7 @@ rule_files:
   - ../models.yaml
 
 evaluation_interval: 1m
+group_eval_order: [availability, gpu, models, model-readiness]
 
 tests:
   # US1.3, winter time (UTC+2): Wednesday 07:50 in Kyiv is 05:50 UTC
@@ -184,4 +185,90 @@ tests:
         exp_samples: [{labels: '{}', value: 1}]
       - expr: 'count(ALERTS{alertname="scale.model_not_ready",alertstate="firing"}) or vector(0)'
         eval_time: 62m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # 006 T028: one ready DeepSeek replica at 10:00 on a workday (Wednesday, from 09:50 Kyiv)
+  - interval: 1m
+    start_timestamp: 1799826600
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 9m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # 006 T028: two ready replicas are enough
+  - interval: 1m
+    start_timestamp: 1799826600
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '2x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 30m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # 006 T028: the second replica ready at 09:59 keeps the alert quiet
+  - interval: 1m
+    start_timestamp: 1799826600
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x8 2x50'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 30m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # 006 T028: a missing DeepSeek Deployment counts while other models exist
+  - interval: 1m
+    start_timestamp: 1799826600
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="qwen-shared"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # 006 T028: one replica is enough from 17:00 (from 16:50 Kyiv)
+  - interval: 1m
+    start_timestamp: 1799851800
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 9m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # 006 T028: quiet on a holiday (2027-01-01 12:00)
+  - interval: 1m
+    start_timestamp: 1798797600
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 30m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  # 006 T028: quiet on a weekend
+  - interval: 1m
+    start_timestamp: 1800093600
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="scale.second_replica_not_ready",alertstate="firing"}) or vector(0)'
+        eval_time: 30m
         exp_samples: [{labels: '{}', value: 0}]
