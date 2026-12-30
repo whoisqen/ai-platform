@@ -20,7 +20,7 @@ cloudnative-pg:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {cpu: 500m, memory: 512Mi}
 
-# Logical backups without a WAL archive (004 T020); no database exists yet (003/T013).
+# Logical backups without a WAL archive (004 T020); databases are listed per profile.
 backup:
   # Entries: name (CNPG Cluster), database, secretName (basic-auth Secret), host (default <name>-rw).
   databases: []

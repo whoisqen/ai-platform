@@ -74,6 +74,13 @@ spec:
               app.kubernetes.io/name: keycloak
       ports:
         - {protocol: TCP, port: 5432}
+    # Logical backup jobs (004 T020).
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres-backup
+      ports:
+        - {protocol: TCP, port: 5432}
     - from:
         - namespaceSelector:
             matchLabels:

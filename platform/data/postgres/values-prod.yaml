@@ -1,0 +1,4 @@
+# Databases copied by the backup CronJobs; the storage address (backup.s3.cidrs) is not known yet, so uploads fail.
+backup:
+  databases:
+    - {name: keycloak-db, database: keycloak, secretName: keycloak-db}

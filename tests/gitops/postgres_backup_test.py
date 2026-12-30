@@ -148,6 +148,32 @@ class RenderTest(unittest.TestCase):
         self.assertIn(f"pass: {len(POLICIES) * len(pods)}, fail: 0", result.stdout)
 
 
+class DatabasesTest(unittest.TestCase):
+    """Reads the files directly, so it runs without helm."""
+
+    def load(self, path):
+        return yaml.safe_load((REPO / "platform" / path).read_text(encoding="utf-8"))
+
+    def test_the_keycloak_database_is_backed_up_in_prod(self):
+        keycloak = self.load("security/keycloak/values.yaml")
+        (entry,) = self.load("data/postgres/values-prod.yaml")["backup"]["databases"]
+        self.assertEqual(entry["name"], keycloak["database"]["name"])
+        self.assertEqual(entry["secretName"], keycloak["secrets"]["database"])
+        template = (CHART.parents[1] / "security" / "keycloak" / "templates" / "database.yaml").read_text("utf-8")
+        self.assertIn(f"database: {entry['database']}\n", template)
+        self.assertLessEqual(len(f"{entry['name']}-backup-weekly"), 52)
+
+    def test_the_keycloak_database_accepts_the_backup_pods(self):
+        text = (REPO / "platform" / "security" / "keycloak" / "network-policy.yaml").read_text(encoding="utf-8")
+        (policy,) = [d for d in yaml.safe_load_all(text) if d["metadata"]["name"] == "keycloak-db"]
+        # A peer without namespaceSelector means the namespace of the policy, where the CronJobs run.
+        rule = {
+            "from": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "postgres-backup"}}}],
+            "ports": [{"protocol": "TCP", "port": 5432}],
+        }
+        self.assertIn(rule, policy["spec"]["ingress"])
+
+
 class ScriptTest(unittest.TestCase):
     """Runs the rendered shell with fake tools."""
 
