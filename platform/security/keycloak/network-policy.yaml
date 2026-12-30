@@ -10,11 +10,11 @@ spec:
       app.kubernetes.io/name: keycloak
   policyTypes: [Ingress, Egress]
   ingress:
-    # Login page through the ingress, token and key requests from services.
+    # Token and key requests from services.
     - from:
         - namespaceSelector:
             matchExpressions:
-              - {key: kubernetes.io/metadata.name, operator: In, values: [ingress, argocd, monitoring]}
+              - {key: kubernetes.io/metadata.name, operator: In, values: [argocd, monitoring]}
       ports:
         - {protocol: TCP, port: 8080}
     - from:
@@ -46,6 +46,22 @@ spec:
               cnpg.io/cluster: keycloak-db
       ports:
         - {protocol: TCP, port: 5432}
+---
+# Login page through the Cilium gateway, whose traffic has the reserved identity ingress.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: keycloak-gateway
+  namespace: keycloak
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
