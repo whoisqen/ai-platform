@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# Evaluates the NetworkPolicies of the monitoring services offline: allowed and forbidden directions (004 T003).
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+# POLICY_ROOT points at another copy of platform/monitoring, to prove the check can fail.
+python3 -B - "${POLICY_ROOT:-platform/monitoring}" <<'PY'
+import pathlib
+import sys
+
+import yaml
+
+root = pathlib.Path(sys.argv[1])
+NS_LABEL = "kubernetes.io/metadata.name"
+
+
+def pod(namespace, **labels):
+    return {"ns": namespace, "labels": {key.replace("_", "/"): value for key, value in labels.items()}}
+
+
+def named(namespace, name, **extra):
+    return {"ns": namespace, "labels": {"app.kubernetes.io/name": name, **extra}}
+
+
+PODS = {
+    "prometheus": named("monitoring", "prometheus"),
+    "grafana": named("monitoring", "grafana"),
+    "loki": named("monitoring", "loki", **{"app.kubernetes.io/instance": "loki"}),
+    "alertmanager": named("monitoring", "alertmanager"),
+    "kube-state-metrics": named("monitoring", "kube-state-metrics"),
+    "keda": pod("keda", app="keda-operator"),
+    "simulator": {"ns": "models", "labels": {"app.kubernetes.io/instance": "local-simulator"}},
+    "dns": pod("kube-system", **{"k8s-app": "kube-dns"}),
+    "stranger": named("monitoring", "stranger"),
+    "outsider": named("default", "prometheus"),
+    # An address outside the cluster: only ipBlock rules and rules without "to" reach it.
+    "internet": None,
+}
+
+ALLOWED = [
+    ("grafana", "prometheus", 9090),
+    ("keda", "prometheus", 9090),
+    ("prometheus", "alertmanager", 9093),
+    ("prometheus", "kube-state-metrics", 8080),
+    ("prometheus", "keda", 8080),
+    ("prometheus", "simulator", 8000),
+    ("loki", "loki", 9095),
+    *[(name, "dns", 53) for name in ("prometheus", "grafana", "loki", "alertmanager")],
+]
+
+FORBIDDEN = [
+    ("outsider", "prometheus", 9090),
+    ("stranger", "prometheus", 9090),
+    ("stranger", "alertmanager", 9093),
+    ("grafana", "alertmanager", 9093),
+    ("alertmanager", "prometheus", 9090),
+    ("loki", "prometheus", 9090),
+    ("stranger", "loki", 3100),
+    ("outsider", "loki", 3100),
+    ("kube-state-metrics", "loki", 3100),
+    ("stranger", "kube-state-metrics", 8080),
+    # Not connected yet: Grafana has no Loki data source and Prometheus no Loki target (004 T006).
+    ("grafana", "loki", 3100),
+    ("prometheus", "loki", 3100),
+    *[(name, "internet", 443) for name in ("prometheus", "grafana", "loki", "alertmanager", "kube-state-metrics")],
+]
+
+policies = []
+for path in sorted(root.glob("*/network-policy.yaml")):
+    for doc in yaml.safe_load_all(path.read_text(encoding="utf-8")):
+        if doc and doc["kind"] == "NetworkPolicy":
+            doc["metadata"].setdefault("namespace", "monitoring")
+            policies.append(doc)
+if not policies:
+    sys.exit(f"FAIL: no NetworkPolicy under {root}")
+
+
+def matches(selector, labels):
+    for key, value in (selector or {}).get("matchLabels", {}).items():
+        if labels.get(key) != value:
+            return False
+    for expression in (selector or {}).get("matchExpressions", []):
+        if expression["operator"] != "In":
+            sys.exit(f"FAIL: unsupported selector operator {expression['operator']}")
+        if labels.get(expression["key"]) not in expression["values"]:
+            return False
+    return True
+
+
+def peer_matches(peer, other, namespace):
+    if "ipBlock" in peer:
+        return other is None
+    if other is None:
+        return False
+    if "namespaceSelector" in peer:
+        if not matches(peer["namespaceSelector"], {NS_LABEL: other["ns"]}):
+            return False
+    elif other["ns"] != namespace:
+        return False
+    return matches(peer.get("podSelector"), other["labels"])
+
+
+def permits(subject, other, port, direction, peers_key):
+    if subject is None:
+        return True
+    selected = [
+        p for p in policies
+        if p["metadata"]["namespace"] == subject["ns"]
+        and direction in p["spec"]["policyTypes"]
+        and matches(p["spec"]["podSelector"], subject["labels"])
+    ]
+    if not selected:
+        return True
+    for policy in selected:
+        for rule in policy["spec"].get(direction.lower()) or []:
+            ports = [entry["port"] for entry in rule.get("ports", [])]
+            if ports and port not in ports:
+                continue
+            peers = rule.get(peers_key)
+            if not peers or any(peer_matches(p, other, policy["metadata"]["namespace"]) for p in peers):
+                return True
+    return False
+
+
+def allowed(source, target, port):
+    a, b = PODS[source], PODS[target]
+    return permits(a, b, port, "Egress", "to") and permits(b, a, port, "Ingress", "from")
+
+
+failures = [f"blocked: {s} -> {t}:{p}" for s, t, p in ALLOWED if not allowed(s, t, p)]
+failures += [f"open: {s} -> {t}:{p}" for s, t, p in FORBIDDEN if allowed(s, t, p)]
+
+# Datadog uses CiliumNetworkPolicy: nothing may connect in, and the only outside names are its EU site.
+datadog = root / "datadog" / "network-policy.yaml"
+for doc in yaml.safe_load_all(datadog.read_text(encoding="utf-8")):
+    name = doc["metadata"]["name"]
+    spec = doc["spec"]
+    if name == "datadog-agent" and spec["ingress"] != [{}]:
+        failures.append(f"open: {name} accepts connections")
+    for rule in spec["egress"]:
+        for target in rule.get("toFQDNs", []):
+            value = target.get("matchPattern") or target.get("matchName") or ""
+            if not value.endswith(".datadoghq.eu"):
+                failures.append(f"open: {name} reaches {value}")
+        if {"world", "all"} & set(rule.get("toEntities", [])) or "toCIDR" in rule or "toCIDRSet" in rule:
+            failures.append(f"open: {name} reaches addresses outside the cluster")
+
+for failure in failures:
+    print(f"FAIL: {failure}", file=sys.stderr)
+if failures:
+    sys.exit(1)
+print(f"PASS: monitoring network policies ({len(ALLOWED)} allowed, {len(FORBIDDEN)} forbidden directions)")
+PY

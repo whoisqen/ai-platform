@@ -439,3 +439,11 @@ DORA_REPO ?= whoisqen/ai-platform
 
 dora-report:
 	python3 -B scripts/reports/dora.py --repo "$(DORA_REPO)"
+
+MONITORING_NETWORK_VENV := .local/venv-monitoring-network
+
+# Offline after the hashed install; the live check of the same directions needs a cluster.
+test-network-monitoring:
+	python3 -m venv $(MONITORING_NETWORK_VENV)
+	$(MONITORING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_NETWORK_VENV)/bin:$$PATH" tests/network/monitoring_test.sh
