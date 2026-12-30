@@ -81,6 +81,8 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 Для `llamacpp`, а також для `replicas.min: 0` без запланованих запусків, рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` знаходить так лише `local-simulator`. У `local` масштабування 1→3→1 симулятора перевіряє `make demo`.
 
+The technical limit (006 FR-005) is `replicas.max`, and `catalog/schema.json` caps it at 4 per record. The chart itself does not check the cap.
+
 ### Schedule
 
 Pass `schedule.yaml` as a values file (`valueFiles: [values.yaml, ../catalog/prod/<name>.yaml, ../schedule.yaml]`). The chart turns the steps of the record's pool into KEDA cron triggers and takes `minReplicaCount` from `replicas.min`, `always` and `canaryHold`.

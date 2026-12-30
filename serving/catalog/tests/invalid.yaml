@@ -33,3 +33,6 @@
 - case: unknown speculative method
   set: {speculative: {method: ngram, tokens: 3}}
   expect: "$.speculative.method enum"
+- case: replicas above the technical limit
+  set: {replicas: {min: 1, max: 5}}
+  expect: "$.replicas.max maximum"
