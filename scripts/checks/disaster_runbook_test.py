@@ -24,7 +24,7 @@ case "$*" in
   "operator raft snapshot restore"*) cat >/dev/null; exit "${RESTORE_STATUS:-0}" ;;
   "delete auth/kubernetes/role/"*) exit "${ROLE_DELETE_STATUS:-0}" ;;
   "policy write"*) cat >/dev/null ;;
-  "list auth/kubernetes/role") echo "No value found"; exit 2 ;;
+  "list auth/kubernetes/role") exit "${ROLE_LIST_STATUS:-0}" ;;
 esac
 """,
     "mongorestore": """echo "mongorestore $*" >>"$LOG"
@@ -118,9 +118,15 @@ class DisasterRunbookTest(unittest.TestCase):
         self.assertIn("bao policy delete openbao-restore", log)
         self.assertIn("bao list auth/kubernetes/role", log)
         self.assertIn("bao policy list", log)
-        # listing no roles at all exits non-zero in OpenBao and is not a failure of the removal
+        # the administrator role always exists, so a failed role list leaves the removal unverified
+        status, _, _ = self.run_block(script, ROLE_LIST_STATUS="2")
+        self.assertNotEqual(status, 0)
         status, _, _ = self.run_block(script)
         self.assertEqual(status, 0)
+
+    def test_openbao_removal_in_a_new_shell_targets_the_same_cluster(self):
+        section = self.section("Recover in the same location")
+        self.assertRegex(section, r"new shell after [^.\n]*`export KUBECONFIG")
 
     def test_mongodb_password_is_never_written_to_disk_or_arguments(self):
         script = self.blocks("Restore the MongoDB dump")[0]
@@ -136,7 +142,7 @@ class DisasterRunbookTest(unittest.TestCase):
     def test_downloaded_copies_are_private_and_removed(self):
         section = self.section("Before you start")
         self.assertIn("umask 077", section)
-        self.assertRegex(section, r"(?i)delete (them|the downloaded copies)")
+        self.assertRegex(section, r"(?i)delete (them|the downloaded copies)[^.]*stop the recovery")
 
     def test_every_database_with_dumps_has_a_restore_step(self):
         # US2.3: chat history is in MongoDB, so its copies must be listed and restored

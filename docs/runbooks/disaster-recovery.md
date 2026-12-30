@@ -21,7 +21,7 @@ Anything else is lost. The MongoDB jobs are off until `mongodb.enabled`, and wit
 
 1. Collect from the root key store what is needed before OpenBao: the state passphrase, the state access key, Nebius access, the Talos `secrets.yaml`, the OpenBao unseal key, the read key of the backup bucket, `backup_passphrase` and the other NetBird server secrets. The list is in [secrets.md](../secrets.md). Without the unseal key the OpenBao copy is useless.
 2. Write down the start time and the time after every step: recovery time is a required result.
-3. Download the newest copy of each kind from the backup bucket and compare it with its `.sha256` file (`sha256sum -c`). If the newest copy is older than 24 hours, record the data loss before going on. The database dumps hold chat history and account data unencrypted: download into a directory only you can read (`umask 077`) and delete the downloaded copies once [Verify](#verify) passes.
+3. Download the newest copy of each kind from the backup bucket and compare it with its `.sha256` file (`sha256sum -c`). If the newest copy is older than 24 hours, record the data loss before going on. The database dumps hold chat history and account data unencrypted: download into a directory only you can read (`umask 077`) and delete the downloaded copies once [Verify](#verify) passes or when you stop the recovery.
 4. Pick the Git commit. If a copy was made by an older service version than `main` has, deploy the commit from the time of the copy first and upgrade afterwards:
 
    ```bash
@@ -71,7 +71,7 @@ remove_restore_access() {
     read -r BAO_TOKEN; export BAO_TOKEN; status=0
     bao delete auth/kubernetes/role/openbao-restore || status=1
     bao policy delete openbao-restore || status=1
-    bao list auth/kubernetes/role  # exits non-zero when no role is left
+    bao list auth/kubernetes/role || status=1
     bao policy list || status=1
     exit $status'
 }
@@ -95,7 +95,7 @@ unset admin restore
 
 The restored data replaces the policies and roles, so the temporary role disappears with it. Check `bao status` in the new pod: `Sealed false`. A copy taken while a restore role existed brings it back, so run `remove_restore_access` once the new pod is unsealed.
 
-If the attempt was interrupted, or the removal printed an error, the temporary role and policy may stay. Run `remove_restore_access` before doing anything else, in a new shell after defining it and `login` again. Neither of the two lists it prints may contain `openbao-restore`.
+If the attempt was interrupted, or the removal printed an error, the temporary role and policy may stay. Run `remove_restore_access` before doing anything else, in a new shell after running `export KUBECONFIG=.local/talos/prod/kubeconfig` and defining it and `login` again. Neither of the two lists it prints may contain `openbao-restore`.
 
 ### Restore a PostgreSQL dump
 
