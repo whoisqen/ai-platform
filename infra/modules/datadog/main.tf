@@ -65,6 +65,73 @@ locals {
       summary = "Requests are waiting for a free replica of {{model_name.name}} ({{kube_namespace.name}})"
       runbook = "model-queue.md"
     }
+    scale_second_replica_not_ready = {
+      name     = "scale.second_replica_not_ready"
+      signal   = "second-replica"
+      critical = "2"
+      # a missing Deployment is not seen; downtimes keep the 10:00-17:00 window
+      query   = "max(last_5m):max:kubernetes_state.deployment.replicas_ready{kube_deployment:deepseek} by {kube_namespace,kube_deployment} < 2"
+      summary = "DeepSeek ({{kube_namespace.name}}) has fewer than two ready replicas"
+      runbook = "model-not-ready.md#second-deepseek-replica"
+    }
+    # pool_cost.* are Prometheus recording rules: the agent does not collect them, the metric names are unverified
+    cost_budget_50 = {
+      name     = "cost.budget_50"
+      signal   = "cost"
+      critical = "10000"
+      query    = "min(last_1m):max:pool_cost.month_usd{*} >= 10000"
+      summary  = "GPU spend this month reached 50% of the $20,000 budget"
+      runbook  = "cost.md#monthly-budget"
+    }
+    cost_budget_80 = {
+      name     = "cost.budget_80"
+      signal   = "cost"
+      critical = "16000"
+      query    = "min(last_1m):max:pool_cost.month_usd{*} >= 16000"
+      summary  = "GPU spend this month reached 80% of the $20,000 budget"
+      runbook  = "cost.md#monthly-budget"
+    }
+    cost_budget_100 = {
+      name     = "cost.budget_100"
+      signal   = "cost"
+      critical = "20000"
+      query    = "min(last_1m):max:pool_cost.month_usd{*} >= 20000"
+      summary  = "GPU spend this month reached the $20,000 budget"
+      runbook  = "cost.md#monthly-budget"
+    }
+    cost_forecast = {
+      name     = "cost.forecast"
+      signal   = "cost"
+      critical = "20000"
+      query    = "min(last_5m):max:pool_cost.month_forecast_usd{*} > 20000"
+      summary  = "The GPU forecast for this month is over $20,000"
+      runbook  = "cost.md#forecast"
+    }
+    cost_deepseek_day = {
+      name     = "cost.deepseek_day"
+      signal   = "cost"
+      critical = "900"
+      # canary days are not excluded here
+      query   = "min(last_1m):max:pool_cost.deepseek_day_usd{*} > 900"
+      summary = "DeepSeek cost over $900 today"
+      runbook = "cost.md#deepseek-daily-cost"
+    }
+    cost_pool_off_schedule = {
+      name     = "cost.pool_off_schedule"
+      signal   = "pool-schedule"
+      critical = "0"
+      # the night-shift KEDA exception is not reproduced; wildcards in IN are unverified
+      query   = "min(last_30m):max:kubernetes_state.deployment.replicas_desired{kube_deployment IN (deepseek*,qwen-closed*,qwen-code*)} by {kube_namespace,kube_deployment} > 0"
+      summary = "Pool Deployment {{kube_deployment.name}} ({{kube_namespace.name}}) has been running outside the schedule for 30 minutes"
+      runbook = "cost.md#pool-running-outside-the-schedule"
+    }
+  }
+
+  # windows outside 10:00-17:00 on working days
+  second_replica_off_hours = {
+    morning = { days = "MO,TU,WE,TH,FR", from = "2026-12-28", start = "00:00", duration = "600m" }
+    evening = { days = "MO,TU,WE,TH,FR", from = "2026-12-28", start = "17:00", duration = "420m" }
+    weekend = { days = "SA,SU", from = "2027-01-02", start = "00:00", duration = "1d" }
   }
 
   # windows outside 07:50-19:00 on working days; holidays are not known here
@@ -93,7 +160,7 @@ resource "datadog_monitor" "this" {
 
   tags = concat(
     ["managed_by:opentofu", "alert:${each.value.name}", "signal:${each.value.signal}"],
-    each.value.signal == "gpu" ? ["night_page:true"] : [],
+    contains(["gpu", "pool-schedule"], each.value.signal) ? ["night_page:true"] : [],
   )
 }
 
@@ -136,6 +203,53 @@ resource "datadog_downtime_schedule" "model_off_hours" {
       rrule    = "FREQ=WEEKLY;BYDAY=${each.value.days}"
       start    = "${each.value.from}T${each.value.start}:00"
       duration = each.value.duration
+    }
+  }
+
+  display_timezone  = "Europe/Kyiv"
+  notify_end_states = ["alert"]
+  notify_end_types  = ["expired"]
+}
+
+resource "datadog_downtime_schedule" "second_replica_off_hours" {
+  for_each = local.second_replica_off_hours
+
+  scope = "*"
+
+  monitor_identifier {
+    monitor_id = tonumber(datadog_monitor.this["scale_second_replica_not_ready"].id)
+  }
+
+  recurring_schedule {
+    timezone = "Europe/Kyiv"
+
+    recurrence {
+      rrule    = "FREQ=WEEKLY;BYDAY=${each.value.days}"
+      start    = "${each.value.from}T${each.value.start}:00"
+      duration = each.value.duration
+    }
+  }
+
+  display_timezone  = "Europe/Kyiv"
+  notify_end_states = ["alert"]
+  notify_end_types  = ["expired"]
+}
+
+# ends 30 minutes after dayEnd, so the window holds off-schedule points only; holidays are not known
+resource "datadog_downtime_schedule" "pool_day" {
+  scope = "*"
+
+  monitor_identifier {
+    monitor_id = tonumber(datadog_monitor.this["cost_pool_off_schedule"].id)
+  }
+
+  recurring_schedule {
+    timezone = "Europe/Kyiv"
+
+    recurrence {
+      rrule    = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+      start    = "2026-12-28T07:00:00"
+      duration = "750m"
     }
   }
 
