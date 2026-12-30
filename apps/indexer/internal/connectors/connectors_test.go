@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 )
@@ -103,6 +104,25 @@ func TestGitRecoversFromAnInterruptedClone(t *testing.T) {
 	if got := paths(list(t, repo)); !slices.Equal(got, []string{"a.md"}) {
 		t.Fatalf("listed %v", got)
 	}
+}
+
+// Polling and reconciliation list the same source at the same time.
+func TestGitListsConcurrently(t *testing.T) {
+	origin := t.TempDir()
+	git(t, origin, "2026-01-01T00:00:00Z", "init", "-q", "-b", "main")
+	write(t, origin, "a.md", "a")
+	git(t, origin, "2026-01-01T00:00:00Z", "add", "-A")
+	git(t, origin, "2026-01-01T00:00:00Z", "commit", "-qm", "one")
+	repo := &Git{URL: origin, Branch: "main", Dir: filepath.Join(t.TempDir(), "mirror")}
+	var lists sync.WaitGroup
+	for range 8 {
+		lists.Go(func() {
+			if _, err := repo.List(context.Background()); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	lists.Wait()
 }
 
 func git(t *testing.T, dir, date string, args ...string) {
