@@ -37,8 +37,8 @@
 - [ ] T010 [US2] Написати тести прав, вибору моделі, скасування й заборони прямого звернення до моделі в `tests/gateway/routing_test.py`
 - [ ] T011 [US2] Перевірити в Agent Router чергу за відділом і `cache_salt`, записати в `research.md`, розгорнути дві репліки в `apps/gateway/`
 - [x] T012 [US2] Перевіряти токен і групи на шлюзі: `apps/gateway/auth.yaml`
-- [ ] T013 [US2] Налаштувати маршрути відділів у `apps/gateway/routes.yaml`
-- [ ] T014 [US2] Встановити ліміт запиту 200 МБ і час очікування для довгих відповідей у `apps/gateway/limits.yaml`
+- [x] T013 [US2] Налаштувати маршрути відділів у `apps/gateway/routes.yaml`
+- [x] T014 [US2] Встановити ліміт запиту 200 МБ і час очікування для довгих відповідей у `apps/gateway/limits.yaml`
 
 ## Phase 5: User Story 3 - Чотири моделі на одній картці (P2)
 
@@ -65,7 +65,7 @@
 - [ ] T024 [US4] Додати метрики кешу, цілі 80% для агента й 40% для чату та алерт у `observability/alerts/cache.yaml`
 - [x] T025 [US4] Описати порядок промпту: незмінна частина спочатку, дата й ім'я в кінці, у `serving/prompt-order.md`
 - [ ] T026 [US4] Завершувати поточні запити перед зупинкою репліки в `serving/chart/templates/deployment.yaml`
-- [ ] T027 [US4] Увімкнути виявлення повторів і межу міркувань у `serving/catalog/`
+- [x] T027 [US4] Увімкнути виявлення повторів і межу міркувань у `serving/catalog/`
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
