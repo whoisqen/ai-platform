@@ -4,7 +4,7 @@ Coding agent of stage 007: OpenCode in a container on the developer's computer.
 
 ## Container
 
-`Dockerfile` builds OpenCode 1.19.6 on a pinned Node image. `container/compose.yaml` runs it with a read-only root, without capabilities and on a closed network, so the only ways out are:
+`Dockerfile` builds OpenCode 1.19.6 on a pinned Node image. The kernel headers (`linux-libc-dev`) are removed because of critical CVEs with no fixed Node image yet, so C and C++ code cannot be compiled in the container. `container/compose.yaml` runs it with a read-only root, without capabilities and on a closed network, so the only ways out are:
 
 - `proxy`: Envoy, which forwards only the `host:port` addresses given to `container/egress.py`;
 - `relay`: the action log relay (`audit relay` from `apps/mcp-servers`), with its own queue volume and credential.

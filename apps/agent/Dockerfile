@@ -1,6 +1,9 @@
 # Container of the coding agent (007 US5); the closed network comes from container/compose.yaml.
 FROM docker.io/library/node:24.23.0-trixie@sha256:7d914ef53d195fe50cf52f47cf5c3db456b81979a83ebee005f89c88ec2a63e6
 
+# The kernel headers of the base carry critical CVEs and nothing here runs on them; C code cannot be compiled.
+RUN dpkg --purge --force-depends linux-libc-dev
+
 WORKDIR /opt/agent
 COPY container/package.json container/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force && ln -s /opt/agent/node_modules/.bin/opencode /usr/local/bin/opencode
