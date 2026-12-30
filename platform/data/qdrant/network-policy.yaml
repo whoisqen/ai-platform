@@ -1,0 +1,28 @@
+# Only the indexer and the search server reach the index; Qdrant itself opens no connections.
+# The namespaces and labels of both clients are assumptions until their charts exist.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: qdrant
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: qdrant
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: indexer
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: indexer
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mcp-search
+      ports:
+        - {protocol: TCP, port: 6333}
+  egress: []

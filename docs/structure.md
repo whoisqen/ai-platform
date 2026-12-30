@@ -267,14 +267,17 @@ ai-platform-config/
 │   │       ├── connectors/                # 007
 │   │       ├── gaps/                      # 007
 │   │       ├── graph/                     # 007
+│   │       ├── lexical/                   # 007 · keyword terms, copied in mcp-servers search
 │   │       ├── reconcile/                 # 007
 │   │       ├── summaries/                 # 007
 │   │       ├── uploads/                   # 007
 │   │       └── versions/                  # 007
 │   ├── librechat/                         # 007 · чат
 │   │   ├── feedback/                      # 008
+│   │   ├── assistants.yaml                # 007 · generated from assistants/
 │   │   ├── audio.yaml                     # 007
-│   │   └── config.yaml                    # 007
+│   │   ├── config.yaml                    # 007
+│   │   └── render_assistants.py           # 007
 │   ├── mcp-servers/                       # 007 · інструменти для моделей
 │   │   ├── cmd/                           # 007
 │   │   │   ├── actions/                   # 007

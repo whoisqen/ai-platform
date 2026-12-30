@@ -1,0 +1,5 @@
+apiVersion: v2
+name: librechat
+description: Department chat with its MongoDB.
+type: application
+version: 0.1.0

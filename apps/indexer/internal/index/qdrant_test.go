@@ -53,7 +53,7 @@ func TestQdrantRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec.requests = nil
-	point := Point{ID: "id1", Vector: []float32{1, 2}, Payload: Payload{DocID: "s/a", Groups: []string{"hr"}}}
+	point := Point{ID: "id1", Vector: []float32{1, 2}, Payload: Payload{DocID: "s/a", Text: "export", Groups: []string{"hr"}}}
 	if err := q.Upsert(ctx, []Point{point}); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestQdrantRequests(t *testing.T) {
 	}
 	want := []string{
 		`GET /collections/docs null`,
-		`PUT /collections/docs {"vectors":{"distance":"Cosine","size":2}}`,
+		`PUT /collections/docs {"sparse_vectors":{"text":{"modifier":"idf"}},"vectors":{"dense":{"distance":"Cosine","size":2}}}`,
 		`PUT /collections/docs/index?wait=true {"field_name":"doc_id","field_schema":"keyword"}`,
 		`PUT /collections/docs/index?wait=true {"field_name":"groups","field_schema":"keyword"}`,
 		`PUT /collections/docs/points?wait=true {"points":[{"id":"id1","payload":`,
@@ -91,5 +91,24 @@ func TestQdrantError(t *testing.T) {
 	err := q.Upsert(context.Background(), []Point{{ID: "i", Vector: []float32{1}}})
 	if err == nil || strings.Contains(err.Error(), "secret") {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestPointVectors(t *testing.T) {
+	data, err := json.Marshal(Point{ID: "i", Vector: []float32{1}, Payload: Payload{Heading: "Export", Text: "error"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Vector struct {
+			Dense []float32 `json:"dense"`
+			Text  struct {
+				Indices []uint32 `json:"indices"`
+			} `json:"text"`
+		} `json:"vector"`
+	}
+	// The sparse vector covers the heading and the body.
+	if err := json.Unmarshal(data, &got); err != nil || len(got.Vector.Dense) != 1 || len(got.Vector.Text.Indices) != 2 {
+		t.Fatalf("%v %s", err, data)
 	}
 }
