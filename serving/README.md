@@ -27,6 +27,23 @@ The publisher's FP8 checkpoint of Qwen4-35B-A3B is used because the base weights
 
 vLLM flags were checked against the v0.36.0 sources only; no record has been started on a GPU. Not verified: `nvfp4` KV cache with Qwen4, DSpark and MTP speculative decoding, host memory limits for DeepSeek. `limits.videoFrames` is a sampling default, and `limits.audioMB` is not passed to vLLM.
 
+## Schedule and monthly cost
+
+`schedule.yaml` sets DeepSeek replicas on workdays (Europe/Kyiv): one from 07:00, two from 09:30 (ready by 10:00), one from 17:00, zero from 19:00 and on weekends and holidays (start on request). `closed` and `code` run one replica 07:30-19:00; `shared` runs one always. A replica must finish its in-flight answers before it stops (up to 15 minutes).
+
+Estimate from `prices.yaml` (on-demand, 21 workdays, 30-day month), budget $20,000:
+
+| Pool | Calculation | USD per month |
+| --- | --- | --- |
+| `deepseek` | 19.5 h x 21 x 8 GPU x $5.40 | 17,690.40 |
+| `closed`, `code` | 2 x 11.5 h x 21 x $1.80 | 869.40 |
+| `shared` | 720 h x $1.80 | 1,296.00 |
+| Total | | 19,855.80 |
+
+It excludes taxes, disks, CPU nodes, network, object storage, replicas added by load, on-request and night-shift starts, drain and empty-node delay (about $300 per month for DeepSeek with 10 minutes per stop) and canary releases. The headroom is about $144: a 22-workday month (about $20,740) or the empty-node delay exceeds the budget.
+
+Not implemented yet: nothing applies `schedule.yaml` to KEDA (006 T008), the chart sets no termination grace period for draining (006 T012), and there is no alert for a missing second replica (006 T028).
+
 ## Чарт
 
 `chart/` розгортає один сервер моделі: `Deployment`, `Service` і `NetworkPolicy`. Один реліз на модель, запис каталогу передається файлом значень:
