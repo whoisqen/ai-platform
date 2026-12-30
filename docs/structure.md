@@ -471,6 +471,7 @@ ai-platform-config/
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
+│   │   ├── fake_gpu_test.py               # 005
 │   │   ├── example_app_test.sh            # 002
 │   │   ├── ingress_test.sh                # 002
 │   │   ├── keda_test.sh                   # 006

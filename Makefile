@@ -241,6 +241,11 @@ test-grafana:
 	$(MONITORING_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	PATH="$(CURDIR)/$(MONITORING_VENV)/bin:$$PATH" tests/observability/grafana_test.sh
 
+test-fake-gpu:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/gitops/fake_gpu_test.py
+
 test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
 	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi

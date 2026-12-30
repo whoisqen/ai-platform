@@ -1,0 +1,92 @@
+# Watches labelled nodes, writes their topology and labels them for the device plugin.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: status-updater
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fake-status-updater
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [""]
+    resources: [nodes/status]
+    verbs: [patch]
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [resource.k8s.io]
+    resources: [resourceclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [daemonsets]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fake-status-updater
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: fake-status-updater}
+subjects:
+  - {kind: ServiceAccount, name: status-updater, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fake-status-updater
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fake-status-updater
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: fake-status-updater}
+subjects:
+  - {kind: ServiceAccount, name: status-updater, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: status-updater
+  labels: {app: status-updater}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: status-updater}
+  template:
+    metadata:
+      labels: {app: status-updater}
+      annotations:
+        checksum/topology: {{ toYaml .Values.topology | sha256sum }}
+    spec:
+      serviceAccountName: status-updater
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: status-updater
+          image: {{ .Values.images.statusUpdater }}
+          env:
+            - {name: TOPOLOGY_CM_NAME, value: topology}
+            - {name: TOPOLOGY_CM_NAMESPACE, value: {{ .Release.Namespace }}}
+            - {name: FAKE_GPU_OPERATOR_NAMESPACE, value: {{ .Release.Namespace }}}
+            - {name: RESOURCE_RESERVATION_NAMESPACE, value: runai-reservation}
+          resources:
+            {{- toYaml .Values.resources.statusUpdater | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
