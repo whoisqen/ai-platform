@@ -74,6 +74,24 @@ Limitations:
 - The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against `requestTimeout`, so a long queue ends in a timeout error.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
 
+## Semantic cache
+
+Off by default (`semantic-cache.yaml`, decision in [research.md](../../specs/005-model-serving/research.md)). It may be enabled only with a passing report in `docs/verification/semantic-cache.md` (005 T049). With `enabled: true` and the token check on, the chart adds:
+
+- on the gateway `models`, the route `models-semantic-cache`: `general` requests with `x-semantic-cache: eligible` and `x-authz-tenant-id: <department>`;
+- authorization that accepts a department value only from a token with that group; another department gets 403;
+- an internal gateway `models-cache` (ClusterIP, reachable only from the Envoy of `models`) with one listener per department;
+- behind each listener, the department's own vLLM Semantic Router v0.5.0, which answers from its cache, and then Qwen;
+- one router configuration per department, the ConfigMap `semantic-cache/semantic-cache-router-<department>`: threshold 0.95 and TTL 3600 seconds (assumptions), entries in memory.
+
+**Access before cache**: the gateway `models` has no cache processor. A request leaves it only after the token, department and model checks, whatever the order of its filters. Departments share no listener, router or memory.
+
+A request with `x-reasoning: on`, without the mark or without the department goes to the model directly, and the router does not cache requests with tools or tool results. If the router or the cache gateway fails, `models` retries the model directly.
+
+The calling service sets both headers. It must send the mark only when the answer uses no access-restricted document and no personal data: the gateway cannot tell. A client with a valid token can set them too, which affects only the cache of its own department. The stage 007 chat does not send them yet, so every request bypasses the cache.
+
+Before enabling: deploy the routers (chart, pinned images, signature policy, ingress from `models-cache` only) and let Qwen accept `models-cache` in its catalog `network.ingressFrom`. Neither is done. Nothing here ran against a router or a live cluster; see the unverified list in research.md. Traffic between the gateways and the routers is not encrypted.
+
 ## Check
 
 Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).

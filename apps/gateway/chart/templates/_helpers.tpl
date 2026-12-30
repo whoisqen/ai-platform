@@ -10,3 +10,66 @@
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{/* One rule of an AIGatewayRoute. */}}
+{{- define "gateway.rule" -}}
+{{- $rule := .rule }}
+{{- $salts := .salts }}
+{{- $queue := .queue }}
+{{- $limits := .limits -}}
+- matches:
+    - headers:
+        - {type: Exact, name: x-ai-eg-model, value: {{ $rule.model | quote }}}
+        {{- range $name, $value := $rule.headers }}
+        - {type: Exact, name: {{ $name }}, value: {{ $value | quote }}}
+        {{- end }}
+  {{- if $rule.name }}
+  name: {{ $rule.name }}
+  {{- end }}
+  backendRefs:
+    {{- range $priority, $ref := $rule.refs }}
+    - name: {{ $ref.backend }}
+      {{- if gt (len $rule.refs) 1 }}
+      priority: {{ $priority }}
+      {{- end }}
+      {{- if $ref.kwargs }}
+      {{- $salt := index $salts $rule.model }}
+      modelNameOverride: {{ $ref.modelName | default $ref.backend }}
+      bodyMutation:
+        # A top-level reasoning_effort or chat_template would override the mode below.
+        remove: [reasoning_effort, chat_template{{ if not $salt }}, cache_salt{{ end }}]
+        set:
+          - path: chat_template_kwargs
+            value: {{ toJson $ref.kwargs | quote }}
+          - path: priority
+            value: {{ (hasKey $queue.models $rule.model | ternary (index $queue.models $rule.model) $queue.default) | toString | quote }}
+          {{- if $salt }}
+          - path: cache_salt
+            value: {{ toJson $salt | quote }}
+          {{- end }}
+          {{- if has $rule.model $limits.models }}
+          - path: thinking_token_budget
+            value: {{ $limits.thinkingTokenBudget | int | toString | quote }}
+          {{- end }}
+      {{- end }}
+    {{- end }}
+  {{- if $rule.headers }}
+  excludeFromModelsEndpoint: true
+  {{- end }}
+  timeouts:
+    request: {{ .timeout }}
+{{- end }}
+
+{{/* Semantic cache settings with the values override; empty while the cache is off. */}}
+{{- define "gateway.semanticCache" -}}
+{{- $cache := .Files.Get "semantic-cache.yaml" | fromYaml }}
+{{- if not (hasKey $cache "enabled") }}
+{{- fail "semantic-cache.yaml is missing or has no enabled switch" }}
+{{- end }}
+{{- range $key, $value := .Values.semanticCache }}
+{{- $_ := set $cache $key $value }}
+{{- end }}
+{{- if and .Values.auth.enabled (not .Values.canaryOnly) $cache.enabled }}
+{{- toYaml $cache }}
+{{- end }}
+{{- end }}

@@ -184,9 +184,11 @@ class SchemaTest(unittest.TestCase):
                     schema["properties"]["metadata"] = {"type": "object"}
                     file = f"{crd['spec']['names']['kind'].lower()}-{crd['spec']['group']}-{version['name']}.json"
                     (work / file).write_text(json.dumps(schema))
-            (work / "render.yaml").write_text(yaml.safe_dump_all(gateway.render()))
-            run("kubeconform", "-strict", "-schema-location", "default", "-schema-location",
-                str(work / "{{.ResourceKind}}-{{.Group}}-{{.ResourceAPIVersion}}.json"), str(work / "render.yaml"))
+            # The second render has the semantic cache on (005 T047).
+            for i, options in enumerate([(), ("--set", "semanticCache.enabled=true")]):
+                (work / f"render-{i}.yaml").write_text(yaml.safe_dump_all(gateway.render(*options)))
+                run("kubeconform", "-strict", "-schema-location", "default", "-schema-location",
+                    str(work / "{{.ResourceKind}}-{{.Group}}-{{.ResourceAPIVersion}}.json"), str(work / f"render-{i}.yaml"))
 
 
 def run(*args):
