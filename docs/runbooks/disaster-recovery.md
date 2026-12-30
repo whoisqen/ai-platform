@@ -11,10 +11,11 @@ This procedure was written from the code and has not been run. [Not verified](#n
 | Infrastructure | Git and the OpenTofu state | current |
 | OpenBao (all service secrets) | `openbao/` in the backup bucket | up to 6 hours |
 | PostgreSQL databases | `6h/postgres/`, `daily/postgres/`, `weekly/postgres/` | up to 6 hours |
+| MongoDB (chat history), once [its backup jobs](../../platform/data/backup/README.md) are on | `6h/mongodb/`, `daily/mongodb/`, `weekly/mongodb/` | up to 6 hours |
 | NetBird (VPN) | `6h/netbird/`, `daily/netbird/`, `weekly/netbird/` | up to 6 hours |
 | Model weights | downloaded again, checked by sha256 | not a copy |
 
-Anything else is lost. MongoDB, Neo4j and Qdrant have no copies yet (stage 007). Copies are deleted after 3 days (`6h/`), 14 days (`daily/`, `openbao/`) and 56 days (`weekly/`): see [retention.tf](../../infra/modules/storage/retention.tf).
+Anything else is lost. The MongoDB jobs are off until `mongodb.enabled`, and without them chat history is lost. Neo4j has no copies; the Qdrant index has none and is rebuilt from the sources. Copies are deleted after 3 days (`6h/`), 14 days (`daily/`, `openbao/`) and 56 days (`weekly/`): see [retention.tf](../../infra/modules/storage/retention.tf).
 
 ## Before you start
 
@@ -38,9 +39,23 @@ Never delete the old buckets, weights filesystem or servers during recovery.
 5. Delivery: install Argo CD from `platform/delivery/argocd/`.
 6. OpenBao: create the Secret `openbao-unseal` from the saved key and the TLS Secrets, then install [OpenBao](../../platform/security/openbao/README.md) on an empty volume and restore the snapshot (below).
 7. Secrets: install [External Secrets](../../platform/security/external-secrets/README.md) and check that the Secrets appear.
-8. Databases: install the [PostgreSQL operator](../../platform/data/postgres/README.md), create the database clusters and restore each dump (below).
+8. Databases: install the [PostgreSQL operator](../../platform/data/postgres/README.md), create the database clusters and restore each dump (below). Restore the MongoDB dump (below) before the chat application takes requests.
 9. Services: Keycloak, then the `services` state, then monitoring, the [gateway](../../apps/gateway/README.md) and the [models](../../serving/README.md).
 10. Turn the [backup jobs](../../platform/data/backup/README.md) on again only after checks 1 to 5 in [Verify](#verify) pass (check 6 needs the jobs), so that empty databases are not stored as the newest copy.
+
+### Restore the MongoDB dump
+
+Stop the chat application first. The password stays inside the pod:
+
+```bash
+dump=path/to/copy.archive.gz  # the downloaded and verified copy
+kubectl -n librechat exec -i librechat-mongodb-0 -c mongodb -- sh -c '
+  umask 077
+  printf "password: \"%s\"\n" "$MONGO_INITDB_ROOT_PASSWORD" >/tmp/restore.yaml
+  mongorestore --config=/tmp/restore.yaml --username="$MONGO_INITDB_ROOT_USERNAME" --authenticationDatabase=admin \
+    --drop --gzip --archive --nsInclude="LibreChat.*"
+  status=$?; rm /tmp/restore.yaml; exit $status' <"$dump"
+```
 
 ### Restore the OpenBao snapshot
 
@@ -143,6 +158,7 @@ If there is no 8 x H200 server in the new location, start the Qwen pools and lea
 - No step was run on Nebius or on a restored cluster. The full destroy-and-restore test (009 T007) does not exist yet.
 - The prod profile under `clusters/` and the Argo CD applications for OpenBao, PostgreSQL and the backup jobs are not in the repository, so their installation here is manual.
 - No database `Cluster` is defined yet, so the PostgreSQL names above are placeholders.
+- The `mongorestore` into the chat database pod was never run, only the dump and restore between throwaway containers (`make test-restore-mongo`).
 - The OpenBao restore and the `pg_restore` into a CloudNativePG pod were never run.
 - The relocation target of one working day has not been measured. Free GPUs on the day of the move are unknown.
 - Card memory in [gpu-types.yaml](../../serving/catalog/gpu-types.yaml) was not read from a server.

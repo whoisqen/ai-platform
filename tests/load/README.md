@@ -83,4 +83,4 @@ Limits of the script:
 
 - Latency is the full answer time and the time to the first byte. The first byte equals the first token only if the server sends no headers before it.
 - A search or files unit spends part of its time in the search call or upload, so concurrent generations are below 115 by that share.
-- The search call and the upload have not run against real services: `search_docs` (007 T018) and the chat app do not exist yet.
+- The search call and the upload have not run against real services.

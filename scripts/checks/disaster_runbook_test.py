@@ -55,6 +55,12 @@ class DisasterRunbookTest(unittest.TestCase):
         self.assertIn("bao delete auth/kubernetes/role/openbao-restore", section)
         self.assertIn("bao policy delete openbao-restore", section)
 
+    def test_every_database_with_dumps_has_a_restore_step(self):
+        # US2.3: chat history is in MongoDB, so its copies must be listed and restored
+        self.assertTrue((ROOT / "platform/data/backup/templates/mongodb.yaml").is_file())
+        self.assertIn("`6h/mongodb/`", self.section("What is recovered"))
+        self.assertIn("mongorestore", self.section("Recover in the same location"))
+
     def test_backup_prefixes_match_retention(self):
         prefixes = re.findall(r'(?m)^\s+"([a-z0-9]+/)"\s+= \d+', read("infra/modules/storage/retention.tf"))
         self.assertTrue(prefixes)
