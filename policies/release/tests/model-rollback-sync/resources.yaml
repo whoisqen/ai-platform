@@ -363,10 +363,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
@@ -395,10 +395,10 @@ spec:
     path: apps/gateway/chart
     helm:
       valueFiles:
-      - values.yaml
-      - values-local.yaml
-      - ../routes.yaml
-      - ../canary.yaml
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
