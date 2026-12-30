@@ -1,0 +1,28 @@
+# Only the indexer and the graph server reach Neo4j; Neo4j itself opens no connections.
+# The namespaces and labels of both clients are assumptions until their charts exist.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: neo4j
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: neo4j
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: indexer
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: indexer
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mcp-graph
+      ports:
+        - {protocol: TCP, port: 7474}
+  egress: []

@@ -387,6 +387,14 @@ test-search-qdrant:
 	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/indexer test -count=1 -tags qdrant -run LiveQdrant ./internal/index/; \
 	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/mcp-servers test -count=1 -tags qdrant -run LiveQdrant ./internal/search/
 
+NEO4J_VENV := .local/venv-neo4j
+
+# Offline after the hashed install: the manifests are plain YAML, kyverno applies the policies.
+test-neo4j:
+	python3 -m venv $(NEO4J_VENV)
+	$(NEO4J_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NEO4J_VENV)/bin/python -B tests/gitops/neo4j_test.py
+
 # Same image as platform/data/neo4j.
 NEO4J_TEST_IMAGE := docker.io/library/neo4j:5.26.35-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
 
