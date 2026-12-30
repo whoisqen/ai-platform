@@ -19,6 +19,8 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # Anything that could act on a cost series or alert; platform/monitoring only shows and routes them.
 CONSUMERS = ("apps", "serving", "platform", "clusters", "policies", "infra", "assistants", "images")
+# The Datadog module only declares monitors that notify about cost.
+EXEMPT = (("platform", "monitoring"), ("infra", "modules", "datadog"))
 COST_NAME = re.compile(r"pool_cost:|\bcost\.(?:budget_\d+|forecast|deepseek_day|pool_off_schedule|pool_hourly)\b")
 SUFFIXES = {".yaml", ".yml", ".json", ".go", ".py", ".sh", ".tf", ".hcl", ".tpl", ".js"}
 NOTIFIERS = {"name", "webhook_configs", "jira_configs", "email_configs", "slack_configs"}
@@ -26,12 +28,12 @@ BUDGET_ALERTS = {"cost.budget_50", "cost.budget_80", "cost.budget_100"}
 
 
 def consumers(root):
-    """Files outside monitoring that mention a cost series or alert."""
+    """Files outside monitoring and Datadog that mention a cost series or alert."""
     found = []
     for top in CONSUMERS:
         for path in sorted((root / top).rglob("*")):
             relative = path.relative_to(root)
-            if relative.parts[:2] == ("platform", "monitoring") or path.suffix not in SUFFIXES:
+            if any(relative.parts[: len(e)] == e for e in EXEMPT) or path.suffix not in SUFFIXES:
                 continue
             if path.is_file() and COST_NAME.search(path.read_text(encoding="utf-8", errors="ignore")):
                 found.append(str(relative))
@@ -54,6 +56,14 @@ class NoBlockTest(unittest.TestCase):
             (root / "apps" / "gateway").mkdir(parents=True)
             (root / "apps" / "gateway" / "limit.yaml").write_text("when: cost.budget_100\n")
             self.assertEqual(consumers(root), ["apps/gateway/limit.yaml"])
+
+    def test_only_the_datadog_module_is_exempt_under_infra(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for module in ("datadog", "other"):
+                (root / "infra" / "modules" / module).mkdir(parents=True)
+                (root / "infra" / "modules" / module / "main.tf").write_text('name = "cost.budget_100"\n')
+            self.assertEqual(consumers(root), ["infra/modules/other/main.tf"])
 
     def test_receivers_only_notify(self):
         for name in ("values.yaml", "values-prod.yaml"):
