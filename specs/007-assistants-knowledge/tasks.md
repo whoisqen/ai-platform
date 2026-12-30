@@ -89,8 +89,8 @@
 
 Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050. Depends on T035, T036, T037 and on 004 T010 and T022.
 
-- [ ] T047 [US5] Write failing tests of the action log in `tests/agent/audit_test.py`: all fields of allowed and denied actions, a canary secret in a command is masked, no prompt, response or file content (including heredocs), update and delete refused, 30-day move to the archive and 12-month expiry, and collector outage: reads allowed, changes and commands queued and delivered later, blocked when the queue is full or unwritable
-- [ ] T048 [US5] Implement the append-only collector in `apps/mcp-servers/cmd/audit/` and `apps/mcp-servers/internal/audit/`: starter from the verified token, masking before any write with the T035 `redact` package, inline file bodies removed, insert-only database role
+- [x] T047 [US5] Write failing tests of the action log in `tests/agent/audit_test.py`: all fields of allowed and denied actions, a canary secret in a command is masked, no prompt, response or file content (including heredocs), update and delete refused, 30-day move to the archive and 12-month expiry, and collector outage: reads allowed, changes and commands queued and delivered later, blocked when the queue is full or unwritable
+- [x] T048 [US5] Implement the append-only collector in `apps/mcp-servers/cmd/audit/` and `apps/mcp-servers/internal/audit/`: starter from the verified token, masking before any write with the T035 `redact` package, inline file bodies removed, insert-only database role
 - [ ] T049 [US5] Report agent actions from an OpenCode plugin in `apps/agent/plugins/action-log/`, with the collector among the allowed addresses of the agent container and no storage credentials; when the collector is unavailable, allow reads and block changes and commands unless the masked record enters a bounded local queue the agent cannot write to, delivered later
 - [ ] T050 [US5] Archive records older than 30 days to S3 with zstd and delete them automatically within 12 months of the action, in `apps/mcp-servers/internal/audit/`, aligned with 004 FR-011, T010 and the retention rules of T022
 
