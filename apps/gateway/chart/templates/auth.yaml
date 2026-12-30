@@ -1,4 +1,4 @@
-{{- if .Values.auth.enabled }}
+{{- if and .Values.auth.enabled (not .Values.canaryOnly) }}
 {{- $auth := .Files.Get "auth.yaml" | fromYaml }}
 {{- if or (not $auth.models) (not $auth.closed) }}
 {{- fail "auth.yaml: missing or has no models and closed departments" }}

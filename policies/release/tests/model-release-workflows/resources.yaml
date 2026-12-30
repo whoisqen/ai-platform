@@ -1,0 +1,163 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: allowed
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+  arguments:
+    parameters:
+      - name: change
+        value: model
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: other-account
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+  arguments:
+    parameters:
+      - name: change
+        value: model
+  serviceAccountName: model-premerge
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: own-templates
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+  arguments:
+    parameters:
+      - name: change
+        value: model
+  templates:
+    - name: x
+      container:
+        image: x
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: secret-volume
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+  arguments:
+    parameters:
+      - name: change
+        value: model
+  volumes:
+    - name: s
+      secret:
+        secretName: model-release-github
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: other-template
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-premerge
+  arguments:
+    parameters:
+      - name: change
+        value: model
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: cluster-template
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+    clusterScope: true
+  arguments:
+    parameters:
+      - name: change
+        value: model
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: pod-patch
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+  arguments:
+    parameters:
+      - name: change
+        value: model
+  podSpecPatch: '{}'
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: parameter-from-config
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+  arguments:
+    parameters:
+      - name: change
+        valueFrom:
+          configMapKeyRef:
+            name: a
+            key: b
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: no-template-ref
+  namespace: model-tests
+spec:
+  arguments:
+    parameters:
+      - name: change
+        value: model
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: preloaded-status
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+  arguments:
+    parameters:
+    - name: change
+      value: model
+status:
+  storedWorkflowTemplateSpec:
+    serviceAccountName: model-premerge
+    templates:
+    - name: x
+      container:
+        image: x
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: other-repository
+  namespace: model-tests
+spec:
+  workflowTemplateRef:
+    name: model-tests
+  arguments:
+    parameters:
+    - name: change
+      value: model
+    - name: repository
+      value: someone/else

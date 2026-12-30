@@ -1,0 +1,26 @@
+# Canary routes, separate so that rollback can stop their sync alone (008 T012, T014).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: model-canary
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "7"
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles: [values.yaml, values-local.yaml, ../routes.yaml, ../canary.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
