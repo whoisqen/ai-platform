@@ -22,6 +22,12 @@ spec:
       message: a single step cannot be run without the input check and the audit record
     - expression: "!has(object.spec.arguments) || object.spec.arguments.all(k, k == 'parameters')"
       message: the form takes parameters only
+    # Argo expands templates inside values more than once, so a step could read another value than the plan checked.
+    - expression: >-
+        !has(object.spec.arguments) || !has(object.spec.arguments.parameters)
+        || object.spec.arguments.parameters.all(p, p.all(k, k in ['name', 'value'])
+        && (!has(p.value) || !string(p.value).contains('{{')))
+      message: a parameter is a name and a plain value without double braces
     - expression: "!has(object.status) || object.status.all(k, k in ['startedAt', 'finishedAt'])"
       message: a new workflow cannot carry a stored specification
 ---

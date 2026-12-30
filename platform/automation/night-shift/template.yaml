@@ -131,7 +131,8 @@ spec:
               "until": end.isoformat(),
               "pools": ",".join(pools),
               "cost": f"{sum(PRICES[p] for p in pools) * seconds / 3600:.2f}",
-              "reason": json.dumps(reason),
+              # YAML in Kubernetes refuses JSON surrogate pairs, so characters above U+FFFF use its long escape
+              "reason": '"' + "".join(json.dumps(c)[1:-1] if ord(c) <= 0xFFFF else f"\\U{ord(c):08x}" for c in reason) + '"',
           }
           for name, value in outputs.items():
               pathlib.Path(os.environ["OUT"], name).write_text(str(value), encoding="utf-8")

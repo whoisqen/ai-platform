@@ -164,6 +164,20 @@ class Admission(unittest.TestCase):
         # the controller runs a stored spec from the status instead of the template
         self.assertFalse(self.admitted(status={"storedWorkflowTemplateSpec": {"entrypoint": "main"}}))
 
+    def test_parameters_are_plain_names_and_values(self):
+        full = [{"name": name, "value": value} for name, value in
+                (("until", "06:00"), ("reason", "реліз {prod}"), ("closed", "yes"), ("code", "no"), ("deepseek", "no"))]
+        self.assertTrue(self.admitted({"arguments": {"parameters": full}}))
+        # Argo expands a template inside a value again, so the plan and a later step could read different pools
+        for name, parameter in (
+            ("expression", {"name": "deepseek", "value": "{{=sprig.now().Unix() > 0 ? 'yes' : 'no'}}"}),
+            ("tag", {"name": "reason", "value": "{{workflow.name}}"}),
+            ("config map value", {"name": "reason", "valueFrom": {"configMapKeyRef": {"name": "a", "key": "b"}}}),
+            ("templated default", {"name": "code", "value": "no", "default": "{{=1}}"}),
+        ):
+            with self.subTest(name):
+                self.assertFalse(self.admitted({"arguments": {"parameters": full + [parameter]}}))
+
     def test_the_policy_denies_in_the_namespace_of_the_form(self):
         binding = one(documents(NIGHT_SHIFT / "admission.yaml"), "ValidatingAdmissionPolicyBinding", "night-shift-form-only")
         self.assertEqual(binding["spec"]["policyName"], "night-shift-form-only")
@@ -232,6 +246,11 @@ class EndOfShift(unittest.TestCase):
 
     def test_reason_is_quoted_for_the_manifest(self):
         reason = 'fix "prod"\n  injected: true'
+        self.assertEqual(yaml.safe_load("reason: " + self.ok(reason=reason)["reason"]), {"reason": reason})
+
+    def test_reason_outside_the_basic_plane_stays_valid_for_kubernetes(self):
+        reason = "реліз \U0001F680"
+        # the YAML parser of Kubernetes refuses surrogate escapes, PyYAML keeps them as two characters
         self.assertEqual(yaml.safe_load("reason: " + self.ok(reason=reason)["reason"]), {"reason": reason})
 
 
