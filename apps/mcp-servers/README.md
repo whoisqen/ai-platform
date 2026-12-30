@@ -43,7 +43,7 @@ Groups come only from the verified token. Closed nodes and links are not shown, 
 | `NEO4J_URL` | HTTP address; without it the tool answers `unavailable` |
 | `NEO4J_USER`, `NEO4J_PASSWORD` | Required with the URL |
 
-`make test-knowledge` (needs Docker) builds a graph with the indexer in a real Neo4j and reads it through this server.
+`make test-graph` (needs Docker) builds a graph with the indexer in a real Neo4j and reads it through this server.
 
 ## actions tools
 
