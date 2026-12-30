@@ -132,6 +132,11 @@ class AlertsTest(unittest.TestCase):
         for name, price in deployment_prices().items():
             self.assertEqual([float(v) for sel, v in terms if selects(sel, name)], [price], name)
 
+    def test_cost_rule_backends_are_catalog_deployments(self):
+        # The rule joins the gateway backend name to the Deployment name; a mismatch would drop the cost silently.
+        routes = yaml.safe_load((ROOT / "apps" / "gateway" / "routes.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(set(routes["departments"]["backends"]), set(deployment_prices()))
+
     def test_only_gpu_pages_at_night(self):
         paged = {r["alert"] for r in self.alerts if r.get("labels", {}).get("night_page")}
         self.assertEqual(paged, {"gpu.idle_at_night"})
