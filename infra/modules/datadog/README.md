@@ -15,6 +15,7 @@
 | `gpu.idle_at_night` | один і щоденний простій 07:00–19:30 у робочі дні | `dcgm.gpu_utilization` |
 | `scale.model_not_ready` | one monitor and three downtimes outside 07:50-19:00 on working days | `kubernetes_state.deployment.replicas_ready` |
 | `model.waiting` | one | `vllm.num_requests.waiting` |
+| `model.cache_hit_ratio` | two, tagged `signal:agent` and `signal:chat` | `vllm.prefix_cache.hits` and `vllm.prefix_cache.queries` |
 
 ## Що відтворено не повністю
 
@@ -47,6 +48,11 @@
 
 - the window is 1 minute instead of 30 seconds, and `keep_firing_for` is not reproduced;
 - the agent does not scrape vLLM yet, so the metric and the `model_name` tag are unverified.
+
+`model.cache_hit_ratio`:
+
+- the floor of 100 prompt tokens per second is not reproduced, so low traffic can raise a notification;
+- the agent does not scrape vLLM yet, so the metric names and the `model_name` tag are unverified.
 
 Загалом:
 

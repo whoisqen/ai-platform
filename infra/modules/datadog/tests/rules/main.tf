@@ -11,15 +11,19 @@ locals {
   ])
 
   # a new alert without a threshold pattern deliberately breaks the test here
+  # one alert name may carry a rule per client, then the client is part of the key
+  keyed = { for rule in local.rules : join("/", compact([rule.alert, try(rule.labels.client, "")])) => rule }
+
   threshold_patterns = {
     "service.up"              = "\\) == (\\d+)"
     "backup.job_last_success" = "> (\\d+)"
     "gpu.idle_at_night"       = "gpu:utilization:ratio\\) == (\\d+)"
     "scale.model_not_ready"   = "\\) == (\\d+)"
     "model.waiting"           = "> (\\d+)"
+    "model.cache_hit_ratio"   = "\\) < ([0-9.]+)"
   }
 
-  expr = { for rule in local.rules : rule.alert => rule.expr }
+  expr = { for key, rule in local.keyed : key => rule.expr }
 }
 
 output "names" {
@@ -29,16 +33,16 @@ output "names" {
 output "thresholds" {
   value = {
     for name, expr in local.expr :
-    name => one(distinct(flatten(regexall(local.threshold_patterns[name], expr))))
+    name => one(distinct(flatten(regexall(local.threshold_patterns[split("/", name)[0]], expr))))
   }
 }
 
 output "windows" {
-  value = { for rule in local.rules : rule.alert => rule["for"] }
+  value = { for key, rule in local.keyed : key => rule["for"] }
 }
 
 output "runbooks" {
-  value = { for rule in local.rules : rule.alert => rule.annotations.runbook_url }
+  value = { for key, rule in local.keyed : key => rule.annotations.runbook_url }
 }
 
 output "day_hours" {
