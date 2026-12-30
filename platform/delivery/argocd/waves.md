@@ -14,6 +14,7 @@
 | 8 | `external-secrets` | Стежить за простором імен `postgres` |
 | 9 | `openbao` | Мережеві правила відкривають його лише для подів External Secrets |
 | 10 | `loki`, `grafana` | Спостережуваність; `grafana` читає `prometheus` |
+| 11 | `qdrant` | Vector index of spec 007, only in `local`; last, so its failure holds back nothing |
 
 ## Applications of other profiles
 

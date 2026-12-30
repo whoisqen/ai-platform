@@ -125,8 +125,13 @@ local-purge:
 test-cluster:
 	mise exec -- bash tests/cluster/local_test.sh
 
-# Brings the local cluster up and runs the end-to-end demo check on it.
-demo: local test-demo
+# Brings the local cluster up, then shows chat, permissions and masking and checks the cluster with scaling.
+demo: local
+	mise exec -- scripts/local/demo.sh
+
+# The part of make demo that needs no cluster: Go, Python and openssl.
+test-demo-chat:
+	python3 -B tests/chat/demo_test.py
 
 test-demo:
 	mise exec -- tests/e2e/demo_test.sh

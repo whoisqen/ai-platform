@@ -432,6 +432,7 @@ ai-platform-config/
 │   │   ├── bootstrap-secrets.sh           # 003
 │   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
+│   │   ├── demo_scenario.py               # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
 │   │   ├── down.sh                        # 001
@@ -473,7 +474,8 @@ ai-platform-config/
 │   │   └── component_stop_test.sh         # 009
 │   ├── chat/                              # 007
 │   │   ├── actions_test.py                # 007
-│   │   └── chat_test.py                   # 007
+│   │   ├── chat_test.py                   # 007
+│   │   └── demo_test.py                   # 007 · offline part of make demo
 │   ├── ci/                                # 002
 │   │   ├── infra_apply_test.sh                # 002
 │   │   ├── fork_secrets_test.py               # 002
