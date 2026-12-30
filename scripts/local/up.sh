@@ -127,6 +127,29 @@ platform_secrets() {
       --from-literal=jwks-url=$keycloak/certs >/dev/null
 }
 
+# the model image goes to the local registry; its tag is the hash of the only build input
+publish_model_image() {
+  local context=$repo/images/local-model tag reference push_address
+  tag=df-$(sha256sum "$context/Dockerfile" | cut -c1-12)
+  push_address=$("$repo/scripts/local/registry.sh" push-address)
+  if curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.index.v1+json' -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+    -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' "http://$push_address/v2/local-model/manifests/$tag" 2>/dev/null; then
+    echo "local-model:$tag is already in the registry"
+    return
+  fi
+  docker image inspect "local-model:$tag" >/dev/null 2>&1 || docker build -t "local-model:$tag" "$context"
+  reference=$push_address/local-model:$tag
+  docker tag "local-model:$tag" "$reference"
+  docker push --quiet "$reference" >/dev/null
+  docker rmi "$reference" >/dev/null
+}
+
+# publishes the model image and exits, used by scripts/local/dev.sh
+if [[ ${1:-} == model-image ]]; then
+  publish_model_image
+  exit
+fi
+
 # creates the Secrets of an existing cluster and exits, used by scripts/ci/deploy.sh
 if [[ ${1:-} == secrets ]]; then
   [[ -f $KUBECONFIG ]] || die "no $KUBECONFIG, create the cluster first"
@@ -328,23 +351,6 @@ stage storage
 install_chart local-path "$repo/platform/data/storage/local"
 kubectl apply -f "$repo/platform/data/storage/local/network-policy.yaml"
 kubectl -n local-path-storage rollout status deployment/local-path-provisioner --timeout=600s
-
-# the model image goes to the local registry; its tag is the hash of the only build input
-publish_model_image() {
-  local context=$repo/images/local-model tag reference push_address
-  tag=df-$(sha256sum "$context/Dockerfile" | cut -c1-12)
-  push_address=$("$repo/scripts/local/registry.sh" push-address)
-  if curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.index.v1+json' -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
-    -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' "http://$push_address/v2/local-model/manifests/$tag" 2>/dev/null; then
-    echo "local-model:$tag is already in the registry"
-    return
-  fi
-  docker image inspect "local-model:$tag" >/dev/null 2>&1 || docker build -t "local-model:$tag" "$context"
-  reference=$push_address/local-model:$tag
-  docker tag "local-model:$tag" "$reference"
-  docker push --quiet "$reference" >/dev/null
-  docker rmi "$reference" >/dev/null
-}
 
 if [[ $profile != ci ]]; then
   stage model image

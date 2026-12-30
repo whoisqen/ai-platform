@@ -2,7 +2,7 @@
 # Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, DOCKER_TESTS лише Docker, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, схеми Kubernetes, репозиторії чартів).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test checks-test infra-test doctor local local-down local-purge demo $(TEST_TARGETS)
+.PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
@@ -95,6 +95,10 @@ doctor:
 
 local: doctor
 	PROFILE="$(PROFILE)" mise exec -- scripts/local/up.sh
+
+# Builds, signs and deploys the current branch into the running local cluster.
+dev:
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/dev.sh
 
 local-down:
 	PROFILE="$(PROFILE)" mise exec -- scripts/local/down.sh
@@ -379,6 +383,10 @@ test-deploy:
 	python3 -m venv $(DEPLOY_VENV)
 	$(DEPLOY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(DEPLOY_VENV)/bin/python -B tests/ci/deploy_test.py
+
+# Offline: dev.sh with stub registry, cluster and signing tools.
+test-dev:
+	python3 -B tests/ci/dev_test.py
 
 # Offline: renovate.json covers every pinned chart, image and provider.
 .PHONY: renovate-validate
