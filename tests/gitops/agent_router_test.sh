@@ -165,7 +165,7 @@ for rule in route["spec"]["rules"]:
     model = header["value"]
     models.append(model)
     check([r["name"] for r in rule["backendRefs"]] == [model], f"{model}: expected one backend without fallbacks")
-    check(rule["timeouts"]["request"] == "600s", f"{model}: the default 60 seconds is too short for CPU")
+    check(rule["timeouts"]["request"] == "3600s", f"{model}: the default 60 seconds is too short for CPU and long answers")
     check(services[model]["spec"]["backendRef"]["name"] == model, f"{model}: AIServiceBackend")
     endpoint = backends[model]["spec"]["endpoints"][0]["fqdn"]
     svc = one(load(f"model-{model}.yaml"), "Service")
