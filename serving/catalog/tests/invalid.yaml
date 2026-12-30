@@ -39,3 +39,6 @@
 - case: unknown scheduling policy
   set: {schedulingPolicy: lifo}
   expect: "$.schedulingPolicy enum"
+- case: replicas above the technical limit
+  set: {replicas: {min: 1, max: 5}}
+  expect: "$.replicas.max maximum"
