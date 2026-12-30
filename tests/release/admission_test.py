@@ -108,6 +108,14 @@ class UpdateTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertRegex(self.update(change), r"pass: 0, fail: 1, warn: 0, error: 0")
 
+    def test_empty_fields_cannot_be_added(self):
+        bare = copy.deepcopy(self.old)
+        del bare["operation"], bare["status"]
+        self.assertRegex(self.update(lambda app: app["spec"]["syncPolicy"].pop("automated"), bare), r"pass: 1, fail: 0, warn: 0, error: 0")
+        for field in ("operation", "status"):
+            with self.subTest(field):
+                self.assertRegex(self.update(lambda app: app.update({field: {}}), bare), r"pass: 0, fail: 1, warn: 0, error: 0")
+
 
 class ParameterTest(unittest.TestCase):
     def test_parameters_never_become_source_code(self):

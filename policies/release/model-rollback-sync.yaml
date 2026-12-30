@@ -53,8 +53,10 @@ spec:
       message: The rollback must not change labels or other annotations.
     # The Application CRD has no status subresource, so a patch could otherwise rewrite or erase these.
     - expression: >-
-        !variables.update ? !has(object.status) : object.?status.orValue({}) == oldObject.?status.orValue({})
+        !variables.update ? !has(object.status) : has(object.status) == has(oldObject.status)
+        && object.?status.orValue({}) == oldObject.?status.orValue({})
       message: The rollback must not change the status.
     - expression: >-
-        !variables.update ? !has(object.operation) : object.?operation.orValue({}) == oldObject.?operation.orValue({})
+        !variables.update ? !has(object.operation) : has(object.operation) == has(oldObject.operation)
+        && object.?operation.orValue({}) == oldObject.?operation.orValue({})
       message: The rollback must not start, change or stop an operation.
