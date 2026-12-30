@@ -71,7 +71,24 @@ Cost alerts:
 Загалом:
 
 - `keep_firing_for: 5m` немає: алерт закривається з першою справною точкою (US2.3);
-- time-based downtimes exist only for the GPU, model-not-ready, second replica and pool schedule monitors. Решта моніторів сповіщає тих самих отримувачів і вночі, задачі в Jira не створюються: Alertmanager (T014) на Datadog не впливає.
+## Day and night (US2.2)
+
+The split follows [platform/monitoring/alertmanager](../../../platform/monitoring/alertmanager/):
+
+| Monitors | Recipient | Muted |
+| --- | --- | --- |
+| `gpu.idle_at_night`, `cost.pool_off_schedule` (`night_page:true`) | `notification_targets` | only by their own working-hours downtimes |
+| `scale.model_not_ready`, `scale.second_replica_not_ready` (`route:on-call`) | `notification_targets` | outside their windows and outside 07:00-19:00 |
+| all others, on-call copy (`route:on-call`) | `notification_targets` | outside 07:00-19:00 on working days, weekends, holidays of 2027 |
+| all others, Jira copy (`route:jira`, key `<signal>_ticket`) | `jira_targets` | 07:00-19:00 Monday to Friday |
+
+Unlike Alertmanager:
+
+- on a weekday holiday the Jira copy is muted until 19:00, and a failure that ends earlier leaves no ticket;
+- a recovery during a mute is not sent, so a ticket opened at night is not closed by the module;
+- holidays after 2027 are added by hand, together with Alertmanager.
+
+Not verified on a live Datadog: the downtimes by monitor tags, their notification when they end, holiday dates already past at apply time, and the `@jira-...` handle, which needs the Jira integration set up in Datadog first.
 
 ## Джерела назв
 
@@ -80,6 +97,8 @@ Cost alerts:
 - [Метрики DCGM, integrations-core dcgm-6.0.1](https://github.com/DataDog/integrations-core/blob/dcgm-6.0.1/dcgm/datadog_checks/dcgm/metrics.py)
 
 ## Перевірка
+
+The module needs `notification_targets` and `jira_targets`.
 
 ```bash
 make test-infra
