@@ -192,13 +192,13 @@ check(cilium["ingress"][0]["toPorts"][0]["ports"] == [{"port": str(listener["por
 
 # Network: every pod has a policy, Envoy reaches the model namespace on 8000.
 policies = {d["metadata"]["name"]: d["spec"] for d in kind(platform + gateway, "NetworkPolicy")}
-check(sorted(policies) == ["ai-gateway-controller", "certgen", "envoy-gateway", "envoy-models"], f"policies: {sorted(policies)}")
+check(sorted(policies) == ["ai-gateway-controller", "certgen", "envoy-gateway", "envoy-models", "envoy-models-metrics"], f"policies: {sorted(policies)}")
 for name, spec in policies.items():
     check(spec["policyTypes"] == ["Ingress", "Egress"], f"{name}: both directions must be restricted")
     check(spec["podSelector"].get("matchLabels"), f"{name}: empty podSelector")
     selector = spec["podSelector"].get("matchLabels", {}).items()
     labels = [d["spec"]["template"]["metadata"]["labels"].items() for d in workloads]
-    check(name == "envoy-models" or any(selector <= pod for pod in labels), f"{name}: no pod with these labels")
+    check(name.startswith("envoy-models") or any(selector <= pod for pod in labels), f"{name}: no pod with these labels")
 targets = [
     (peer["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"], port["port"])
     for rule in policies["envoy-models"]["egress"]
@@ -207,6 +207,23 @@ targets = [
     for port in rule["ports"]
 ]
 check(("models", 8000) in targets, "Envoy cannot reach the models")
+
+# Metrics: only Prometheus reaches the extProc admin port, through a headless Service.
+envoy_labels = {"gateway.envoyproxy.io/owning-gateway-name": "models"}
+metrics = policies["envoy-models-metrics"]
+check(metrics["podSelector"]["matchLabels"] == envoy_labels, "metrics policy selector")
+check(metrics["ingress"] == [{
+    "from": [{
+        "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "monitoring"}},
+        "podSelector": {"matchLabels": {"app.kubernetes.io/name": "prometheus"}},
+    }],
+    "ports": [{"protocol": "TCP", "port": 1064}],
+}], "metrics ingress is wider than Prometheus on 1064")
+check(metrics.get("egress") is None and metrics["policyTypes"] == ["Ingress", "Egress"], "metrics policy egress")
+headless = next((d for d in kind(platform, "Service") if d["metadata"]["name"] == "model-gateway-metrics"), None)
+check(headless, "no metrics Service")
+check(headless["spec"]["clusterIP"] == "None" and headless["spec"]["selector"] == envoy_labels, "metrics Service")
+check([p["port"] for p in headless["spec"]["ports"]] == [1064], "metrics Service port")
 
 # Schemas from CRDs: unknown fields are rejected.
 def strict(schema):

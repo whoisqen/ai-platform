@@ -185,6 +185,10 @@ test-drift:
 test-netbird-backup:
 	bash tests/backup/netbird_backup_test.sh
 
+# Offline: retention periods of backup copies; needs helm. AIP_CONTAINER=1 adds container checks.
+test-retention:
+	bash tests/backup/retention_test.sh
+
 ACCESS_VENV := .local/venv-access
 
 test-agent-access:
