@@ -1,0 +1,38 @@
+# The night shift form is the only workflow this namespace accepts: Argo's Strict mode still allows other entrypoints.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: night-shift-form-only
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE]
+        resources: [workflows]
+  validations:
+    - expression: "object.spec.all(k, k in ['workflowTemplateRef', 'arguments', 'entrypoint'])"
+      message: only the template, its parameters and the default entrypoint may be set
+    - expression: >-
+        has(object.spec.workflowTemplateRef) && object.spec.workflowTemplateRef.name == 'night-shift'
+        && !(has(object.spec.workflowTemplateRef.clusterScope) && object.spec.workflowTemplateRef.clusterScope)
+      message: only the night-shift template may be submitted
+    - expression: "!has(object.spec.entrypoint) || object.spec.entrypoint in ['', 'main']"
+      message: a single step cannot be run without the input check and the audit record
+    - expression: "!has(object.spec.arguments) || object.spec.arguments.all(k, k == 'parameters')"
+      message: the form takes parameters only
+    - expression: "!has(object.status) || object.status.all(k, k in ['startedAt', 'finishedAt'])"
+      message: a new workflow cannot carry a stored specification
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: night-shift-form-only
+spec:
+  policyName: night-shift-form-only
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: night-shift

@@ -195,6 +195,7 @@ ai-platform-config/
 │   │   ├── model-tests/                   # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   └── night-shift/                   # 006
+│   │       ├── admission.yaml             # 006
 │   │       ├── audit.yaml                 # 006
 │   │       ├── rbac.yaml                  # 006
 │   │       └── template.yaml              # 006

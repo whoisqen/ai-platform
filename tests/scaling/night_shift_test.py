@@ -103,6 +103,75 @@ class Rights(unittest.TestCase):
         self.assertEqual(values["controller"]["workflowNamespaces"], ["night-shift"])
 
 
+# kyverno needs the kind to exist; the real CRD of Argo keeps unknown fields the same way
+WORKFLOW_CRD = {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {"name": "workflows.argoproj.io"},
+    "spec": {
+        "group": "argoproj.io",
+        "names": {"kind": "Workflow", "plural": "workflows", "singular": "workflow"},
+        "scope": "Namespaced",
+        "versions": [{"name": "v1alpha1", "served": True, "storage": True, "schema": {
+            "openAPIV3Schema": {"type": "object", "x-kubernetes-preserve-unknown-fields": True}}}],
+    },
+}
+
+
+class Admission(unittest.TestCase):
+    """Argo's Strict mode still lets a caller pick the entrypoint, labels and a stored spec."""
+
+    SUBMITTED = {
+        "apiVersion": "argoproj.io/v1alpha1",
+        "kind": "Workflow",
+        "metadata": {"name": "night-shift-abcde", "namespace": "night-shift"},
+        "spec": {"workflowTemplateRef": {"name": "night-shift"}, "arguments": {"parameters": [{"name": "closed", "value": "yes"}]}},
+        "status": {"startedAt": None, "finishedAt": None},
+    }
+
+    def admitted(self, spec=None, status=None):
+        workflow = json.loads(json.dumps(self.SUBMITTED))
+        workflow["spec"] |= spec or {}
+        workflow["status"] |= status or {}
+        policy = one(documents(NIGHT_SHIFT / "admission.yaml"), "ValidatingAdmissionPolicy", "night-shift-form-only")
+        with tempfile.TemporaryDirectory() as directory:
+            paths = [pathlib.Path(directory) / name for name in ("policy.yaml", "workflow.yaml", "crd.yaml")]
+            for path, document in zip(paths, (policy, workflow, WORKFLOW_CRD)):
+                path.write_text(yaml.safe_dump(document), encoding="utf-8")
+            result = subprocess.run(["kyverno", "apply", str(paths[0]), "--resource", str(paths[1]),
+                                     "--crd-paths", str(paths[2])],
+                                    capture_output=True, encoding="utf-8")
+        if "pass: 1, fail: 0" in result.stdout:
+            return True
+        self.assertIn("pass: 0, fail: 1", result.stdout, result.stdout + result.stderr)
+        return False
+
+    def test_the_form_is_admitted(self):
+        self.assertTrue(self.admitted())
+        self.assertTrue(self.admitted({"entrypoint": "main"}))
+
+    def test_steps_cannot_be_run_around_the_check_and_the_record(self):
+        for name, spec in (
+            ("hold without plan and audit", {"entrypoint": "hold"}),
+            ("another template", {"workflowTemplateRef": {"name": "night-shift-audit"}}),
+            ("cluster template", {"workflowTemplateRef": {"name": "night-shift", "clusterScope": True}}),
+            ("labels that replace the submitter", {"workflowMetadata": {"labels": {"a": "b"}}}),
+            ("artifacts", {"arguments": {"artifacts": []}}),
+            ("any other field", {"activeDeadlineSeconds": 5}),
+        ):
+            with self.subTest(name):
+                self.assertFalse(self.admitted(spec))
+        # the controller runs a stored spec from the status instead of the template
+        self.assertFalse(self.admitted(status={"storedWorkflowTemplateSpec": {"entrypoint": "main"}}))
+
+    def test_the_policy_denies_in_the_namespace_of_the_form(self):
+        binding = one(documents(NIGHT_SHIFT / "admission.yaml"), "ValidatingAdmissionPolicyBinding", "night-shift-form-only")
+        self.assertEqual(binding["spec"]["policyName"], "night-shift-form-only")
+        self.assertEqual(binding["spec"]["validationActions"], ["Deny"])
+        self.assertEqual(binding["spec"]["matchResources"]["namespaceSelector"],
+                         {"matchLabels": {"kubernetes.io/metadata.name": "night-shift"}})
+
+
 class Form(unittest.TestCase):
     def test_fields_are_choices_and_text_without_yaml(self):
         fields = parameters()

@@ -13,6 +13,8 @@ A form in Argo Workflows that keeps GPU pools on until a chosen Kyiv time (006 U
 
 Only `gpu-operators` and `platform-admins` (`infra/modules/keycloak/access.json`). They can submit the form and read, not edit it or the records.
 
+Argo's `templateReferencing: Strict` still lets a caller choose the entrypoint, workflow labels and a stored spec in `status`, which would run the marker step without the check and the record. `admission.yaml` (a `ValidatingAdmissionPolicy`) accepts only the `night-shift` template with its parameters; it must be applied before anyone gets access to the Argo server.
+
 ## Limits
 
 - Nothing deploys these files yet: Argo Workflows is not installed, see [argo-workflows](../argo-workflows/README.md).
