@@ -1,12 +1,14 @@
 # Platform backups
 
-Backups of data that belongs to no database chart. Now: a raft snapshot of OpenBao (004, T021). PostgreSQL copies are in [postgres](../postgres/README.md); MongoDB copies are added by stage 007. Release and namespace: `backup`.
+Backups of data that belongs to no database chart. Now: a raft snapshot of OpenBao (004, T021). PostgreSQL copies are in [postgres](../postgres/README.md). Release and namespace: `backup`.
 
 ## What runs
 
 CronJob `openbao-backup`, every 6 hours: log in with a 10-minute ServiceAccount token (audience `openbao`), `bao operator raft snapshot save`, upload to `openbao/<time>-<pod>.snap` with a `.sha256` file next to it. The retention of the prefix `openbao/` (14 days, FR-006) is 004/T022.
 
 The namespace is not `openbao` on purpose: the job never has the unseal key, and a snapshot is useless without it (R6 in [secrets.md](../../../docs/secrets.md)).
+
+CronJobs `mongodb-backup`, `-daily` and `-weekly` (007, T006), off until `mongodb.enabled`: `mongodump` of the chat database to `6h/mongodb`, `daily/mongodb` and `weekly/mongodb`, so the retention rules of 004/T022 apply. They need `Secret` `mongodb-backup` with the key `uri` in namespace `backup`. `make test-restore-mongo` (needs Docker) dumps with the rendered script and restores into an empty server.
 
 ## Depends on
 

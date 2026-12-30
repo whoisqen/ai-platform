@@ -48,6 +48,10 @@ cmp -s "$work/platform.yaml" "$work/platform-again.yaml" || fail "render is not 
 helm template gateway "$gateway" --namespace envoy-gateway-system >"$work/default.yaml" -f apps/gateway/routes.yaml
 helm template gateway "$gateway" --namespace envoy-gateway-system -f "$gateway/values-local.yaml" -f apps/gateway/routes.yaml >"$work/gateway.yaml"
 
+# The file limits are off in every profile; only their schema is checked here.
+helm template gateway "$gateway" --namespace envoy-gateway-system -f apps/gateway/routes.yaml -f apps/gateway/file-limits/values.yaml \
+  --show-only templates/file-limits.yaml >"$work/file-limits.yaml"
+
 # Model Services from serving/chart: same names and port as in the routes.
 for model in "local-chat llamacpp" "local-simulator simulator"; do
   read -r name engine <<<"$model"
@@ -255,7 +259,7 @@ EOF
 
 schema="$work/schemas/{{.ResourceKind}}-{{.Group}}-{{.ResourceAPIVersion}}.json"
 kubeconform -strict -summary -schema-location default -schema-location "$schema" \
-  -skip CustomResourceDefinition,CiliumNetworkPolicy,Certificate,Issuer "$work/platform.yaml" "$work/gateway.yaml"
+  -skip CustomResourceDefinition,CiliumNetworkPolicy,Certificate,Issuer "$work/platform.yaml" "$work/gateway.yaml" "$work/file-limits.yaml"
 
 # The image policy checks every workload.
 policy=policies/images/public-images.yaml

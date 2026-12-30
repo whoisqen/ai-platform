@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки має лише `calc`. Програма `audit` веде журнал дій агента (не є MCP-сервером).
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc` і `search`. Програма `audit` веде журнал дій агента (не є MCP-сервером).
 
 ## Перевірка токена
 
@@ -12,6 +12,23 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 | `403 {"error":"forbidden"}` | Немає жодної групи з доступом до сервера |
 
 `infra` приймає `developers` і `platform-admins`, решта серверів будь-яку групу з переліку. Права на окремі інструменти перевіряє сам інструмент: особу дає `auth.IdentityFrom(request.Extra.TokenInfo)`.
+
+## search tool
+
+`search_docs` takes `query` (up to 4000 bytes) and `limit` (5 by default, 20 at most) and returns `mode` and `fragments` with `text`, `heading`, `source`, `path`, `date`, `link` and `stale`. Groups come only from the verified token; other arguments, such as `groups`, are ignored. The group filter is part of every Qdrant query branch, and the groups of every returned chunk are checked again before the reranker sees it.
+
+`mode` is `hybrid` (embeddings and keyword terms fused, then reranked) or `keywords`, used when the embedding model or the reranker is not configured or does not answer within 3 seconds. Keyword terms are words cut to 6 characters, a simple substitute for stemming (`internal/search/lexical.go`, a copy of the indexer's tokenizer). Errors: `invalid_query`, `unavailable`.
+
+| Variable | Meaning |
+| --- | --- |
+| `QDRANT_URL`, `QDRANT_API_KEY` | Index; a read-only key is enough. Without the URL the tool answers `unavailable` |
+| `QDRANT_COLLECTION` | Default `documents` |
+| `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | OpenAI-compatible endpoint without `/v1/embeddings` |
+| `EMBEDDINGS_MODEL`, `EMBEDDINGS_MODEL_VERSION` | Must equal the indexer's values, otherwise only words match |
+| `RERANK_URL`, `RERANK_API_KEY`, `RERANK_MODEL` | Endpoint with `/v1/rerank`, without that suffix |
+| `MCP_SEARCH_LINKS` | JSON object, source name to base URL; a source without it has no `link` |
+
+`make test-search-qdrant` (needs Docker) writes with the indexer and reads with search against a real Qdrant.
 
 ## calc tools
 

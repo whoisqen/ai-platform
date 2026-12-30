@@ -1,0 +1,136 @@
+# Limits of specs/007-assistants-knowledge/contracts/file-limits.md that LibreChat cannot enforce.
+# Loaded as a values file of apps/gateway/chart. Only the new user message is checked, not the history.
+fileLimits:
+  lua: |
+    local MAX_IMAGES, MAX_VIDEOS, MAX_DEPTH = 50, 1, 64
+    local EXTENSIONS = {zip=1, rar=1, ["7z"]=1, gz=1, tgz=1, tar=1, bz2=1, xz=1, jar=1, iso=1, dmg=1, apk=1,
+      exe=1, dll=1, so=1, bin=1, msi=1, com=1, scr=1, sh=1, bat=1, cmd=1, ps1=1}
+    local TYPES = {["application/zip"]=1, ["application/gzip"]=1, ["application/x-tar"]=1,
+      ["application/x-7z-compressed"]=1, ["application/vnd.rar"]=1, ["application/x-rar-compressed"]=1,
+      ["application/x-bzip2"]=1, ["application/x-xz"]=1, ["application/java-archive"]=1, ["application/x-sh"]=1,
+      ["application/x-msdownload"]=1, ["application/x-executable"]=1, ["application/x-sharedlib"]=1,
+      ["application/x-msdos-program"]=1, ["application/vnd.microsoft.portable-executable"]=1,
+      ["application/octet-stream"]=1}
+    local ESCAPES = {['"']='"', ["\\"]="\\", ["/"]="/", b="\b", f="\f", n="\n", r="\r", t="\t"}
+
+    -- A JSON reader: Envoy's Lua has none, and text search would be fooled by escapes and message text.
+    local function parse(s)
+      local pos = 1
+      local function skip() pos = s:find("[^ \t\r\n]", pos) or #s + 1 end
+      local function expect(c)
+        skip()
+        if s:sub(pos, pos) ~= c then error("json") end
+        pos = pos + 1
+      end
+      local function str()
+        expect('"')
+        local parts = {}
+        while true do
+          local at = s:find('["\\]', pos)
+          if not at then error("json") end
+          parts[#parts + 1] = s:sub(pos, at - 1)
+          if s:sub(at, at) == '"' then
+            pos = at + 1
+            return table.concat(parts)
+          end
+          local c = s:sub(at + 1, at + 1)
+          if c == "u" then
+            local code = tonumber(s:match("^%x%x%x%x", at + 2) or "", 16)
+            if not code then error("json") end
+            -- Only ASCII matters for the names compared below.
+            parts[#parts + 1] = code < 128 and string.char(code) or "?"
+            pos = at + 6
+          else
+            if not ESCAPES[c] then error("json") end
+            parts[#parts + 1] = ESCAPES[c]
+            pos = at + 2
+          end
+        end
+      end
+      local function value(depth)
+        if depth > MAX_DEPTH then error("json") end
+        skip()
+        local c = s:sub(pos, pos)
+        if c == '"' then return str() end
+        if c == "{" or c == "[" then
+          local out, close = {}, c == "{" and "}" or "]"
+          pos = pos + 1
+          skip()
+          if s:sub(pos, pos) == close then
+            pos = pos + 1
+            return out
+          end
+          while true do
+            if c == "{" then
+              skip()
+              local key = str()
+              expect(":")
+              out[key] = value(depth + 1)
+            else
+              out[#out + 1] = value(depth + 1)
+            end
+            skip()
+            local next_char = s:sub(pos, pos)
+            pos = pos + 1
+            if next_char == close then return out end
+            if next_char ~= "," then error("json") end
+          end
+        end
+        local word = s:match("^[%w%.%+%-]+", pos)
+        if not word or not (word == "true" or word == "false" or word == "null" or tonumber(word)) then error("json") end
+        pos = pos + #word
+        return word
+      end
+      local result = value(1)
+      skip()
+      if pos <= #s then error("json") end
+      return result
+    end
+
+    local function forbidden(name, data)
+      if type(name) == "string" and EXTENSIONS[((name:match("^(.*[^%s%.])") or ""):match("%.([%w]+)$") or ""):lower()] then return true end
+      if type(data) ~= "string" then return false end
+      local mime = data:sub(1, 200):match("^data:([^;,]*)")
+      return mime ~= nil and TYPES[mime:lower()] ~= nil
+    end
+
+    -- Returns a status and a message when the new user message breaks a limit.
+    local function check(request)
+      if type(request) ~= "table" or type(request.messages) ~= "table" then return nil end
+      local message
+      for _, m in ipairs(request.messages) do
+        if type(m) == "table" and m.role == "user" then message = m end
+      end
+      if not message or type(message.content) ~= "table" then return nil end
+      local images, videos = 0, 0
+      for _, part in ipairs(message.content) do
+        if type(part) == "table" then
+          if part.type == "image_url" or part.type == "image" then images = images + 1 end
+          if part.type == "video_url" or part.type == "video" then videos = videos + 1 end
+          local file, image = part.file, part.image_url
+          local url = type(image) == "table" and image.url or image
+          if forbidden(nil, url) or type(file) == "table" and forbidden(file.filename, file.file_data) then
+            return "415", "Archives and executables are not accepted."
+          end
+        end
+      end
+      if images > MAX_IMAGES then
+        return "413", "At most 50 images or scanned pages per message. Split the package or add it to the knowledge base."
+      end
+      if videos > MAX_VIDEOS then return "413", "At most 1 video per message, up to 5 minutes long." end
+    end
+
+    local function refuse(handle, status, message)
+      handle:respond({[":status"] = status, ["content-type"] = "application/json"},
+        '{"error":{"type":"file_limit","message":"' .. message .. '"}}')
+    end
+
+    function envoy_on_request(handle)
+      if handle:headers():get(":method") ~= "POST" then return end
+      local body = handle:body()
+      if not body or body:length() == 0 then return end
+      local ok, request = pcall(parse, body:getBytes(0, body:length()))
+      if not ok then return refuse(handle, "400", "The request is not valid JSON.") end
+      local status, message = check(request)
+      if status then return refuse(handle, status, message) end
+    end

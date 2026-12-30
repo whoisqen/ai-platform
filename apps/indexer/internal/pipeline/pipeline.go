@@ -17,6 +17,7 @@ import (
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/connectors"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/embed"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/index"
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/lexical"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/queue"
 )
 
@@ -91,7 +92,7 @@ func (ix *Indexer) stale(modified time.Time) bool {
 
 // fingerprint covers everything that changes what the index must hold for a document.
 func (ix *Indexer) fingerprint(source Source, meta connectors.Meta, groups []string) string {
-	data, _ := json.Marshal([]any{meta.Version, groups, ix.stale(meta.ModifiedAt), source.Owner, ix.ModelName, ix.ModelVersion, chunk.Version, ix.Collection})
+	data, _ := json.Marshal([]any{meta.Version, groups, ix.stale(meta.ModifiedAt), source.Owner, ix.ModelName, ix.ModelVersion, chunk.Version, lexical.Version, ix.Collection})
 	return embed.Hash(string(data))
 }
 

@@ -108,5 +108,6 @@ The gateway has no own code: only configuration, a chart and this file.
 - `metrics.yaml`: which token group becomes the department metric label.
 - `chart/`: GatewayClass, Gateway, routes, token check and network policy.
 - `chart/values-local.yaml`: settings of the `local` profile.
+- `file-limits/`: request limits, off until its values file is added ([README](file-limits/README.md)).
 
 The model servers behind the routes are described in [serving/README.md](../../serving/README.md).

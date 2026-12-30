@@ -14,7 +14,7 @@ cluster=${AIP_CLUSTER:-$default_cluster}
 cache=${AIP_CACHE:-ai-platform}
 name=$cluster-s3
 volume=$cache-s3
-image=chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+image=docker.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
 # keys live next to the other caches: down keeps them, purge removes them
 dir=$repo/.local/cache/$cache/s3
 bucket=backups

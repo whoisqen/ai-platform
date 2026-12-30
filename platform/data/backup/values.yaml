@@ -23,3 +23,13 @@ s3:
   # Storage addresses differ per profile; empty means no traffic to storage.
   cidrs: []
   port: 443
+
+# Logical copies of the chat database (007 T006), in the tiers of 004 T020.
+mongodb:
+  # Off until MongoDB runs and the Secret mongodb-backup (key uri) exists in this namespace.
+  enabled: false
+  # Same image as the server in apps/librechat/chart.
+  image: docker.io/library/mongo:8.0.40@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
+  secretName: mongodb-backup
+  # Assumption: not measured; one dump must fit.
+  scratchSize: 5Gi

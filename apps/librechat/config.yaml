@@ -1,0 +1,88 @@
+# librechat.yaml of LibreChat v0.8.7, loaded as a values file of the chart.
+# Model specs come from assistants.yaml. Limits follow specs/007-assistants-knowledge/contracts/file-limits.md.
+
+# Text limit of one conversation; a profile with a smaller model window lowers it.
+contextTokens: 200000
+
+librechat:
+  version: 1.3.13
+  cache: true
+
+  registration:
+    socialLogins: [openid]
+
+  interface:
+    modelSelect: false
+    parameters: false
+    presets: false
+    webSearch: false
+    runCode: false
+    fileSearch: false
+
+  endpoints:
+    custom:
+      - name: Platform
+        # The gateway has no token check yet (005 T012), so this key is a placeholder from the Secret.
+        apiKey: "${GATEWAY_API_KEY}"
+        baseURL: "${GATEWAY_URL}"
+        models:
+          default: [local-chat]
+          fetch: false
+        titleConvo: false
+
+  modelSpecs:
+    # Only the listed assistants can be used; the list is the same for every department.
+    enforce: true
+    prioritize: true
+
+  # Old messages are summarized instead of dropped.
+  summarization:
+    enabled: true
+    provider: Platform
+    model: local-chat
+    trigger:
+      type: token_ratio
+      value: 0.8
+
+  fileConfig:
+    serverFileSizeLimit: 100
+    # About 400 000 characters of text per file.
+    fileTokenLimit: 100000
+    endpoints:
+      default: &limits
+        fileLimit: 10
+        fileSizeLimit: 100
+        totalSizeLimit: 128
+        # Archives and executables are not listed, so they are refused.
+        supportedMimeTypes:
+          - "^text/(plain|markdown|csv)$"
+          - "^application/pdf$"
+          - "^application/vnd\\.openxmlformats-officedocument\\.(wordprocessingml\\.document|spreadsheetml\\.sheet)$"
+          - "^application/vnd\\.ms-excel$"
+          - "^image/(jpeg|gif|png|webp|heic|heif)$"
+          - "^audio/(mpeg|mp4|wav|x-wav|webm|ogg|flac|x-m4a)$"
+          - "^video/mp4$"
+      agents: *limits
+      Platform: *limits
+
+  mcpSettings:
+    # Private addresses are refused unless listed here.
+    allowedAddresses:
+      - "mcp-search.mcp.svc:8080"
+      - "mcp-calc.mcp.svc:8080"
+
+  # The employee's Keycloak access token goes to each server, which takes the groups from it.
+  # The servers connect per user and never at startup.
+  mcpServers:
+    search:
+      type: streamable-http
+      url: http://mcp-search.mcp.svc:8080
+      startup: false
+      headers:
+        Authorization: "Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}"
+    calc:
+      type: streamable-http
+      url: http://mcp-calc.mcp.svc:8080
+      startup: false
+      headers:
+        Authorization: "Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}"

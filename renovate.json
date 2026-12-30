@@ -20,6 +20,7 @@
       "description": "Full references: registry/repository:tag@sha256",
       "managerFilePatterns": [
         "/^scripts/local/[^/]+\\.sh$/",
+        "/^Makefile$/",
         "/^(apps|platform|serving)/.+/values[^/]*\\.yaml$/",
         "/^clusters/.+\\.yaml$/",
         "/^\\.github/workflows/[^/]+\\.ya?ml$/"
@@ -297,6 +298,11 @@
     {
       "matchFileNames": ["platform/gpu/gpu-operator/**"],
       "groupName": "gpu-operator",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/data/qdrant/**"],
+      "groupName": "qdrant",
       "separateMajorMinor": false
     },
     {
