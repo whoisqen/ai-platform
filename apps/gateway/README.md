@@ -88,6 +88,8 @@ Off by default (`semantic-cache.yaml`, decision in [research.md](../../specs/005
 
 A request with `x-reasoning: on`, without the mark or without the department goes to the model directly, and the router does not cache requests with tools or tool results. If the router or the cache gateway fails, `models` retries the model directly.
 
+**Invalidation on reindex**: `indexRevision` in `semantic-cache.yaml` is part of every cache key. Change it, sync and check that the routers loaded it whenever the document index is rebuilt (a new embedding model, collection or source list). This is a manual step: the indexer emits no reindex event. Ordinary document updates do not change it; such entries live until their TTL.
+
 The calling service sets both headers. It must send the mark only when the answer uses no access-restricted document and no personal data: the gateway cannot tell. A client with a valid token can set them too, which affects only the cache of its own department. The stage 007 chat does not send them yet, so every request bypasses the cache.
 
 Before enabling: deploy the routers (chart, pinned images, signature policy, ingress from `models-cache` only) and let Qwen accept `models-cache` in its catalog `network.ingressFrom`. Neither is done. Nothing here ran against a router or a live cluster; see the unverified list in research.md. Traffic between the gateways and the routers is not encrypted.

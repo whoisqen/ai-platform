@@ -11,6 +11,8 @@ departments: [developers, marketing, product, sales, support]
 similarity: 0.95
 ttlSeconds: 3600
 maxEntries: 10000
+# Part of every cache key: change it whenever the document index is rebuilt (005 T048); no reindex event sets it yet.
+indexRevision: "1"
 # First listener port of the internal cache gateway; one port per department in list order.
 firstPort: 8081
 # vLLM Semantic Router v0.5.0 in extproc mode (005 T044); this repository does not deploy it yet.
