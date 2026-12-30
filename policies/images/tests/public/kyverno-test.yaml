@@ -23,6 +23,7 @@ results:
       - nvidia-operator
       - nvidia-dcgm
       - nvidia-driver-manager
+      - empty-init-digest
   - policy: public-images
     isValidatingPolicy: true
     kind: Deployment
@@ -48,6 +49,7 @@ results:
       - init-tag
       - ephemeral-tag
       - volume-tag
+      - empty-init-tag
   - policy: public-images
     isValidatingPolicy: true
     kind: Deployment
