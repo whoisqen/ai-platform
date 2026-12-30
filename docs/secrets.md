@@ -107,7 +107,7 @@
 | L2 | Початкові паролі сервісів і тестових облікових записів; `make local` показує тестові | `scripts/local/bootstrap-secrets.sh` | OpenBao; не в `clusters/local/users.yaml` | Не визначено | План: 003/T001, T009 |
 | L3 | Ключ підпису образів розробника; дозволений лише профілю `local` | `make dev`, один раз | `.local/` | До видалення `.local/` | План: 002/T017, T023 |
 | L4 | Тимчасовий ключ підпису профілю `ci` | `scripts/ci/image.sh` | Лише запуск CI | Один запуск | План: 002/T015, T023 |
-| L5 | S3-ключі SeaweedFS | `scripts/local/s3.sh` | Не визначено | Не визначено | План: 004/T002 |
+| L5 | SeaweedFS S3 keys (administrator, writer with `s3:PutObject` only, reader) and the gRPC certificate | `scripts/local/s3.sh` | `.local/cache/<cache>/s3/`, outside Git | Until `make local-purge` | Removed with the data by `make local-purge`, then created again | Code: [s3.sh](../scripts/local/s3.sh), 004/T002 |
 | L6 | Локальні Git-сховище та реєстр; паролів немає. Обидва читаються з мережі кластера без автентифікації. Git із мережі лише читається. У реєстр пише окремий контейнер: його порт опубліковано на 127.0.0.1, але писати може й будь-який контейнер із типової мережі Docker `bridge` | Немає секрету | Не зберігається | Не застосовується | 002/T005, T006 |
 | L7 | `local-ca`: ключ і сертифікат власного CA шлюзу | cert-manager | Secret у просторі `ingress` | 8760 годин | Код: [platform/network/ingress](../platform/network/ingress/README.md), 002/T004. Довіряти треба лише сертифікату, ключ не виносити |
 | L8 | `gateway-tls`: ключ і сертифікат слухача шлюзу | cert-manager | Secret у просторі `ingress` | 2160 годин | Код: [platform/network/ingress](../platform/network/ingress/README.md), 002/T004. Поза `local` створюється поза Git, видавець не визначений |
