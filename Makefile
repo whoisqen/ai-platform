@@ -7,7 +7,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
 DOCKER_TESTS := test-local-services test-indexer-postgres
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
+NETWORK_TESTS := test-image-sign test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -363,6 +363,10 @@ test-profiles:
 	python3 -m venv $(PROFILES_VENV)
 	$(PROFILES_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(PROFILES_VENV)/bin/python -B tests/gitops/profiles_test.py
+
+# Temporary registry, signature and key check; needs Docker, cosign and the network.
+test-image-sign:
+	tests/ci/image_sh_test.sh
 
 # Offline: renovate.json covers every pinned chart, image and provider.
 .PHONY: renovate-validate
