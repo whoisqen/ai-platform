@@ -18,7 +18,14 @@ kubectl -n argocd patch application model-canary --type merge -p '{"spec":{"sync
 kubectl -n envoy-gateway-system delete aigatewayroute model-canary-traffic
 ```
 
-Then open a pull request with `share: 0` in `apps/gateway/canary.yaml` and `canaryHold: false` in `clusters/local/apps/local-simulator.yaml`. After the merge:
+Then open a pull request with `share: 0` in `apps/gateway/canary.yaml` and `canaryHold: false` in `clusters/local/apps/local-simulator.yaml`. After the merge, make Argo CD read the repository again. Sync must stay off until then, or the old revision brings the canary back:
+
+```sh
+kubectl -n argocd annotate application model-canary argocd.argoproj.io/refresh=hard --overwrite
+kubectl -n argocd wait application model-canary --for=jsonpath='{.status.sync.status}'=Synced --timeout=5m
+```
+
+The wait is meaningful only after the refresh annotation has disappeared from the application. Then switch sync on:
 
 ```sh
 kubectl -n argocd patch application model-canary --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'

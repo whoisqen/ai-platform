@@ -7,11 +7,11 @@ A new model, prompt or search setting reaches employees only after tests and a s
 | Step | What happens | Tool |
 | --- | --- | --- |
 | Pull request | simulated sets compare the base and the new version; the report is in the summary of the `models` check | `.github/workflows/models.yml` |
-| Approval (prod) | a maintainer comments `/evaluate <full commit SHA>`; a new commit needs a new comment; forks are refused | `scripts/models/premerge.py` |
+| Approval (prod) | a maintainer comments `/evaluate <full commit SHA>`; a new commit or an edit of the comment needs a new comment; forks are refused | `scripts/models/premerge.py` |
 | Candidate (prod) | the cluster tests the candidate and posts the status `model-release/premerge` with a reason code | `platform/automation/model-tests/premerge.yaml` |
 | Deploy | the new version is a separate release under another name, with share 0 | `apps/gateway/canary.yaml` |
 | Start | `scripts/models/promote.sh 10`: 10% of conversations, previous replica held | pull request |
-| Watch | errors or latency out of limits roll back within two minutes; too little traffic extends the canary | `scripts/models/rollback.py` |
+| Watch | errors or latency out of limits roll back, designed to take under two minutes (not measured); too little traffic extends the canary | `scripts/models/rollback.py` |
 | Full rollout | `scripts/models/promote.sh 100` after a healthy working day | pull request |
 | End | `scripts/models/promote.sh end` releases the previous replica | pull request |
 
