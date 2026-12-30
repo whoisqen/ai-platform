@@ -51,7 +51,7 @@
 **Independent Test**: Видалити базу й відновити її в другому кластері.
 
 - [ ] T018 [US3] Написати тест відновлення однієї копії кожного виду в другому кластері в `tests/backup/restore_test.sh`
-- [X] T019 [US3] Написати тест: прострочені копії видаляються, обліковий запис копій не може видаляти, у `tests/backup/retention_test.sh`
+- [x] T019 [US3] Написати тест: прострочені копії видаляються, обліковий запис копій не може видаляти, у `tests/backup/retention_test.sh`
 - [ ] T020 [US3] Налаштувати логічні копії PostgreSQL у префікси `6h/`, `daily/`, `weekly/` без архіву журналів у `platform/data/postgres/backup.yaml`
 - [x] T021 [P] [US3] Налаштувати копії OpenBao в `platform/data/backup/`; копії MongoDB додає етап 007
 - [ ] T022 [US3] Описати строки зберігання й заборону видалення в `infra/modules/storage/retention.tf` і `scripts/local/s3.sh`
@@ -76,8 +76,8 @@
 
 **Independent Test**: Send requests with tokens of two departments on the demo cluster and see them separately on the dashboard.
 
-- [X] T030 [US4] Add the gateway token and cost indicators and the department, route and model labels to `observability/README.md`
-- [X] T031 [US4] Extend `observability/dashboards/dashboards_test.py` for the gateway dashboard: required panels, allowed labels and panel types, and the estimate label on cost
+- [x] T030 [US4] Add the gateway token and cost indicators and the department, route and model labels to `observability/README.md`
+- [x] T031 [US4] Extend `observability/dashboards/dashboards_test.py` for the gateway dashboard: required panels, allowed labels and panel types, and the estimate label on cost
 - [ ] T032 [US4] Send the department from the verified token group as a metric label in `apps/gateway/metrics.yaml`
 - [ ] T033 [US4] Add recording rules for the estimated cost by department, with tests, in `observability/alerts/cost-estimate.yaml`
 - [ ] T034 [US4] Describe the gateway dashboard with consistent units, layout and filters in `observability/dashboards/model-gateway.json`, and load it in `platform/monitoring/grafana/`
