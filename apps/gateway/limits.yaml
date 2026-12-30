@@ -1,0 +1,8 @@
+# Values are assumptions, not measured (005 T053).
+reasoning:
+  models: [reasoning]
+  # Per Envoy replica; further requests wait for a free connection.
+  maxConcurrent: 16
+  maxWaiting: 1024
+  # Needs --reasoning-parser on the model servers, vLLM rejects the field without it.
+  thinkingTokenBudget: 32768

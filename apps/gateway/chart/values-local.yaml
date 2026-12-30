@@ -1,2 +1,5 @@
 external:
   enabled: true
+# Local has no token flow yet, so only the ungrouped local models are routed.
+auth:
+  enabled: false

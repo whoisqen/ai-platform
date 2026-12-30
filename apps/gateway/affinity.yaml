@@ -1,0 +1,2 @@
+# Requests with the same value of this header go to the same replica (005 T022).
+header: x-conversation-id

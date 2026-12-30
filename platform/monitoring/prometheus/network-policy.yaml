@@ -53,6 +53,16 @@ spec:
               app: keda-operator
       ports:
         - {protocol: TCP, port: 8080}
+    # gateway Envoy pods: metrics of the Agent Router sidecar
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: models
+      ports:
+        - {protocol: TCP, port: 1064}
     # simulator replicas
     - to:
         - namespaceSelector:

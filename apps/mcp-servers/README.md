@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки має лише `calc`.
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc` і `search`. Програма `audit` веде журнал дій агента (не є MCP-сервером).
 
 ## Перевірка токена
 
@@ -12,6 +12,23 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 | `403 {"error":"forbidden"}` | Немає жодної групи з доступом до сервера |
 
 `infra` приймає `developers` і `platform-admins`, решта серверів будь-яку групу з переліку. Права на окремі інструменти перевіряє сам інструмент: особу дає `auth.IdentityFrom(request.Extra.TokenInfo)`.
+
+## search tool
+
+`search_docs` takes `query` (up to 4000 bytes) and `limit` (5 by default, 20 at most) and returns `mode` and `fragments` with `text`, `heading`, `source`, `path`, `date`, `link` and `stale`. Groups come only from the verified token; other arguments, such as `groups`, are ignored. The group filter is part of every Qdrant query branch, and the groups of every returned chunk are checked again before the reranker sees it.
+
+`mode` is `hybrid` (embeddings and keyword terms fused, then reranked) or `keywords`, used when the embedding model or the reranker is not configured or does not answer within 3 seconds. Keyword terms are words cut to 6 characters, a simple substitute for stemming (`internal/search/lexical.go`, a copy of the indexer's tokenizer). Errors: `invalid_query`, `unavailable`.
+
+| Variable | Meaning |
+| --- | --- |
+| `QDRANT_URL`, `QDRANT_API_KEY` | Index; a read-only key is enough. Without the URL the tool answers `unavailable` |
+| `QDRANT_COLLECTION` | Default `documents` |
+| `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | OpenAI-compatible endpoint without `/v1/embeddings` |
+| `EMBEDDINGS_MODEL`, `EMBEDDINGS_MODEL_VERSION` | Must equal the indexer's values, otherwise only words match |
+| `RERANK_URL`, `RERANK_API_KEY`, `RERANK_MODEL` | Endpoint with `/v1/rerank`, without that suffix |
+| `MCP_SEARCH_LINKS` | JSON object, source name to base URL; a source without it has no `link` |
+
+`make test-search-qdrant` (needs Docker) writes with the indexer and reads with search against a real Qdrant.
 
 ## calc tools
 
@@ -63,6 +80,27 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 | `.xlsx` with shared strings at the tag limit | 704 MB | 9 s |
 | CSV 99 MB, 3.2 million rows | 24 MB | 12 s |
 
+## Masking secrets in logs
+
+`internal/redact` provides `redact.Text`, which replaces passwords, tokens, keys, cookies and URL credentials with `[REDACTED]`, including ones inside shell commands and URLs. `infra_logs` (T034) must pass the whole log text through it before returning it: a private key spans several lines. Masking is by pattern and best effort, so a secret with no recognisable name, shape or command around it is not found.
+
+## Coding agent action log
+
+`audit` implements FR-012 to FR-017. The OpenCode plugin (`apps/agent/plugins/action-log/`) reports to the relay, the relay delivers to the collector, the collector inserts into PostgreSQL.
+
+| Mode | Runs as | Settings |
+| --- | --- | --- |
+| `collector` (default) | service outside the agent | `MCP_OIDC_*`, `AUDIT_RELAY_SUBJECT`, `AUDIT_DATABASE_URL` (login in role `audit_writer`) |
+| `relay` | separate container next to the agent, with its own queue volume | `MCP_OIDC_*`, `AUDIT_COLLECTOR_URL`, `AUDIT_TOKEN_FILE` (relay's own credential), `AUDIT_QUEUE_DIR`, `AUDIT_QUEUE_MAX` (1000), `AUDIT_FLUSH_INTERVAL` (10s), `MCP_LISTEN_ADDR` (`127.0.0.1:8090`) |
+| `migrate` | one-off job, table owner with `CREATEROLE` | `AUDIT_DATABASE_URL` |
+| `archive` | daily job | `AUDIT_DATABASE_URL` (login in role `audit_archiver`), `AUDIT_S3_ENDPOINT`, `AUDIT_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` |
+
+- The starter is the `sub` of the user token the relay verified (group `developers` or `platform-admins`). The token is not stored; the relay delivers with its own credential. One relay and queue serve one agent container.
+- Every action gets a `started` record and then `succeeded`, `failed` or `denied`, linked by `call_id`. Nothing is updated.
+- Commands keep their shape only: heredocs, inline scripts, `echo` and `printf` arguments, request bodies, messages, comments and quoted text with spaces are replaced by `[REMOVED]`, then `redact.Text` masks each command on its own. From a `<<` that is not certainly a terminated heredoc, an open quote or a heredoc inside a quoted substitution, only known command and subcommand names are kept (an unknown program shows as `[REMOVED]`). A short unquoted value of an unknown command is not recognised as content. A target over 1000 characters keeps its start and then each distinct command once; if those do not fit either, only the distinct command names follow and `[TRUNCATED]` marks the loss.
+- While the collector is down, a change or command needs room for its record and its outcome. Reads are queued only in the first half of the queue and are never blocked, so a read can be missing from the log after a long outage. A blocked action leaves no record.
+- The archive job drops a day older than 30 days after its upload is read back, and removes every version of an object 355 days after the day of the action. Nothing schedules it yet: the platform must run `audit archive` daily (CronJob), and the 12-month limit depends on it. A lifecycle rule for `audit/` in `infra/modules/storage/retention.tf` (expiration 320 days, noncurrent 7) is the needed backstop, also in case the job's account may not delete.
+
 ## Налаштування
 
 | Змінна | Значення |
@@ -83,7 +121,7 @@ go test -race ./...
 
 ## Образ
 
-Один образ `mcp-servers` містить усі програми: `/usr/local/bin/{search,graph,actions,calc,infra}`. `ENTRYPOINT` немає, маніфест обирає сервер через `command`.
+Один образ `mcp-servers` містить усі програми: `/usr/local/bin/{search,graph,actions,calc,infra,audit}`. `ENTRYPOINT` немає, маніфест обирає сервер через `command`.
 
 ```sh
 docker build -t mcp-servers:dev apps/mcp-servers

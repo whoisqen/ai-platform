@@ -74,7 +74,10 @@ func (q *Qdrant) ensure(ctx context.Context, size int) error {
 	}
 	err := q.call(ctx, http.MethodGet, "", nil)
 	if errors.Is(err, errMissing) {
-		err = q.call(ctx, http.MethodPut, "", map[string]any{"vectors": map[string]any{"size": size, "distance": "Cosine"}})
+		err = q.call(ctx, http.MethodPut, "", map[string]any{
+			"vectors":        map[string]any{denseVector: map[string]any{"size": size, "distance": "Cosine"}},
+			"sparse_vectors": map[string]any{sparseVector: map[string]any{"modifier": "idf"}},
+		})
 	}
 	if err != nil {
 		return fmt.Errorf("prepare collection: %w", err)

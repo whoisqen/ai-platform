@@ -6,8 +6,8 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
-DOCKER_TESTS := test-local-services test-indexer-postgres
-NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits
+NETWORK_TESTS := test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -136,6 +136,10 @@ test-policies:
 test-policy-signatures:
 	policies/images/tests/signature_test.sh
 
+# Downloads the chart from qdrant.github.io, so it is a network test.
+test-qdrant:
+	tests/gitops/qdrant_test.sh
+
 # Качає чарт із kedacore.github.io, тому серед мережевих.
 test-keda:
 	tests/gitops/keda_test.sh
@@ -164,6 +168,16 @@ test-ingress:
 test-datadog:
 	bash tests/cluster/datadog_test.sh
 
+GATEWAY_VENV := .local/venv-gateway
+
+# Pulls the pinned CRD charts but must pass in checks-test, so it is not in NETWORK_TESTS.
+test-gateway:
+	python3 -m venv $(GATEWAY_VENV)
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/routing_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
+
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
 
@@ -175,6 +189,10 @@ test-drift:
 # Offline: the backup scripts against a directory in place of S3; needs gpg.
 test-netbird-backup:
 	bash tests/backup/netbird_backup_test.sh
+
+# Offline: retention periods of backup copies; needs helm. AIP_CONTAINER=1 adds container checks.
+test-retention:
+	bash tests/backup/retention_test.sh
 
 ACCESS_VENV := .local/venv-access
 
@@ -308,10 +326,54 @@ test-indexer-postgres:
 	INDEXER_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:$$port/postgres?sslmode=disable" \
 		go -C apps/indexer test -race -count=1 -p 1 -tags postgres ./internal/queue/ ./internal/pipeline/
 
+# Same image as platform/data/qdrant.
+SEARCH_TEST_QDRANT := docker.io/qdrant/qdrant:v1.21.0-unprivileged@sha256:fb311b3c104360680119824dd722ba596c89a9bea94abb05bbad6f00aaa261da
+
+# The indexer writes with the write key and search reads with the read-only one; stops only the container it started.
+# The keys are fixed test values of a throwaway container on 127.0.0.1.
+test-search-qdrant: export QDRANT_TEST_WRITE_KEY := local-test-write
+test-search-qdrant: export QDRANT_TEST_READ_KEY := local-test-read
+test-search-qdrant:
+	set -eu; \
+	id=$$(docker run -d --rm -p 127.0.0.1::6333 -e QDRANT__SERVICE__API_KEY="$$QDRANT_TEST_WRITE_KEY" \
+		-e QDRANT__SERVICE__READ_ONLY_API_KEY="$$QDRANT_TEST_READ_KEY" $(SEARCH_TEST_QDRANT)); \
+	trap 'docker stop "$$id" >/dev/null' EXIT; \
+	port=$$(docker port "$$id" 6333/tcp | sed -n '1s/.*://p'); \
+	n=0; until curl -sf "http://127.0.0.1:$$port/readyz" >/dev/null; do \
+		n=$$((n+1)); [ $$n -lt 60 ] || { docker logs "$$id"; exit 1; }; sleep 1; \
+	done; \
+	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/indexer test -count=1 -tags qdrant -run LiveQdrant ./internal/index/; \
+	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/mcp-servers test -count=1 -tags qdrant -run LiveQdrant ./internal/search/
+
+CHAT_VENV := .local/venv-chat
+
+# Offline after the hashed install: helm renders the local charts, kyverno applies the policies.
+test-chat-config:
+	python3 -m venv $(CHAT_VENV)
+	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(CHAT_VENV)/bin/python -B tests/chat/config_test.py
+
+test-restore-mongo:
+	python3 -m venv $(CHAT_VENV)
+	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PYTHON="$(CHAT_VENV)/bin/python" tests/backup/restore_mongo_test.sh
+
+FILE_LIMITS_VENV := .local/venv-file-limits
+
+# Runs the filter in the Envoy image of apps/gateway.
+test-gateway-file-limits:
+	python3 -m venv $(FILE_LIMITS_VENV)
+	$(FILE_LIMITS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(FILE_LIMITS_VENV)/bin/python -B tests/gateway/file_limits_test.py
+
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
 	out="$$(gofmt -l apps/mcp-servers)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/mcp-servers test -race ./...
+
+# AIP_CONTAINER=1 adds PostgreSQL in Docker, the collector and the archive job.
+test-agent-audit:
+	python3 -B tests/agent/audit_test.py
 
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins

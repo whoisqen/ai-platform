@@ -32,6 +32,8 @@ VLLM_FLAGS = {
     "--limit-mm-per-prompt",
     "--media-io-kwargs",
     "--speculative-config",
+    "--reasoning-parser",
+    "--scheduling-policy",
 }
 
 
@@ -138,6 +140,15 @@ class VllmArgumentsTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("cache.offload", result.stderr)
 
+    def test_reasoning_parser_and_scheduling_policy_follow_the_record(self):
+        found = options(server(render(CHAT))["args"])
+        self.assertNotIn("--reasoning-parser", found)
+        self.assertNotIn("--scheduling-policy", found)
+        record = {**CHAT, "reasoningParser": "qwen4", "schedulingPolicy": "priority"}
+        found = options(server(render(record))["args"])
+        self.assertEqual(found["--reasoning-parser"], "qwen4")
+        self.assertEqual(found["--scheduling-policy"], "priority")
+
     def test_extra_arguments_are_appended(self):
         args = server(render(CHAT, {"extraArgs": ["--runner", "pooling"]}))["args"]
         self.assertEqual(args[-2:], ["--runner", "pooling"])
@@ -160,6 +171,9 @@ class VllmArgumentsTest(unittest.TestCase):
             "--limit-mm-per-prompt.image",
             "--media-io-kwargs",
             "--spec-method",
+            "--reasoning-parser=qwen3",
+            "--reasoning-config",
+            "--scheduling-policy",
         ):
             with self.subTest(flag=flag):
                 result = helm(CHAT, {"extraArgs": [flag]})
@@ -220,6 +234,13 @@ class OtherEnginesTest(unittest.TestCase):
                 "--max-model-len": "256000",
             },
         )
+
+    def test_vllm_only_fields_are_not_passed_to_other_servers(self):
+        # the simulator v1.1.0 exits on both flags
+        fields = {"reasoningParser": "qwen4", "schedulingPolicy": "priority"}
+        for record in (simulator(), EMBED):
+            with self.subTest(engine=record["engine"]):
+                self.assertEqual(server(render(record, fields))["args"], server(render(record))["args"])
 
     def test_simulator_gets_the_pod_address(self):
         env = server(render(simulator()))["env"]
@@ -345,6 +366,13 @@ class WorkloadTest(unittest.TestCase):
         labels = objects["Deployment"]["spec"]["template"]["metadata"]["labels"]
         self.assertLessEqual(objects["Service"]["spec"]["selector"].items(), labels.items())
 
+    def test_vllm_service_is_headless_for_replica_affinity(self):
+        self.assertEqual(render(CHAT)["Service"]["spec"]["clusterIP"], "None")
+        # clusterIP is immutable, so the Services already running in local stay as they are
+        for record in (EMBED, simulator()):
+            with self.subTest(engine=record["engine"]):
+                self.assertNotIn("clusterIP", render(record)["Service"]["spec"])
+
     def test_each_kind_has_its_own_template(self):
         output = helm(CHAT).stdout
         sources = dict(
@@ -367,6 +395,17 @@ class WorkloadTest(unittest.TestCase):
 
 
 class ProdRenderTest(unittest.TestCase):
+    def test_server_flags_the_gateway_relies_on(self):
+        parsers = {"deepseek": "deepseek_v41", "qwen-shared": "qwen4", "qwen-closed": "qwen4"}
+        for name, parser in parsers.items():
+            with self.subTest(record=name):
+                record = yaml.safe_load((CATALOG / "prod" / f"{name}.yaml").read_text(encoding="utf-8"))
+                objects = render(record)
+                found = options(server(objects)["args"])
+                self.assertEqual(found.get("--reasoning-parser"), parser)
+                self.assertEqual(found.get("--scheduling-policy"), "priority")
+                self.assertEqual(objects["Service"]["spec"]["clusterIP"], "None")
+
     def test_weights_chart_accepts_every_vllm_record_with_its_list(self):
         for path in sorted(CATALOG.glob("prod/*.yaml")):
             record = yaml.safe_load(path.read_text(encoding="utf-8"))

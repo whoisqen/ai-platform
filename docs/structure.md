@@ -239,10 +239,12 @@ ai-platform-config/
 │       └── openbao/                       # 003
 ├── apps/                                  # сервіси платформи з нашим кодом або конфігурацією
 │   ├── agent/                             # 007 · контейнер агента для коду
+│   │   ├── README.md                      # 007
 │   │   ├── config/                        # 007
 │   │   │   └── AGENTS.md                  # 007
 │   │   ├── plugins/                       # 007
 │   │   │   └── loop-guard/                # 007
+│   │   │   └── action-log/                # 007
 │   │   └── token/                         # 007
 │   ├── gateway/                           # 005 · єдиний вхід до моделей
 │   │   ├── file-limits/                   # 007
@@ -260,21 +262,27 @@ ai-platform-config/
 │   ├── indexer/                           # 007 · індексація документів і граф
 │   │   ├── cmd/                           # 007
 │   │   │   └── main.go                    # 007
+│   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── connectors/                # 007
 │   │       ├── gaps/                      # 007
 │   │       ├── graph/                     # 007
+│   │       ├── lexical/                   # 007 · keyword terms, copied in mcp-servers search
 │   │       ├── reconcile/                 # 007
 │   │       ├── summaries/                 # 007
 │   │       ├── uploads/                   # 007
 │   │       └── versions/                  # 007
 │   ├── librechat/                         # 007 · чат
 │   │   ├── feedback/                      # 008
+│   │   ├── assistants.yaml                # 007 · generated from assistants/
 │   │   ├── audio.yaml                     # 007
-│   │   └── config.yaml                    # 007
+│   │   ├── config.yaml                    # 007
+│   │   └── render_assistants.py           # 007
 │   ├── mcp-servers/                       # 007 · інструменти для моделей
 │   │   ├── cmd/                           # 007
 │   │   │   ├── actions/                   # 007
+│   │   │   │   └── main.go                # 007
+│   │   │   ├── audit/                     # 007 · action log
 │   │   │   │   └── main.go                # 007
 │   │   │   ├── calc/                      # 007
 │   │   │   │   └── main.go                # 007
@@ -287,6 +295,7 @@ ai-platform-config/
 │   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── actions/                   # 007
+│   │       ├── audit/                     # 007
 │   │       ├── auth/                      # 007
 │   │       ├── calc/                      # 007
 │   │       ├── graph/                     # 007
@@ -432,6 +441,7 @@ ai-platform-config/
 │   │   └── groups_test.py                 # 003
 │   ├── agent/                             # 007
 │   │   ├── loop_test.ts                   # 007
+│   │   ├── audit_test.py                  # 007
 │   │   └── safety_test.py                 # 007
 │   ├── backup/                            # 004
 │   │   ├── restore_mongo_test.sh          # 007
@@ -456,6 +466,8 @@ ai-platform-config/
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
 │   │   ├── fallback_test.py               # 005
+│   │   ├── reasoning_mode_test.py         # 005
+│   │   ├── render.py                      # 005
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002

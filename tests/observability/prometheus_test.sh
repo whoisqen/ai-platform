@@ -118,13 +118,14 @@ check("remote_write" not in config, "remote_write is not part of T005")
 targets = [t for a in config.get("alerting", {}).get("alertmanagers", []) for s in a.get("static_configs", []) for t in s["targets"]]
 check(targets == ["alertmanager.monitoring.svc:9093"], f"alerts are not sent to Alertmanager: {targets}")
 jobs = {j["job_name"]: j for j in config["scrape_configs"]}
-check(set(jobs) == {"prometheus", "kube-state-metrics", "keda-operator", "local-simulator"}, f"jobs: {sorted(jobs)}")
+check(set(jobs) == {"prometheus", "kube-state-metrics", "keda-operator", "local-simulator", "model-gateway"}, f"jobs: {sorted(jobs)}")
 for name, job in jobs.items():
     check(job.get("scrape_interval", "30s") in ("15s", "30s"), f"{name}: scrape_interval понад 30s")
     allowed_keys = {"job_name", "scrape_interval", "honor_labels", "static_configs", "dns_sd_configs", "relabel_configs"}
     check(set(job) <= allowed_keys, f"{name}: {sorted(job)}")
     if "dns_sd_configs" in job:
-        check({"target_label": "namespace", "replacement": "models"} in job["relabel_configs"], f"{name}: no namespace label")
+        target = {"local-simulator": "models", "model-gateway": "envoy-gateway-system"}.get(name)
+        check({"target_label": "namespace", "replacement": target} in job["relabel_configs"], f"{name}: no namespace label")
     for static in job.get("static_configs", []):
         check(static.get("labels", {}).get("namespace"), f"{name}: ціль без мітки namespace")
 check(jobs.get("kube-state-metrics", {}).get("honor_labels") is True, "KSM без honor_labels")
@@ -149,6 +150,13 @@ policies = kind("NetworkPolicy")
 egress = policies.get("prometheus", {}).get("spec", {}).get("egress", [])
 to_alertmanager = {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "alertmanager"}}}
 check(any(r.get("to") == [to_alertmanager] and [p["port"] for p in r["ports"]] == [9093] for r in egress), "no egress to Alertmanager")
+gateway_dns = [{"names": ["model-gateway-metrics.envoy-gateway-system.svc.cluster.local"], "type": "A", "port": 1064}]
+check(jobs.get("model-gateway", {}).get("dns_sd_configs") == gateway_dns, "model-gateway: scrape target")
+to_gateway = {
+    "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "envoy-gateway-system"}},
+    "podSelector": {"matchLabels": {"gateway.envoyproxy.io/owning-gateway-name": "models"}},
+}
+check(any(r.get("to") == [to_gateway] and [p["port"] for p in r["ports"]] == [1064] for r in egress), "no egress to the gateway metrics")
 check(set(policies) == {"prometheus", "kube-state-metrics"}, f"NetworkPolicy: {sorted(policies)}")
 for name, policy in policies.items():
     spec = policy["spec"]

@@ -1,0 +1,11 @@
+# Headless, so that Prometheus finds every Envoy replica by DNS; 1064 is the admin port of the Agent Router sidecar.
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-gateway-metrics
+spec:
+  clusterIP: None
+  selector:
+    gateway.envoyproxy.io/owning-gateway-name: models
+  ports:
+    - {name: aigw-admin, port: 1064, targetPort: 1064}
