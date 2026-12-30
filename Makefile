@@ -39,6 +39,10 @@ test-local-pins:
 test-bootstrap-secrets:
 	bash scripts/local/bootstrap_secrets_test.sh
 
+# Stubs of the cluster, OpenTofu and the Keycloak API.
+test-realm:
+	bash scripts/local/realm_test.sh
+
 # Cluster arguments per profile; no Docker needed.
 test-local-up:
 	bash scripts/local/up_test.sh

@@ -51,15 +51,9 @@ What stays manual:
 
 ## Apply locally
 
-Not yet part of `make local` (`scripts/local/up.sh`). With Keycloak on `http://localhost:8080`:
+`make local` runs `scripts/local/realm.sh`. It skips while Keycloak is not installed (003/T013). Otherwise it port-forwards `svc/keycloak` to `http://localhost:8080` (`AIP_KEYCLOAK_PORT`), applies `infra/envs/local/services` as the administrator of Secret `keycloak/keycloak-admin` and sets the passwords of the test users from OpenBao (`scripts/local/bootstrap-secrets.sh`).
 
-```bash
-export KEYCLOAK_USER=... KEYCLOAK_PASSWORD=...
-tofu -chdir=infra/envs/local/services init -backend-config="path=$PWD/.local/keycloak.tfstate"
-tofu -chdir=infra/envs/local/services apply
-```
-
-The state holds client secrets and must stay under `.local/`. Test users come from `clusters/local/users.yaml` without passwords; `scripts/local/bootstrap-secrets.sh` is to set them (003/T009).
+The state holds client secrets and stays in `.local/<cluster>/keycloak.tfstate`. Test users come from `clusters/local/users.yaml` without passwords.
 
 ## Checks
 

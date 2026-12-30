@@ -432,6 +432,8 @@ ai-platform-config/
 │   │   ├── keys.sh                        # 003
 │   │   ├── purge.sh                       # 001
 │   │   ├── local_services_test.sh         # 002
+│   │   ├── realm.sh                       # 003
+│   │   ├── realm_test.sh                  # 003
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
 │   │   ├── up.sh                          # 001

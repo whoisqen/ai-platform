@@ -363,6 +363,8 @@ if [[ $profile != ci ]]; then
     # OpenBao comes from Argo CD, so the script waits for it.
     stage initial passwords
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" generate
+    stage Keycloak realm
+    PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/realm.sh"
     stage addresses and test accounts
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" summary
   fi
