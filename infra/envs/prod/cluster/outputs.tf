@@ -49,3 +49,11 @@ output "state_replication_id" {
 output "service_account_ids" {
   value = module.iam.service_account_ids
 }
+
+output "backup_writer_group_id" {
+  value = module.iam.group_ids["backup-writer"]
+}
+
+output "backup_bucket_policy" {
+  value = module.storage.backup_bucket_policy
+}

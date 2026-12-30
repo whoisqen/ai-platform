@@ -63,6 +63,10 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 | `.xlsx` with shared strings at the tag limit | 704 MB | 9 s |
 | CSV 99 MB, 3.2 million rows | 24 MB | 12 s |
 
+## Masking secrets in logs
+
+`internal/redact` provides `redact.Text`, which replaces passwords, tokens, keys, cookies and URL credentials with `[REDACTED]`, including ones inside shell commands and URLs. `infra_logs` (T034) must pass the whole log text through it before returning it: a private key spans several lines. Masking is by pattern and best effort, so a secret with no recognisable name, shape or command around it is not found.
+
 ## Налаштування
 
 | Змінна | Значення |

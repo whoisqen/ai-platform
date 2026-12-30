@@ -33,10 +33,10 @@ work="$(mktemp -d "$PWD/.local/talos-prod-test.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 endpoint=https://10.10.1.11:6443
-"$config/generate.sh" "$endpoint" "$work" gpu-shared:h200 >/dev/null
+"$config/generate.sh" "$endpoint" "$work" shared:h200 shared-preemptible:h200 code:h200 >/dev/null
 
 controlplane="$work/controlplane.yaml"
-pool="$work/gpu-shared.yaml"
+pool="$work/shared.yaml"
 [[ -f "$controlplane" && -f "$pool" ]] || fail "не створені конфігурації вузлів"
 
 # Виводяться лише назви перевірок, бо файли містять ключі.
@@ -64,20 +64,26 @@ done
 has "$pool" 'provider-id: .?\$\{PROVIDER_ID\}' 'providerID, який підставляє адаптер'
 # shellcheck disable=SC2016
 has "$pool" '^hostname: .?\$\{NODE_NAME\}' 'назва сервера, яку підставляє адаптер'
-has "$pool" 'ai-platform/pool: gpu-shared$' "мітка пулу"
+has "$pool" 'ai-platform/pool: shared$' "мітка пулу"
+# Time-slicing only on the general pool (005 T037); a dedicated pool gives a pod whole cards.
+slicing='nvidia\.com/device-plugin\.config: shared$'
+has "$pool" "$slicing" "time-slicing label of the general pool"
+has "$work/shared-preemptible.yaml" "$slicing" "time-slicing label of the preemptible general pool"
+lacks "$work/code.yaml" 'nvidia\.com/device-plugin\.config' "time-slicing label on a dedicated pool"
+lacks "$controlplane" 'nvidia\.com/device-plugin\.config' "time-slicing label on system nodes"
 has "$pool" 'ai-platform/gpu-type: h200$' "мітка типу GPU"
 has "$pool" 'key: nvidia.com/gpu$' "taint GPU"
 
 # Валідатор бачить те, що отримає вузол після підстановки адаптером.
 # shellcheck disable=SC2016
-sed -e 's|\${PROVIDER_ID}|nebius://computeinstance-e00test|' -e 's|\${NODE_NAME}|example-gpu-shared-1|' "$pool" >"$work/rendered.yaml"
+sed -e 's|\${PROVIDER_ID}|nebius://computeinstance-e00test|' -e 's|\${NODE_NAME}|example-shared-1|' "$pool" >"$work/rendered.yaml"
 for file in "$controlplane" "$work/rendered.yaml"; do
   talosctl validate --mode cloud --strict --config "$file" >/dev/null || fail "$(basename "$file"): talosctl validate"
 done
 
 # Повторний запуск не міняє секретів кластера.
 first="$(sha256sum "$work/secrets.yaml")"
-"$config/generate.sh" "$endpoint" "$work" gpu-shared:h200 >/dev/null
+"$config/generate.sh" "$endpoint" "$work" shared:h200 >/dev/null
 [[ "$(sha256sum "$work/secrets.yaml")" == "$first" ]] || fail "повторний запуск перестворив секрети"
 [[ "$(stat -c %a "$work/secrets.yaml")" == 600 ]] || fail "secrets.yaml доступний не лише власнику"
 
