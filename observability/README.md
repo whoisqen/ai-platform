@@ -8,6 +8,7 @@ Availability and latency targets: `slo/`; check: `python3 -B observability/slo/s
 Перед увімкненням GPU загального пулу мають отримати мітку `pool="shared"` (relabel, не підтв.), інакше `gpu.idle_at_night` будитиме чергового щоночі.
 
 Gateway usage and estimated cost: `dashboards/model-gateway.json`. CI (`make test-dashboards`) rejects a panel that queries a name missing from `dashboards/metric-names.txt` (`scripts/checks/dashboard_metrics.py`).
+Recording rules of the estimate: `alerts/cost-estimate.yaml` (checked by `make test-alerts`) records `gateway:deployment_cost_dollars:hourly`, `gateway:department_tokens:rate1h` and `gateway:department_cost_dollars:hourly`. Each pool's cost is split by the token share of its departments over the last hour; unlabelled tokens stay in the share of the whole, and a pool without tokens is assigned to nobody.
 
 ## Як читати перелік
 
