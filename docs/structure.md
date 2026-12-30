@@ -193,6 +193,7 @@ ai-platform-config/
 │   │   │   ├── rollback.yaml              # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   ├── model-tests/                   # 008
+│   │   │   ├── premerge.yaml              # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   └── night-shift/                   # 006
 │   │       ├── audit.yaml                 # 006
@@ -422,6 +423,9 @@ ai-platform-config/
 │   ├── models/                            # 008 · випуск моделей
 │   │   ├── compare.py                     # 008
 │   │   ├── compare_test.py                # 008
+│   │   ├── canary.py                      # 008
+│   │   ├── premerge.py                    # 008
+│   │   ├── rollback.py                    # 008
 │   │   └── promote.sh                     # 008
 │   └── reports/                           # 002 · звіти
 │       ├── cost.py                        # 009
@@ -502,11 +506,16 @@ ai-platform-config/
 │   │   ├── calibration/                       # 008
 │   │   ├── set.schema.json                    # 008
 │   │   ├── sets_test.py                       # 008
+│   │   ├── retrieval.py                       # 008
+│   │   ├── retrieval_test.py                  # 008
+│   │   ├── run.py                             # 008
+│   │   ├── run_test.py                        # 008
 │   │   └── result.schema.json             # 008
 │   ├── release/                           # 008
 │   │   ├── fixtures/                      # 008
 │   │   ├── canary_test.py                 # 008
 │   │   ├── fixtures_test.py               # 008
+│   │   ├── premerge_test.py               # 008
 │   │   ├── rollback_test.py               # 008
 │   │   └── trace_test.py                  # 008
 │   ├── scaling/                           # 006

@@ -268,12 +268,28 @@ test-quality:
 	$(QUALITY_VENV)/bin/python -B tests/quality/judge_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/calibrate_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/retrieval_test.py
 
 test-release:
 	python3 -m venv $(RELEASE_VENV)
-	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(RELEASE_VENV)/bin/python -B tests/release/fixtures_test.py
 	$(RELEASE_VENV)/bin/python -B scripts/models/compare_test.py
+	$(RELEASE_VENV)/bin/python -B tests/quality/run_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/premerge_test.py
+
+# Needs helm; the split is computed from the rendered routes, not from live traffic.
+test-canary:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(RELEASE_VENV)/bin/python -B tests/release/canary_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/rollback_test.py
+
+# Offline policy checks; AIP_LIVE=1 adds probes on a live cluster.
+test-release-network:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	PATH="$(CURDIR)/$(RELEASE_VENV)/bin:$$PATH" AIP_LIVE= tests/network/release_test.sh
 
 test-schedule:
 	python3 -m venv $(SCHEDULE_VENV)
