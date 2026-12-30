@@ -1,0 +1,14 @@
+# Second simulator release: the new version in canary (008 T001); everything but the name matches local-simulator.
+# No weights: revision is the llm-d-inference-sim v1.1.0 commit, sha256 is the image digest in serving/chart/values.yaml.
+# model is an invented name; license is the one of the simulator.
+name: local-simulator-next
+model: Demo-Chat-1B
+revision: "c94a55a24e1508040f6821ac0d3cd315f1a99b93"
+sha256: "d7d53cae99338eee030d79dd511ad1874916e0700d14b9860c39c7dfe7c7f617"
+license: Apache-2.0
+engine: simulator
+pool: shared
+replicas: {min: 1, max: 1}
+context: {window: 8000, output: 2000}
+inputs: [text]
+groups: [support, sales, marketing, product]
