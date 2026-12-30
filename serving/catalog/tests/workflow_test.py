@@ -48,6 +48,12 @@ class ModelsWorkflowTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertRegex(script, rf"(?m)^\S*python -B {re.escape(path)}$")
 
+    def test_compares_the_release_with_the_base_and_reports(self):
+        script = "\n".join(step.get("run", "") for step in self.steps)
+        self.assertIn('git show "$BASE_SHA:tests/release/fixtures/current.json"', script)
+        for needle in ("tests/quality/run.py", "scripts/models/compare.py", '>>"$GITHUB_STEP_SUMMARY"', 'exit "$status"'):
+            self.assertIn(needle, script)
+
 
 if __name__ == "__main__":
     unittest.main()

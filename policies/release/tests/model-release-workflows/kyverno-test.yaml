@@ -1,0 +1,31 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: model-release-workflows
+policies:
+  - ../../model-release-workflows.yaml
+resources:
+  - resources.yaml
+userinfo: user.yaml
+results:
+  - policy: model-release-workflows
+    isValidatingPolicy: true
+    kind: Workflow
+    result: pass
+    resources:
+      - allowed
+  - policy: model-release-workflows
+    isValidatingPolicy: true
+    kind: Workflow
+    result: fail
+    resources:
+      - other-account
+      - own-templates
+      - secret-volume
+      - other-template
+      - cluster-template
+      - pod-patch
+      - parameter-from-config
+      - no-template-ref
+      - preloaded-status
+      - other-repository

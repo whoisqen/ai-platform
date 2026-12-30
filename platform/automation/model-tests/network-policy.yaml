@@ -1,0 +1,58 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: model-tests
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: model-tests
+  namespace: model-tests
+spec:
+  podSelector:
+    matchLabels: {ai-platform/job: model-tests}
+  policyTypes: [Egress]
+  egress:
+    # Models are reached only through the gateway, never directly.
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
+          podSelector:
+            matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
+      ports:
+        - {protocol: TCP, port: 8080}
+---
+# GitHub and PyPI have no fixed addresses, so they are allowed by name; DNS goes through the Cilium proxy for that.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: model-tests-external
+  namespace: model-tests
+spec:
+  endpointSelector:
+    matchLabels: {ai-platform/job: model-tests}
+  egress:
+    - toEndpoints:
+        - matchLabels: {k8s:io.kubernetes.pod.namespace: kube-system, k8s-app: kube-dns}
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: api.github.com
+        - matchName: codeload.github.com
+        - matchName: pypi.org
+        - matchName: files.pythonhosted.org
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports:
+            - {port: "6443", protocol: TCP}

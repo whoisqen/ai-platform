@@ -1,3 +1,4 @@
+{{- if not .Values.canaryOnly }}
 {{- $rules := list }}
 {{- $fallback := .Files.Get "fallback.yaml" | fromYaml }}
 {{- $affinity := .Files.Get "affinity.yaml" | fromYaml }}
@@ -153,4 +154,5 @@ spec:
     - fqdn:
         hostname: {{ $name }}.{{ $namespace }}.svc.cluster.local
         port: 8000
+{{- end }}
 {{- end }}

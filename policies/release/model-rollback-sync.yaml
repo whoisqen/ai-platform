@@ -1,0 +1,62 @@
+# The rollback account may only switch the sync of model-canary off and on and ask for a refresh; RBAC cannot limit fields.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: model-rollback-sync
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [applications]
+  matchConditions:
+    - name: rollback-account
+      expression: request.userInfo.username == 'system:serviceaccount:model-release:model-rollback'
+  # On create oldObject is null in the cluster and empty in the kyverno CLI.
+  variables:
+    - name: update
+      expression: oldObject != null && has(oldObject.metadata)
+  validations:
+    # A change of clusters/local/apps/model-canary.yaml needs the same change here; tests/release/admission_test.py checks it.
+    - expression: >-
+        object.spec.all(k, k in ['project', 'source', 'destination', 'syncPolicy'])
+        && object.spec.project == 'default'
+        && object.spec.destination == {'server': 'https://kubernetes.default.svc', 'namespace': 'envoy-gateway-system'}
+        && object.spec.source == {'repoURL': dyn('git://10.5.0.231/ai-platform.git'), 'targetRevision': dyn('main'),
+        'path': dyn('apps/gateway/chart'),
+        'helm': dyn({'valueFiles': ['values.yaml', 'values-local.yaml', '../routes.yaml', '../canary.yaml']})}
+      message: The rollback must not change the source, destination or project.
+    - expression: >-
+        (!has(object.operation) || variables.update)
+        && object.spec.syncPolicy.all(k, k in ['automated', 'retry'])
+        && object.spec.syncPolicy.retry == {'limit': dyn(10), 'backoff': dyn({'duration': dyn('10s'), 'factor': dyn(2), 'maxDuration': dyn('3m')})}
+        && (!has(object.spec.syncPolicy.automated) || object.spec.syncPolicy.automated == null
+        || object.spec.syncPolicy.automated == {'prune': true, 'selfHeal': true})
+      message: The rollback may only switch auto-sync off or back on.
+    - expression: >-
+        !has(object.metadata.finalizers) && !has(object.metadata.ownerReferences)
+        && (variables.update || (object.metadata.?labels.orValue({}).all(k, k == 'app.kubernetes.io/instance')
+        && object.metadata.?annotations.orValue({}).all(k, k in ['argocd.argoproj.io/sync-wave', 'argocd.argoproj.io/refresh',
+        'argocd.argoproj.io/tracking-id', 'kubectl.kubernetes.io/last-applied-configuration'])))
+      message: The rollback may only add the refresh annotation.
+    # On update everything the account does not own stays as it was; a merge patch with null removes a key.
+    - expression: >-
+        !variables.update || (object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({})
+        && object.metadata.?annotations.orValue({}).all(k, k == 'argocd.argoproj.io/refresh'
+        || (k in oldObject.metadata.?annotations.orValue({})
+        && object.metadata.annotations[k] == oldObject.metadata.annotations[k]))
+        && oldObject.metadata.?annotations.orValue({}).all(k, k == 'argocd.argoproj.io/refresh'
+        || k in object.metadata.?annotations.orValue({})))
+      message: The rollback must not change labels or other annotations.
+    # The Application CRD has no status subresource, so a patch could otherwise rewrite or erase these.
+    - expression: >-
+        !variables.update ? !has(object.status) : has(object.status) == has(oldObject.status)
+        && object.?status.orValue({}) == oldObject.?status.orValue({})
+      message: The rollback must not change the status.
+    - expression: >-
+        !variables.update ? !has(object.operation) : has(object.operation) == has(oldObject.operation)
+        && object.?operation.orValue({}) == oldObject.?operation.orValue({})
+      message: The rollback must not start, change or stop an operation.

@@ -120,7 +120,8 @@ if admission:
     for flag in (
         "--admissionReports=false",
         "--forceFailurePolicyIgnore=false",
-        "--enablePolicyException=false",
+        "--enablePolicyException=true",
+        "--exceptionNamespace=kyverno",
         "--generateValidatingAdmissionPolicy=false",
     ):
         check(flag in args, f"admission controller: no flag {flag}")

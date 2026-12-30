@@ -44,7 +44,7 @@
 
 - [ ] T011 [US3] Написати тести правил витрат у `observability/alerts/tests/cost_test.yaml` і перевірку, що чат працює після перевищення, у `tests/cost/no_block_test.py`
 - [ ] T012 [US3] Рахувати витрати за годинами роботи пулів у `scripts/reports/cost.py`
-- [ ] T013 [US3] Додати панель, сповіщення 50%, 80%, 100%, прогноз понад $16 200 і DeepSeek понад $360 за день, крім днів canary, у `observability/`
+- [ ] T013 [US3] Додати панель, сповіщення 50%, 80%, 100% of $20,000 ($10,000, $16,000, $20,000), прогноз понад $20,000 і DeepSeek понад $900 за день (assumption: a scheduled workday costs about $842), крім днів canary, у `observability/`
 - [ ] T014 [US3] Додати алерт про пул поза розкладом у `observability/alerts/cost.yaml`
 
 ## Phase 6: User Story 4 - Готовність до передачі (P3)

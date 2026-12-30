@@ -299,7 +299,7 @@ class LocalProfileTest(unittest.TestCase):
         self.records = read_profile(CATALOG / "local")
 
     def test_local_models_are_listed(self):
-        self.assertEqual(set(self.records), {"local-chat", "local-simulator"})
+        self.assertEqual(set(self.records), {"local-chat", "local-simulator", "local-simulator-next"})
 
     def test_llamacpp_record_is_pinned_to_the_local_model_image(self):
         record = self.records["local-chat"]
@@ -328,6 +328,11 @@ class LocalProfileTest(unittest.TestCase):
         self.assertEqual(record["revision"], "c94a55a24e1508040f6821ac0d3cd315f1a99b93")
         self.assertEqual(record["license"], "Apache-2.0")
         self.assertEqual(record["replicas"], {"min": 1, "max": 3})
+
+    def test_the_next_simulator_differs_only_by_name(self):
+        stable, candidate = self.records["local-simulator"], self.records["local-simulator-next"]
+        self.assertEqual({**candidate, "name": stable["name"], "replicas": stable["replicas"]}, stable)
+        self.assertEqual(candidate["replicas"], {"min": 1, "max": 1})
 
     def test_every_assistant_has_its_model_and_group(self):
         paths = sorted(self.ROOT.glob("assistants/*/assistant.json"))

@@ -1,3 +1,4 @@
+{{- if not .Values.canaryOnly }}
 {{- $request := (.Files.Get "limits.yaml" | fromYaml).request }}
 {{- if or (not $request.maxBodyBytes) (not $request.timeout) }}
 {{- fail "limits.yaml: missing or has no request limits" }}
@@ -76,3 +77,4 @@ spec:
   headers:
     earlyRequestHeaders:
       remove: [x-vllm-priority]
+{{- end }}

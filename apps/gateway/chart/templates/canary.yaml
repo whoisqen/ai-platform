@@ -1,0 +1,105 @@
+{{- if .Values.canaryOnly }}
+{{- $c := .Values.canary }}
+{{- if not (has (toString $c.share) (list "0" "10" "100")) }}
+{{- fail (printf "canary.share: %v is not one of 0, 10, 100" $c.share) }}
+{{- end }}
+{{- if and .Values.auth.enabled (ne (toString $c.share) "0") }}
+{{- fail "canary: with auth enabled the canary route lacks the cache salt, priority and limits of routes.yaml, so it takes no traffic" }}
+{{- end }}
+# Reaches the new version by its own model name at any share, so it is tested before it gets traffic.
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIGatewayRoute
+metadata:
+  name: model-canary-direct
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
+  rules:
+    - matches:
+        - headers:
+            - {type: Exact, name: x-ai-eg-model, value: {{ $c.candidate | quote }}}
+      excludeFromModelsEndpoint: true
+      backendRefs:
+        - name: {{ $c.candidate }}
+      timeouts:
+        request: {{ .Values.requestTimeout }}
+{{- if ne (toString $c.share) "0" }}
+---
+# Two header matches win over the single one of the stable route; scripts/models/rollback.py deletes this object.
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIGatewayRoute
+metadata:
+  name: model-canary-traffic
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
+  rules:
+    - matches:
+        - headers:
+            - {type: Exact, name: x-ai-eg-model, value: {{ $c.stable | quote }}}
+            {{- if eq (toString $c.share) "10" }}
+            # Last byte of the conversation UUID below 0x1a, as in apps/mcp-servers/internal/release.
+            - {type: RegularExpression, name: x-conversation-id, value: "^.*(0[0-9a-fA-F]|1[0-9])$"}
+            {{- else }}
+            - {type: RegularExpression, name: content-type, value: "^application/json.*$"}
+            {{- end }}
+      excludeFromModelsEndpoint: true
+      backendRefs:
+        - name: {{ $c.candidate }}
+          modelNameOverride: {{ $c.candidate }}
+      timeouts:
+        request: {{ .Values.requestTimeout }}
+{{- end }}
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIServiceBackend
+metadata:
+  name: {{ $c.candidate }}
+spec:
+  schema:
+    name: OpenAI
+  backendRef:
+    group: gateway.envoyproxy.io
+    kind: Backend
+    name: {{ $c.candidate }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: {{ $c.candidate }}
+spec:
+  endpoints:
+    - fqdn:
+        hostname: {{ $c.candidate }}.{{ $c.namespace }}.svc.cluster.local
+        port: 8000
+---
+# Adds the new version to the gateway egress and admits the release test jobs (008 T003).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: envoy-models-canary
+spec:
+  podSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-name: models
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: model-tests}
+          podSelector:
+            matchLabels: {ai-platform/job: model-tests}
+      ports:
+        - {protocol: TCP, port: {{ .Values.port }}}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $c.namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: model-server
+              app.kubernetes.io/instance: {{ $c.candidate }}
+      ports:
+        - {protocol: TCP, port: 8000}
+{{- end }}

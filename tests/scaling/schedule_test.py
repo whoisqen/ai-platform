@@ -82,9 +82,10 @@ def scheduled_replicas(schedule, pool, instant):
         and local.date().isoformat() not in calendar["holidays"]
     )
     if working and local.time() < parse_time(schedule["dayEnd"]):
-        for step in entry.get("starts", []):
-            if local.time() >= parse_time(step["at"]):
-                replicas = max(replicas, step["replicas"])
+        # the latest passed step wins, so a later step can scale down to `always` but not below
+        passed = [step["replicas"] for step in entry.get("starts", []) if local.time() >= parse_time(step["at"])]
+        if passed:
+            replicas = max(replicas, passed[-1])
     return replicas
 
 
@@ -116,22 +117,25 @@ class ScheduleTest(unittest.TestCase):
             ("07:00", 1, 0),
             ("07:29", 1, 0),
             ("07:30", 1, 1),
-            ("07:59", 1, 1),
-            ("08:00", 2, 1),
-            ("09:00", 2, 1),
+            ("08:00", 1, 1),
+            ("09:29", 1, 1),
+            ("09:30", 2, 1),
+            ("10:00", 2, 1),
+            ("16:59", 2, 1),
+            ("17:00", 1, 1),
         ):
             with self.subTest(clock):
                 self.assert_replicas(kyiv("2027-02-02", clock), deepseek, others, others)
 
     def test_day_end(self):
         # assumption: the day ends at 19:00, the specification does not say
-        self.assert_replicas(kyiv("2027-02-02", "18:59"), 2, 1, 1)
+        self.assert_replicas(kyiv("2027-02-02", "18:59"), 1, 1, 1)
         self.assert_replicas(kyiv("2027-02-02", "19:00"), 0, 0, 0)
         self.assert_replicas(kyiv("2027-02-02", "23:30"), 0, 0, 0)
 
     def test_weekend_and_holiday_keep_only_shared(self):
         for date in ("2027-02-06", "2027-02-07", "2027-03-08", "2027-07-15"):
-            for clock in ("03:00", "07:00", "07:30", "08:00", "12:00"):
+            for clock in ("03:00", "07:00", "07:30", "09:30", "12:00", "17:00"):
                 with self.subTest(f"{date} {clock}"):
                     self.assert_replicas(kyiv(date, clock), 0, 0, 0)
 
@@ -156,7 +160,8 @@ class ScheduleTest(unittest.TestCase):
                 date = day.isoformat()
                 self.assert_replicas(kyiv(date, "07:00"), int(working), 0, 0)
                 self.assert_replicas(kyiv(date, "07:30"), int(working), int(working), int(working))
-                self.assert_replicas(kyiv(date, "08:00"), 2 * working, int(working), int(working))
+                self.assert_replicas(kyiv(date, "09:30"), 2 * working, int(working), int(working))
+                self.assert_replicas(kyiv(date, "17:00"), int(working), int(working), int(working))
             day += dt.timedelta(days=1)
 
     def test_date_outside_calendar_is_an_error(self):
