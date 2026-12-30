@@ -382,6 +382,7 @@ test-agent:
 	python3 -m venv $(AGENT_VENV)
 	$(AGENT_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(AGENT_VENV)/bin/python -B tests/agent/safety_test.py
+	node --test tests/agent/loop_test.ts
 
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
