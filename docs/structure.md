@@ -333,6 +333,8 @@ ai-platform-config/
 │   ├── chart/                             # 005
 │   │   ├── Chart.yaml                     # 005
 │   │   ├── values.yaml                    # 005
+│   │   ├── files/                         # 006
+│   │   │   └── warmup.py                  # 006 · symlink to ../../warmup/warmup.py
 │   │   └── templates/                     # 005
 │   │       ├── deployment.yaml            # 005
 │   │       ├── network-policy.yaml        # 005
