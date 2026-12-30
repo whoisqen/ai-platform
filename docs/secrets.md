@@ -85,6 +85,8 @@
 | S18 | OAuth-клієнти систем і токени згоди працівників | Клієнти: адміністратор; токени: видаються за згодою працівника | Клієнти: OpenBao; сховище токенів не визначене | Кожні 90 днів або після інциденту; якщо система задає коротший строк, діє він | Повторна згода | План: 007/T042 |
 | S19 | Приватний ключ GitHub App агента | Адміністратор; людина в GitHub | Не визначено; очікується OpenBao | Кожні 90 днів або після інциденту. Виданий ним токен: 1 година, один репозиторій | Новий ключ у GitHub | План: 007/T039 |
 | S20 | Ключ кешу відділу (`cache_salt`). Чи є він секретом, не визначено | Адміністратор; не визначено | Якщо секрет: OpenBao, а не `apps/gateway/cache-salt.yaml` | Раз на рік або після інциденту | Нове значення скидає кеш (очікується) | План: 005/T011, T023 |
+| S24 | `model-release-github` in `model-tests`: GitHub token of the pre-merge check, this repository only: commit statuses write; contents, pull requests and issues read | Administrator; a person in GitHub | `Secret` in `model-tests`; delivery not defined | Every 90 days or after an incident | New token in GitHub | Planned: [model release](model-release.md), 008/T028. Not created by code |
+| S25 | `model-release-github` in `model-release`: GitHub token of the automatic rollback, this repository only: contents and pull requests write. A separate token, never the one of S24; needs protection of `main` | Administrator; a person in GitHub | `Secret` in `model-release`; delivery not defined | Every 90 days or after an incident | New token in GitHub | Planned: [model release](model-release.md), 008/T014. Not created by code |
 
 ## CI та приватна конфігурація
 

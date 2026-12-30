@@ -26,7 +26,7 @@ ALWAYS_REQUIRED = {"service.up", "service.available_replicas"}
 # Labels without texts and personal data that may be shown and filtered.
 SAFE_LABELS = set(
     "job instance namespace deployment model_name handler status gpu le "
-    "error_type finished_reason persistentvolumeclaim "
+    "error_type finished_reason persistentvolumeclaim pool "
     "gen_ai_backend gen_ai_request_model gen_ai_token_type department".split()
 )
 # Names from the metric columns that are labels, not metrics.
@@ -162,7 +162,7 @@ class DashboardsTest(unittest.TestCase):
         cls.panels = [p for d in cls.dashboards.values() for p in panels(d["panels"])]
 
     def declared(self, panel):
-        names = re.findall(r"[a-z]+\.[a-z_]+", panel.get("description", ""))
+        names = re.findall(r"[a-z]+\.[a-z0-9_]+", panel.get("description", ""))
         return [name for name in names if name in self.indicators]
 
     def test_parser_finds_unknown_metric(self):
@@ -296,9 +296,24 @@ class GatewayDashboardTest(unittest.TestCase):
             self.assertEqual(variables[name]["allValue"], ".*", name)
         for panel in self.panels:
             for target in panel["targets"]:
-                if "gen_ai_" in target["expr"]:
+                if re.search(r"gen_ai_(client|server)_", target["expr"]):
                     for matcher in FILTERS.values():
                         self.assertIn(matcher, target["expr"], panel["title"])
+
+    def test_department_cost_uses_the_recorded_estimate(self):
+        (panel,) = [p for p in self.panels if "gateway.cost_by_department" in p["description"]]
+        (target,) = panel["targets"]
+        self.assertEqual(query_metrics(target["expr"]), {"gateway:department_cost_dollars:hourly"})
+        for name in ("route", "department"):
+            self.assertIn(FILTERS[name], target["expr"])
+        # the recorded series has no request model
+        self.assertIn("model filter does not apply", panel["description"])
+
+    def test_department_panels_say_what_is_not_verified(self):
+        for panel in self.panels:
+            if "gateway.department" in panel["description"] or "by department" in panel["title"]:
+                self.assertNotIn("stays empty", panel["description"], panel["title"])
+                self.assertIn("not verified on a live cluster", panel["description"], panel["title"])
 
     def test_token_types_are_not_double_counted(self):
         # cached_input is part of input and reasoning is part of output.
@@ -322,11 +337,13 @@ class GatewayDashboardTest(unittest.TestCase):
         expected = deployment_prices()
         self.assertIn("deepseek", expected)
         term = re.compile(r"kube_deployment_status_replicas_ready\{([^}]*)\}\s*\* (\d+\.\d+)")
+        # panels of recorded series are checked against the rule in alerts_test.py
         exprs = [
             target["expr"]
             for panel in self.panels
             if "cost" in panel["title"].lower()
             for target in panel["targets"]
+            if "kube_deployment_status_replicas_ready" in target["expr"]
         ]
         self.assertTrue(exprs)
         for expr in exprs:

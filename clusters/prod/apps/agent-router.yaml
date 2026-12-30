@@ -1,0 +1,27 @@
+# Envoy Gateway and Agent Router controllers; their CRDs need ServerSideApply.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agent-router
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/whoisqen/ai-platform.git
+    targetRevision: main
+    path: platform/network/agent-router
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

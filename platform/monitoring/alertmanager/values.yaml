@@ -29,7 +29,7 @@ alertmanager:
       group_interval: 1m
       repeat_interval: 4h
       routes:
-        # Money is being spent: the only alert that wakes the on-call person.
+        # Money is being spent: only these alerts wake the on-call person.
         - receiver: on-call
           matchers: ['night_page="true"']
         - receiver: on-call

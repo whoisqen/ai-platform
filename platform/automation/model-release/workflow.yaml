@@ -1,0 +1,99 @@
+# One release: tests of the new version at share 0, then the watch of the canary (008 T011).
+# Before the start the new version is deployed under another name and the previous one has canaryHold: true.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: model-release-tests
+  namespace: model-tests
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflows]
+    verbs: [create, get, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: model-release-tests
+  namespace: model-tests
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-release-tests}
+subjects:
+  - {kind: ServiceAccount, name: model-rollback, namespace: model-release}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: model-release
+  namespace: model-release
+spec:
+  entrypoint: release
+  serviceAccountName: model-rollback
+  # One release at a time.
+  synchronization:
+    mutexes:
+      - name: model-release
+  arguments:
+    parameters:
+      - {name: repository, value: whoisqen/ai-platform}
+      - {name: client}
+      - {name: candidate-client}
+      - {name: judge}
+      - {name: judge-model, value: google/gemma-4-31B-it}
+      - {name: judge-version, value: 842da3794eaa0b77d5f08bae87a17459d91ff475}
+      - {name: change}
+      - {name: current-model}
+      - {name: current-prompt}
+      - {name: current-index}
+      - {name: candidate-model}
+      - {name: candidate-prompt}
+      - {name: candidate-index}
+      - {name: slo-ms}
+      - {name: requests-query}
+      - {name: error-ratio-query}
+      - {name: stable-error-ratio-query}
+      - {name: latency-ms-query}
+  volumes:
+    - name: work
+      emptyDir: {sizeLimit: 1Gi}
+    - name: tmp
+      emptyDir: {sizeLimit: 1Gi}
+  templates:
+    - name: release
+      steps:
+        - - {name: tests-at-share-0, template: tests}
+        # scripts/models/promote.sh 10 is merged by the operator, who then resumes the workflow.
+        - - {name: share-10-merged, template: confirm}
+        - - name: watch
+            templateRef: {name: model-rollback, template: watch}
+    - name: confirm
+      suspend: {}
+    - name: tests
+      metadata:
+        labels: {ai-platform/job: model-release}
+      resource:
+        action: create
+        successCondition: status.phase == Succeeded
+        failureCondition: status.phase in (Failed, Error)
+        manifest: |
+          apiVersion: argoproj.io/v1alpha1
+          kind: Workflow
+          metadata:
+            generateName: model-tests-
+            namespace: model-tests
+          spec:
+            workflowTemplateRef: {name: model-tests}
+            arguments:
+              parameters:
+                  - {name: repository, value: "{{workflow.parameters.repository}}"}
+                  - {name: client, value: "{{workflow.parameters.client}}"}
+                  - {name: candidate-client, value: "{{workflow.parameters.candidate-client}}"}
+                  - {name: judge, value: "{{workflow.parameters.judge}}"}
+                  - {name: judge-model, value: "{{workflow.parameters.judge-model}}"}
+                  - {name: judge-version, value: "{{workflow.parameters.judge-version}}"}
+                  - {name: change, value: "{{workflow.parameters.change}}"}
+                  - {name: current-model, value: "{{workflow.parameters.current-model}}"}
+                  - {name: current-prompt, value: "{{workflow.parameters.current-prompt}}"}
+                  - {name: current-index, value: "{{workflow.parameters.current-index}}"}
+                  - {name: candidate-model, value: "{{workflow.parameters.candidate-model}}"}
+                  - {name: candidate-prompt, value: "{{workflow.parameters.candidate-prompt}}"}
+                  - {name: candidate-index, value: "{{workflow.parameters.candidate-index}}"}
+                  - {name: slo-ms, value: "{{workflow.parameters.slo-ms}}"}

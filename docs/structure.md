@@ -88,7 +88,8 @@ apps/<назва>/
 clusters/<профіль>/
 ├── root.yaml             # перший застосунок Argo CD
 ├── apps/                 # один файл на сервіс: версія й значення
-└── policies.yaml         # винятки профілю
+├── policies.yaml         # винятки профілю для подів
+└── image-policies.yaml   # винятки профілю для образів (лише там, де є свій реєстр)
 ```
 
 ## Назви
@@ -193,6 +194,7 @@ ai-platform-config/
 │   │   │   ├── rollback.yaml              # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   ├── model-tests/                   # 008
+│   │   │   ├── premerge.yaml              # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   └── night-shift/                   # 006
 │   │       ├── audit.yaml                 # 006
@@ -231,6 +233,8 @@ ai-platform-config/
 │   │   └── ingress/                       # 002
 │   └── security/                          # 002 · доступ, секрети, політики
 │       ├── admin-access/                  # 003
+│       │   ├── admission.yaml             # 003
+│       │   └── role.yaml                  # 003
 │       ├── agent-access/                  # 007
 │       │   └── role.yaml                  # 007
 │       ├── external-secrets/              # 003
@@ -342,6 +346,8 @@ ai-platform-config/
 │   ├── chart/                             # 005
 │   │   ├── Chart.yaml                     # 005
 │   │   ├── values.yaml                    # 005
+│   │   ├── files/                         # 006
+│   │   │   └── warmup.py                  # 006 · symlink to ../../warmup/warmup.py
 │   │   └── templates/                     # 005
 │   │       ├── deployment.yaml            # 005
 │   │       ├── network-policy.yaml        # 005
@@ -372,6 +378,10 @@ ai-platform-config/
 │   │   └── default-deny.yaml              # 003
 │   ├── pods/                              # 003
 │   │   └── tests/                         # 003
+│   ├── release/                           # 008
+│   │   ├── tests/                         # 008
+│   │   ├── model-release-workflows.yaml   # 008
+│   │   └── model-rollback-sync.yaml       # 008
 │   └── secrets/                           # 003
 ├── observability/                         # вміст моніторингу: панелі, цілі, правила
 │   ├── alerts/                            # 004
@@ -397,6 +407,7 @@ ai-platform-config/
 │   │   └── restore-check.sh               # 004
 │   ├── checks/                            # 001 · перевірки репозиторію
 │   │   ├── gpu-budget.py                  # 005
+│   │   ├── disaster_runbook_test.py       # 009
 │   │   ├── infra_policy.py                # 001
 │   │   ├── infra_policy.rego              # 001
 │   │   ├── infra_policy_test.py           # 001
@@ -416,6 +427,7 @@ ai-platform-config/
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
+│   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
@@ -424,6 +436,8 @@ ai-platform-config/
 │   │   ├── keys.sh                        # 003
 │   │   ├── purge.sh                       # 001
 │   │   ├── local_services_test.sh         # 002
+│   │   ├── realm.sh                       # 003
+│   │   ├── realm_test.sh                  # 003
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
 │   │   ├── up.sh                          # 001
@@ -431,6 +445,9 @@ ai-platform-config/
 │   ├── models/                            # 008 · випуск моделей
 │   │   ├── compare.py                     # 008
 │   │   ├── compare_test.py                # 008
+│   │   ├── canary.py                      # 008
+│   │   ├── premerge.py                    # 008
+│   │   ├── rollback.py                    # 008
 │   │   └── promote.sh                     # 008
 │   └── reports/                           # 002 · звіти
 │       ├── cost.py                        # 009
@@ -448,6 +465,9 @@ ai-platform-config/
 │   │   ├── restore_test.sh                # 004
 │   │   └── retention_test.sh              # 004
 │   ├── chaos/                             # 009
+│   │   ├── README.md                      # 009
+│   │   ├── component_stop_script_test.py  # 009
+│   │   └── component_stop_test.sh         # 009
 │   ├── chat/                              # 007
 │   │   ├── actions_test.py                # 007
 │   │   └── chat_test.py                   # 007
@@ -476,6 +496,7 @@ ai-platform-config/
 │   │   ├── keda_test.sh                   # 006
 │   │   ├── argocd_test.sh                 # 002
 │   │   ├── postgres_test.sh               # 003
+│   │   ├── neo4j_test.py                  # 007
 │   │   ├── external_secrets_test.sh       # 003
 │   │   ├── keycloak_test.sh               # 003
 │   │   ├── loki_test.sh                   # 004
@@ -490,7 +511,10 @@ ai-platform-config/
 │   ├── load/                              # 009
 │   │   ├── README.md                      # 009
 │   │   ├── model.md                       # 009
-│   │   └── workday.js                     # 009
+│   │   ├── evaluate.py                    # 009
+│   │   ├── run.sh                         # 009
+│   │   ├── workday.js                     # 009
+│   │   └── workday_test.py                # 009
 │   ├── network/                           # 003
 │   │   ├── assistants_test.sh             # 007
 │   │   ├── monitoring_test.sh             # 004
@@ -514,11 +538,17 @@ ai-platform-config/
 │   │   ├── calibration/                       # 008
 │   │   ├── set.schema.json                    # 008
 │   │   ├── sets_test.py                       # 008
+│   │   ├── retrieval.py                       # 008
+│   │   ├── retrieval_test.py                  # 008
+│   │   ├── run.py                             # 008
+│   │   ├── run_test.py                        # 008
 │   │   └── result.schema.json             # 008
 │   ├── release/                           # 008
 │   │   ├── fixtures/                      # 008
+│   │   ├── admission_test.py              # 008
 │   │   ├── canary_test.py                 # 008
 │   │   ├── fixtures_test.py               # 008
+│   │   ├── premerge_test.py               # 008
 │   │   ├── rollback_test.py               # 008
 │   │   └── trace_test.py                  # 008
 │   ├── scaling/                           # 006
@@ -531,6 +561,7 @@ ai-platform-config/
 │   ├── secrets/                           # 003
 │   │   └── unseal_test.sh                 # 003
 │   └── serving/                           # 005
+│       ├── gpu_types_test.py              # 009
 │       └── gpu_sharing_test.sh            # 005
 ├── docs/                                  # документація
 │   ├── runbooks/                          # 001 · інструкції для чергового

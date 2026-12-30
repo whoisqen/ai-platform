@@ -1,0 +1,17 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: restrict-envoyproxy-unchanged-spec
+policies:
+  - ../../restrict-envoyproxy.yaml
+resources:
+  - resources.yaml
+userinfo: userinfo.yaml
+variables: values.yaml
+results:
+  - policy: restrict-envoyproxy
+    isValidatingPolicy: true
+    kind: EnvoyProxy
+    result: pass
+    resources:
+      - envoy-gateway-system/models

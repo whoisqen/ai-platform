@@ -1,0 +1,86 @@
+name: cluster-ci
+
+# A temporary ci cluster with the components that the pull request changes; no secrets, so forks run it too.
+on:
+  # no paths filter: a skipped required check would leave a pull request pending
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cluster-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cluster:
+    runs-on: ubuntu-24.04
+    # SC-004: the check of a pull request takes at most 20 minutes
+    timeout-minutes: 20
+    env:
+      PROFILE: ci
+      # only the tools from install_args, the rest of mise.toml is not installed on demand
+      MISE_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
+      MISE_NOT_FOUND_AUTO_INSTALL: "false"
+      # only URLs and checksums from mise.lock
+      MISE_LOCKED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # full history: the Git storage of the cluster rejects a push from a shallow clone
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: python talosctl kubectl helm cosign jq
+          cache: false
+
+      - name: Select what changed
+        id: changed
+        run: |
+          base=$(git rev-parse HEAD^1)
+          images=$(python3 scripts/ci/changed-images.py --base "$base")
+          scripts/ci/deploy.sh plan --sha "$(git rev-parse HEAD)" --base "$base" --out "$RUNNER_TEMP/plan"
+          needed=false
+          if [ -s "$RUNNER_TEMP/plan/selected" ] || [ "$images" != "[]" ]; then needed=true; fi
+          {
+            echo "base=$base"
+            echo "images=$images"
+            echo "needed=$needed"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: Create ci cluster
+        if: steps.changed.outputs.needed == 'true'
+        timeout-minutes: 12
+        run: make local
+
+      - name: Build and sign changed images
+        if: steps.changed.outputs.needed == 'true'
+        env:
+          IMAGES: ${{ steps.changed.outputs.images }}
+        run: mise exec -- scripts/ci/image.sh --images "$IMAGES" --out "$RUNNER_TEMP/images"
+
+      - name: Deliver the checked commit
+        if: steps.changed.outputs.needed == 'true'
+        env:
+          BASE: ${{ steps.changed.outputs.base }}
+        run: mise exec -- scripts/ci/deploy.sh apply --sha "$(git rev-parse HEAD)" --base "$BASE" --images "$RUNNER_TEMP/images"
+
+      # .local is not uploaded as an artifact: it holds cluster keys
+      - name: Show diagnostics
+        if: failure()
+        run: |
+          df -h /
+          free -h
+          export KUBECONFIG="$PWD/.local/ai-platform-ci/kubeconfig"
+          if [ -f "$KUBECONFIG" ]; then
+            mise exec -- kubectl get applications -n argocd || true
+            mise exec -- kubectl get pods -A || true
+          fi
+          tail -n 50 .local/ai-platform-ci/create.log || true

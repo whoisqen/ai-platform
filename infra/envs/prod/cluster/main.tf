@@ -6,6 +6,8 @@ module "network" {
   name        = var.name
   cidr        = var.cidr
   subnet_cidr = var.subnet_cidr
+
+  temporary_admin_access = var.temporary_admin_access
 }
 
 module "storage" {

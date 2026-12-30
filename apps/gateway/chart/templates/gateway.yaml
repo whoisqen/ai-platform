@@ -1,3 +1,4 @@
+{{- if not .Values.canaryOnly }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
@@ -70,7 +71,8 @@ spec:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   connection:
     bufferLimit: 50Mi
-  # vLLM takes this header over the priority set in the body (../queue.yaml).
+  # vLLM takes x-vllm-priority over the priority in the body (../queue.yaml); x-department is set by the gateway only (../metrics.yaml).
   headers:
     earlyRequestHeaders:
-      remove: [x-vllm-priority]
+      remove: [x-vllm-priority, {{ (.Files.Get "metrics.yaml" | fromYaml).department.header }}]
+{{- end }}

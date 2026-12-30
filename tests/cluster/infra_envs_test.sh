@@ -59,6 +59,16 @@ for stack in cluster services; do
   TF_ENCRYPTION="$encryption" tofu -chdir="$root" test -no-color
 done
 
+# Relocation (009 T009): the same cluster root planned for another location and GPU type.
+# FR-003: a region written in the root or a module would break relocation while the root plan still passes
+literal=$(grep -nE '^[[:space:]]*(backup_)?region[[:space:]]*=[[:space:]]*"' infra/envs/prod/cluster/*.tf infra/modules/*/*.tf || true)
+[[ -z $literal ]] || fail "a region is written in code: $literal"
+relocation=infra/envs/prod/tests/relocation.tftest.hcl
+[[ -f $relocation ]] || fail "$relocation: no relocation test"
+export TF_DATA_DIR="$work/cluster"
+TF_ENCRYPTION="$encryption" tofu -chdir=infra/envs/prod/cluster init -backend=false -input=false -lockfile=readonly -no-color -test-directory=../tests >/dev/null
+TF_ENCRYPTION="$encryption" tofu -chdir=infra/envs/prod/cluster test -no-color -test-directory=../tests
+
 # The one-time Keycloak step keeps a local state, which must be encrypted too.
 root=infra/envs/prod/keycloak-bootstrap
 grep -q 'backend "local"' "$root/versions.tf" || fail "$root: the state is not local"

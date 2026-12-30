@@ -3,11 +3,12 @@
 Вміст моніторингу: панелі, цілі та правила алертів.
 Prometheus і Grafana встановлює `platform/monitoring/`.
 Панель стану платформи: `dashboards/platform.json`; перевірка: `python3 -B observability/dashboards/dashboards_test.py`.
-Алерти: `alerts/platform.yaml`, `alerts/backup.yaml` і `alerts/models.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
+Алерти: `alerts/platform.yaml`, `alerts/backup.yaml`, `alerts/models.yaml` і `alerts/cost.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
 Availability and latency targets: `slo/`; check: `python3 -B observability/slo/slo_test.py` (part of `make test-alerts`). Nothing computes compliance over the window yet.
 Перед увімкненням GPU загального пулу мають отримати мітку `pool="shared"` (relabel, не підтв.), інакше `gpu.idle_at_night` будитиме чергового щоночі.
 
 Gateway usage and estimated cost: `dashboards/model-gateway.json`. CI (`make test-dashboards`) rejects a panel that queries a name missing from `dashboards/metric-names.txt` (`scripts/checks/dashboard_metrics.py`).
+Recording rules of the estimate: `alerts/cost-estimate.yaml` (checked by `make test-alerts`) records `gateway:deployment_cost_dollars:hourly`, `gateway:department_tokens:rate1h` and `gateway:department_cost_dollars:hourly`. Each pool's cost is split by the token share of its departments over the last hour; unlabelled tokens stay in the share of the whole, and a pool without tokens is assigned to nobody.
 
 ## Як читати перелік
 
@@ -21,7 +22,7 @@ Gateway usage and estimated cost: `dashboards/model-gateway.json`. CI (`make tes
 
 ## Мітки
 
-Gateway metrics: route is `gen_ai_backend` (`<namespace>/<AIServiceBackend>`, one backend per route today), model is `gen_ai_request_model`, department is `department` (not set until 004 T032). There is no separate route label.
+Gateway metrics: route is `gen_ai_backend` (`<namespace>/<AIServiceBackend>`, one backend per route today), model is `gen_ai_request_model`, department is `department` (the group of the verified token, `apps/gateway/metrics.yaml`; absent for a user with no department group and on retried requests). There is no separate route label.
 
 У метриках і мітках немає текстів запитів, відповідей і документів, імен працівників та ідентифікаторів розмов (004 FR-002). Відділ позначається лише назвою групи.
 
@@ -44,9 +45,9 @@ Gateway metrics: route is `gen_ai_backend` (`<namespace>/<AIServiceBackend>`, on
 | `gateway.first_token` | `gen_ai_server_time_to_first_token_seconds_bucket`, p95 | 005 SC-010 (1,5 с), 004 US4.1 | [ar-dash] | підтв. |
 | `gateway.tokens` | `gen_ai_client_token_usage_sum{gen_ai_token_type}`, only `input` and `output` | 004 US4.1 | [ar-code], [ar-test] | підтв. |
 | `gateway.time_per_output_token` | `gen_ai_server_time_per_output_token_seconds_bucket`, streaming only | 004 US4.1 | [ar-code], [ar-dash] | підтв. |
-| `gateway.department` | `gen_ai_client_token_usage_sum` and `gen_ai_server_request_duration_seconds_count` by label `department`, set through `controller.metricsRequestHeaderAttributes` | 004 US4.2, 005 US4.4 | [ar-doc] | не підтв.: the mechanism exists, the label is not set yet (004 T032) |
+| `gateway.department` | `gen_ai_client_token_usage_sum` and `gen_ai_server_request_duration_seconds_count` by label `department`, set through `controller.metricsRequestHeaderAttributes` from the verified token group (`apps/gateway/metrics.yaml`) | 004 US4.2, 005 US4.4 | [ar-doc], [ar-code] | не підтв.: rendered and tested without a cluster; the label was not observed live |
 | `gateway.cost` | estimate: `kube_deployment_status_replicas_ready` in `models` per deployment times its price per replica: catalog gpu.count times the pool platform price in `serving/prices.yaml` | 004 US4.3 | [ksm-deploy] | підтв. |
-| `gateway.cost_by_department` | estimate: `gateway.cost` times the department share of `gen_ai_client_token_usage_sum`, over `kube_deployment_status_replicas_ready` | 004 US4.2, US4.3 | [ksm-deploy], [ar-code] | не підтв.: needs label `department` (004 T032) |
+| `gateway.cost_by_department` | estimate: recorded `gateway:department_cost_dollars:hourly`, pool cost by the token share of the department | 004 US4.2, US4.3 | [ksm-deploy], [ar-code] | не підтв.: needs label `department` on a live cluster |
 | `gateway.denied` | відповіді 403 | 005 US2.2 | немає | не підтв.: чи рахує їх Agent Router або Envoy |
 | `gateway.fallback` | запити, де відповіла не та модель: `gen_ai_original_model`, `gen_ai_response_model`, `gen_ai_backend` | 005 US4.1, FR-006 | [ar-doc] | не підтв.: мітки є, поведінку при переході не перевірено |
 | `gateway.queue_by_department` | черга за відділом | 005 FR-009, US4.4 | немає | не підтв.: такої метрики не знайдено, чергу перевіряє 005 T011 |
@@ -102,6 +103,7 @@ llama.cpp у `local` віддає `/metrics`: образ `local-model` вмик�
 | `scale.replicas_ready` | `kube_deployment_status_replicas_ready` | 006 US2, US1.3 | [ksm-deploy] | підтв. |
 | `scale.replicas_max` | `kube_horizontalpodautoscaler_spec_max_replicas` | 006 FR-005, US2.4 | [ksm-hpa] | підтв. |
 | `scale.model_not_ready` | 0 готових реплік о 07:50 робочого дня в кожної моделі, яка за розкладом уже мала запуститися | 006 US1.3 | [ksm-deploy] | власна (правило у `alerts/models.yaml`); назви Deployment не підтв., прогрів (006 T009) ще не входить у готовність |
+| `scale.second_replica_not_ready` | `kube_deployment_status_replicas_ready` | 006 US1, T028 | [ksm-deploy] | власна (rule in `alerts/models.yaml`); Deployment name unverified |
 | `scale.schedule_active` | `keda_scaler_active{scaledObject,scaler}` | 006 US1.4 (свята) | [keda] | підтв. назву; придатність для календаря не перевірено |
 | `scale.scaler_errors` | `keda_scaler_detail_errors_total`, `keda_scaled_object_errors_total` | 006 US2.5 і недоступний Prometheus | [keda] | підтв. |
 | `scale.night_shift` | `keda_scaler_active` тригера нічної зміни | 006 US4.1 | [keda] | не підтв.: тригер ще не описаний (006 T023) |
@@ -111,6 +113,19 @@ llama.cpp у `local` віддає `/metrics`: образ `local-model` вмик�
 | `nodes.errors` | `cluster_autoscaler_errors_total` | 006 US3 | [ca] | підтв. |
 
 Назви Cluster Autoscaler звірено з документом пропозиції у тегу 1.37.0, не з кодом.
+
+## Cost
+
+Rules: `alerts/cost.yaml`; the dashboard is `dashboards/cost.json`. Spend is desired replicas multiplied by the server price of `serving/prices.yaml`; disks, CPU nodes, network, storage, drain and empty-node delay are not included.
+Prometheus keeps 24 hours, so month and day totals are recording rules that add to their previous value: a gap longer than 23 hours or a lost Prometheus volume restarts them from zero.
+
+| Показник | Метрика | Вимога | Джерело | Статус |
+| --- | --- | --- | --- | --- |
+| `cost.budget_50`, `cost.budget_80`, `cost.budget_100` | `pool_cost:month_usd` | 009 US3.1 | `alerts/cost.yaml` | підтв. |
+| `cost.forecast` | `pool_cost:month_forecast_usd` | 009 T013, SC-008 | `alerts/cost.yaml` | підтв. |
+| `cost.deepseek_day` | `pool_cost:deepseek_day_usd` | 009 T013 | `alerts/cost.yaml` | підтв. |
+| `cost.pool_hourly` | `pool_cost:usd_per_hour` | 009 US3 | `alerts/cost.yaml` | підтв. |
+| `cost.pool_off_schedule` | `kube_deployment_spec_replicas`, `keda_scaler_active` | 009 US3.2, T014 | [ksm-deploy], [keda] | не підтв.: night-shift trigger name (006 T023) and Deployment names |
 
 ## Копії
 

@@ -765,7 +765,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "Requests per second by department (unverified)",
-      "description": "Indicator: gateway.department. unverified: the gateway does not label requests by department yet (004 T032), so this panel stays empty.",
+      "description": "Indicator: gateway.department. unverified: the department label is set from the verified token group but is not verified on a live cluster; requests without a token check (local) and retried requests have none.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -817,7 +817,7 @@
       "id": 16,
       "type": "timeseries",
       "title": "Tokens per second by department (unverified)",
-      "description": "Indicator: gateway.department. unverified: the gateway does not label requests by department yet (004 T032), so this panel stays empty.",
+      "description": "Indicator: gateway.department. unverified: the department label is set from the verified token group but is not verified on a live cluster; requests without a token check (local) and retried requests have none.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -869,7 +869,7 @@
       "id": 17,
       "type": "timeseries",
       "title": "Cost per hour by department (estimate) (unverified)",
-      "description": "Indicator: gateway.cost_by_department. Method: the estimated GPU cost per hour times the department's share of all input and output tokens in the last hour, so idle capacity is spread over the users and both token types weigh the same. An estimate, not an invoice. unverified: the gateway does not label requests by department yet (004 T032), so this panel stays empty.",
+      "description": "Indicator: gateway.cost_by_department. Method: recorded in observability/alerts/cost-estimate.yaml: the estimated hourly cost of each model deployment times the share of the department in the input and output tokens of that deployment in the last hour, summed over deployments. A department pays only for pools it used, both token types weigh the same, tokens without a department are not assigned, and a pool without tokens is assigned to nobody. The model filter does not apply. An estimate, not an invoice. unverified: the department label is set from the verified token group but is not verified on a live cluster; requests without a token check (local) and retried requests have none.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -898,7 +898,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (department) (rate(gen_ai_client_token_usage_sum{gen_ai_backend=~\"$route\", gen_ai_request_model=~\"$model\", department=~\"$department\", department!=\"\", gen_ai_token_type=~\"input|output\"}[1h])) / scalar(sum(rate(gen_ai_client_token_usage_sum{gen_ai_token_type=~\"input|output\"}[1h]))) * scalar(sum(kube_deployment_status_replicas_ready{namespace=\"models\", deployment=\"deepseek\"} * 43.20 or kube_deployment_status_replicas_ready{namespace=\"models\", deployment!=\"deepseek\"} * 1.80))",
+          "expr": "sum by (department) (gateway:department_cost_dollars:hourly{gen_ai_backend=~\"$route\", department=~\"$department\"})",
           "legendFormat": "{{department}}"
         }
       ],

@@ -35,7 +35,7 @@ spec:
           # A failed dump stops the pod here, so a truncated file is never uploaded.
           initContainers:
             - name: dump
-              image: "{{ .backup.images.dump }}"
+              image: "{{ .db.image | default .backup.images.dump }}"
               command:
                 - sh
                 - -c

@@ -1,6 +1,6 @@
-# All values belong to the kyverno dependency.
+# All values but registry belong to the kyverno dependency.
 kyverno:
-  # The policies only validate pods and verify images, so only the admission controller runs.
+  # The policies only validate at admission and verify images, so only the admission controller runs.
   backgroundController:
     enabled: false
   cleanupController:
@@ -44,8 +44,10 @@ kyverno:
       enabled: false
     forceFailurePolicyIgnore:
       enabled: false
+    # Only the exceptions of clusters/<profile>/policies.yaml (003 T028); writing to kyverno is admin only.
     policyExceptions:
-      enabled: false
+      enabled: true
+      namespace: kyverno
     # Images are public, so no cloud credential helpers are needed.
     registryClient:
       credentialHelpers: [default]
@@ -86,3 +88,7 @@ kyverno:
   test:
     image:
       tag: v1.20.0@sha256:6079a30d75fe7ba868a5a7e5dfa71ee92a3a8bae97adcea1c8cfb1009280ee6c
+
+# Address of a registry without TLS whose signatures are read; empty outside local and ci.
+registry:
+  cidr: ""

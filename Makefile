@@ -2,12 +2,12 @@
 # Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, DOCKER_TESTS лише Docker, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, схеми Kubernetes, репозиторії чартів).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test checks-test infra-test doctor local local-down local-purge demo $(TEST_TARGETS)
+.PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster test-demo
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits
-NETWORK_TESTS := test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
+CLUSTER_TESTS := test-cluster test-demo test-load test-chaos
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-knowledge
+NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -34,6 +34,14 @@ test-doctor:
 
 test-local-pins:
 	bash tests/images/cluster_images_test.sh
+
+# Stub cluster and stub OpenBao; no Docker needed.
+test-bootstrap-secrets:
+	bash scripts/local/bootstrap_secrets_test.sh
+
+# Stubs of the cluster, OpenTofu and the Keycloak API.
+test-realm:
+	bash scripts/local/realm_test.sh
 
 # Cluster arguments per profile; no Docker needed.
 test-local-up:
@@ -71,6 +79,9 @@ test-nightly:
 test-local-runbook:
 	python3 -B scripts/checks/local_runbook_test.py
 
+test-disaster-runbook:
+	python3 -B scripts/checks/disaster_runbook_test.py
+
 # Порожній SIMULATOR_LIVE, щоб успадковане значення не запустило Docker.
 test-metric-names:
 	SIMULATOR_LIVE= python3 -B tests/scaling/metrics_test.py
@@ -78,6 +89,10 @@ test-metric-names:
 # Той самий файл разом із живим симулятором: потрібні Docker і образ із чарту.
 test-simulator-metrics:
 	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
+
+# Needs gitleaks on PATH.
+test-secret-scan:
+	python3 -B tests/ci/secret_scan_test.py
 
 test-fork-secrets:
 	python3 -m venv .local/venv-manifests
@@ -96,6 +111,10 @@ doctor:
 local: doctor
 	PROFILE="$(PROFILE)" mise exec -- scripts/local/up.sh
 
+# Builds, signs and deploys the current branch into the running local cluster.
+dev:
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/dev.sh
+
 local-down:
 	PROFILE="$(PROFILE)" mise exec -- scripts/local/down.sh
 
@@ -111,6 +130,22 @@ demo: local test-demo
 
 test-demo:
 	mise exec -- tests/e2e/demo_test.sh
+
+# Loads a running platform (BASE_URL), so it is not part of test or checks-test; settings are in tests/load/README.md.
+test-load:
+	mise exec -- tests/load/run.sh
+
+# Offline: workday.js with compressed phases against a local stub; k6 comes from PATH.
+test-load-script:
+	python3 -B tests/load/workday_test.py
+
+# Deletes one pod of the running local cluster under load; COMPONENT and timings are in tests/chaos/README.md.
+test-chaos:
+	mise exec -- tests/chaos/component_stop_test.sh
+
+# Offline: the same script with a fake kubectl and a fake load.
+test-chaos-script:
+	python3 -B tests/chaos/component_stop_script_test.py
 
 # Локальні Git-сховище та реєстр; кластер не потрібен.
 test-local-services:
@@ -132,6 +167,11 @@ test-mcp-servers-image:
 
 test-policies:
 	kyverno test policies --require-tests
+
+test-policy-exceptions:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NETWORK_VENV)/bin/python -B policies/pods/tests/exceptions_test.py
 
 test-policy-signatures:
 	policies/images/tests/signature_test.sh
@@ -173,10 +213,11 @@ GATEWAY_VENV := .local/venv-gateway
 # Pulls the pinned CRD charts but must pass in checks-test, so it is not in NETWORK_TESTS.
 test-gateway:
 	python3 -m venv $(GATEWAY_VENV)
-	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt -r tests/gateway/requirements.txt
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/routing_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/department_test.py
 
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
@@ -194,12 +235,28 @@ test-netbird-backup:
 test-retention:
 	bash tests/backup/retention_test.sh
 
+NETWORK_VENV := .local/venv-network
+
+# Offline checks of the default deny; the live directions are 003 T016.
+test-network:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NETWORK_VENV)/bin/python -B tests/network/default_deny_test.py
+
 ACCESS_VENV := .local/venv-access
 
 test-agent-access:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ACCESS_VENV)/bin/python -B tests/access/agent_role_test.py
+
+test-admin-rights:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/access/admin_rights_test.py
+
+test-admin-runbook:
+	python3 -B tests/access/admin_runbook_test.py
 
 test-priorities:
 	python3 -m venv $(ACCESS_VENV)
@@ -281,6 +338,7 @@ test-models:
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/chart_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/prices_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/gpu_budget_test.py
+	$(MODELS_VENV)/bin/python -B tests/serving/gpu_types_test.py
 	$(MODELS_VENV)/bin/python -B scripts/checks/gpu-budget.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/workflow_test.py
 	$(MODELS_VENV)/bin/python -B serving/weights/fetch_test.py
@@ -294,12 +352,29 @@ test-quality:
 	$(QUALITY_VENV)/bin/python -B tests/quality/judge_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/calibrate_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/retrieval_test.py
 
 test-release:
 	python3 -m venv $(RELEASE_VENV)
-	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(RELEASE_VENV)/bin/python -B tests/release/fixtures_test.py
 	$(RELEASE_VENV)/bin/python -B scripts/models/compare_test.py
+	$(RELEASE_VENV)/bin/python -B tests/quality/run_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/premerge_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/admission_test.py
+
+# Needs helm; the split is computed from the rendered routes, not from live traffic.
+test-canary:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(RELEASE_VENV)/bin/python -B tests/release/canary_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/rollback_test.py
+
+# Offline policy checks; AIP_LIVE=1 adds probes on a live cluster.
+test-release-network:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	PATH="$(CURDIR)/$(RELEASE_VENV)/bin:$$PATH" AIP_LIVE= tests/network/release_test.sh
 
 test-schedule:
 	python3 -m venv $(SCHEDULE_VENV)
@@ -353,6 +428,21 @@ test-search-qdrant:
 	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/indexer test -count=1 -tags qdrant -run LiveQdrant ./internal/index/; \
 	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/mcp-servers test -count=1 -tags qdrant -run LiveQdrant ./internal/search/
 
+NEO4J_VENV := .local/venv-neo4j
+
+# Offline after the hashed install: the manifests are plain YAML, kyverno applies the policies.
+test-neo4j:
+	python3 -m venv $(NEO4J_VENV)
+	$(NEO4J_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NEO4J_VENV)/bin/python -B tests/gitops/neo4j_test.py
+
+# Same image as platform/data/neo4j.
+NEO4J_TEST_IMAGE := docker.io/library/neo4j:5.26.35-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
+
+# Builds the graph with the indexer and reads it through the graph server; stops only what it started.
+test-knowledge:
+	NEO4J_TEST_IMAGE="$(NEO4J_TEST_IMAGE)" python3 -B tests/knowledge/graph_test.py
+
 CHAT_VENV := .local/venv-chat
 
 # Offline after the hashed install: helm renders the local charts, kyverno applies the policies.
@@ -382,6 +472,10 @@ test-mcp-servers:
 # AIP_CONTAINER=1 adds PostgreSQL in Docker, the collector and the archive job.
 test-agent-audit:
 	python3 -B tests/agent/audit_test.py
+
+# Builds the actions server and drives its drafts and confirmations against the imitations.
+test-actions:
+	python3 -B tests/chat/actions_test.py
 
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
@@ -426,6 +520,41 @@ test-storage-prod:
 
 infra-test: $(INFRA_TESTS)
 
+PROFILES_VENV := .local/venv-profiles
+
+# Offline after the hashed install: the application sets of all profiles.
+test-profiles:
+	python3 -m venv $(PROFILES_VENV)
+	$(PROFILES_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(PROFILES_VENV)/bin/python -B tests/gitops/profiles_test.py
+
+# Temporary registry, signature and key check; needs Docker, cosign and the network.
+test-image-sign:
+	tests/ci/image_sh_test.sh
+
+# Exceptions of each profile with really signed images; needs Docker, cosign, kyverno and the network.
+test-policy-profiles:
+	python3 -m venv $(PROFILES_VENV)
+	$(PROFILES_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(PROFILES_VENV)/bin:$$PATH" policies/images/tests/profile_test.sh
+
+DEPLOY_VENV := .local/venv-deploy
+
+# Offline after the hashed install: deploy.sh on a copy of the repository with stub cluster tools.
+test-deploy:
+	python3 -m venv $(DEPLOY_VENV)
+	$(DEPLOY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(DEPLOY_VENV)/bin/python -B tests/ci/deploy_test.py
+
+# Offline: dev.sh with stub registry, cluster and signing tools.
+test-dev:
+	python3 -B tests/ci/dev_test.py
+
+# Offline with helm; AIP_LIVE=1 and KUBECONFIG measure the rollback on the local cluster.
+test-rollback:
+	python3 -B tests/gitops/rollback_stub_test.py
+	tests/gitops/rollback_test.sh
+
 # Offline: renovate.json covers every pinned chart, image and provider.
 .PHONY: renovate-validate
 test-renovate:
@@ -441,9 +570,34 @@ renovate-validate:
 test-dora:
 	python3 -B scripts/reports/dora_test.py
 
+COST_VENV := .local/venv-cost
+
+# Offline: alert rules (test-alerts), cost report and no-blocking check (009 US3); AIP_LIVE= keeps the live chat request off.
+test-cost: test-alerts
+	python3 -m venv $(COST_VENV)
+	$(COST_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(COST_VENV)/bin/python -B scripts/reports/cost_test.py
+	AIP_LIVE= $(COST_VENV)/bin/python -B tests/cost/no_block_test.py
+
 # Reads the GitHub API; GITHUB_TOKEN raises the rate limit.
 DORA_REPO ?= whoisqen/ai-platform
 .PHONY: dora-report
 
 dora-report:
 	python3 -B scripts/reports/dora.py --repo "$(DORA_REPO)"
+
+MONITORING_NETWORK_VENV := .local/venv-monitoring-network
+
+# Offline after the hashed install; the live check of the same directions needs a cluster.
+test-network-monitoring:
+	python3 -m venv $(MONITORING_NETWORK_VENV)
+	$(MONITORING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(MONITORING_NETWORK_VENV)/bin:$$PATH" tests/network/monitoring_test.sh
+
+NO_PROMPTS_VENV := .local/venv-no-prompts
+
+# The live case is skipped without AIP_LIVE=1.
+test-no-prompts:
+	python3 -m venv $(NO_PROMPTS_VENV)
+	$(NO_PROMPTS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NO_PROMPTS_VENV)/bin/python -B tests/observability/no_prompts_test.py

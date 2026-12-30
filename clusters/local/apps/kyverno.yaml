@@ -1,4 +1,4 @@
-# Kyverno controller only; the policies from policies/ are not applied by this application (002, T020).
+# Kyverno controller only; of policies/ only policies/gateway is applied, by gateway-admission (002, T020).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -12,6 +12,8 @@ spec:
     repoURL: git://10.5.0.231/ai-platform.git
     targetRevision: main
     path: platform/security/kyverno
+    helm:
+      valueFiles: [values.yaml, values-local.yaml]
   destination:
     server: https://kubernetes.default.svc
     namespace: kyverno

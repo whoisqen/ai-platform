@@ -1,0 +1,417 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sync-on
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sync-off
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+    argocd.argoproj.io/refresh: hard
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: other-source
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: https://example.invalid/x.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: other-path
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: platform/security/kyverno
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: extra-values
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+      valuesObject:
+        canary:
+          share: 100
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: other-destination
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: other-project
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  labels: {}
+spec:
+  project: admin
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: force-sync
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+operation:
+  sync:
+    revision: deadbeef
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prune-off
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finalizer
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: live-object
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+    argocd.argoproj.io/refresh: hard
+    kubectl.kubernetes.io/last-applied-configuration: '{}'
+    argocd.argoproj.io/tracking-id: root:argoproj.io/Application:argocd/model-canary
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: status-patched
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '7'
+    argocd.argoproj.io/refresh: hard
+  labels: {}
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-local.yaml
+        - ../routes.yaml
+        - ../canary.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+status:
+  operationState:
+    phase: Running
+    operation:
+      sync:
+        revision: deadbeef
