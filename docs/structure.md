@@ -482,6 +482,7 @@ ai-platform-config/
 │   ├── e2e/                               # 002
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
+│   │   ├── access_log_test.py             # 004
 │   │   ├── fallback_test.py               # 005
 │   │   ├── reasoning_mode_test.py         # 005
 │   │   ├── render.py                      # 005
