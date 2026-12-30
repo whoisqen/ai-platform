@@ -55,13 +55,13 @@ ai-gateway-helm:
     image:
       tag: v1.3.0@sha256:6df5c4eb99ede8a6e6f774bb2af543bf18dd7f557c222c1c0001f2d3cf30d8fe
   controller:
-    # The gateway sets this header from the verified token (apps/gateway/metrics.yaml).
-    metricsRequestHeaderAttributes: "x-department:department"
     image:
       tag: v1.3.0@sha256:10849676ab2b9015d456a30ec4c56e3b974f601116714adf63a5a45fe80564a0
     resources:
       requests: {cpu: 50m, memory: 64Mi}
       limits: {cpu: 500m, memory: 256Mi}
+    # The gateway sets this header from the verified token (apps/gateway/metrics.yaml).
+    metricsRequestHeaderAttributes: "x-department:department"
     # Without cert-manager and existing Secrets the chart creates new keys on every render.
     mutatingWebhook:
       certManager:
