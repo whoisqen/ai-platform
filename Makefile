@@ -71,6 +71,9 @@ test-nightly:
 test-local-runbook:
 	python3 -B scripts/checks/local_runbook_test.py
 
+test-disaster-runbook:
+	python3 -B scripts/checks/disaster_runbook_test.py
+
 # Порожній SIMULATOR_LIVE, щоб успадковане значення не запустило Docker.
 test-metric-names:
 	SIMULATOR_LIVE= python3 -B tests/scaling/metrics_test.py
