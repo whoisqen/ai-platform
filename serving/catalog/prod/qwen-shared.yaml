@@ -14,5 +14,8 @@ limits: {images: 50, videos: 1, videoFrames: 128}
 # the checkpoint ships an MTP layer; the token count is an assumption until measured
 speculative: {method: mtp, tokens: 3}
 gpu: {count: 1, memoryGiB: 70}
+# vLLM v0.36.0: the gateway sends priority and thinking_token_budget
+reasoningParser: qwen4
+schedulingPolicy: priority
 inputs: [text, image, video]
 groups: [support, sales, marketing, product]

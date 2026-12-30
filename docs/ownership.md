@@ -9,7 +9,7 @@
 | `service-developer` | `apps/`, `images/`, `tests/agent/`, `tests/chat/`, `tests/knowledge/`, `tests/gateway/` |
 | `model-engineer` | `serving/`, `assistants/`, `scripts/models/`, `tests/serving/`, `tests/scaling/`, `tests/quality/`, `tests/release/`, `tests/load/` |
 | `automation-engineer` | `.github/`, `scripts/checks/`, `scripts/ci/`, `scripts/local/`, `scripts/reports/`, `tests/ci/`, `tests/images/`, `tests/cost/`, `Makefile`, `mise.toml`, `mise.lock`, `renovate.json`, `.pre-commit-config.yaml`, `.yamllint.yaml`, `.gitignore` |
-| `code-reviewer` | Нічого не змінює, перевіряє роботу всіх ролей |
+| `code-reviewer` | Перевіряє роботу всіх ролей; дрібні зауваження виправляє в окремій гілці за `.claude/rules/review.md` |
 | Головна сесія | `specs/`, `.specify/`, `.claude/`, `CLAUDE.md`, `README.md`, `docs/structure.md`, `docs/conventions.md`, `docs/ownership.md` |
 
 ## Документація
