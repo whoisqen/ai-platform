@@ -25,11 +25,14 @@ import (
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/index"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/pipeline"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/queue"
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/reconcile"
 )
 
 const (
 	pollEvery = 2 * time.Minute
 	idle      = 2 * time.Second
+	// Reconciliation starts at this hour, UTC.
+	nightHour = 2
 )
 
 // Groups from specs/003-identity-security/contracts/groups.md.
@@ -114,6 +117,30 @@ func env(name, fallback string) (string, error) {
 	return "", fmt.Errorf("%s is required", name)
 }
 
+func untilNight(now time.Time) time.Duration {
+	now = now.UTC()
+	next := time.Date(now.Year(), now.Month(), now.Day(), nightHour, 0, 0, 0, time.UTC)
+	if !next.After(now) {
+		next = next.AddDate(0, 0, 1)
+	}
+	return next.Sub(now)
+}
+
+func reconcileNightly(ctx context.Context, r *reconcile.Reconciler, log *slog.Logger) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(untilNight(r.Now())):
+		}
+		result, err := r.Run(ctx)
+		if err != nil && ctx.Err() == nil {
+			log.Error("reconciliation incomplete", "error", err)
+		}
+		log.Info("reconciled", "documents", result.Documents, "mismatched", result.Mismatched)
+	}
+}
+
 func run(ctx context.Context, log *slog.Logger) error {
 	var missing []error
 	need := func(name, fallback string) string {
@@ -148,10 +175,11 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	vectors := &index.Qdrant{URL: qdrant, APIKey: os.Getenv("QDRANT_API_KEY"), Collection: collection}
 	indexer := &pipeline.Indexer{
 		Sources:   sources,
 		Store:     store,
-		Index:     &index.Qdrant{URL: qdrant, APIKey: os.Getenv("QDRANT_API_KEY"), Collection: collection},
+		Index:     vectors,
 		Model:     &embed.HTTP{BaseURL: embeddings, APIKey: os.Getenv("EMBEDDINGS_API_KEY"), ModelName: model},
 		ModelName: model, ModelVersion: version,
 		Now: time.Now, Log: log,
@@ -196,6 +224,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 		every(source.Name, func(ctx context.Context) error { return indexer.PollSource(ctx, source) })
 	}
 	every("removed sources", indexer.PurgeRemoved)
+	workers.Go(func() {
+		reconcileNightly(ctx, &reconcile.Reconciler{Indexer: indexer, Index: vectors, Now: time.Now}, log)
+	})
 	workers.Wait()
 	return nil
 }

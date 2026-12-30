@@ -48,6 +48,10 @@ A document not modified for more than 12 months is marked `stale`. For files thi
 
 Removing a source from the list removes its documents from the index. An empty list is refused. Git sources need the `git` command.
 
+## Nightly reconciliation
+
+At 02:00 UTC the indexer reads every document again and compares chunk IDs and groups with the collection. Differences (lost or extra chunks, wrong groups, chunks of deleted documents or removed sources) are queued and repaired by the workers. A source that cannot be listed is left alone. A change younger than 15 minutes is not counted, except chunks readable by too many groups.
+
 ## Index versions
 
 Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each version is a separate indexer with its own `QDRANT_COLLECTION` (`documents_v1`, `documents_v2`) and its own `DATABASE_URL`, so every version applies deletions and revoked access by itself. The alias name must not be the name of a collection.
@@ -76,7 +80,7 @@ A question is answered when its document is among the first 5 results of the hyb
 ## Not done yet
 
 - No chart.
-- Nightly reconciliation (T024): chunks lost from Qdrant are not noticed until the document changes.
+- Chunks lost from Qdrant are noticed by the nightly reconciliation, not before; a change of text in the store with the same ID is not noticed.
 - A new model with another vector size needs a new collection.
 - Real priority of employee queries over indexing needs the gateway queue (005). The indexer only sends small sequential batches and backs off on `429` and `503`.
 - Owners are not notified about rejected documents, and the 2000-page limit is not checked (only 500 MB).
