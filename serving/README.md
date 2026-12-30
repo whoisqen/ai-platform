@@ -21,7 +21,7 @@
 | `qwen-shared` | `Qwen/Qwen4-35B-A3B-FP8` | `shared` | 1-4 | 1 x RTX PRO 6000 |
 | `qwen-closed` | `Qwen/Qwen4-35B-A3B-FP8` | `closed` | 0-4 | 1 x RTX PRO 6000 |
 
-The publisher's FP8 checkpoint of Qwen4-35B-A3B is used because the base weights (about 106 GiB) do not fit a 96 GB card. `replicas.min` equals the `always` value of `schedule.yaml`; the chart autoscaling rejects 0, so scheduled starts of `deepseek` and `closed` still need a mechanism.
+The publisher's FP8 checkpoint of Qwen4-35B-A3B is used because the base weights (about 106 GiB) do not fit a 96 GB card. `replicas.min` equals the `always` value of `schedule.yaml`; scheduled starts of `deepseek` and `closed` come from the chart's cron triggers.
 
 `revision` is the repository commit. `sha256` is the checksum of `weights/sums/<repository>.sha256`, which lists every file of the revision except `.gitattributes`, sorted by path. Sums of LFS files are `lfs.sha256` from the Hugging Face API; the API has no SHA-256 for small files, so they were downloaded at that revision, checked against the git `blobId` and hashed. No weights were downloaded.
 
@@ -42,7 +42,7 @@ Estimate from `prices.yaml` (on-demand, 21 workdays, 30-day month), budget $20,0
 
 It excludes taxes, disks, CPU nodes, network, object storage, replicas added by load, on-request and night-shift starts, drain and empty-node delay (about $300 per month for DeepSeek with 10 minutes per stop) and canary releases. The headroom is about $144: a 22-workday month (about $20,740) or the empty-node delay exceeds the budget.
 
-Not implemented yet: nothing applies `schedule.yaml` to KEDA (006 T008), the chart sets no termination grace period for draining (006 T012), and there is no alert for a missing second replica (006 T028).
+Not implemented yet: no prod Application passes `schedule.yaml` to the chart or enables autoscaling, the chart sets no termination grace period for draining (006 T012), and there is no alert for a missing second replica (006 T028).
 
 ## Чарт
 
@@ -71,15 +71,24 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Контрольного запиту чарт ще не робить, тому под стає готовим лише за `/health`. У кластері `local` із цим чартом запускались симулятор і llama.cpp (образ `local-model` з вагами всередині); vLLM не запускався.
 
-## Масштабування за чергою
+## Autoscaling
 
 `autoscaling.enabled: true` (типово вимкнено) додає три речі:
 
-- `ScaledObject` KEDA з межами `replicas.min` і `replicas.max` запису. Тригер один: `vllm:num_requests_waiting` моделі з Prometheus, `autoscaling.waitingPerReplica` запитів на репліку. Розкладу ще немає.
+- `ScaledObject` KEDA з межами `replicas.min` і `replicas.max` запису. Черга: `vllm:num_requests_waiting` моделі з Prometheus, `autoscaling.waitingPerReplica` запитів на репліку. Розклад: cron-тригери, див. нижче.
 - headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
 - дозвіл входу від Prometheus у `NetworkPolicy`.
 
-Для `llamacpp` і для `replicas.min: 0` рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` знаходить так лише `local-simulator`. У `local` масштабування 1→3→1 симулятора перевіряє `make demo`.
+Для `llamacpp`, а також для `replicas.min: 0` без запланованих запусків, рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` знаходить так лише `local-simulator`. У `local` масштабування 1→3→1 симулятора перевіряє `make demo`.
+
+### Schedule
+
+Pass `schedule.yaml` as a values file (`valueFiles: [values.yaml, ../catalog/prod/<name>.yaml, ../schedule.yaml]`). The chart turns the steps of the record's pool into KEDA cron triggers and takes `minReplicaCount` from `replicas.min`, `always` and `canaryHold`.
+
+- Cron cannot exclude dates, so a month with a weekday holiday lists its working days. The lists are right only up to `calendar.to`: extend the calendar before it ends.
+- `cooldownSeconds` (30 minutes) delays only the step to zero. The last window of a pool that stops therefore closes at 18:30, and the replica leaves at 19:00 if idle, or 30 minutes after the last request.
+- A schedule above `replicas.max` fails the render.
+- A request cannot wake a stopped model yet (006 T013).
 
 ## Перевірка
 

@@ -45,7 +45,7 @@ runtimeClassName: ""
 nodeSelector: {}
 tolerations: []
 
-# KEDA ScaledObject on the request queue; needs KEDA, Prometheus and replicas.min >= 1
+# KEDA ScaledObject on the schedule and the request queue; needs KEDA, Prometheus and replicas.min >= 1 or scheduled starts
 autoscaling:
   enabled: false
   prometheusAddress: http://prometheus.monitoring.svc:9090
@@ -54,6 +54,11 @@ autoscaling:
   # KEDA polling and HPA scale-down stabilization; the defaults of both projects
   pollingSeconds: 30
   scaleDownSeconds: 300
+  # 006 US2.3: a replica stops after 30 minutes without requests outside the schedule
+  cooldownSeconds: 1800
+
+# filled by serving/schedule.yaml passed as a values file
+schedule: {}
 
 # порожній список забороняє весь вхідний трафік
 network:
