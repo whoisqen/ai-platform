@@ -1,3 +1,4 @@
+{{- if not .Values.canaryOnly }}
 {{- if not .Values.routes }}
 {{- fail "routes: at least one route is required (-f ../routes.yaml)" }}
 {{- end }}
@@ -41,4 +42,5 @@ spec:
     - fqdn:
         hostname: {{ .model }}.{{ .namespace }}.svc.cluster.local
         port: 8000
+{{- end }}
 {{- end }}

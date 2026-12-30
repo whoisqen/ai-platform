@@ -1,3 +1,4 @@
+{{- if not .Values.canaryOnly }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
@@ -65,3 +66,4 @@ spec:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   connection:
     bufferLimit: 50Mi
+{{- end }}
