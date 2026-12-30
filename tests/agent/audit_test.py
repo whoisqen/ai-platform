@@ -154,6 +154,8 @@ SESSION = [
     {"hook": "before", "tool": "apply_patch", "call": "c4", "args": {"patchText": f"*** Begin Patch\n*** Add File: c.txt\n+{CANARY}\n*** End Patch"}},
     {"hook": "event", "event": {"type": "permission.asked", "properties": {"id": "p1", "sessionID": "s1", "tool": {"callID": "c4"}}}},
     {"hook": "event", "event": {"type": "permission.replied", "properties": {"sessionID": "s1", "requestID": "p1", "reply": "reject"}}},
+    {"hook": "before", "tool": "infra_logs", "call": "c6", "args": {"name": "gateway", "query": CANARY}},
+    {"hook": "after", "tool": "infra_logs", "call": "c6", "args": {}},
     {"hook": "before", "tool": "task", "call": "c5", "args": {"subagent_type": "general", "prompt": CANARY, "description": CANARY}},
     {"hook": "event", "event": {"type": "message.part.updated", "properties": {"part": {"type": "tool", "tool": "task", "callID": "c5", "sessionID": "s1", "state": {"status": "error", "error": CANARY, "input": {}}}}}},
 ]
@@ -203,8 +205,9 @@ class Relay(unittest.TestCase):
         self.assertEqual(run_plugin(self.relay(), self.issuer.token("alice"), SESSION), ["ok"] * len(SESSION))
         records = Collector.records
         finals = {r["call_id"]: (r["tool"], r["outcome"]) for r in records if r["outcome"] != "started"}
-        self.assertEqual(finals, {"c1": ("read", "succeeded"), "c2": ("write", "succeeded"), "c3": ("bash", "failed"), "c4": ("apply_patch", "denied"), "c5": ("task", "failed")})
-        self.assertEqual(len(records), 10)
+        self.assertEqual(finals, {"c1": ("read", "succeeded"), "c2": ("write", "succeeded"), "c3": ("bash", "failed"), "c4": ("apply_patch", "denied"), "c5": ("task", "failed"), "c6": ("infra_logs", "succeeded")})
+        self.assertEqual(len(records), 12)
+        self.assertEqual({r["target"] for r in records if r["call_id"] == "c6"}, {"gateway"})
         for record in records:
             self.assertEqual((record["starter"], record["session_id"], record["tokens"]), ("alice", "s1", 123))
             self.assertTrue(record["repository"])
@@ -262,21 +265,33 @@ class Relay(unittest.TestCase):
 
 
 class Bucket(Quiet):
-    """The S3 calls the archive job makes, path style."""
+    """A versioned bucket, path style: a delete without a version only adds a marker."""
 
-    objects = {}
+    # key -> {version: data, or None for a delete marker}, oldest first
+    versions = {}
+
+    @classmethod
+    def current(cls):
+        latest = {k: list(v.values())[-1] for k, v in cls.versions.items() if v}
+        return {k: data for k, data in latest.items() if data is not None}
 
     def key(self):
         return unquote(urlsplit(self.path).path).lstrip("/").partition("/")[2]
 
     def do_GET(self):
         query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+        prefix = query.get("prefix", [""])[0]
         if "location" in query:
             return self.answer(200, b"<LocationConstraint>us-east-1</LocationConstraint>")
-        if "list-type" in query:
-            found = "".join(f"<Contents><Key>{k}</Key><Size>{len(v)}</Size></Contents>" for k, v in self.objects.items() if k.startswith(query.get("prefix", [""])[0]))
-            return self.answer(200, f"<ListBucketResult><IsTruncated>false</IsTruncated>{found}</ListBucketResult>".encode())
-        data = self.objects.get(self.key())
+        if "versions" in query:
+            found = ""
+            for key, versions in self.versions.items():
+                for version, data in versions.items():
+                    if key.startswith(prefix):
+                        kind = "DeleteMarker" if data is None else "Version"
+                        found += f"<{kind}><Key>{key}</Key><VersionId>{version}</VersionId></{kind}>"
+            return self.answer(200, f"<ListVersionsResult><IsTruncated>false</IsTruncated>{found}</ListVersionsResult>".encode())
+        data = self.current().get(self.key())
         if data is None:
             return self.answer(404)
         self.answer(200, data, [("Last-Modified", "Mon, 01 Mar 2027 00:00:00 GMT"), ("ETag", '"e"')])
@@ -294,11 +309,15 @@ class Bucket(Quiet):
                     break
                 plain, body = plain + body[:size], body[size + 2:]
             body = plain
-        self.objects[self.key()] = body
+        self.versions.setdefault(self.key(), {})[uuid.uuid4().hex] = body
         self.answer(200, headers=[("ETag", '"e"')])
 
     def do_DELETE(self):
-        self.objects.pop(self.key(), None)
+        version = parse_qs(urlsplit(self.path).query).get("versionId")
+        if version:
+            self.versions.get(self.key(), {}).pop(version[0], None)
+        else:
+            self.versions.setdefault(self.key(), {})[uuid.uuid4().hex] = None
         self.answer(204)
 
 
@@ -346,7 +365,9 @@ class Database(unittest.TestCase):
         old = date.today() - timedelta(days=40)
         self.sql("postgres", f"SELECT audit.ensure_partitions('{old}', '{old}')")
         self.sql("postgres", f"INSERT INTO audit.actions SELECT 'old', call_id, '{old} 10:00+00', starter, session_id, repository, tool, target, outcome, commit, tokens FROM audit.actions")
-        Bucket.objects = {f"audit/{(date.today() - timedelta(days=400)):%Y/%m/%d}/0a1b.jsonl.zst": b"old"}
+        expired = date.today() - timedelta(days=400)
+        # One object still current and one that an earlier delete only hid.
+        Bucket.versions = {f"audit/{expired:%Y/%m/%d}/0a1b.jsonl.zst": {"v1": b"old"}, f"audit/{expired:%Y/%m/%d}/2c3d.jsonl.zst": {"v2": b"hidden", "v3": None}}
         server, s3 = serve(Bucket)
         self.addCleanup(stop_server, server)
         env = {**os.environ, "AUDIT_DATABASE_URL": self.url("archiver"), "AUDIT_S3_ENDPOINT": s3, "AUDIT_S3_BUCKET": "audit", "AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test"}
@@ -354,8 +375,9 @@ class Database(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
 
         self.assertEqual(self.sql("postgres", "SELECT id FROM audit.actions").stdout.strip(), "r1")
-        self.assertEqual(len(Bucket.objects), 1, list(Bucket.objects))
-        [(key, data)] = Bucket.objects.items()
+        left = {k: v for k, v in Bucket.versions.items() if v}
+        self.assertEqual(len(left), 1, left)
+        [(key, data)] = Bucket.current().items()
         self.assertTrue(re.fullmatch(rf"audit/{old:%Y/%m/%d}/[0-9a-f]+\.jsonl\.zst", key), key)
         self.assertEqual(data[:4], b"\x28\xb5\x2f\xfd")
 

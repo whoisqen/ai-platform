@@ -82,7 +82,7 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 - Every action gets a `started` record and then `succeeded`, `failed` or `denied`, linked by `call_id`. Nothing is updated.
 - Commands keep their shape only: heredocs, inline scripts, `echo` and `printf` arguments, request bodies, messages, comments and quoted text with spaces are replaced by `[REMOVED]` before `redact.Text`. A short unquoted value of an unknown command is not recognised as content.
 - While the collector is down, a change or command needs room for its record and its outcome. Reads are queued only in the first half of the queue and are never blocked, so a read can be missing from the log after a long outage. A blocked action leaves no record.
-- The archive job drops a day older than 30 days after its upload is read back, and deletes objects 355 days after the day of the action.
+- The archive job drops a day older than 30 days after its upload is read back, and removes every version of an object 355 days after the day of the action. Nothing schedules it yet: the platform must run `audit archive` daily (CronJob), and the 12-month limit depends on it. A lifecycle rule for `audit/` in `infra/modules/storage/retention.tf` (expiration 320 days, noncurrent 7) is the needed backstop, also in case the job's account may not delete.
 
 ## Налаштування
 

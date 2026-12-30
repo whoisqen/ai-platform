@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/klauspost/compress/zstd"
@@ -19,7 +20,7 @@ const (
 	searchableDays = 30
 	// Partitions are created this far ahead, so a few missed runs do not stop the log.
 	ahead = 14
-	// One day of job delay and 7 days of noncurrent versions still end within 12 months (004 FR-011).
+	// Leaves days of job delay within 12 months (004 FR-011).
 	expireDays = 355
 	prefix     = "audit/"
 )
@@ -147,19 +148,45 @@ func (s S3) Get(ctx context.Context, key string) ([]byte, error) {
 	return io.ReadAll(object)
 }
 
-// List returns the keys of the archive.
-func (s S3) List(ctx context.Context) ([]string, error) {
-	var keys []string
-	for object := range s.Client.ListObjects(ctx, s.Bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+// versions lists every version and delete marker under a prefix; a versioned bucket keeps them all.
+func (s S3) versions(ctx context.Context, under string) ([]minio.ObjectInfo, error) {
+	var found []minio.ObjectInfo
+	for object := range s.Client.ListObjects(ctx, s.Bucket, minio.ListObjectsOptions{Prefix: under, Recursive: true, WithVersions: true}) {
 		if object.Err != nil {
 			return nil, object.Err
 		}
-		keys = append(keys, object.Key)
+		found = append(found, object)
 	}
-	return keys, nil
+	return found, nil
 }
 
-// Delete removes one object.
+// List returns the keys that still hold any version.
+func (s S3) List(ctx context.Context) ([]string, error) {
+	found, err := s.versions(ctx, prefix)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]string, 0, len(found))
+	for _, object := range found {
+		keys = append(keys, object.Key)
+	}
+	slices.Sort(keys)
+	return slices.Compact(keys), nil
+}
+
+// Delete removes the data of a key for good, not just behind a delete marker.
 func (s S3) Delete(ctx context.Context, key string) error {
-	return s.Client.RemoveObject(ctx, s.Bucket, key, minio.RemoveObjectOptions{})
+	found, err := s.versions(ctx, key)
+	if err != nil {
+		return err
+	}
+	for _, object := range found {
+		if object.Key != key {
+			continue
+		}
+		if err := s.Client.RemoveObject(ctx, s.Bucket, key, minio.RemoveObjectOptions{VersionID: object.VersionID}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -48,6 +48,18 @@ func arrays(s string) string {
 	})
 }
 
+var (
+	vaultCommand = regexp.MustCompile(`\b(?:vault|bao)\s+(?:kv\s+(?:put|patch)|write)\b[^\n|;&]*`)
+	vaultPair    = regexp.MustCompile(`(\s[\w.-]+=)[^\s"']+`)
+)
+
+// vault masks every value written to a secret store.
+func vault(s string) string {
+	return vaultCommand.ReplaceAllStringFunc(s, func(command string) string {
+		return vaultPair.ReplaceAllString(command, `${1}`+Mask)
+	})
+}
+
 // values masks what follows prefix, keeping the quotes; prefix must not capture.
 func values(prefix, bare string) []rule {
 	p := `(` + prefix + `)`
@@ -77,7 +89,7 @@ func build() []rule {
 
 		arrays,
 
-		replace(`(?i)((?:authorization|cookie)\\*["']?\s*[:=]\s*\\*["']?)(?:\[[ \t]*[^"' \t\r\n\\\[]|[^"'\r\n\\\[])[^"'\r\n\\]*`, `${1}`+Mask),
+		replace(`(?i)((?:authorization|cookie)\\*["']?\s*[:=]\s*\\*["']?)(?:\[[ \t]*[^"' \t\r\n\\\[]|[^"'\r\n\\\[])(?:\\ |[^"'\r\n\\])*`, `${1}`+Mask),
 		replace(`(?i)\b(bearer\s+)[\w.~+/=-]{8,}`, `${1}`+Mask),
 
 		// URL user information; the second form allows /, ? and # in the password but not a port.
@@ -112,10 +124,27 @@ func build() []rule {
 	// YAML block scalars and list items put the value on the next line.
 	list = append(list, values(name+`(?:\\*["'])?\s+value\s*:\s*[|>][+-]?\s*\n\s*`, `[^\r\n]+`)...)
 	list = append(list, values(`(?i)(?:`+keyword+`|_pass):[ \t]*(?:[|>][+-]?[ \t]*\r?\n[ \t]+|\r?\n[ \t]*-[ \t]+)`, `(?m:[^\s"'\\\[][^\n:]*$)`)...)
+	// Secrets passed as arguments of particular tools.
+	for _, prefix := range []string{
+		`(?i)\bconfigure\s+set\s+[\w.-]*(?:secret|token|key)[\w.-]*\s+`,
+		`--from-literal(?:=|\s+)[\w.-]+=`,
+		`-pass(?:in|out)?\s+pass:`,
+		`\bopenssl\b[^\n|;&]*?\s-[kK]\s+`,
+		`\b(?:un)?zip\b[^\n|;&]*?\s-P\s*`,
+		`\bgh\s+secret\s+set\b[^\n|;&]*?\s(?:-b|--body)(?:\s+|=)?`,
+		`--value(?:=|\s+)`,
+	} {
+		list = append(list, values(prefix, attached)...)
+	}
+	list = append(list,
+		// htpasswd -b takes the password as its last argument.
+		replace(`(\bhtpasswd\b[^\n|;&<>]*?\s-[a-zA-Z]*b[a-zA-Z]*\s(?:[^\n|;&<>]*\s)?)[^\s|;&<>]+([ \t]*(?:$|[|;&<>\r\n]))`, `${1}`+Mask+`${2}`),
+		vault,
+	)
 	// Assignments in environment, YAML, JSON and key=value logs.
 	list = append(list, values(`(?i)`+keyword+assign, scalar)...)
 	// "pass" alone is an ordinary word, so only these forms count.
-	list = append(list, values(`(?i)(?:[_-]pass`+assign+`|\bsshpass=|[?&]pass=)`, scalar)...)
+	list = append(list, values(`(?i)(?:[_-](?:pass|auth)`+assign+`|\bsshpass=|[?&]pass=)`, scalar)...)
 	return list
 }
 

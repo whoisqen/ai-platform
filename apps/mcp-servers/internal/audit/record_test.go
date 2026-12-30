@@ -43,6 +43,10 @@ func TestSanitizeCommandDropsContent(t *testing.T) {
 		"redirect before echo":  "> a.txt echo " + canary,
 		"wrapper option value":  "sudo -u root echo " + canary,
 		"wrapper before printf": "nice -n 5 printf " + canary,
+		"psql command":          "psql -h db -c " + canary,
+		"psql attached":         "psql --command=" + canary,
+		"mysql execute":         "mysql app -e " + canary,
+		"heredoc after shift":   "echo $((1<<2))\ncat <<EOF\n" + canary + "\nEOF",
 	} {
 		if got := SanitizeCommand(command); strings.Contains(got, canary) {
 			t.Errorf("%s: content kept in %q", name, got)
@@ -70,6 +74,24 @@ func TestSanitizeCommandIsStable(t *testing.T) {
 		once := SanitizeCommand(command)
 		if twice := SanitizeCommand(once); twice != once {
 			t.Errorf("%q became %q", once, twice)
+		}
+	}
+}
+
+func TestSanitizeCommandKeepsLaterCommands(t *testing.T) {
+	for _, command := range []string{
+		"echo $((1<<n))\nrm -rf /srv/data",
+		"((x=1<<2))\nrm -rf /srv/data",
+		"(( x = y << z ))\nrm -rf /srv/data",
+		"for ((i=0;i<1<<n;i++)); do true; done\nrm -rf /srv/data",
+		"let x=1<<n\nrm -rf /srv/data",
+		"grep \"<<<<<<< HEAD\" a.go; rm -rf /srv/data",
+		"grep \"a << b\" a.go\nrm -rf /srv/data",
+		"echo \"$((1<<n))\"\nrm -rf /srv/data",
+		"x \"$(cat <<EOF\nsay \"hi\nEOF\n)\"; rm -rf /srv/data",
+	} {
+		if got := SanitizeCommand(command); !strings.HasSuffix(got, "rm -rf /srv/data") {
+			t.Errorf("%q: command lost in %q", command, got)
 		}
 	}
 }

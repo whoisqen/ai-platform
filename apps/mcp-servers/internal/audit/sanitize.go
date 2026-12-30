@@ -31,6 +31,42 @@ var (
 	dataFlags    = []string{"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--json", "-F", "--form", "--form-string", "-m", "--message", "--body", "--title", "--prompt"}
 )
 
+// Database clients and the flags that take a statement.
+var clientFlags = map[string][]string{
+	"psql": {"-c", "--command"}, "mysql": {"-e", "--execute"}, "mariadb": {"-e", "--execute"},
+	"mongosh": {"--eval"}, "mongo": {"--eval"},
+}
+
+var (
+	adjacentWords = regexp.MustCompile(`\w\s+\w`)
+	delimiter     = regexp.MustCompile(`^<<-?[ \t]*["'\\]?([A-Za-z_][\w-]*)`)
+)
+
+// arithmetic returns the length of a leading "((...))" expression, or 0; "<<" there is a shift.
+func arithmetic(s string) int {
+	depth := 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				if s[i-1] != ')' || adjacentWords.MatchString(s[:i]) || strings.ContainsAny(s[:i], "\"'\n`") {
+					return 0
+				}
+				return i + 1
+			}
+		}
+	}
+	return 0
+}
+
+// substitution reports whether the text is inside a command substitution rather than plain or arithmetic.
+func substitution(word string) bool {
+	return strings.Count(word, "$(") > strings.Count(word, "$((") || strings.Contains(word, "`")
+}
+
 // SanitizeCommand keeps the shape of a shell command and drops inline bodies; it errs towards removing.
 func SanitizeCommand(command string) string {
 	var out, segment []string
@@ -65,6 +101,7 @@ func SanitizeCommand(command string) string {
 func simpleCommand(words []string) []string {
 	var out []string
 	name := ""
+	var statements []string
 	interpreter, programSeen := false, false
 	for i, word := range words {
 		plain := strings.Trim(word, `"'`)
@@ -78,6 +115,9 @@ func simpleCommand(words []string) []string {
 			}
 			return out
 		}
+		if flags, found := clientFlags[base]; found {
+			statements = flags
+		}
 		if name == "" && !assignment.MatchString(word) && !slices.Contains(wrappers, base) && !strings.HasPrefix(word, "-") && !isNumber(word) {
 			name = base
 			interpreter = interpreters.MatchString(base)
@@ -86,6 +126,17 @@ func simpleCommand(words []string) []string {
 		interpreter = interpreter || interpreters.MatchString(base)
 		if flag, _, found := strings.Cut(word, "="); found && slices.Contains(dataFlags, flag) {
 			out[len(out)-1] = flag + "=" + removed
+			continue
+		}
+		if flag, _, found := strings.Cut(word, "="); found && slices.Contains(statements, flag) {
+			out[len(out)-1] = flag + "=" + removed
+			continue
+		}
+		if rest && slices.Contains(statements, word) {
+			return append(out, removed)
+		}
+		if len(word) > 2 && word[0] == '-' && word[1] != '-' && slices.Contains(statements, word[:2]) {
+			out[len(out)-1] = word[:2] + removed
 			continue
 		}
 		takesText := interpreter || name == "curl" || name == "git"
@@ -140,6 +191,8 @@ func tokenize(s string) []token {
 		dropNext bool
 		delim    bool
 		ansi     bool
+		// Heredocs opened by a substitution inside a quoted word.
+		quoted []string
 	)
 	emit := func() {
 		if word.Len() == 0 {
@@ -165,9 +218,22 @@ func tokenize(s string) []token {
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		if quote != 0 {
-			// A heredoc inside a quoted substitution has its own quoting.
-			if quote == '"' && strings.HasPrefix(s[i:], "<<") {
-				return fail()
+			// A heredoc inside a quoted substitution has its own quoting, so its body is skipped.
+			if quote == '"' && substitution(word.String()) {
+				if match := delimiter.FindStringSubmatch(s[i:]); match != nil {
+					quoted = append(quoted, match[1])
+					word.WriteString(match[0])
+					i += len(match[0]) - 1
+					continue
+				}
+				if c == '\n' && len(quoted) > 0 {
+					word.WriteByte(c)
+					for _, end := range quoted {
+						i = skipBody(s, i, end)
+					}
+					quoted = nil
+					continue
+				}
 			}
 			word.WriteByte(c)
 			if c == '\\' && (quote == '"' || ansi) && i+1 < len(s) {
@@ -207,10 +273,17 @@ func tokenize(s string) []token {
 			}
 			heredocs = nil
 		case '<':
+			letting := false
+			for j := len(tokens) - 1; j >= 0 && !tokens[j].operator; j-- {
+				letting = letting || tokens[j].text == "let"
+			}
 			switch {
 			case strings.HasPrefix(s[i:], "<<<"):
 				operator("<<<")
 				dropNext, i = true, i+2
+			case strings.HasPrefix(s[i:], "<<") && letting:
+				word.WriteString("<<")
+				i++
 			case strings.HasPrefix(s[i:], "<<"):
 				operator("<<")
 				delim, i = true, i+1
@@ -221,6 +294,11 @@ func tokenize(s string) []token {
 				operator("<")
 			}
 		case ';', '&', '|', '(', ')', '>', '`':
+			if n := arithmetic(s[i:]); c == '(' && n > 0 {
+				word.WriteString(s[i : i+n])
+				i += n - 1
+				continue
+			}
 			// Redirections stay inside the simple command, so that echo does not swallow them.
 			if i+1 < len(s) && s[i+1] == c && strings.IndexByte("&|>", c) >= 0 {
 				operator(s[i : i+2])

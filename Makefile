@@ -317,6 +317,10 @@ test-mcp-servers:
 	out="$$(gofmt -l apps/mcp-servers)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/mcp-servers test -race ./...
 
+# AIP_CONTAINER=1 adds PostgreSQL in Docker, the collector and the archive job.
+test-agent-audit:
+	python3 -B tests/agent/audit_test.py
+
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
 

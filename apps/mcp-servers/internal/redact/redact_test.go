@@ -177,3 +177,29 @@ func TestLeavesOrdinaryLines(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandArgumentSecrets(t *testing.T) {
+	const canary = "Zq8canary41"
+	for _, in := range []string{
+		"aws configure set aws_secret_access_key " + canary,
+		"kubectl create secret generic x --from-literal=db=" + canary,
+		"curl -H Authorization:token\\ " + canary + " https://example.test",
+		"openssl req -new -passin pass:" + canary,
+		"openssl req -passout pass:" + canary + " -x509",
+		"export NPM_AUTH=" + canary,
+		"openssl enc -aes-256-cbc -k " + canary + " -in a",
+		"zip -r -P " + canary + " a.zip dir",
+		"unzip -P" + canary + " a.zip",
+		"htpasswd -b users bob " + canary,
+		"htpasswd -nbB bob " + canary + " > users",
+		"gh secret set NAME -b " + canary,
+		"gh secret set NAME --body=" + canary,
+		"vault kv put secret/x db=" + canary,
+		"bao kv patch secret/x user=a db=" + canary,
+		"wrangler secret bulk --value=" + canary,
+	} {
+		if got := Text(in); strings.Contains(got, canary) {
+			t.Errorf("secret kept in %q", got)
+		}
+	}
+}
