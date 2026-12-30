@@ -46,7 +46,7 @@ Secret `grafana-oidc` у просторі `monitoring` створюється п
 | CVE | Умова | Тут |
 | --- | --- | --- |
 | [2026-89048](https://grafana.com/security/security-advisories/cve-2026-89048/) | джерело даних Jaeger; виправленого плагіна немає | Jaeger не підключати |
-| [2026-111019](https://grafana.com/security/security-advisories/cve-2026-111019/) | джерело даних Loki, роль Viewer | перевірити перед підключенням Loki (004 T006) |
+| [2026-111019](https://grafana.com/security/security-advisories/cve-2026-111019/) | джерело даних Loki, роль Viewer | checked 2026-12-31: no fixed version found, so Loki is not connected (004 T006) |
 | [2026-111023](https://grafana.com/security/security-advisories/cve-2026-111023/) | роль Org Admin у file provisioning | адміністраторів немає |
 
 ## Перевірка
