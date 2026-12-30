@@ -73,3 +73,17 @@
 **Обмеження**: Права доступу не кешуються. Фрагменти діляться за заголовками й абзацами, щоб вставка не зсувала всі межі.
 
 **Alternatives considered**: Семантичний кеш відповідей відхилено через права доступу й застарілі відповіді.
+
+## Coding agent action log: PostgreSQL, then zstd in S3
+
+**Decision**: A collector outside the agent container writes append-only records to PostgreSQL, partitioned by day. After 30 days they are archived to S3 as zstd files and expire at 12 months of total age.
+
+**Rationale**: PostgreSQL already runs, permissions can restrict writers to insert, and whole days can be dropped after archiving. A plugin with its own storage access would let the agent rewrite its history.
+
+**Alternatives considered**: Loki (004 T006) is described as the local log store only. Datadog is external and would receive commands. A log file in the container can be edited by the agent.
+
+**Unverified**: Whether OpenCode plugin hooks see every action, including denied ones and subagents, and can block an action that cannot be recorded. Whether S3 can deny deletion (see 004 research); with object versions as the fallback, old versions must expire too.
+
+**Owner decision**: When the collector is unavailable, reads continue; changes and commands need a record in a bounded local queue, otherwise they are blocked. Stopping everything would halt work on a short outage; continuing without records would leave gaps.
+
+**Unverified**: Where the queue runs so that the agent cannot write to it, for example a separate process next to the agent container, and how it reuses the Go `redact` package.

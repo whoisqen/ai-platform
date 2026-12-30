@@ -5,7 +5,7 @@ groups:
     rules:
       - alert: backup.job_last_success
         # without any success the age is counted from CronJob creation
-        # assumption: only six-hour CronJobs have backup in the name without daily and weekly (T020, T021)
+        # six-hour jobs are <database>-backup and openbao-backup (004 T020, T021); -daily and -weekly tiers are excluded
         expr: |
           (
             time() - (
@@ -22,5 +22,5 @@ groups:
           service: backup
         annotations:
           summary: "No successful backup for more than 12 hours"
-          description: "Backup CronJob names are unverified; job success does not prove the object exists in storage."
+          description: "Job success does not prove the object exists in storage; behaviour on a live cluster is unverified."
           runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/backup-stale.md
