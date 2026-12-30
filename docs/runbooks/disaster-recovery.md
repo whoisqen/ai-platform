@@ -40,7 +40,7 @@ Never delete the old buckets, weights filesystem or servers during recovery.
 7. Secrets: install [External Secrets](../../platform/security/external-secrets/README.md) and check that the Secrets appear.
 8. Databases: install the [PostgreSQL operator](../../platform/data/postgres/README.md), create the database clusters and restore each dump (below).
 9. Services: Keycloak, then the `services` state, then monitoring, the [gateway](../../apps/gateway/README.md) and the [models](../../serving/README.md).
-10. Turn the [backup jobs](../../platform/data/backup/README.md) on again only after the checks in [Verify](#verify) pass, so that empty databases are not stored as the newest copy.
+10. Turn the [backup jobs](../../platform/data/backup/README.md) on again only after checks 1 to 5 in [Verify](#verify) pass (check 6 needs the jobs), so that empty databases are not stored as the newest copy.
 
 ### Restore the OpenBao snapshot
 
@@ -67,6 +67,15 @@ kubectl -n openbao delete pod openbao-0
 ```
 
 The restored data replaces the policies and roles, so the temporary role disappears with it. Check `bao status` in the new pod: `Sealed false`.
+
+If the restore fails, the temporary role and policy stay. Remove them before doing anything else:
+
+```bash
+printf '%s\n' "$(login openbao-admin)" | kubectl -n openbao exec -i openbao-0 -- sh -c '
+  read -r BAO_TOKEN; export BAO_TOKEN
+  bao delete auth/kubernetes/role/openbao-restore
+  bao policy delete openbao-restore'
+```
 
 ### Restore a PostgreSQL dump
 

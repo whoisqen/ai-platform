@@ -50,6 +50,11 @@ class DisasterRunbookTest(unittest.TestCase):
         value = re.search(r"gpu-h200-sxm:\s*\n\s*cardMemoryGiB: (\d+)", read("serving/catalog/gpu-types.yaml")).group(1)
         self.assertIn(f"cardMemoryGiB: {value}", self.section("Relocate to another location"))
 
+    def test_failed_openbao_restore_removes_the_temporary_access(self):
+        section = self.section("Recover in the same location")
+        self.assertIn("bao delete auth/kubernetes/role/openbao-restore", section)
+        self.assertIn("bao policy delete openbao-restore", section)
+
     def test_backup_prefixes_match_retention(self):
         prefixes = re.findall(r'(?m)^\s+"([a-z0-9]+/)"\s+= \d+', read("infra/modules/storage/retention.tf"))
         self.assertTrue(prefixes)
