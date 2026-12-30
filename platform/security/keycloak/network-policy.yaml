@@ -17,6 +17,22 @@ spec:
               - {key: kubernetes.io/metadata.name, operator: In, values: [argocd, monitoring]}
       ports:
         - {protocol: TCP, port: 8080}
+    # Signing keys for apps/gateway and token refresh of apps/librechat.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: models
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: librechat
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat
+      ports:
+        - {protocol: TCP, port: 8080}
     - from:
         - namespaceSelector:
             matchLabels:
