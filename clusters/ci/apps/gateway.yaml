@@ -1,0 +1,32 @@
+# Model gateway: one Envoy and the routes by model (005 T011).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gateway
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: apps/gateway/chart
+    helm:
+      valueFiles: [values.yaml, values-local.yaml]
+      # only the model of this profile
+      valuesObject:
+        routes:
+          - {model: local-simulator, namespace: models}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
+    syncOptions:
+      - CreateNamespace=true
