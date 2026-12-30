@@ -23,6 +23,7 @@
         "/^Makefile$/",
         "/^apps/.+/compose\\.yaml$/",
         "/^(apps|platform|serving)/.+/values[^/]*\\.yaml$/",
+        "/^platform/automation/.+\\.yaml$/",
         "/^clusters/.+\\.yaml$/",
         "/^\\.github/workflows/[^/]+\\.ya?ml$/"
       ],

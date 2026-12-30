@@ -57,3 +57,7 @@ output "backup_writer_group_id" {
 output "backup_bucket_policy" {
   value = module.storage.backup_bucket_policy
 }
+
+output "temporary_admin_access_expires_at" {
+  value = module.network.temporary_admin_access_expires_at
+}

@@ -1,0 +1,47 @@
+# Small CPU model; its weights are in the image that scripts/local/up.sh publishes (005 T008).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: local-chat
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: serving/chart
+    helm:
+      valueFiles: [values.yaml, ../catalog/local/local-chat.yaml]
+      valuesObject:
+        network:
+          ingressFrom:
+            # Envoy of apps/gateway
+            - namespaceSelector:
+                matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
+              podSelector:
+                matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
+        weights: {claimName: ""}
+        images:
+          # the tag is the hash of images/local-model/Dockerfile, checked by tests/gitops/drift_test.sh
+          llamacpp: 10.5.0.230:5000/local-model:df-181fe0fd37d5
+        llamacpp: {modelPath: /models/chat.gguf, threads: 2}
+        extraArgs: ["--jinja", "--reasoning", "off"]
+        # sized from the measurements in images/local-model/README.md
+        resources:
+          llamacpp:
+            requests: {cpu: 500m, memory: 1536Mi}
+            limits: {cpu: "2", memory: 2560Mi}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: models
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
+    syncOptions:
+      - CreateNamespace=true

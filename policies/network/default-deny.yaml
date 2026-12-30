@@ -1,0 +1,16 @@
+# Denies all traffic of every pod outside kube-system; each service allows its own directions.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  # Exists leaves out the gateway and node identities, which have no namespace.
+  endpointSelector:
+    matchExpressions:
+      - {key: "k8s:io.kubernetes.pod.namespace", operator: Exists}
+      - {key: "k8s:io.kubernetes.pod.namespace", operator: NotIn, values: [kube-system]}
+  # An empty rule turns enforcement on and allows nothing.
+  ingress:
+    - {}
+  egress:
+    - {}

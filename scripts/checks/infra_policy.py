@@ -16,7 +16,8 @@ POLICY = HERE / "infra_policy.rego"
 RULE_TYPE = "nebius_vpc_v1_security_rule"
 DECLARATION = re.compile(rf'^\s*resource\s+"{RULE_TYPE}"\s+"([^"]+)"', re.MULTILINE)
 # Tests see only default values, so new variables in rules are forbidden.
-ALLOWED_VARIABLES = {"vpn_public_ports"}
+# temporary_admin_access has no default rule: the module tests apply it, so the policy reads that rule too.
+ALLOWED_VARIABLES = {"vpn_public_ports", "temporary_admin_access"}
 RULE_BLOCK = re.compile(
     rf'^[ \t]*(?:locals|resource\s+"{RULE_TYPE}"\s+"[^"]+")\s*\{{.*$', re.M
 )
