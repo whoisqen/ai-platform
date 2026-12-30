@@ -10,6 +10,8 @@
 | `gpu-worker.yaml` | модулі NVIDIA, `providerID`, назва сервера, taint |
 | `generate.sh` | збирає конфігурацію вузлів із цих файлів |
 
+The pool name is the one from the model catalog (`shared`, `closed`, `code`, `deepseek`). `shared` and `shared-preemptible` also get `nvidia.com/device-plugin.config: shared`, which turns on time-slicing.
+
 Перевірка без хмари: `./tests/cluster/talos_prod_test.sh`.
 
 ## Образи
@@ -57,7 +59,7 @@ ID образу без розширень іде в `talos_image_id` серед�
 1. Згенерувати конфігурацію в каталог поза Git. Адреса кластера: перша адреса з `system_node_addresses`, бо балансувальника немає.
 
    ```bash
-   ./talos/prod/generate.sh https://10.10.1.11:6443 .local/talos/prod gpu-shared:h200
+   ./talos/prod/generate.sh https://10.10.1.11:6443 .local/talos/prod shared:h200
    ```
 
 2. Зберегти `secrets.yaml` разом з іншими кореневими ключами: без нього не можна додати вузол.

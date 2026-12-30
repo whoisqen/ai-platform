@@ -1,5 +1,5 @@
 # Retention of database backups (004 T022, FR-005 to FR-008).
-# Prefixes 6h/, daily/ and weekly/ follow 004 T020; openbao/ is an assumption until 004 T021.
+# Prefixes follow the backup jobs: 6h/, daily/ and weekly/ (004 T020), openbao/ (004 T021).
 locals {
   backup_retention_days = {
     "6h/"      = 3

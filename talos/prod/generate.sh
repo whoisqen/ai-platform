@@ -50,6 +50,11 @@ kind: KubeNodeConfig
 labels:
   ai-platform/pool: $name
   ai-platform/gpu-type: ${pool#*:}"
+  # The device plugin slices a card only where this label is set; dedicated pools give whole cards.
+  if [[ "$name" == shared || "$name" == shared-preemptible ]]; then
+    labels+="
+  nvidia.com/device-plugin.config: shared"
+  fi
   generate worker "$out/$name.yaml" "$gpu_image" \
     --config-patch "@$here/all-nodes.yaml" --config-patch "@$here/gpu-worker.yaml" --config-patch "$labels"
 done

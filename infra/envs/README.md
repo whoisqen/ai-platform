@@ -107,6 +107,7 @@ terraform {
 
 ## Версії та копія
 
+- Database copies: retention by prefix is in `../modules/storage/retention.tf`; the group `<name>-backup-writer` may only upload. Its access key is created by hand. Not verified on Nebius: that `storage.uploader` cannot delete and that a bucket policy accepts a group of another project.
 - Попередні версії стану зберігаються 90 днів: правило `noncurrent_version_expiration` у модулі storage.
 - Для копії стану модуль storage створює бакет `<name>-state-replica` в іншому регіоні ЄС і в окремому проєкті.
 - Копіює `nebius_storage_v1_transfer` (`../modules/storage/replication.tf`), доки заданий `state_replication`.
