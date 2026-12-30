@@ -1,4 +1,4 @@
-# All values belong to the kyverno dependency.
+# All values but registry belong to the kyverno dependency.
 kyverno:
   # The policies only validate pods and verify images, so only the admission controller runs.
   backgroundController:
@@ -88,3 +88,7 @@ kyverno:
   test:
     image:
       tag: v1.20.0@sha256:6079a30d75fe7ba868a5a7e5dfa71ee92a3a8bae97adcea1c8cfb1009280ee6c
+
+# Address of a registry without TLS whose signatures are read; empty outside local and ci.
+registry:
+  cidr: ""

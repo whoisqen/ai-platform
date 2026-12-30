@@ -35,7 +35,7 @@ jobs:
         with:
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform node k6
+          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform cosign node k6
 
       - name: Run pre-commit
         run: pre-commit run --all-files --show-diff-on-failure
@@ -63,6 +63,36 @@ jobs:
             0) echo "policies/ і версії інструментів не змінено, перевірку пропущено" ;;
             1) make test-policy-signatures ;;
             *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+          esac
+
+      # temporary registry from Docker Hub, so only when image signing, the registry script or tool versions change
+      - name: Verify image signing
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- scripts/ci/image.sh scripts/local/registry.sh tests/ci/image_sh_test.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "image signing and tool versions unchanged, check skipped" ;;
+            1) make test-image-sign ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
+      # temporary registry from Docker Hub, so only when the policies, exceptions, signing or tool versions change
+      - name: Verify image policy exceptions
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- policies 'clusters/*/image-policies.yaml' scripts/ci/image.sh scripts/local/registry.sh mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "policies, exceptions, image signing and tool versions unchanged, check skipped" ;;
+            1) make test-policy-profiles ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
       # чарт із kedacore.github.io, тому лише коли змінено KEDA, її тест, політику образів або версії інструментів
