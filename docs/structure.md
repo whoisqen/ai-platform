@@ -456,6 +456,8 @@ ai-platform-config/
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
 │   │   ├── fallback_test.py               # 005
+│   │   ├── reasoning_mode_test.py         # 005
+│   │   ├── render.py                      # 005
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
