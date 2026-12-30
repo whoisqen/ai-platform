@@ -170,3 +170,20 @@ func TestCollectorOffersAppendOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusedRecordDoesNotJamTheQueue(t *testing.T) {
+	relay, store, dir := setup(t, 10)
+	store.down = true
+	send(t, relay, "c1", "bash", "ls", "started")
+	if err := os.WriteFile(filepath.Join(dir, "0-bad.json"), []byte(`{"id":"bad"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store.down = false
+	relay.Flush(context.Background())
+	if len(store.records) != 1 {
+		t.Fatalf("delivered %d", len(store.records))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "0-bad.json.rejected")); err != nil {
+		t.Fatal(err)
+	}
+}

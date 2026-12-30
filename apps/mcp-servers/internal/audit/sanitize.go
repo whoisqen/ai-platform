@@ -21,6 +21,10 @@ type token struct {
 var (
 	interpreters = regexp.MustCompile(`^(?:sh|bash|zsh|dash|ksh|fish|python[\d.]*|node|bun|deno|ruby|perl|php)$`)
 	inlineFlag   = regexp.MustCompile(`^(?:-[a-zA-Z]*[ceEpr]|--eval|--command|--print|eval)$`)
+	gluedCode    = regexp.MustCompile(`^-[ceEr].*["'=(;/ ]`)
+	gluedBody    = regexp.MustCompile(`^-[dF].`)
+	gluedMessage = regexp.MustCompile(`^-m.`)
+	printers     = []string{"echo", "printf", "eval", "opencode", "claude"}
 	commitFlag   = regexp.MustCompile(`^-[a-zA-Z]*m$`)
 	assignment   = regexp.MustCompile(`^[A-Za-z_]\w*=`)
 	wrappers     = []string{"sudo", "env", "nohup", "time", "xargs", "exec", "command", "timeout", "nice", "if", "then", "else", "elif", "do", "while", "until", "{", "!"}
@@ -30,8 +34,18 @@ var (
 // SanitizeCommand keeps the shape of a shell command and drops inline bodies; it errs towards removing.
 func SanitizeCommand(command string) string {
 	var out, segment []string
+	redirected := false
 	flush := func() {
-		out = append(out, simpleCommand(segment)...)
+		if redirected && len(segment) > 1 {
+			segment = []string{segment[0], removed}
+		}
+		if redirected {
+			for _, word := range segment {
+				out = append(out, cleanWord(word))
+			}
+		} else {
+			out = append(out, simpleCommand(segment)...)
+		}
 		segment = nil
 	}
 	for _, t := range tokenize(command) {
@@ -41,6 +55,7 @@ func SanitizeCommand(command string) string {
 		}
 		flush()
 		out = append(out, t.text)
+		redirected = t.text == ">" || t.text == ">>"
 	}
 	flush()
 	return strings.TrimSuffix(strings.TrimSpace(strings.Join(out, " ")), " ;")
@@ -50,46 +65,58 @@ func SanitizeCommand(command string) string {
 func simpleCommand(words []string) []string {
 	var out []string
 	name := ""
-	interpreter, redirected := false, false
+	interpreter, programSeen := false, false
 	for i, word := range words {
 		plain := strings.Trim(word, `"'`)
-		if name == "" && !assignment.MatchString(word) && !slices.Contains(wrappers, path.Base(plain)) && !strings.HasPrefix(word, "-") && !isNumber(word) {
-			name = path.Base(plain)
-			interpreter = interpreters.MatchString(name)
-			out = append(out, cleanWord(word))
-			switch name {
-			case "echo", "printf", "eval", "opencode", "claude":
-				if i+1 < len(words) {
-					out = append(out, removed)
-				}
-				return out
+		base := path.Base(plain)
+		rest := i+1 < len(words)
+		out = append(out, cleanWord(word))
+		// These print their arguments, whatever stands before them.
+		if slices.Contains(printers, base) {
+			if rest {
+				out = append(out, removed)
 			}
+			return out
+		}
+		if name == "" && !assignment.MatchString(word) && !slices.Contains(wrappers, base) && !strings.HasPrefix(word, "-") && !isNumber(word) {
+			name = base
+			interpreter = interpreters.MatchString(base)
 			continue
 		}
-		if interpreters.MatchString(path.Base(plain)) {
-			interpreter = true
-		}
-		out = append(out, cleanWord(word))
+		interpreter = interpreter || interpreters.MatchString(base)
 		if flag, _, found := strings.Cut(word, "="); found && slices.Contains(dataFlags, flag) {
 			out[len(out)-1] = flag + "=" + removed
+			continue
 		}
-		rest := i+1 < len(words)
-		if interpreter && inlineFlag.MatchString(word) && rest {
-			return append(out, removed)
+		takesText := interpreter || name == "curl" || name == "git"
+		if takesText && len(word) > 2 && attachedFlag(interpreter, name).MatchString(word) {
+			out[len(out)-1] = word[:2] + removed
+			continue
 		}
-		if (slices.Contains(dataFlags, word) || name == "git" && commitFlag.MatchString(word)) && rest {
+		if rest && (interpreter && inlineFlag.MatchString(word) || slices.Contains(dataFlags, word) || name == "git" && commitFlag.MatchString(word)) {
 			return append(out, removed)
 		}
 		if name == "sed" || name == "awk" || name == "gawk" || name == "jq" {
 			// The first non-flag word is the program, which may hold text to be written.
-			if !redirected && !strings.HasPrefix(word, "-") {
-				out[len(out)-1], redirected = removed, true
+			if !programSeen && !strings.HasPrefix(word, "-") {
+				out[len(out)-1], programSeen = removed, true
 			} else if strings.ContainsAny(word, `"'`) {
 				out[len(out)-1] = removed
 			}
 		}
 	}
 	return out
+}
+
+// attachedFlag matches a short flag with its text glued to it.
+func attachedFlag(interpreter bool, name string) *regexp.Regexp {
+	switch {
+	case interpreter:
+		return gluedCode
+	case name == "curl":
+		return gluedBody
+	}
+	return gluedMessage
 }
 
 func isNumber(word string) bool {

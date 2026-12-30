@@ -207,15 +207,24 @@ func (q *Relay) Flush(ctx context.Context) {
 			return
 		}
 		var record Record
-		if err := json.Unmarshal(data, &record); err != nil {
-			slog.Error("unreadable queue entry", "file", filepath.Base(name), "error", err)
-			continue
+		err = json.Unmarshal(data, &record)
+		if err == nil {
+			err = q.deliver(ctx, record)
+		} else {
+			err = errRejected
 		}
-		if err := q.deliver(ctx, record); err != nil {
+		switch {
+		case errors.Is(err, errRejected):
+			// Kept for inspection, out of the way of later records.
+			slog.Error("record refused", "record", record.ID, "file", filepath.Base(name))
+			err = os.Rename(name, name+".rejected")
+		case err != nil:
 			slog.Warn("delivery postponed", "record", record.ID, "error", err)
 			return
+		default:
+			err = os.Remove(name)
 		}
-		if err := os.Remove(name); err != nil {
+		if err != nil {
 			slog.Error("flush failed", "error", err)
 			return
 		}

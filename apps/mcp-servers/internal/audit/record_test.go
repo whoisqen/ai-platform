@@ -9,32 +9,40 @@ import (
 func TestSanitizeCommandDropsContent(t *testing.T) {
 	const canary = "CANARY-PHRASE"
 	for name, command := range map[string]string{
-		"heredoc":              "cat > a.txt <<EOF\n" + canary + "\nEOF\nls",
-		"quoted heredoc":       "cat <<-'END' | tee a\n\t" + canary + "\n\tEND",
-		"two heredocs":         "cat <<A <<B\nx\nA\n" + canary + "\nB",
-		"unterminated heredoc": "cat <<EOF\n" + canary,
-		"here string":          "grep x <<< " + canary,
-		"echo redirect":        "echo " + canary + " > a.txt",
-		"printf pipe":          "printf '%s' " + canary + " | tee a.txt",
-		"inline python":        "python3 -c 'print(\"" + canary + "\")'",
-		"inline shell":         "sudo bash -lc " + canary,
-		"inline node":          "node -e " + canary,
-		"eval":                 "eval " + canary,
-		"sed":                  "sed -i s/x/" + canary + "/ a.txt",
-		"commit message":       "git commit -m " + canary,
-		"request body":         "curl -d " + canary + " https://example.test",
-		"quoted text":          "tool --note 'some " + canary + " text'",
-		"multiline quote":      "tool \"a\n" + canary + "\"",
-		"unterminated quote":   "tool 'a " + canary,
-		"comment":              "ls # " + canary,
-		"prompt":               "opencode run " + canary,
-		"long blob":            "tool " + canary + strings.Repeat("A", 300),
-		"heredoc in quotes":    "x \"$(cat <<EOF\nsay \"" + canary + "\" now\nEOF\n)\"",
-		"ansi quoting":         "tool $'a\\' " + canary + "'",
-		"attached data":        "curl --data=" + canary + " https://example.test",
-		"combined commit flag": "git commit -am " + canary,
-		"backticks":            "x=`echo " + canary + "`",
-		"echo after then":      "if true; then echo " + canary + " > a; fi",
+		"heredoc":               "cat > a.txt <<EOF\n" + canary + "\nEOF\nls",
+		"quoted heredoc":        "cat <<-'END' | tee a\n\t" + canary + "\n\tEND",
+		"two heredocs":          "cat <<A <<B\nx\nA\n" + canary + "\nB",
+		"unterminated heredoc":  "cat <<EOF\n" + canary,
+		"here string":           "grep x <<< " + canary,
+		"echo redirect":         "echo " + canary + " > a.txt",
+		"printf pipe":           "printf '%s' " + canary + " | tee a.txt",
+		"inline python":         "python3 -c 'print(\"" + canary + "\")'",
+		"inline shell":          "sudo bash -lc " + canary,
+		"inline node":           "node -e " + canary,
+		"eval":                  "eval " + canary,
+		"sed":                   "sed -i s/x/" + canary + "/ a.txt",
+		"commit message":        "git commit -m " + canary,
+		"request body":          "curl -d " + canary + " https://example.test",
+		"quoted text":           "tool --note 'some " + canary + " text'",
+		"multiline quote":       "tool \"a\n" + canary + "\"",
+		"unterminated quote":    "tool 'a " + canary,
+		"comment":               "ls # " + canary,
+		"prompt":                "opencode run " + canary,
+		"long blob":             "tool " + canary + strings.Repeat("A", 300),
+		"heredoc in quotes":     "x \"$(cat <<EOF\nsay \"" + canary + "\" now\nEOF\n)\"",
+		"ansi quoting":          "tool $'a\\' " + canary + "'",
+		"attached data":         "curl --data=" + canary + " https://example.test",
+		"combined commit flag":  "git commit -am " + canary,
+		"backticks":             "x=`echo " + canary + "`",
+		"echo after then":       "if true; then echo " + canary + " > a; fi",
+		"attached code":         "python3 -c'print(\"" + canary + "\")'",
+		"attached message":      "git commit -m\"" + canary + "\"",
+		"attached body":         "curl -d'{\"a\":\"" + canary + "\"}' https://example.test",
+		"attached script":       "perl -pi -e's/x/" + canary + "/' a",
+		"word after redirect":   "echo hi > a.txt " + canary,
+		"redirect before echo":  "> a.txt echo " + canary,
+		"wrapper option value":  "sudo -u root echo " + canary,
+		"wrapper before printf": "nice -n 5 printf " + canary,
 	} {
 		if got := SanitizeCommand(command); strings.Contains(got, canary) {
 			t.Errorf("%s: content kept in %q", name, got)
@@ -57,7 +65,8 @@ func TestSanitizeCommandKeepsTheCommand(t *testing.T) {
 
 func TestSanitizeCommandIsStable(t *testing.T) {
 	// The collector cleans what the relay has already cleaned.
-	for _, command := range []string{"echo a > b; ls", "cat <<EOF > a\nbody\nEOF\nls", "grep x <<< y", "python3 -c 'a b' && ls"} {
+	for _, command := range []string{"echo a > b; ls", "cat <<EOF > a\nbody\nEOF\nls", "grep x <<< y", "python3 -c 'a b' && ls",
+		"python3 -c'x'", "echo hi > a.txt tail", "> a.txt echo x", "sudo -u root echo x", "curl -d'x' u", "tool 2>&1 | tee log"} {
 		once := SanitizeCommand(command)
 		if twice := SanitizeCommand(once); twice != once {
 			t.Errorf("%q became %q", once, twice)
