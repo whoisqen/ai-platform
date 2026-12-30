@@ -70,13 +70,13 @@ def allowed(docs, headers, groups, path=CHAT, method="POST"):
     return authorization["defaultAction"] == "Allow"
 
 
-def upstream(docs, model, client_headers=None, body=None):
-    """Returns the backend and the request body that reach the model server."""
+def upstream(docs, model, client_headers=None, body=None, attempt=0):
+    """Returns the backend and request body that reach the model server; attempt 1 is the fallback."""
     headers = {**(client_headers or {}), MODEL_HEADER: model}
     rule = route(docs, headers)
     if rule is None:
         return None
-    (ref,) = rule["backendRefs"]
+    ref = sorted(rule["backendRefs"], key=lambda r: r.get("priority", 0))[attempt]
     sent = {**(body or {}), "model": ref.get("modelNameOverride", model)}
     mutation = ref.get("bodyMutation", {})
     for name in mutation.get("remove", []):

@@ -120,12 +120,13 @@ else
     die "cannot create network $cluster with subnet $subnet (is another cluster running?)"
 fi
 
-# Argo CD and make dev use these; ci starts neither, it deploys the checked commit and gets a temporary registry (T015, T016)
+# Argo CD, make dev and backups use these; ci starts none, it deploys the checked commit and gets a temporary registry (T015, T016)
 local_args=()
 if [[ $profile != ci ]]; then
-  stage local Git storage and registry
+  stage local Git storage, registry and S3
   "$repo/scripts/local/git.sh" start
   "$repo/scripts/local/registry.sh" start
+  "$repo/scripts/local/s3.sh" start
   local_args=(--config-patch "@$dir/local-registry.yaml")
 fi
 

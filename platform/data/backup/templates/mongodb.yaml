@@ -1,0 +1,154 @@
+{{- if .Values.mongodb.enabled }}
+{{- $tiers := list
+  (dict "suffix" "" "prefix" "6h" "schedule" "0 */6 * * *")
+  (dict "suffix" "-daily" "prefix" "daily" "schedule" "30 1 * * *")
+  (dict "suffix" "-weekly" "prefix" "weekly" "schedule" "30 2 * * 0") }}
+{{- range $tier := $tiers }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mongodb-backup{{ $tier.suffix }}
+  labels:
+    app.kubernetes.io/name: mongodb-backup
+spec:
+  schedule: {{ $tier.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: mongodb-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          # A failed dump stops the pod here, so a truncated file is never uploaded.
+          initContainers:
+            - name: dump
+              image: {{ $.Values.mongodb.image | quote }}
+              # The address holds the password, so it goes through a file and not the command line.
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  umask 077
+                  printf 'uri: "%s"\n' "$MONGO_URI" > /tmp/dump.yaml
+                  file="$(date -u +%Y%m%dT%H%M%SZ)-$(hostname).archive.gz"
+                  cd /work
+                  mongodump --config=/tmp/dump.yaml --gzip --archive="$file"
+                  sha256sum "$file" > "$file.sha256"
+              env:
+                - {name: HOME, value: /tmp}
+                - name: MONGO_URI
+                  valueFrom:
+                    secretKeyRef: {name: {{ $.Values.mongodb.secretName | quote }}, key: uri}
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+          containers:
+            # The storage account cannot delete and may not read, so nothing is listed or checked remotely.
+            - name: upload
+              image: {{ $.Values.images.upload | quote }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  rclone copy /work ":s3:$BUCKET/$PREFIX" --no-check-dest --no-traverse --s3-no-check-bucket --s3-no-head --s3-no-head-object
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: RCLONE_CONFIG, value: /dev/null}
+                - {name: RCLONE_S3_PROVIDER, value: Other}
+                - {name: PREFIX, value: "{{ $tier.prefix }}/mongodb"}
+                - name: BUCKET
+                  valueFrom:
+                    secretKeyRef: {name: {{ $.Values.s3.secretName | quote }}, key: bucket}
+                - name: RCLONE_S3_ENDPOINT
+                  valueFrom:
+                    secretKeyRef: {name: {{ $.Values.s3.secretName | quote }}, key: endpoint}
+                - name: RCLONE_S3_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef: {name: {{ $.Values.s3.secretName | quote }}, key: access-key-id}
+                - name: RCLONE_S3_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: {name: {{ $.Values.s3.secretName | quote }}, key: secret-access-key}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 500m, memory: 256Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - {name: work, mountPath: /work, readOnly: true}
+          volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: {{ $.Values.mongodb.scratchSize | quote }}
+            - name: tmp
+              emptyDir: {}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongodb-backup
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mongodb-backup
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: librechat
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat-mongodb
+      ports:
+        - {protocol: TCP, port: 27017}
+    {{- with .Values.s3.cidrs }}
+    - to:
+        {{- range . }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: {{ int $.Values.s3.port }}}
+    {{- end }}
+{{- end }}

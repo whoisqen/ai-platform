@@ -33,3 +33,9 @@
 - case: unknown speculative method
   set: {speculative: {method: ngram, tokens: 3}}
   expect: "$.speculative.method enum"
+- case: unknown reasoning parser
+  set: {reasoningParser: guess}
+  expect: "$.reasoningParser enum"
+- case: unknown scheduling policy
+  set: {schedulingPolicy: lifo}
+  expect: "$.schedulingPolicy enum"

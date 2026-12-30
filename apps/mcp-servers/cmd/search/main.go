@@ -1,10 +1,33 @@
-// Command search is the search MCP server; later tasks add its tools.
+// Command search is the search MCP server: document search with the employee's groups.
 package main
 
-import "github.com/whoisqen/ai-platform/apps/mcp-servers/internal/auth"
+import (
+	"log/slog"
+	"os"
+
+	"github.com/whoisqen/ai-platform/apps/mcp-servers/internal/auth"
+	"github.com/whoisqen/ai-platform/apps/mcp-servers/internal/search"
+)
 
 const name = "search"
 
 func main() {
-	auth.Main(name, auth.NewServer(name))
+	config := search.Config{
+		QdrantURL: os.Getenv("QDRANT_URL"), QdrantKey: os.Getenv("QDRANT_API_KEY"), Collection: os.Getenv("QDRANT_COLLECTION"),
+		EmbeddingsURL: os.Getenv("EMBEDDINGS_URL"), EmbeddingsKey: os.Getenv("EMBEDDINGS_API_KEY"),
+		EmbeddingsModel: os.Getenv("EMBEDDINGS_MODEL"), EmbeddingsVersion: os.Getenv("EMBEDDINGS_MODEL_VERSION"),
+		RerankURL: os.Getenv("RERANK_URL"), RerankKey: os.Getenv("RERANK_API_KEY"), RerankModel: os.Getenv("RERANK_MODEL"),
+		Links: os.Getenv("MCP_SEARCH_LINKS"),
+	}
+	if config.QdrantURL == "" {
+		slog.Warn("QDRANT_URL is not set, search_docs is unavailable", "server", name)
+	}
+	searcher, err := search.New(config)
+	if err != nil {
+		slog.Error("server stopped", "server", name, "error", err)
+		os.Exit(1)
+	}
+	server := auth.NewServer(name)
+	search.Register(server, searcher)
+	auth.Main(name, server)
 }

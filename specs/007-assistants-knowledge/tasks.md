@@ -43,7 +43,7 @@
 - [ ] T016 [US2] Реалізувати індексатор: черга подій у PostgreSQL, поділ, ембединги, групи доступу, позначка застарілого документа після 12 місяців, запити працівників раніше за індексацію, у `apps/indexer/cmd/main.go` та `apps/indexer/internal/`. Ембединг фрагмента кешується за хешем тексту, назвою й версією моделі (кеш зберігає лише вектор, групи доступу лишаються на записі документа); тест спочатку: після зміни одного абзацу модель викликається лише для нього
   - Deferred: priority of employee queries over indexing needs the gateway queue (005/T021), which does not exist yet. Until then the indexer sends small sequential batches and backs off on `429` and `503`.
 - [ ] T017 [US2] Додавати завеликий документ із чату до тимчасового індексу, доступного лише власнику, у `apps/indexer/internal/uploads/`
-- [ ] T018 [US2] Реалізувати `search_docs` за `contracts/mcp-tools.md`: пошук за змістом і словами, реранкер, без реранкера або ембедингів пошук за словами, перевірка токена, у `apps/mcp-servers/internal/search/`
+- [x] T018 [US2] Реалізувати `search_docs` за `contracts/mcp-tools.md`: пошук за змістом і словами, реранкер, без реранкера або ембедингів пошук за словами, перевірка токена, у `apps/mcp-servers/internal/search/`
 - [ ] T019 [US2] Будувати вночі зведення, підсумки звернень і чернетки щоденних звітів із групами, спільними для всіх джерел, у `apps/indexer/internal/summaries/`
 - [ ] T020 [US2] Передавати токен працівника з LibreChat на MCP-сервер: `apps/librechat/config.yaml`
 
@@ -89,8 +89,8 @@
 
 Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050. Depends on T035, T036, T037 and on 004 T010 and T022.
 
-- [ ] T047 [US5] Write failing tests of the action log in `tests/agent/audit_test.py`: all fields of allowed and denied actions, a canary secret in a command is masked, no prompt, response or file content (including heredocs), update and delete refused, 30-day move to the archive and 12-month expiry, and collector outage: reads allowed, changes and commands queued and delivered later, blocked when the queue is full or unwritable
-- [ ] T048 [US5] Implement the append-only collector in `apps/mcp-servers/cmd/audit/` and `apps/mcp-servers/internal/audit/`: starter from the verified token, masking before any write with the T035 `redact` package, inline file bodies removed, insert-only database role
+- [x] T047 [US5] Write failing tests of the action log in `tests/agent/audit_test.py`: all fields of allowed and denied actions, a canary secret in a command is masked, no prompt, response or file content (including heredocs), update and delete refused, 30-day move to the archive and 12-month expiry, and collector outage: reads allowed, changes and commands queued and delivered later, blocked when the queue is full or unwritable
+- [x] T048 [US5] Implement the append-only collector in `apps/mcp-servers/cmd/audit/` and `apps/mcp-servers/internal/audit/`: starter from the verified token, masking before any write with the T035 `redact` package, inline file bodies removed, insert-only database role
 - [ ] T049 [US5] Report agent actions from an OpenCode plugin in `apps/agent/plugins/action-log/`, with the collector among the allowed addresses of the agent container and no storage credentials; when the collector is unavailable, allow reads and block changes and commands unless the masked record enters a bounded local queue the agent cannot write to, delivered later
 - [ ] T050 [US5] Archive records older than 30 days to S3 with zstd and delete them automatically within 12 months of the action, in `apps/mcp-servers/internal/audit/`, aligned with 004 FR-011, T010 and the retention rules of T022
 

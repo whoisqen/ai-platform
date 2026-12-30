@@ -1,0 +1,4 @@
+# vLLM priority, lower is served first; set --scheduling-policy priority on every server before rollout (005 T053).
+default: 10
+models:
+  code: 0

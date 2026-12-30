@@ -1,0 +1,11 @@
+{{- $config := deepCopy .Values.librechat }}
+{{- range $spec := $config.modelSpecs.list }}
+{{- $_ := set $spec.preset "maxContextTokens" (int $.Values.contextTokens) }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: librechat
+data:
+  librechat.yaml: |
+    {{- toYaml $config | nindent 4 }}

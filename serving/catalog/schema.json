@@ -60,6 +60,8 @@
         "tokens": {"type": "integer", "minimum": 1}
       }
     },
+    "reasoningParser": {"enum": ["deepseek_v41", "qwen4"]},
+    "schedulingPolicy": {"enum": ["priority"]},
     "cardMemoryGiB": {"type": "number", "exclusiveMinimum": 0},
     "gpu": {
       "type": "object",

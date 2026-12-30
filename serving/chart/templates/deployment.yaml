@@ -9,7 +9,7 @@
 
 {{- /* прапорці, якими чарт гарантує межі каталогу й приватність */}}
 {{- $managed := dict
-  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens")
+  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens" "--reasoning-parser" "--reasoning-config" "--scheduling-policy")
   "llamacpp" (list "--model" "-m" "--alias" "-a" "--ctx-size" "-c" "--parallel" "-np" "--host" "--port" "--verbose" "--log-verbose" "-v" "--verbosity" "--log-verbosity" "-lv" "--log-prompts-dir" "--cache-ram" "-cram" "--ctx-checkpoints" "-ctxcp" "--swa-checkpoints" "--threads" "-t")
   "simulator" (list "--model" "--served-model-name" "--port" "--max-model-len" "--config" "--log-http")
 }}
@@ -82,6 +82,12 @@
 {{- end }}
 {{- with .Values.speculative }}
 {{- $args = concat $args (list "--speculative-config" (dict "method" .method "num_speculative_tokens" (int .tokens) | toJson)) }}
+{{- end }}
+{{- with .Values.reasoningParser }}
+{{- $args = concat $args (list "--reasoning-parser" .) }}
+{{- end }}
+{{- with .Values.schedulingPolicy }}
+{{- $args = concat $args (list "--scheduling-policy" .) }}
 {{- end }}
 {{- else if eq $engine "llamacpp" }}
 {{- $parallel := int64 .Values.llamacpp.parallel }}
