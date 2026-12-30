@@ -100,6 +100,13 @@ func TestMasksSecrets(t *testing.T) {
 		"curl cookie long":     {"curl --cookie 'sid=" + s + "' h.example", s},
 		"curl cookie bundled":  {"curl -sb sid=" + s + " h.example", s},
 		"telegram":             {"POST https://api.telegram.org/bot" + tg + "/sendMessage", tg},
+		"name value comma":     {"- name: DB_PASSWORD\n  value: ab,}" + s, s},
+		"name value block":     {"- name: DB_PASSWORD\n  value: |-\n    " + s, s},
+		"yaml block key":       {"password: |\n  " + s, s},
+		"yaml list value":      {"password:\n  - " + s, s},
+		"docker continued":     {"docker login -u a \\\n  -p " + s + " ghcr.io", s},
+		"mysql continued":      {"mysql -u root \\\n  -p" + s + " app", s},
+		"redis continued":      {"redis-cli -h r \\\n  -a " + s + " ping", s},
 	} {
 		cases[name] = c
 	}
@@ -126,6 +133,7 @@ func TestKeepsContext(t *testing.T) {
 		`{"password":["` + secret + `","` + secret + `"],"user":"a"}`:      `{"password":["` + Mask + `","` + Mask + `"],"user":"a"}`,
 		`{"name":"DB_PASSWORD","value":"` + secret + `","n":1}`:            `{"name":"DB_PASSWORD","value":"` + Mask + `","n":1}`,
 		"- name: DB_PASS\n  value: " + secret + "\n- name: A\n  value: b":  "- name: DB_PASS\n  value: " + Mask + "\n- name: A\n  value: b",
+		"password:\n  - " + secret + "\nuser: a":                           "password:\n  - " + Mask + "\nuser: a",
 	}
 	for line, want := range cases {
 		if got := Text(line); got != want {

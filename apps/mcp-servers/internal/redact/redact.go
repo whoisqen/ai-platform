@@ -88,10 +88,10 @@ func build() []rule {
 	bare := `[^\s"'\\,;|&-][^\s"'\\]*`
 	attached := `[^\s"'\\]+`
 	list = append(list, values(`(?i)--?[\w-]*`+keyword+argSep, bare)...)
-	list = append(list, values(`\bmysql(?:dump|admin)?\b[^\n|;&]*?[\s"',]-p`, `[^\s"'\\,]+`)...)
+	list = append(list, values(`\bmysql(?:dump|admin)?\b(?:[^\n|;&]|\\\r?\n)*?[\s"',]-p`, `[^\s"'\\,]+`)...)
 	list = append(list, values(`\bsshpass\b["']?\s*,?\s*["']?-p(?:`+argSep+`)?`, attached)...)
-	list = append(list, values(`\bredis-cli\b[^\n|;]*?[\s"',](?:-a|--pass)`+argSep, attached)...)
-	list = append(list, values(`\b(?:docker|podman|oras|helm\s+registry)\b["',\s]+login\b[^\n|;]*?[\s"',]-p(?:`+argSep+`)?`, attached)...)
+	list = append(list, values(`\bredis-cli\b(?:[^\n|;]|\\\r?\n)*?[\s"',](?:-a|--pass)`+argSep, attached)...)
+	list = append(list, values(`\b(?:docker|podman|oras|helm\s+registry)\b["',\s]+login\b(?:[^\n|;]|\\\r?\n)*?[\s"',]-p(?:`+argSep+`)?`, attached)...)
 	// curl may continue on the next line after a backslash.
 	curl := `\bcurl\b(?:[^\n]|\\\r?\n)*?[\s"',]`
 	list = append(list, values(curl+`(?:-[a-zA-Z]*?[uU](?:`+argSep+`)?|(?:--user|--proxy-user)`+argSep+`)`, `[^\s"'\\]*:[^\s"'\\]*`)...)
@@ -105,10 +105,13 @@ func build() []rule {
 		replace(`\b((?:echo|printf)\s+(?:-n\s+|["']%s["']\s+)?)[^|\n]+?(\s*\|[^\n]*--(?:password|token)-stdin)`, `${1}`+Mask+`${2}`),
 	)
 	// A bare value may start with "[" but not open an array of strings.
-	scalar := `(?:\[[^\s"'\\,;&\[]|[^\s"'\\,;&\[])[^\s"'\\,;&]*`
+	scalar := `(?:\[[^\s"'\\,;&\[]|-[^\s"'\\,;&]|[^\s"'\\,;&\[-])[^\s"'\\,;&]*`
 	// A name and value pair, as in a container environment in JSON or YAML.
 	name := `(?i)\bname(?:\\*["'])?\s*:\s*(?:\\*["'])?[\w.-]*(?:` + keyword + `|_pass|sshpass|authorization|cookie)`
-	list = append(list, values(name+`(?:\\*["'])?(?:\s|,|\\n)+(?:\\*["'])?value(?:\\*["'])?\s*:\s*`, `[^\s"'\\,;&{}\[\]|>][^"'\\\r\n,}]*`)...)
+	list = append(list, values(name+`(?:\\*["'])?(?:\s|,|\\n)+(?:\\*["'])?value(?:\\*["'])?\s*:\s*`, `[^\s"'\\,;&{}\[\]|>][^"'\\\r\n]*`)...)
+	// YAML block scalars and list items put the value on the next line.
+	list = append(list, values(name+`(?:\\*["'])?\s+value\s*:\s*[|>][+-]?\s*\n\s*`, `[^\r\n]+`)...)
+	list = append(list, values(`(?i)(?:`+keyword+`|_pass):[ \t]*(?:[|>][+-]?[ \t]*\r?\n[ \t]+|\r?\n[ \t]*-[ \t]+)`, `(?m:[^\s"'\\\[][^\n:]*$)`)...)
 	// Assignments in environment, YAML, JSON and key=value logs.
 	list = append(list, values(`(?i)`+keyword+assign, scalar)...)
 	// "pass" alone is an ordinary word, so only these forms count.
