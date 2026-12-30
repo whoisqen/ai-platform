@@ -12,7 +12,7 @@ The part of [file-limits.md](../../../specs/007-assistants-knowledge/contracts/f
 
 Not checked anywhere: the duration of a video, pages inside a PDF, the 400 000 characters of all documents together, splitting of audio and packages, the knowledge base limits for owners. The gateway accepts requests up to 200 MiB (`../limits.yaml`), so files near 100 MB reach these checks. The memory and time the filter needs for such a request are not measured.
 
-The filter is off until `../file-limits/values.yaml` is added to the value files of the gateway Application; no profile does that yet. Envoy Gateway v1.10.1 disables Lua policies by default, so `platform/network/agent-router/values.yaml` also needs `extensionApis.enableLua: true`. That lets anyone who may create an `EnvoyExtensionPolicy` run Lua in the gateway, so it is left to the platform role.
+The filter is off until `../file-limits/values.yaml` is added to the value files of the gateway Application; no profile does that yet. Lua policies are already enabled in `platform/network/agent-router/values.yaml` (who may create them: its README). The script shares the `models` policy of `../chart/templates/lua.yaml` with the department label.
 
 ## Check
 

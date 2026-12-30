@@ -125,7 +125,9 @@ class AuthTest(unittest.TestCase):
     AUTH = {"auth": {"enabled": True, "issuer": ""}}
 
     def test_the_canary_render_holds_no_token_policy(self):
-        self.assertNotIn("SecurityPolicy", {d["kind"] for d in canary_render(0, **self.AUTH)})
+        kinds = {d["kind"] for d in canary_render(0, **self.AUTH)}
+        self.assertNotIn("SecurityPolicy", kinds)
+        self.assertNotIn("EnvoyExtensionPolicy", kinds)
 
     def test_traffic_is_refused_while_the_route_lacks_the_department_settings(self):
         with self.assertRaisesRegex(AssertionError, "auth"):

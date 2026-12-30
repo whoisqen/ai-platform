@@ -67,6 +67,7 @@ NEEDS = {
     "external-secrets": ["postgres"],
     "openbao": ["external-secrets"],
     "grafana": ["prometheus"],
+    "gateway-admission": ["kyverno"],
 }
 # A change of the delivery or of what builds the ci cluster can break any application.
 DELIVERY = (

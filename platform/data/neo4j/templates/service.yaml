@@ -1,0 +1,10 @@
+# HTTP only: both clients use the Query API, so Bolt is not published.
+apiVersion: v1
+kind: Service
+metadata:
+  name: neo4j
+spec:
+  selector:
+    app.kubernetes.io/name: neo4j
+  ports:
+    - {name: http, port: 7474, targetPort: http, protocol: TCP}
