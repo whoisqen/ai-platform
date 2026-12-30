@@ -194,6 +194,7 @@ func TestCommandArgumentSecrets(t *testing.T) {
 		"htpasswd -nbB bob " + canary + " > users",
 		"gh secret set NAME -b " + canary,
 		"gh secret set NAME --body=" + canary,
+		"mariadb -p" + canary + " app",
 		"vault kv put secret/x db=" + canary,
 		"bao kv patch secret/x user=a db=" + canary,
 		"wrangler secret bulk --value=" + canary,

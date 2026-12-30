@@ -104,6 +104,13 @@ func TestEveryCommandStaysVisibleWithoutBodies(t *testing.T) {
 		"> a.txt rm -rf /srv/data":                                      {"rm"},
 		"psql -Atc CANARY\nrm -rf /srv/data":                            {"psql", "rm"},
 		"mysql -BeCANARY && rm -rf /srv/data":                           {"mysql", "rm"},
+		"builtin let x=1<<n\nrm -rf /srv/data\nn":                       {"rm"},
+		"\\let x=1<<n\nrm -rf /srv/data\nn":                             {"rm"},
+		"((\nx<<n\n))\nrm -rf /srv/data\nn":                             {"rm"},
+		"echo $((\n1<<n\n))\nrm -rf /srv/data\nn":                       {"rm"},
+		"mariadb -pCANARYe db; rm -rf /srv/data":                        {"mariadb", "rm"},
+		strings.Repeat("ls a;", 250) + "rm -rf /srv/data":               {"ls", "rm"},
+		strings.Repeat("ls a\n", 9000) + "rm -rf /srv/data":             {"ls", "rm"},
 		"ls " + strings.Repeat("x ", 900) + "; rm -rf /srv/data":        {"ls", "rm"},
 		"ls " + strings.Repeat("x ", maxCommand) + "; rm -rf /srv/data": {"ls", "rm"},
 	} {

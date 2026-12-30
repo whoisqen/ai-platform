@@ -27,7 +27,7 @@ var (
 	printers     = []string{"echo", "printf", "eval", "opencode", "claude"}
 	commitFlag   = regexp.MustCompile(`^-[a-zA-Z]*m$`)
 	assignment   = regexp.MustCompile(`^[A-Za-z_]\w*=`)
-	wrappers     = []string{"sudo", "env", "nohup", "time", "xargs", "exec", "command", "timeout", "nice", "if", "then", "else", "elif", "do", "while", "until", "{", "!"}
+	wrappers     = []string{"sudo", "env", "nohup", "time", "xargs", "exec", "command", "builtin", "timeout", "nice", "if", "then", "else", "elif", "do", "while", "until", "{", "!"}
 	dataFlags    = []string{"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--json", "-F", "--form", "--form-string", "-m", "--message", "--body", "--title", "--prompt"}
 )
 
@@ -93,16 +93,17 @@ func heredocCommand(tokens []token) string {
 	}
 	for _, t := range tokens[start:] {
 		if !t.operator && !assignment.MatchString(t.text) && !slices.Contains(wrappers, t.text) && !strings.HasPrefix(t.text, "-") {
-			return t.text
+			// Quoting does not change which command runs.
+			return strings.NewReplacer(`\`, "", `'`, "", `"`, "").Replace(t.text)
 		}
 	}
 	return ""
 }
 
-// openBrackets reports whether the line is inside arithmetic, a subscript or a parameter expansion.
-func openBrackets(line string) bool {
-	return strings.Count(line, "((") > strings.Count(line, "))") || strings.Count(line, "[") > strings.Count(line, "]") ||
-		strings.LastIndex(line, "${") > strings.LastIndex(line, "}")
+// openBrackets reports whether the text ends inside arithmetic, a subscript or a parameter expansion.
+func openBrackets(text string) bool {
+	return strings.Count(text, "((") > strings.Count(text, "))") || strings.Count(text, "[") > strings.Count(text, "]") ||
+		strings.LastIndex(text, "${") > strings.LastIndex(text, "}")
 }
 
 // substitution reports whether the text is inside a command substitution rather than plain or arithmetic.
@@ -253,7 +254,8 @@ func statementFlag(word string, flags []string) int {
 	if len(flags) == 0 || len(word) < 3 || word[0] != '-' || word[1] == '-' {
 		return 0
 	}
-	for i := 1; i < len(word) && (word[i]|0x20 >= 'a' && word[i]|0x20 <= 'z'); i++ {
+	// The letters puhdUPD take a value, so what follows them is not another flag.
+	for i := 1; i < len(word) && (word[i]|0x20 >= 'a' && word[i]|0x20 <= 'z') && !strings.ContainsRune("puhdUPD", rune(word[i])); i++ {
 		if slices.Contains(flags, "-"+word[i:i+1]) {
 			return i + 1
 		}
@@ -369,8 +371,7 @@ func tokenize(s string) (tokens []token, unparsed string) {
 			case strings.HasPrefix(s[i:], "<<"):
 				emit()
 				match := delimiter.FindStringSubmatch(s[i:])
-				line := s[strings.LastIndexByte(s[:i], '\n')+1 : i]
-				if match == nil || openBrackets(line) || slices.Contains(arithmeticCommands, heredocCommand(tokens)) ||
+				if match == nil || openBrackets(s[:i]) || slices.Contains(arithmeticCommands, heredocCommand(tokens)) ||
 					i+len(match[0]) < len(s) && !strings.ContainsRune(" \t\r\n;&|<>)", rune(s[i+len(match[0])])) {
 					return tokens, s[i:]
 				}

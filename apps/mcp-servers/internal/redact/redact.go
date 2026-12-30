@@ -100,7 +100,7 @@ func build() []rule {
 	bare := `[^\s"'\\,;|&-][^\s"'\\]*`
 	attached := `[^\s"'\\]+`
 	list = append(list, values(`(?i)--?[\w-]*`+keyword+argSep, bare)...)
-	list = append(list, values(`\bmysql(?:dump|admin)?\b(?:[^\n|;&]|\\\r?\n)*?[\s"',]-p`, `[^\s"'\\,]+`)...)
+	list = append(list, values(`\b(?:mysql(?:dump|admin)?|mariadb(?:-dump|-admin)?)\b(?:[^\n|;&]|\\\r?\n)*?[\s"',]-p`, `[^\s"'\\,]+`)...)
 	list = append(list, values(`\bsshpass\b["']?\s*,?\s*["']?-p(?:`+argSep+`)?`, attached)...)
 	list = append(list, values(`\bredis-cli\b(?:[^\n|;]|\\\r?\n)*?[\s"',](?:-a|--pass)`+argSep, attached)...)
 	list = append(list, values(`\b(?:docker|podman|oras|helm\s+registry)\b["',\s]+login\b(?:[^\n|;]|\\\r?\n)*?[\s"',]-p(?:`+argSep+`)?`, attached)...)
