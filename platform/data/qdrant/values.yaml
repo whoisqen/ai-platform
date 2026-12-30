@@ -50,6 +50,11 @@ qdrant:
     # Assumption: not measured; the index can be rebuilt from the sources.
     size: 10Gi
 
+  # Image of the chart's helm test pod: it needs bash and curl.
+  chartTests:
+    dbInteraction:
+      image: docker.io/library/buildpack-deps:bookworm-curl@sha256:cd11f7acb225fde8cc209fcd43d870a61a0a77cddaa7928c7f8a849ebf1c6387
+
   # Limits were not measured and must be checked on a live cluster.
   resources:
     requests: {cpu: 100m, memory: 512Mi}
