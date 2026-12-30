@@ -65,7 +65,7 @@ The model servers provide the rest, set in `serving/catalog/prod/` (checked by r
 
 - `reasoningParser` on `deepseek`, `qwen-shared` and `qwen-closed`: without it vLLM 0.36.0 rejects `thinking_token_budget`.
 - `schedulingPolicy: priority` on all three: the vLLM 0.36.0 field description says a non-zero priority is rejected without it (no such check was found in the code, not tested).
-- A headless Service for every `vllm` server, so that Envoy sees each replica. Affinity across replicas is not verified on a live cluster, and no client in this repository sends `x-conversation-id` yet.
+- A headless Service for every `vllm` server, so that Envoy sees each replica. Affinity across replicas is not verified on a live cluster, and the `x-conversation-id` that the chat sends is not verified on a running chat.
 
 Limitations:
 
