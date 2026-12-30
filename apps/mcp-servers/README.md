@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc`, `search` і `graph`. Програма `audit` веде журнал дій агента (не є MCP-сервером).
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc`, `search`, `graph` і `actions` (лише на імітаціях). Програма `audit` веде журнал дій агента (не є MCP-сервером).
 
 ## Перевірка токена
 
@@ -42,6 +42,24 @@ Groups come only from the verified token. Closed nodes and links are not shown, 
 | `NEO4J_USER`, `NEO4J_PASSWORD` | Required with the URL |
 
 `make test-knowledge` (needs Docker) builds a graph with the indexer in a real Neo4j and reads it through this server.
+
+## actions tools
+
+`draft_action` (`system`, `action`, `fields`) returns `code`, the draft and `expires`, and changes nothing. `confirm_action` (`code`) returns `system`, `id` and `author`, the `sub` of the verified token.
+
+| Action | Fields | Groups in the imitation |
+| --- | --- | --- |
+| `jira.create_issue` | `project`, `summary`, optional `description` | `product`, `support`, `management` |
+| `crm.add_note` | `customer`, `note` | `sales`, `management` |
+| `helpdesk.reply` | `ticket`, `text` | `product`, `support` |
+
+The code alone writes nothing, because the model sees it. `confirm_action` answers with an MCP elicitation that shows the draft to the employee, and writes only when the client sends back `accept` with the request state of that dialog. Neither can be passed as a tool argument. A client without elicitation cannot write: with protocol `2026-07-28` it gets `input_required` it cannot answer, with an older protocol the stateless server refuses the call. This holds only while the chat client shows the dialog to the employee and never answers it by itself.
+
+A draft belongs to its author, lives 15 minutes, can be written once, and an employee has at most 20 at a time. Rights are checked when drafting and again when confirming. Errors: `invalid_action`, `forbidden`, `not_found`, `too_many_drafts`, `confirmation_required`, `unavailable`.
+
+The imitations of Jira, CRM and helpdesk live in memory, together with the drafts: one replica, and a restart drops both. They exist only with `MCP_ACTIONS_IMITATIONS=1`; otherwise every draft is `unavailable`. The group table is an assumption for the imitation; real rights come with the employee's OAuth consent (T042).
+
+Not verified: LibreChat 0.8.7 with this dialog, and a cluster. `make test-actions` runs the server with a test issuer.
 
 ## calc tools
 
@@ -123,6 +141,7 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 | `MCP_OIDC_AUDIENCE` | Очікуваний отримувач (`aud`), обов'язкова |
 | `MCP_LISTEN_ADDR` | Адреса сервера, типово `:8080` |
 | `MCP_CALC_FILES_DIR` | Каталог завантажених таблиць, лише для `calc` |
+| `MCP_ACTIONS_IMITATIONS` | `1` turns on the imitations, only for `actions` |
 
 ## Тести
 

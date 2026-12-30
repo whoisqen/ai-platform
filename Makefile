@@ -436,6 +436,10 @@ test-mcp-servers:
 test-agent-audit:
 	python3 -B tests/agent/audit_test.py
 
+# Builds the actions server and drives its drafts and confirmations against the imitations.
+test-actions:
+	python3 -B tests/chat/actions_test.py
+
 # Кеш провайдерів спільний для модулів і лежить у .local/, поза Git.
 TF_PLUGIN_CACHE_DIR ?= $(CURDIR)/.local/tofu-plugins
 
