@@ -2,12 +2,12 @@
 # Винятки запускають окремо: IMAGE_TESTS потребують Docker і готових образів, DOCKER_TESTS лише Docker, CLUSTER_TESTS піднімають живий кластер, NETWORK_TESTS мережі (GHCR, Sigstore, схеми Kubernetes, репозиторії чартів).
 TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFILE_LIST)))
 
-.PHONY: test checks-test infra-test doctor local local-down local-purge demo $(TEST_TARGETS)
+.PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
 DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits
-NETWORK_TESTS := test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
+NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -79,6 +79,10 @@ test-metric-names:
 test-simulator-metrics:
 	SIMULATOR_LIVE=1 python3 -B tests/scaling/metrics_test.py
 
+# Needs gitleaks on PATH.
+test-secret-scan:
+	python3 -B tests/ci/secret_scan_test.py
+
 test-fork-secrets:
 	python3 -m venv .local/venv-manifests
 	.local/venv-manifests/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
@@ -95,6 +99,10 @@ doctor:
 
 local: doctor
 	PROFILE="$(PROFILE)" mise exec -- scripts/local/up.sh
+
+# Builds, signs and deploys the current branch into the running local cluster.
+dev:
+	PROFILE="$(PROFILE)" mise exec -- scripts/local/dev.sh
 
 local-down:
 	PROFILE="$(PROFILE)" mise exec -- scripts/local/down.sh
@@ -132,6 +140,11 @@ test-mcp-servers-image:
 
 test-policies:
 	kyverno test policies --require-tests
+
+test-policy-exceptions:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NETWORK_VENV)/bin/python -B policies/pods/tests/exceptions_test.py
 
 test-policy-signatures:
 	policies/images/tests/signature_test.sh
@@ -195,12 +208,28 @@ test-netbird-backup:
 test-retention:
 	bash tests/backup/retention_test.sh
 
+NETWORK_VENV := .local/venv-network
+
+# Offline checks of the default deny; the live directions are 003 T016.
+test-network:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NETWORK_VENV)/bin/python -B tests/network/default_deny_test.py
+
 ACCESS_VENV := .local/venv-access
 
 test-agent-access:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ACCESS_VENV)/bin/python -B tests/access/agent_role_test.py
+
+test-admin-rights:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/access/admin_rights_test.py
+
+test-admin-runbook:
+	python3 -B tests/access/admin_runbook_test.py
 
 test-priorities:
 	python3 -m venv $(ACCESS_VENV)
@@ -287,12 +316,29 @@ test-quality:
 	$(QUALITY_VENV)/bin/python -B tests/quality/judge_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/calibrate_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/retrieval_test.py
 
 test-release:
 	python3 -m venv $(RELEASE_VENV)
-	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r tests/quality/requirements.txt
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(RELEASE_VENV)/bin/python -B tests/release/fixtures_test.py
 	$(RELEASE_VENV)/bin/python -B scripts/models/compare_test.py
+	$(RELEASE_VENV)/bin/python -B tests/quality/run_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/premerge_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/admission_test.py
+
+# Needs helm; the split is computed from the rendered routes, not from live traffic.
+test-canary:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(RELEASE_VENV)/bin/python -B tests/release/canary_test.py
+	$(RELEASE_VENV)/bin/python -B tests/release/rollback_test.py
+
+# Offline policy checks; AIP_LIVE=1 adds probes on a live cluster.
+test-release-network:
+	python3 -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	PATH="$(CURDIR)/$(RELEASE_VENV)/bin:$$PATH" AIP_LIVE= tests/network/release_test.sh
 
 test-schedule:
 	python3 -m venv $(SCHEDULE_VENV)
@@ -418,6 +464,41 @@ test-storage-prod:
 	./tests/cluster/storage_prod_test.sh
 
 infra-test: $(INFRA_TESTS)
+
+PROFILES_VENV := .local/venv-profiles
+
+# Offline after the hashed install: the application sets of all profiles.
+test-profiles:
+	python3 -m venv $(PROFILES_VENV)
+	$(PROFILES_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(PROFILES_VENV)/bin/python -B tests/gitops/profiles_test.py
+
+# Temporary registry, signature and key check; needs Docker, cosign and the network.
+test-image-sign:
+	tests/ci/image_sh_test.sh
+
+# Exceptions of each profile with really signed images; needs Docker, cosign, kyverno and the network.
+test-policy-profiles:
+	python3 -m venv $(PROFILES_VENV)
+	$(PROFILES_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(PROFILES_VENV)/bin:$$PATH" policies/images/tests/profile_test.sh
+
+DEPLOY_VENV := .local/venv-deploy
+
+# Offline after the hashed install: deploy.sh on a copy of the repository with stub cluster tools.
+test-deploy:
+	python3 -m venv $(DEPLOY_VENV)
+	$(DEPLOY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(DEPLOY_VENV)/bin/python -B tests/ci/deploy_test.py
+
+# Offline: dev.sh with stub registry, cluster and signing tools.
+test-dev:
+	python3 -B tests/ci/dev_test.py
+
+# Offline with helm; AIP_LIVE=1 and KUBECONFIG measure the rollback on the local cluster.
+test-rollback:
+	python3 -B tests/gitops/rollback_stub_test.py
+	tests/gitops/rollback_test.sh
 
 # Offline: renovate.json covers every pinned chart, image and provider.
 .PHONY: renovate-validate

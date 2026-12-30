@@ -1,0 +1,86 @@
+# A token of the elevated account lives one hour at most.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: admin-token-lifetime
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [serviceaccounts/token]
+  matchConditions:
+    - name: admin-access
+      expression: request.namespace == 'admin-access'
+  validations:
+    - expression: >-
+        request.name != 'platform-admin' || (has(object.spec.expirationSeconds) && object.spec.expirationSeconds <= 3600)
+      message: A platform-admin token may live 3600 seconds at most.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: admin-token-lifetime
+spec:
+  policyName: admin-token-lifetime
+  validationActions: [Deny]
+---
+# A pod of this namespace would hold a token that the kubelet keeps renewing.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: admin-no-pods
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  matchConditions:
+    - name: admin-access
+      expression: request.namespace == 'admin-access'
+  validations:
+    - expression: >-
+        false
+      message: No pods run in admin-access.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: admin-no-pods
+spec:
+  policyName: admin-no-pods
+  validationActions: [Deny]
+---
+# A token Secret never expires.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: admin-no-token-secrets
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [secrets]
+  matchConditions:
+    - name: admin-access
+      expression: request.namespace == 'admin-access'
+  validations:
+    - expression: >-
+        object.?type.orValue('') != 'kubernetes.io/service-account-token'
+      message: Long-lived service account tokens are not allowed in admin-access.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: admin-no-token-secrets
+spec:
+  policyName: admin-no-token-secrets
+  validationActions: [Deny]

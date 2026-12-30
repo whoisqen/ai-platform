@@ -116,6 +116,70 @@ for doc in "${policies[@]}"; do
   grep -q 'policyTypes: \[Ingress, Egress\]' "$doc" || fail "політика не обмежує обидва напрямки"
 done
 
+# Keycloak sign-in (003 T015): only prod has a login address that both a browser and the pod can reach.
+helm template argocd "$work/chart" --namespace argocd --kube-version "$kube" -f "$chart/values-prod.yaml" >"$work/prod.yaml" ||
+  fail "values-prod.yaml does not render"
+helm template argocd "$work/chart" --namespace argocd --kube-version "$kube" -f "$chart/values-local.yaml" >"$work/local.yaml"
+venv=.local/venv-argocd
+python3 -m venv "$venv"
+"$venv/bin/pip" install -q --require-hashes -r observability/alerts/tests/requirements.txt
+"$venv/bin/python" -B - "$out" "$work/local.yaml" "$work/prod.yaml" <<'PY' || fail "Keycloak sign-in"
+import json, pathlib, re, sys, yaml
+
+base, local, prod = ([d for d in yaml.safe_load_all(open(p)) if d] for p in sys.argv[1:])
+
+
+def config(docs, name):
+    return next(d for d in docs if d["kind"] == "ConfigMap" and d["metadata"]["name"] == name)["data"]
+
+
+def cilium(docs):
+    return [d for d in docs if d["kind"] == "CiliumNetworkPolicy"]
+
+
+errors = []
+
+
+def check(ok, message):
+    if not ok:
+        errors.append(message)
+
+
+groups = json.loads(pathlib.Path("infra/modules/keycloak/access.json").read_text())["services"]["argocd"]
+for docs, profile in ((base, "base"), (local, "local"), (prod, "prod")):
+    rbac = config(docs, "argocd-rbac-cm")
+    rules = [line.strip() for line in rbac.get("policy.csv", "").splitlines() if line.strip()]
+    # Administration is granted for an hour only (contracts/groups.md), so the standing role reads.
+    check(rules == [f"g, {group}, role:readonly" for group in groups], f"{profile}: policy.csv {rules}")
+    check(rbac.get("policy.default") == "", f"{profile}: a signed-in user without a group gets rights")
+    check(rbac.get("scopes") == "[groups]", f"{profile}: rights do not come from the groups claim")
+for docs, profile in ((base, "base"), (local, "local")):
+    check("oidc.config" not in config(docs, "argocd-cm"), f"{profile}: sign-in is configured")
+    check(not cilium(docs), f"{profile}: extra network policy")
+
+cm = config(prod, "argocd-cm")
+oidc = yaml.safe_load(cm.get("oidc.config", "{}"))
+check(re.fullmatch(r"https://[^/]+/realms/platform", oidc.get("issuer", "")), "issuer")
+check(oidc.get("clientID") == "argocd", "clientID")
+check(oidc.get("clientSecret") == "$argocd-oidc:clientSecret", "clientSecret is not a reference to a Secret")
+check(oidc.get("enablePKCEAuthentication") is True, "the Keycloak client requires PKCE")
+check(oidc.get("requestedScopes") == ["openid", "profile", "email"], "requestedScopes: the realm has no groups scope")
+example = pathlib.Path("infra/envs/prod/services/terraform.tfvars.example").read_text()
+check(f'"{cm.get("url")}/auth/callback"' in example, "url does not match the redirect URI of the client")
+
+policies = cilium(prod)
+check(len(policies) == 1, "prod needs exactly one rule to the login page")
+for policy in policies:
+    spec = policy["spec"]
+    check(spec["endpointSelector"] == {"matchLabels": {"app.kubernetes.io/name": "argocd-server"}}, "selector")
+    check(spec.get("egress") == [{"toEntities": ["host", "remote-node", "ingress"],
+                                  "toPorts": [{"ports": [{"port": "443", "protocol": "TCP"}]}]}], "egress")
+    check("ingress" not in spec, "no inbound connection is opened")
+for error in errors:
+    print(f"FAIL: {error}", file=sys.stderr)
+sys.exit(1 if errors else 0)
+PY
+
 # Політика образів перевіряє всі поди й відхиляє образ без digest.
 policy=policies/images/public-images.yaml
 for doc in "${workloads[@]}"; do

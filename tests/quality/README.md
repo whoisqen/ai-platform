@@ -10,6 +10,8 @@ Question sets, grading rules, the judge and the test result format of stage 008.
 | `judge.py` | judge prompt and rubric, verdict parsing, simulated judge |
 | `calibration/answers.json` | 50 labelled answers to calibrate the judge |
 | `calibrate.py` | runs a judge over them and reports agreement per criterion |
+| `retrieval.py` | whether search returned the expected document |
+| `run.py` | runs every set against one version and writes the result file |
 | `result.schema.json` | format of one run's result |
 
 ## Sets

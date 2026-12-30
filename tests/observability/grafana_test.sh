@@ -137,7 +137,7 @@ check(spec["policyTypes"] == ["Ingress", "Egress"], "обидва напрямк
 check(spec["podSelector"]["matchLabels"].items() <= labels.items(), "політика не обирає под")
 check(not spec.get("ingress"), "вхід відкритий до появи шлюзу")
 ports = sorted({p["port"] for rule in spec["egress"] for p in rule.get("ports", [])})
-check(ports == [53, 9090] and all(r.get("to") and r.get("ports") for r in spec["egress"]), f"egress: {ports}")
+check(ports == [53, 8080, 9090] and all(r.get("to") and r.get("ports") for r in spec["egress"]), f"egress: {ports}")
 
 if errors:
     sys.exit("FAIL: " + "; ".join(errors))

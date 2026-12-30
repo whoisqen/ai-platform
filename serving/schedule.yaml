@@ -1,5 +1,6 @@
 # Робочі години й свята пулів GPU (006 T007); перевірка: tests/scaling/schedule_test.py.
-# always: мінімум реплік щодня; starts: мінімум реплік від часу `at` до dayEnd робочого дня.
+# always: minimum replicas every day; starts: minimum from `at` until the next step or dayEnd on workdays.
+# Outside these windows pools other than shared are at zero and DeepSeek starts on request.
 schedule:
   timezone: Europe/Kyiv
   # припущення: п'ятиденний тиждень
@@ -19,7 +20,9 @@ schedule:
     deepseek:
       starts:
         - {at: "07:00", replicas: 1}
-        - {at: "08:00", replicas: 2}
+        # owner decision 2026-12-30: the second replica is loaded and warmed up by 10:00, one is enough after 17:00
+        - {at: "09:30", replicas: 2}
+        - {at: "17:00", replicas: 1}
   calendar:
     # поза цими межами календар не визначений, наступний рік треба додати заздалегідь
     from: "2026-12-28"

@@ -1,0 +1,36 @@
+# The new version in canary: a second simulator release (008 T001).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: local-simulator-next
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: serving/chart
+    helm:
+      valueFiles: [values.yaml, ../catalog/local/local-simulator-next.yaml]
+      valuesObject:
+        network:
+          ingressFrom:
+            # Envoy of apps/gateway
+            - namespaceSelector:
+                matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
+              podSelector:
+                matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: models
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
+    syncOptions:
+      - CreateNamespace=true

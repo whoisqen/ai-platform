@@ -19,6 +19,13 @@ spec:
           podSelector:
             matchLabels:
               app: keda-operator
+        # canary watch of a model release (008 T014)
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: model-release
+          podSelector:
+            matchLabels:
+              ai-platform/job: model-release
       ports:
         - {protocol: TCP, port: 9090}
   egress:

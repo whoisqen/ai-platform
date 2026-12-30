@@ -1,4 +1,4 @@
-# Kyverno controller; the rules come from their own applications (004 T032).
+# Kyverno controller; of policies/ only policies/gateway is applied, by gateway-admission (004 T032).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

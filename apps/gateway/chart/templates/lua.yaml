@@ -6,7 +6,7 @@
 {{- end }}
 {{- end }}
 {{- $fileLimits := (.Values.fileLimits).lua }}
-{{- if or $department $fileLimits }}
+{{- if and (or $department $fileLimits) (not .Values.canaryOnly) }}
 # One policy for every Lua script: Envoy Gateway attaches only one EnvoyExtensionPolicy to the Gateway.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyExtensionPolicy

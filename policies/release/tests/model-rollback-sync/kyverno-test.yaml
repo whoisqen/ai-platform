@@ -1,0 +1,32 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: model-rollback-sync
+policies:
+  - ../../model-rollback-sync.yaml
+resources:
+  - resources.yaml
+userinfo: user.yaml
+results:
+  - policy: model-rollback-sync
+    isValidatingPolicy: true
+    kind: Application
+    result: pass
+    resources:
+      - sync-on
+      - sync-off
+      - live-object
+  - policy: model-rollback-sync
+    isValidatingPolicy: true
+    kind: Application
+    result: fail
+    resources:
+      - other-source
+      - other-path
+      - extra-values
+      - other-destination
+      - other-project
+      - force-sync
+      - prune-off
+      - finalizer
+      - status-patched

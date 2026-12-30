@@ -14,7 +14,7 @@ python3 -c 'import yaml' 2>/dev/null || fail "PyYAML is missing, run make test-d
 apps=clusters/local/apps
 root=clusters/local/root.yaml
 argocd=platform/delivery/argocd
-for file in "$root" "$argocd/values-local.yaml" "$argocd/waves.md" "$apps"/{prometheus,keda,ingress,agent-router,local-chat,local-simulator,example,gateway,kyverno,postgres,external-secrets,openbao,loki,grafana,gateway-admission}.yaml clusters/prod/apps/{kyverno,gateway-admission}.yaml; do
+for file in "$root" "$argocd/values-local.yaml" "$argocd/waves.md" "$apps"/{prometheus,keda,ingress,agent-router,local-chat,local-simulator,example,gateway,kyverno,postgres,external-secrets,openbao,loki,grafana,gateway-admission}.yaml clusters/{local-lite,ci,prod}/apps/{kyverno,gateway-admission}.yaml; do
   [[ -f "$file" ]] || fail "$file: file is missing"
 done
 
@@ -192,8 +192,8 @@ for name in ("restrict-lua", "restrict-envoyproxy"):
     unchanged = "(request.operation == 'UPDATE' && object.?spec == oldObject.?spec)"
     check(unchanged in " ".join(expressions.split()), f"{name}: an update is allowed only with an unchanged spec")
 
-# Both profiles install the controller and the rule; a directory source applies the rule.
-for profile in ("local", "prod"):
+# Every profile installs the controller and the rule; a directory source applies the rule.
+for profile in ("local", "local-lite", "ci", "prod"):
     for name, path in (("kyverno", "platform/security/kyverno"), ("gateway-admission", "policies/gateway")):
         file = pathlib.Path(f"clusters/{profile}/apps/{name}.yaml")
         (app,) = documents(file)
