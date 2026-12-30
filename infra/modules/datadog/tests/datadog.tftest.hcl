@@ -42,16 +42,16 @@ run "same_names_and_thresholds" {
   assert {
     condition = alltrue([
       for m in var.monitors :
-      endswith(m.query, " ${contains(["backup.job_last_success", "model.waiting"], m.name) ? ">" : m.name == "model.cache_hit_ratio" ? "<" : "<="} ${output.thresholds[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]}")
+      endswith(m.query, " ${output.operators[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))] == "==" ? "<=" : output.operators[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]} ${output.thresholds[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]}")
     ])
     error_message = "The query comparison does not match the rule threshold."
   }
 
-  # "== 0 for N" is max(last_N) <= 0, "> X for N" is min(last_N) > X; Datadog windows start at 1m
+  # "== 0" and "< X" are max(last_N), "> X" and ">= X" are min(last_N); Datadog windows start at 1m
   assert {
     condition = alltrue([
       for m in var.monitors :
-      startswith(m.query, "${contains(["backup.job_last_success", "model.waiting"], m.name) ? "min" : "max"}(last_${output.windows[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))] == "30s" ? "1m" : output.windows[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]}):") && m.require_full_window
+      startswith(m.query, "${contains([">", ">="], output.operators[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]) ? "min" : "max"}(last_${contains(["0s", "30s"], output.windows[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]) ? "1m" : output.windows[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]}):") && m.require_full_window
     ])
     error_message = "The monitor window must equal the rule's for."
   }
@@ -97,6 +97,44 @@ run "safe_monitors" {
       ], name)
     ])
     error_message = "The message contains grouping labels only."
+  }
+}
+
+run "night_pages" {
+  command = plan
+
+  assert {
+    condition = toset([
+      for m in datadog_monitor.this : m.name if contains(m.tags, "night_page:true")
+    ]) == toset(["gpu.idle_at_night", "cost.pool_off_schedule"])
+    error_message = "The same alerts carry night_page as in the Prometheus rules."
+  }
+}
+
+run "second_replica_alert_only_from_10_to_17" {
+  command = plan
+
+  assert {
+    condition = { for name, d in datadog_downtime_schedule.second_replica_off_hours :
+      name => "${d.recurring_schedule.recurrence[0].rrule} ${d.recurring_schedule.recurrence[0].start} ${d.recurring_schedule.recurrence[0].duration}"
+      } == {
+      morning = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR 2026-12-28T00:00:00 600m"
+      evening = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR 2026-12-28T17:00:00 420m"
+      weekend = "FREQ=WEEKLY;BYDAY=SA,SU 2027-01-02T00:00:00 1d"
+    }
+    error_message = "The second replica monitor is muted outside 10:00-17:00 on working days."
+  }
+}
+
+run "off_schedule_alert_muted_in_working_hours" {
+  command = plan
+
+  assert {
+    condition = (
+      "${datadog_downtime_schedule.pool_day.recurring_schedule.recurrence[0].rrule} ${datadog_downtime_schedule.pool_day.recurring_schedule.recurrence[0].start} ${datadog_downtime_schedule.pool_day.recurring_schedule.recurrence[0].duration}"
+      == "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR 2026-12-28T07:00:00 750m"
+    )
+    error_message = "The pool monitor is muted from 07:00 to 19:30 on working days: dayEnd plus the 30 minute window."
   }
 }
 

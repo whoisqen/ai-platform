@@ -52,6 +52,22 @@ AIP_GATEWAY_PORT=18443 AIP_MIN_MEMORY_GB=8 make demo
 
 Delete the cluster with `make local-down` (image caches are kept), or together with the caches with `make local-purge`.
 
+## Initial passwords
+
+`make local` waits for OpenBao, generates the passwords under `secret/local/` and lists the test accounts. A password is printed only on request: `mise exec -- scripts/local/bootstrap-secrets.sh password <user>`.
+
+### `OpenBao is not ready after`
+
+Check the `openbao` application and pod (`kubectl -n openbao get pods`), then run `make local` again. `AIP_SECRETS_TIMEOUT` sets the wait in seconds.
+
+### `cannot log in to OpenBao`
+
+The store was initialized before the role `local-accounts` existed. Recreate its storage as [platform/security/openbao](../../platform/security/openbao/README.md) describes, or recreate the cluster.
+
+### `port-forward to Keycloak stopped` or `tofu apply failed`
+
+`make local` applies the realm only when Keycloak is installed. Check `kubectl -n keycloak get pods`, then run `make local` again. Port `8080` is changed with `AIP_KEYCLOAK_PORT`.
+
 ## Інструменти
 
 ### `is not installed`

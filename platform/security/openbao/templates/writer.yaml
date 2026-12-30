@@ -11,3 +11,12 @@ kind: ServiceAccount
 metadata:
   name: openbao-admin
 automountServiceAccountToken: false
+{{- if .Values.bootstrap.profileConfig }}
+---
+# Login identity of scripts/local/bootstrap-secrets.sh; only local profiles render it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-local
+automountServiceAccountToken: false
+{{- end }}

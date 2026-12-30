@@ -34,6 +34,8 @@ VLLM_FLAGS = {
     "--speculative-config",
     "--reasoning-parser",
     "--scheduling-policy",
+    "--max-num-seqs",
+    "--shutdown-timeout",
 }
 
 
@@ -96,6 +98,7 @@ class VllmArgumentsTest(unittest.TestCase):
                 "--gpu-memory-utilization": "0.72",
                 "--tensor-parallel-size": "1",
                 "--no-enable-log-requests": None,
+                "--shutdown-timeout": "900",
                 "--kv-cache-dtype": "nvfp4",
                 "--override-generation-config": '{"max_new_tokens":32000}',
                 "--limit-mm-per-prompt": '{"audio":0,"image":50,"video":1}',
@@ -174,6 +177,7 @@ class VllmArgumentsTest(unittest.TestCase):
             "--reasoning-parser=qwen3",
             "--reasoning-config",
             "--scheduling-policy",
+            "--shutdown-timeout=0",
         ):
             with self.subTest(flag=flag):
                 result = helm(CHAT, {"extraArgs": [flag]})
@@ -326,12 +330,32 @@ class WorkloadTest(unittest.TestCase):
                 self.assertEqual(security["capabilities"], {"drop": ["ALL"]})
                 for kind in ("requests", "limits"):
                     self.assertLessEqual({"cpu", "memory"}, set(container["resources"][kind]))
-                for probe in ("startupProbe", "readinessProbe", "livenessProbe"):
+                for probe in ("readinessProbe", "livenessProbe"):
                     self.assertEqual(container[probe]["httpGet"]["port"], "http")
+                # the vllm startup probe is the warm-up script (006 T009)
+                self.assertIn("exec" if engine == "vllm" else "httpGet", container["startupProbe"])
 
     def test_gpu_is_requested_only_when_the_record_has_it(self):
         self.assertEqual(server(render(CHAT))["resources"]["limits"]["nvidia.com/gpu"], 1)
         self.assertNotIn("nvidia.com/gpu", server(render(EMBED))["resources"]["limits"])
+
+    def test_two_replicas_of_a_gpu_model_never_share_a_card(self):
+        # 005 T017: pools below DeepSeek have one card per node, so one replica per node is one per card
+        rule = pod(render(CHAT))["affinity"]["podAntiAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]
+        labels = render(CHAT)["Deployment"]["spec"]["selector"]["matchLabels"]
+        self.assertEqual(rule, [{"topologyKey": "kubernetes.io/hostname", "labelSelector": {"matchLabels": labels}}])
+        # no GPU request, no card to protect
+        self.assertNotIn("affinity", pod(render(EMBED)))
+
+    def test_a_stopping_replica_finishes_its_answers(self):
+        # 005 T026, 006 FR-004: up to 15 minutes of draining
+        self.assertEqual(options(server(render(CHAT))["args"])["--shutdown-timeout"], "900")
+        for engine, record in self.records().items():
+            with self.subTest(engine=engine):
+                objects = render(record)
+                delay = server(objects)["lifecycle"]["preStop"]["sleep"]["seconds"]
+                self.assertGreater(delay, 0)
+                self.assertGreater(pod(objects)["terminationGracePeriodSeconds"], 900 + delay)
 
     def test_weights_are_read_only_and_tied_to_the_revision(self):
         objects = render(CHAT)
@@ -444,25 +468,80 @@ class QueueAutoscalingTest(unittest.TestCase):
     def test_disabled_by_default(self):
         self.assertNotIn("ScaledObject", render(local_record("local-simulator")))
 
-    def test_simulator_scales_from_one_to_three_on_the_queue_only(self):
-        (scaled,) = of_kind(autoscaled(local_record("local-simulator")), "ScaledObject")
+    def scaled(self, *records):
+        (scaled,) = of_kind(autoscaled(*records), "ScaledObject")
+        return scaled
+
+    def queries(self, spec):
+        """Maps the vllm metric of each prometheus trigger to the trigger."""
+        return {
+            re.search(r"vllm:(\w+)", t["metadata"]["query"])[1]: t
+            for t in spec["triggers"] if t["type"] == "prometheus"
+        }
+
+    def test_simulator_scales_from_one_to_three_on_load(self):
+        scaled = self.scaled(local_record("local-simulator"))
         spec = scaled["spec"]
         self.assertEqual(scaled["apiVersion"], "keda.sh/v1alpha1")
         self.assertEqual(spec["scaleTargetRef"], {"name": "local-simulator"})
         self.assertEqual((spec["minReplicaCount"], spec["maxReplicaCount"]), (1, 3))
-        (trigger,) = spec["triggers"]
-        self.assertEqual(trigger["type"], "prometheus")
-        self.assertEqual(trigger["metricType"], "AverageValue")
-        self.assertEqual(
-            trigger["metadata"],
-            {
-                "serverAddress": "http://prometheus.monitoring.svc:9090",
-                "query": 'sum(vllm:num_requests_waiting{namespace="models",model_name="local-simulator"})',
-                "threshold": "2",
-                # a missing series must be an error, so KEDA keeps the current replica count
-                "ignoreNullValues": "false",
-            },
+        found = self.queries(spec)
+        self.assertEqual(set(found), {"num_requests_waiting", "num_requests_running", "kv_cache_usage_perc"})
+        self.assertEqual(len(spec["triggers"]), 3)
+        for metric, trigger in found.items():
+            with self.subTest(metric):
+                self.assertEqual(trigger["metricType"], "AverageValue")
+                self.assertEqual(trigger["metadata"]["serverAddress"], "http://prometheus.monitoring.svc:9090")
+                self.assertEqual(
+                    trigger["metadata"]["query"],
+                    f'sum(vllm:{metric}{{namespace="models",model_name="local-simulator"}})',
+                )
+        self.assertEqual(found["num_requests_waiting"]["metadata"]["threshold"], "2")
+        self.assertEqual(found["kv_cache_usage_perc"]["metadata"]["threshold"], "0.7")
+        # cached blocks alone must not keep a model awake
+        self.assertEqual(found["kv_cache_usage_perc"]["metadata"]["activationThreshold"], "3")
+
+    def test_a_replica_is_added_at_seventy_percent_of_the_slots(self):
+        record = local_record("local-simulator")
+        cases = (
+            ({}, "44.8"),
+            ({"autoscaling": {"slotsPerReplica": 10}}, "7"),
+            ({"extraArgs": ["--max-num-seqs", "2"]}, "1.4"),
+            ({"extraArgs": ["--max-num-seqs=20"]}, "14"),
         )
+        for override, expected in cases:
+            with self.subTest(override=override):
+                trigger = self.queries(self.scaled(record, override)["spec"])["num_requests_running"]
+                self.assertEqual(trigger["metadata"]["threshold"], expected)
+
+    def test_the_server_has_the_slots_the_rule_counts(self):
+        for record in (local_record("local-simulator"), CHAT):
+            with self.subTest(engine=record["engine"]):
+                (deployment,) = of_kind(autoscaled(record), "Deployment")
+                args = server({"Deployment": deployment})["args"]
+                self.assertEqual(args.count("--max-num-seqs"), 1)
+                self.assertEqual(args[args.index("--max-num-seqs") + 1], "64")
+        (deployment,) = of_kind(
+            autoscaled(local_record("local-simulator"), {"extraArgs": ["--max-num-seqs", "2"]}), "Deployment"
+        )
+        args = server({"Deployment": deployment})["args"]
+        self.assertEqual((args.count("--max-num-seqs"), args[-2:]), (1, ["--max-num-seqs", "2"]))
+        self.assertNotIn("--max-num-seqs", server(render(CHAT))["args"])
+
+    def test_without_prometheus_the_replica_count_is_kept(self):
+        spec = self.scaled(local_record("local-simulator"))["spec"]
+        self.assertNotIn("fallback", spec)
+        for trigger in spec["triggers"]:
+            self.assertEqual(trigger["metadata"]["ignoreNullValues"], "false")
+            self.assertNotIn("vector(", trigger["metadata"]["query"])
+
+    def test_canary_hold_keeps_one_replica_with_load_rules(self):
+        record = {**CHAT, "pool": "closed", "replicas": {"min": 0, "max": 4}}
+        schedule = yaml.safe_load((CATALOG.parent / "schedule.yaml").read_text(encoding="utf-8"))
+        for hold, expected in ((False, 0), (True, 1)):
+            with self.subTest(hold=hold):
+                spec = self.scaled(record, schedule, {"canaryHold": hold})["spec"]
+                self.assertEqual(spec["minReplicaCount"], expected)
 
     def test_headless_service_exposes_every_replica(self):
         objects = autoscaled(local_record("local-simulator"))

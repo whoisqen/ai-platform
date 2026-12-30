@@ -16,6 +16,11 @@
 | `scale.model_not_ready` | one monitor and three downtimes outside 07:50-19:00 on working days | `kubernetes_state.deployment.replicas_ready` |
 | `model.waiting` | one | `vllm.num_requests.waiting` |
 | `model.cache_hit_ratio` | two, tagged `signal:agent` and `signal:chat` | `vllm.prefix_cache.hits` and `vllm.prefix_cache.queries` |
+| `scale.second_replica_not_ready` | one monitor and three downtimes outside 10:00-17:00 on working days | `kubernetes_state.deployment.replicas_ready` |
+| `cost.budget_50`, `cost.budget_80`, `cost.budget_100` | one each | `pool_cost.month_usd` |
+| `cost.forecast` | one | `pool_cost.month_forecast_usd` |
+| `cost.deepseek_day` | one | `pool_cost.deepseek_day_usd` |
+| `cost.pool_off_schedule` | one monitor and a downtime 07:00-19:30 on working days | `kubernetes_state.deployment.replicas_desired` |
 
 ## Що відтворено не повністю
 
@@ -54,10 +59,25 @@
 - the floor of 100 prompt tokens per second is not reproduced, so low traffic can raise a notification;
 - the agent does not scrape vLLM yet, so the metric names and the `model_name` tag are unverified.
 
+`scale.second_replica_not_ready`:
+
+- the monitor knows no holidays, and a missing Deployment is not seen.
+
+Cost alerts:
+
+- the `cost.budget_*`, `cost.forecast` and `cost.deepseek_day` monitors are blind: `pool_cost.*` are Prometheus recording rules that the agent does not collect, and missing data does not notify;
+- `cost.deepseek_day` does not exclude canary days.
+
+`cost.pool_off_schedule`:
+
+- the night-shift KEDA exception is missing, so a night shift notifies;
+- it alerts per Deployment, not per model; wildcards in the `IN` filter are not verified;
+- the downtime hides `qwen-closed` and `qwen-code` running 07:00-07:30, and any pool running in working hours on a holiday.
+
 Загалом:
 
 - `keep_firing_for: 5m` немає: алерт закривається з першою справною точкою (US2.3);
-- time-based downtimes exist only for the GPU and the model-not-ready monitors. Решта моніторів сповіщає тих самих отримувачів і вночі, задачі в Jira не створюються: Alertmanager (T014) на Datadog не впливає.
+- time-based downtimes exist only for the GPU, model-not-ready, second replica and pool schedule monitors. Решта моніторів сповіщає тих самих отримувачів і вночі, задачі в Jira не створюються: Alertmanager (T014) на Datadog не впливає.
 
 ## Джерела назв
 

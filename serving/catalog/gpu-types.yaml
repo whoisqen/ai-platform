@@ -1,0 +1,8 @@
+# Memory of one card per GPU platform in serving/prices.yaml (009 T010); check: tests/serving/gpu_types_test.py.
+# Relocation: a release on another platform sets the chart value cardMemoryGiB to the number below.
+# Not measured on a server: confirm with nvidia-smi before the first deployment on a platform.
+platforms:
+  gpu-rtx6000-a:
+    cardMemoryGiB: 96
+  gpu-h200-sxm:
+    cardMemoryGiB: 141

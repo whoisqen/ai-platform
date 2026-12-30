@@ -21,7 +21,7 @@
 | `qwen-shared` | `Qwen/Qwen4-35B-A3B-FP8` | `shared` | 1-4 | 1 x RTX PRO 6000 |
 | `qwen-closed` | `Qwen/Qwen4-35B-A3B-FP8` | `closed` | 0-4 | 1 x RTX PRO 6000 |
 
-The publisher's FP8 checkpoint of Qwen4-35B-A3B is used because the base weights (about 106 GiB) do not fit a 96 GB card. `replicas.min` equals the `always` value of `schedule.yaml`; the chart autoscaling rejects 0, so scheduled starts of `deepseek` and `closed` still need a mechanism.
+The publisher's FP8 checkpoint of Qwen4-35B-A3B is used because the base weights (about 106 GiB) do not fit a 96 GB card. `replicas.min` equals the `always` value of `schedule.yaml`; scheduled starts of `deepseek` and `closed` come from the chart's cron triggers.
 
 `revision` is the repository commit. `sha256` is the checksum of `weights/sums/<repository>.sha256`, which lists every file of the revision except `.gitattributes`, sorted by path. Sums of LFS files are `lfs.sha256` from the Hugging Face API; the API has no SHA-256 for small files, so they were downloaded at that revision, checked against the git `blobId` and hashed. No weights were downloaded.
 
@@ -35,7 +35,7 @@ The Service of a `vllm` server is headless (`clusterIP: None`): the gateway Back
 
 ## Schedule and monthly cost
 
-`schedule.yaml` sets DeepSeek replicas on workdays (Europe/Kyiv): one from 07:00, two from 09:30 (ready by 10:00), one from 17:00, zero from 19:00 and on weekends and holidays (start on request). `closed` and `code` run one replica 07:30-19:00; `shared` runs one always. A replica must finish its in-flight answers before it stops (up to 15 minutes).
+`schedule.yaml` sets DeepSeek replicas on workdays (Europe/Kyiv): one from 07:00, two from 09:30 (ready by 10:00), one from 17:00, zero from 19:00 and on weekends and holidays (start on request). `closed` and `code` run one replica 07:30-19:00; `shared` runs one always. A stopping replica finishes its in-flight answers for up to 15 minutes (`drainSeconds`): vLLM gets `--shutdown-timeout`, the pod gets `terminationGracePeriodSeconds` with a margin and a 10 second `preStop` delay. Draining of `llamacpp` and the simulator is not verified; no drain was run live.
 
 Estimate from `prices.yaml` (on-demand, 21 workdays, 30-day month), budget $20,000:
 
@@ -48,7 +48,7 @@ Estimate from `prices.yaml` (on-demand, 21 workdays, 30-day month), budget $20,0
 
 It excludes taxes, disks, CPU nodes, network, object storage, replicas added by load, on-request and night-shift starts, drain and empty-node delay (about $300 per month for DeepSeek with 10 minutes per stop) and canary releases. The headroom is about $144: a 22-workday month (about $20,740) or the empty-node delay exceeds the budget.
 
-Not implemented yet: nothing applies `schedule.yaml` to KEDA (006 T008), the chart sets no termination grace period for draining (006 T012), and there is no alert for a missing second replica (006 T028).
+Not implemented yet: no prod Application passes `schedule.yaml` to the chart or enables autoscaling.
 
 ## Чарт
 
@@ -75,17 +75,30 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 - Вхідний трафік заборонено, доки не задано `network.ingressFrom`; вихідний заборонено повністю.
 - Межі CPU і пам'яті у `values.yaml` є припущеннями, вимірювань ще немає.
 
-Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). Контрольного запиту чарт ще не робить, тому под стає готовим лише за `/health`. У кластері `local` із цим чартом запускались симулятор і llama.cpp (образ `local-model` з вагами всередині); vLLM не запускався.
+Суми ваг звіряє завдання з [`weights/`](weights/README.md). Под із томом ваг стартує лише з його позначкою (`initContainer` `check-weights`). A vLLM server becomes ready only after a control request, see [`warmup/`](warmup/README.md). У кластері `local` із цим чартом запускались симулятор і llama.cpp (образ `local-model` з вагами всередині); vLLM не запускався.
 
-## Масштабування за чергою
+## Autoscaling
 
 `autoscaling.enabled: true` (типово вимкнено) додає три речі:
 
-- `ScaledObject` KEDA з межами `replicas.min` і `replicas.max` запису. Тригер один: `vllm:num_requests_waiting` моделі з Prometheus, `autoscaling.waitingPerReplica` запитів на репліку. Розкладу ще немає.
+- A KEDA `ScaledObject` bounded by `replicas.min` and `replicas.max` of the record. Load from Prometheus: `vllm:num_requests_waiting` (`waitingPerReplica` requests per replica), `vllm:num_requests_running` (`busyRatio` of `slotsPerReplica`, which is `--max-num-seqs`) and `vllm:kv_cache_usage_perc` (`kvCacheRatio`). When Prometheus is unreachable KEDA keeps the current count, and the schedule can still add a replica. Schedule: cron triggers, see below.
 - headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
 - дозвіл входу від Prometheus у `NetworkPolicy`.
 
-Для `llamacpp` і для `replicas.min: 0` рендер завершується помилкою. Prometheus має збирати `<name>-metrics` сам: чарт `platform/monitoring/prometheus` знаходить так лише `local-simulator`. У `local` масштабування 1→3→1 симулятора перевіряє `make demo`.
+The render fails for `llamacpp`, and for `replicas.min: 0` without scheduled starts. Prometheus must scrape `<name>-metrics` itself: the `platform/monitoring/prometheus` chart finds only `local-simulator` this way. In `local`, `make demo` checks the 1 to 3 to 1 scaling of the simulator.
+
+The technical limit (006 FR-005) is `replicas.max`, and `catalog/schema.json` caps it at 4 per record. The chart itself does not check the cap.
+
+### Schedule
+
+Pass `schedule.yaml` as a values file (`valueFiles: [values.yaml, ../catalog/prod/<name>.yaml, ../schedule.yaml]`). The chart turns the steps of the record's pool into KEDA cron triggers and takes `minReplicaCount` from `replicas.min`, `always` and `canaryHold`.
+
+- Cron cannot exclude dates, so a month with a weekday holiday lists its working days. The lists are right only up to `calendar.to`: extend the calendar before it ends.
+- `cooldownSeconds` (30 minutes) delays only the step to zero. The last window of a pool that stops therefore closes at 18:30, and the replica leaves at 19:00 if idle, or 30 minutes after the last request.
+- A schedule above `replicas.max` fails the render.
+- A request cannot wake a stopped model yet (006 T013).
+- Before autoscaling is enabled in prod, Prometheus must scrape `<name>-metrics` of every scaled model. For a model with cron triggers a missing series counts as zero: the schedule still scales it down, but load adds no replicas and a model started outside the schedule stops even while it answers. A model without a schedule keeps its current count instead.
+- The HPA tolerance (10% by default) applies to the busy-slot threshold, so a replica is expected at about 77% of busy slots rather than 70%. Not measured.
 
 ## Перевірка
 
@@ -124,6 +137,7 @@ The model layer is split between two directories:
 | `serving/catalog/<profile>/` | One file per model, validated by `catalog/schema.json` |
 | `serving/chart/` | One model server per release, configured by a catalog entry |
 | `serving/weights/` | Weight download and checksum verification |
+| `serving/warmup/` | Control request that gates traffic to a vLLM pod |
 | `serving/bench/` | Speed and cost measurements on one GPU |
 | `serving/prices.yaml`, `serving/schedule.yaml` | GPU hour prices and working hours |
 | `apps/gateway/` | The single entry point to the models: `chart/` and `routes.yaml`, see [its README](../apps/gateway/README.md) |

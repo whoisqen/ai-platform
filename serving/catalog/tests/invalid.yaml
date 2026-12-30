@@ -48,3 +48,6 @@
 - case: thinking budget without a reasoning parser
   set: {thinkingTokenBudget: 1024}
   expect: "$ dependentRequired"
+- case: replicas above the technical limit
+  set: {replicas: {min: 1, max: 5}}
+  expect: "$.replicas.max maximum"
