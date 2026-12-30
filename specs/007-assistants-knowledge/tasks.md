@@ -13,7 +13,7 @@
 Блокує всі сценарії нижче.
 
 - [x] T002 Реалізувати спільну перевірку токена у `apps/mcp-servers/internal/auth/` й окрему програму для кожного сервера у `apps/mcp-servers/cmd/{search,graph,actions,calc,infra}/main.go`
-- [ ] T003 Додати образи `indexer` і `mcp-servers` у пайплайн збірки
+- [x] T003 Додати образи `indexer` і `mcp-servers` у пайплайн збірки
 - [ ] T004 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/assistants_test.sh`
 
 ## Phase 3: User Story 1 - Чат відділу (P1)
@@ -81,7 +81,7 @@
 - [ ] T032 [US5] Написати тест захисту на 20 записаних зацикленнях і 100 звичайних журналах дій у `tests/agent/loop_test.ts`
 - [x] T033 [US5] Описати роль читання без `secrets`, `nodes/proxy`, `pods/exec`, `portforward` у `platform/security/agent-access/role.yaml`
 - [ ] T034 [US5] Розгорнути MCP для Kubernetes, Argo CD, Datadog і стану OpenTofu в `apps/mcp-servers/internal/infra/`; у local замість Datadog читати Prometheus
-- [ ] T035 [US5] Маскувати секрети в журналах перед видачею в `apps/mcp-servers/internal/redact/`
+- [x] T035 [US5] Маскувати секрети в журналах перед видачею в `apps/mcp-servers/internal/redact/`
 - [ ] T036 [US5] Зібрати контейнер агента з дозволеними адресами в `apps/agent/`
 - [ ] T037 [US5] Налаштувати OpenCode: шлюз, вхід, MCP, `opencode-worktrees`, шаблон `apps/agent/config/AGENTS.md`, і перевірити двох паралельних субагентів, у `apps/agent/config/`
 - [ ] T038 [US5] Реалізувати плагін OpenCode: повтор дії, три однакові помилки поспіль, 30 хвилин без змін, у `apps/agent/plugins/loop-guard/`

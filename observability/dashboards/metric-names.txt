@@ -1,0 +1,49 @@
+# Series names exposed by the pinned components, one per line; checked by scripts/checks/dashboard_metrics.py.
+# Source-derived from the references in observability/README.md, not captured from a running platform.
+# Do not add a name only to make a panel pass: confirm it in the component first.
+
+# Prometheus 3.17.0 (synthetic and own)
+up
+prometheus_tsdb_storage_blocks_bytes
+prometheus_tsdb_retention_limit_bytes
+
+# kube-state-metrics 2.21.0
+kube_deployment_status_replicas_available
+kube_deployment_status_replicas_ready
+kube_deployment_spec_replicas
+
+# kubelet 1.37.4 (not scraped yet, see platform/monitoring/prometheus/README.md)
+kubelet_volume_stats_available_bytes
+kubelet_volume_stats_capacity_bytes
+
+# Agent Router 1.3.0: internal/metrics/genai.go and tests/data-plane/vcr/prometheus_metrics_test.go
+gen_ai_client_token_usage_bucket
+gen_ai_client_token_usage_sum
+gen_ai_client_token_usage_count
+gen_ai_server_request_duration_seconds_bucket
+gen_ai_server_request_duration_seconds_sum
+gen_ai_server_request_duration_seconds_count
+gen_ai_server_time_to_first_token_seconds_bucket
+gen_ai_server_time_to_first_token_seconds_sum
+gen_ai_server_time_to_first_token_seconds_count
+gen_ai_server_time_per_output_token_seconds_bucket
+gen_ai_server_time_per_output_token_seconds_sum
+gen_ai_server_time_per_output_token_seconds_count
+
+# vLLM 0.36.0
+vllm:num_requests_running
+vllm:num_requests_waiting
+vllm:e2e_request_latency_seconds_bucket
+vllm:inter_token_latency_seconds_bucket
+vllm:request_success_total
+http_requests_total
+
+# llama.cpp 1.2.0
+llamacpp:requests_processing
+llamacpp:requests_deferred
+
+# dcgm-exporter 4.10.0, then 4.8.4 and fake-gpu-operator 0.2.1
+DCGM_FI_DEV_GPU_UTIL_RATIO
+DCGM_FI_DEV_GPU_UTIL
+DCGM_FI_DEV_FB_USED_BYTES
+DCGM_FI_DEV_FB_USED

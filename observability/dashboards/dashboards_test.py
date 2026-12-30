@@ -4,26 +4,74 @@
 import json
 import pathlib
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 README = HERE.parent / "README.md"
+ROOT = HERE.parent.parent
+CHECK = ROOT / "scripts" / "checks" / "dashboard_metrics.py"
+GATEWAY = "model-gateway.json"
+# Every gateway query follows the three dashboard filters.
+FILTERS = {
+    "route": 'gen_ai_backend=~"$route"',
+    "model": 'gen_ai_request_model=~"$model"',
+    "department": 'department=~"$department"',
+}
 
 # Marked in the README for other scenarios, but US1 availability is not visible without them.
 ALWAYS_REQUIRED = {"service.up", "service.available_replicas"}
 # Labels without texts and personal data that may be shown and filtered.
 SAFE_LABELS = set(
     "job instance namespace deployment model_name handler status gpu le "
-    "error_type finished_reason persistentvolumeclaim".split()
+    "error_type finished_reason persistentvolumeclaim "
+    "gen_ai_backend gen_ai_request_model gen_ai_token_type department".split()
 )
 # Names from the metric columns that are labels, not metrics.
 LABELS_IN_README = set(
-    "error_type gen_ai_original_model gen_ai_response_model gen_ai_backend".split()
+    "error_type gen_ai_original_model gen_ai_response_model gen_ai_backend "
+    "gen_ai_request_model gen_ai_token_type".split()
 )
 KEYWORDS = {"and", "or", "unless", "bool", "offset", "inf", "nan"}
 LABEL_LIST = re.compile(
     r"\b(?:by|without|on|ignoring|group_left|group_right)\s*\(([^)]*)\)"
 )
+
+
+# Top histogram bucket in Agent Router v1.3.0: seconds and the le matcher.
+CAPS = {
+    "gen_ai_server_request_duration_seconds_bucket": ("81.92", "81.92"),
+    "gen_ai_server_time_to_first_token_seconds_bucket": ("60", r"60(\\.0)?"),
+}
+
+
+def deployment_prices():
+    """Hourly price of one replica: catalog gpu.count times the pool platform price."""
+    text = (ROOT / "serving" / "prices.yaml").read_text(encoding="utf-8")
+    default = re.search(r"^platform: (\S+)", text, re.M)[1]
+    prices = {}
+    for path in sorted((ROOT / "serving" / "catalog" / "prod").glob("*.yaml")):
+        entry = path.read_text(encoding="utf-8")
+        name = re.search(r"^name: (\S+)", entry, re.M)[1]
+        pool = re.search(r"^pool: (\S+)", entry, re.M)[1]
+        count = int(re.search(r"^gpu: \{count: (\d+)", entry, re.M)[1])
+        line = re.search(rf"^  {pool}: \{{(.*)\}}", text, re.M)[1]
+        own = re.search(r"platform: ([\w-]+)", line)
+        platform = own[1] if own else default
+        price = re.search(rf"^  {platform}:\n(?:    .*\n)*?    onDemand: ([\d.]+)", text, re.M)
+        prices[name] = round(count * float(price[1]), 2)
+    return prices
+
+
+def selects(selector, deployment):
+    """Whether the deployment matchers of a selector accept the name."""
+    for op, value in re.findall(r'\bdeployment(=~|!~|!=|=)"([^"]*)"', selector):
+        same = re.fullmatch(value, deployment) if "~" in op else value == deployment
+        if bool(same) == op.startswith("!"):
+            return False
+    return True
 
 
 def readme_indicators(text):
@@ -138,8 +186,16 @@ class DashboardsTest(unittest.TestCase):
     def test_only_prometheus_panels(self):
         for dashboard in self.dashboards.values():
             for variable in dashboard.get("templating", {}).get("list", []):
-                self.assertEqual(variable["type"], "datasource")
-                self.assertEqual(variable["query"], "prometheus")
+                if variable["type"] == "datasource":
+                    self.assertEqual(variable["query"], "prometheus")
+                    continue
+                self.assertEqual(variable["type"], "query", variable["name"])
+                self.assertEqual(variable["datasource"]["uid"], "${datasource}")
+                metric, label = re.fullmatch(
+                    r"label_values\((\w+), (\w+)\)", variable["query"]
+                ).groups()
+                self.assertIn(base_name(metric, self.known), self.known)
+                self.assertIn(label, SAFE_LABELS)
         for panel in self.panels:
             self.assertIn(panel["type"], {"timeseries", "stat"}, panel["title"])
             for source in [panel] + panel["targets"]:
@@ -203,6 +259,161 @@ class DashboardsTest(unittest.TestCase):
             for name in self.declared(panel):
                 missing = self.indicators[name]["metrics"] - used
                 self.assertEqual(missing, set(), name)
+
+
+class GatewayDashboardTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dashboard = json.loads((HERE / GATEWAY).read_text(encoding="utf-8"))
+        cls.panels = list(panels(cls.dashboard["panels"]))
+        cls.indicators = readme_indicators(README.read_text(encoding="utf-8"))
+
+    def test_rows(self):
+        rows = [p["title"] for p in self.dashboard["panels"] if p["type"] == "row"]
+        self.assertEqual(rows, ["Overview", "Models", "Departments and cost"])
+
+    def test_required_indicators(self):
+        shown = {
+            name
+            for panel in self.panels
+            for name in re.findall(r"[a-z]+\.[a-z_]+", panel["description"])
+        }
+        required = {
+            "gateway." + name
+            for name in (
+                "requests error_ratio latency first_token tokens "
+                "time_per_output_token department cost cost_by_department"
+            ).split()
+        }
+        self.assertLessEqual(required, set(self.indicators))
+        self.assertEqual(required - shown, set())
+
+    def test_filters(self):
+        variables = {v["name"]: v for v in self.dashboard["templating"]["list"]}
+        self.assertEqual(set(variables), {"datasource", *FILTERS})
+        for name in FILTERS:
+            # ".+" would hide every series while a label is absent.
+            self.assertEqual(variables[name]["allValue"], ".*", name)
+        for panel in self.panels:
+            for target in panel["targets"]:
+                if "gen_ai_" in target["expr"]:
+                    for matcher in FILTERS.values():
+                        self.assertIn(matcher, target["expr"], panel["title"])
+
+    def test_token_types_are_not_double_counted(self):
+        # cached_input is part of input and reasoning is part of output.
+        for panel in self.panels:
+            for target in panel["targets"]:
+                for selector in re.findall(
+                    r"gen_ai_client_token_usage_sum\{([^}]*)\}", target["expr"]
+                ):
+                    self.assertIn('gen_ai_token_type=~"input|output"', selector)
+
+    def test_cost_is_labelled_estimate(self):
+        costs = [p for p in self.panels if "cost" in p["title"].lower()]
+        self.assertTrue(costs)
+        for panel in costs:
+            self.assertIn("(estimate)", panel["title"])
+            self.assertIn("Method:", panel["description"])
+            self.assertIn("not an invoice", panel["description"])
+            self.assertEqual(panel["fieldConfig"]["defaults"]["unit"], "currencyUSD")
+
+    def test_price_per_deployment_matches_catalog_and_prices_file(self):
+        expected = deployment_prices()
+        self.assertIn("deepseek", expected)
+        term = re.compile(r"kube_deployment_status_replicas_ready\{([^}]*)\}\s*\* (\d+\.\d+)")
+        exprs = [
+            target["expr"]
+            for panel in self.panels
+            if "cost" in panel["title"].lower()
+            for target in panel["targets"]
+        ]
+        self.assertTrue(exprs)
+        for expr in exprs:
+            terms = term.findall(expr)
+            self.assertEqual(expr.count("kube_deployment_status_replicas_ready"), len(terms))
+            for name, price in expected.items():
+                matched = [float(v) for sel, v in terms if selects(sel, name)]
+                self.assertEqual(matched, [price], f"{name}: {expr}")
+
+    def test_histogram_caps_are_stated(self):
+        for panel in self.panels:
+            for metric, (cap, _) in CAPS.items():
+                queries = [t["expr"] for t in panel["targets"] if metric in t["expr"]]
+                if any("histogram_quantile" in q for q in queries):
+                    self.assertIn(f"up to {cap} s", panel["title"])
+                    self.assertIn(f"{cap} s", panel["description"], panel["title"])
+
+    def test_share_above_histogram_caps_is_shown(self):
+        exprs = [t["expr"] for p in self.panels for t in p["targets"]]
+        for metric, (_, le) in CAPS.items():
+            shares = [
+                e
+                for e in exprs
+                if e.startswith("1 - ")
+                and f'le=~"{le}"' in e
+                and 'le="+Inf"' in e
+                and e.count(metric) == 2
+            ]
+            self.assertEqual(len(shares), 1, metric)
+
+    def test_uncounted_rejections_are_noted(self):
+        for panel in self.panels:
+            if "gateway.error_ratio" in panel["description"]:
+                self.assertIn(
+                    "requests rejected before routing are not counted",
+                    panel["description"],
+                )
+
+    def test_consistent_units_and_layout(self):
+        units = {
+            "tokens": "suffix: tokens/s",
+            "requests": "reqps",
+            "ratio": "percentunit",
+            "latency": "s",
+        }
+        cells = set()
+        for panel in self.panels:
+            title = panel["title"].lower()
+            unit = panel["fieldConfig"]["defaults"]["unit"]
+            for word, expected in (
+                ("tokens per second", units["tokens"]),
+                ("requests per second", units["requests"]),
+                ("error ratio", units["ratio"]),
+                ("latency", units["latency"]),
+                ("time to first token", units["latency"]),
+            ):
+                if word in title:
+                    self.assertEqual(unit, expected, title)
+            pos = panel["gridPos"]
+            self.assertLessEqual(pos["x"] + pos["w"], 24, title)
+            area = {
+                (x, y)
+                for x in range(pos["x"], pos["x"] + pos["w"])
+                for y in range(pos["y"], pos["y"] + pos["h"])
+            }
+            self.assertFalse(area & cells, title)
+            cells |= area
+
+
+class MetricNamesTest(unittest.TestCase):
+    def run_check(self, *args):
+        return subprocess.run(
+            [sys.executable, "-B", str(CHECK), *args], capture_output=True, text=True
+        )
+
+    def test_every_panel_queries_an_existing_metric(self):
+        done = self.run_check()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_missing_metric_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            panel = {"title": "Broken", "targets": [{"expr": "rate(made_up_total[5m])"}]}
+            path = pathlib.Path(folder, "broken.json")
+            path.write_text(json.dumps({"panels": [{"type": "row", "panels": [panel]}]}))
+            done = self.run_check(folder)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("made_up_total", done.stderr)
 
 
 if __name__ == "__main__":

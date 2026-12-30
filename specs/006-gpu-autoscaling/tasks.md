@@ -19,7 +19,7 @@
 
 ## Phase 3: User Story 1 - Модель готова до початку дня (P1)
 
-**Goal**: Перший сервер DeepSeek запускається о 07:00, решта денних пулів о 07:30, другий сервер DeepSeek о 08:00 для роботи з 09:00. Трафік іде лише на прогріту модель.
+**Goal**: Перший сервер DeepSeek запускається о 07:00, решта денних пулів о 07:30, другий сервер DeepSeek о 09:30, щоб бути готовим до 10:00. Трафік іде лише на прогріту модель.
 
 **Independent Test**: Прискорити годинник розкладу й перевірити, що трафік іде після прогріву.
 
@@ -28,6 +28,7 @@
 - [ ] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`. While `canaryHold` is set on a release (008 T015), its minimum is one replica, also in night schedules
 - [ ] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
 - [x] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`
+- [ ] T028 [US1] Alert on a workday when DeepSeek has fewer than two ready replicas from 10:00 to 17:00, in `observability/alerts/models.yaml`
 
 ## Phase 4: User Story 2 - Нуль, пік і повернення (P1)
 
