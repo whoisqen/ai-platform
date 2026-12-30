@@ -14,7 +14,7 @@ spec:
         resources: ["envoyproxies"]
   validations:
     - expression: >-
-        (request.operation == 'UPDATE')
+        (request.operation == 'UPDATE' && object.?spec == oldObject.?spec)
         || (object.metadata.name == 'models'
         && object.metadata.namespace == 'envoy-gateway-system'
         && request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller')
