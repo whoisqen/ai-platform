@@ -181,9 +181,11 @@ class Actions(unittest.TestCase):
 
     def test_client_without_elicitation_cannot_write(self):
         token = self.issuer.token("alice", "support")
-        code = self.draft(token)["code"]
+        # The older protocol itself works, so the refusal below is about the confirmation.
+        drafted = self.call(token, "draft_action", JIRA, version="2025-11-25")
+        code = drafted["structuredContent"]["code"]
         result = self.call(token, "confirm_action", {"code": code}, version="2025-11-25")
-        self.assertTrue(result.get("isError"), result)
+        self.assertRefused(result, "does not support elicitation")
         forged = self.call(token, "confirm_action", {"code": code}, version="2025-11-25", inputResponses={"confirm": ACCEPT}, requestState="guess")
         self.assertTrue(forged.get("isError"), forged)
         self.assertEqual(self.writes(), [])
