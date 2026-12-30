@@ -125,6 +125,16 @@ platform_secrets() {
       --from-literal=token-url=$keycloak/token \
       --from-literal=api-url=$keycloak/userinfo \
       --from-literal=jwks-url=$keycloak/certs >/dev/null
+  [[ $profile != local ]] || qdrant_secret
+}
+
+# random API keys of the vector index, created once and kept only in the cluster
+qdrant_secret() {
+  kubectl create namespace qdrant --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl -n qdrant get secret qdrant-api-keys >/dev/null 2>&1 ||
+    kubectl -n qdrant create secret generic qdrant-api-keys \
+      --from-file=api-key=<(openssl rand -hex 32 | tr -d '\n') \
+      --from-file=read-only-api-key=<(openssl rand -hex 32 | tr -d '\n') >/dev/null
 }
 
 # the model image goes to the local registry; its tag is the hash of the only build input
