@@ -180,6 +180,8 @@ func graphSource(c sourceConfig, cacheDir string) (graph.Source, bool, error) {
 		return graph.Source{}, false, nil
 	}
 	switch {
+	case c.Type != "files" && c.Type != "git":
+		return graph.Source{}, false, fmt.Errorf("source %s: only files and git sources build the graph", c.Name)
 	case c.Service != "" && c.Records:
 		return graph.Source{}, false, fmt.Errorf("source %s: set service or records, not both", c.Name)
 	// The graph has no per-path access, so one list covers the whole source.

@@ -48,3 +48,18 @@ func TestRemoteSources(t *testing.T) {
 		}
 	}
 }
+
+// The graph reads only directories and repositories; anything else would be cloned as if it were Git.
+func TestRemoteSourcesDoNotBuildTheGraph(t *testing.T) {
+	t.Setenv("TEST_TOKEN", "test")
+	for name, field := range map[string]string{"records": `"records": true`, "service": `"service": "crm", "owner": "sales"`} {
+		file := filepath.Join(t.TempDir(), "sources.json")
+		config := `{"sources": [{"name": "crm", "type": "crm", "url": "https://crm.example.invalid", "token_env": "TEST_TOKEN", "groups": ["sales"], ` + field + `}]}`
+		if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, graphs, err := loadConfig(file, t.TempDir()); err == nil {
+			t.Errorf("%s: accepted as a graph source: %+v", name, graphs)
+		}
+	}
+}

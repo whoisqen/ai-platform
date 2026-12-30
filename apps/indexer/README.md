@@ -115,7 +115,7 @@ A question is answered when its document is among the first 5 results of the hyb
 
 ## Graph of links (T029)
 
-With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minutes, without a model. `indexer graph-once` builds it a single time and needs only `INDEXER_CONFIG` and the `NEO4J_*` variables. A source takes part when it has one of these fields; both need `groups` (no `path_groups`).
+With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minutes, without a model. `indexer graph-once` builds it a single time and needs only `INDEXER_CONFIG` and the `NEO4J_*` variables. A source takes part when it has one of these fields; both need `groups` (no `path_groups`). Only `files` and `git` sources can set them.
 
 | Field | Meaning |
 | --- | --- |
