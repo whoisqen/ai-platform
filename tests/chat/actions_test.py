@@ -234,6 +234,14 @@ class Actions(unittest.TestCase):
             self.assertRefused(self.call(token, "draft_action", request), "invalid_action")
         self.assertEqual(self.writes(), [])
 
+    def test_forged_token_is_refused(self):
+        head, _, signature = self.issuer.token("eve", "support").split(".")
+        claims = {"iss": self.issuer.url, "aud": "chat", "sub": "alice", "exp": int(time.time()) + 600, "groups": ["support"]}
+        payload = b64(json.dumps(claims).encode())
+        unsigned = b64(json.dumps({"alg": "none"}).encode()) + "." + payload + "."
+        for token in (f"{head}.{payload}.{signature}", unsigned):
+            self.assertEqual(self.call(token, "draft_action", JIRA), {"status": 401})
+
     def test_token_is_required(self):
         self.assertEqual(self.call("", "draft_action", JIRA), {"status": 401})
 

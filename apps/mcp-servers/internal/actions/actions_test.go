@@ -45,6 +45,21 @@ func TestDraftExpires(t *testing.T) {
 	}
 }
 
+func TestDraftExpiresWhileTheDialogIsOpen(t *testing.T) {
+	store := NewStore(true)
+	now := time.Now()
+	store.now = func() time.Time { return now }
+	d := draft(t, store, alice)
+	_, state, err := store.Ask(alice, d.Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(draftLife)
+	if _, err := store.Confirm(alice, d.Code, state, true); !errors.Is(err, ErrNotFound) || len(store.written) != 0 {
+		t.Fatalf("expired draft was confirmed: %v %v", err, store.written)
+	}
+}
+
 func TestPendingDraftsAreBounded(t *testing.T) {
 	store := NewStore(true)
 	for range maxDrafts {
