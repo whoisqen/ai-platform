@@ -82,6 +82,19 @@
 {{- end }}
 {{- end }}
 {{- end }}
+{{- /* the same limit the server gets, see deployment.yaml */}}
+{{- $slots := int .Values.autoscaling.slotsPerReplica }}
+{{- range $index, $arg := .Values.extraArgs }}
+{{- $parts := splitList "=" (toString $arg) }}
+{{- if eq (replace "_" "-" (first $parts)) "--max-num-seqs" }}
+{{- if gt (len $parts) 1 }}
+{{- $slots = int (index $parts 1) }}
+{{- else }}
+{{- $slots = int (index $.Values.extraArgs (add1 $index)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $labels := printf "{namespace=%q,model_name=%q}" .Release.Namespace $name }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -103,13 +116,30 @@ spec:
         scaleDown:
           stabilizationWindowSeconds: {{ int .Values.autoscaling.scaleDownSeconds }}
   triggers:
+    # waiting requests, busy slots and KV cache; no fallback, so without Prometheus KEDA keeps the current count
     - type: prometheus
       metricType: AverageValue
       metadata:
         serverAddress: {{ .Values.autoscaling.prometheusAddress }}
-        query: {{ printf "sum(vllm:num_requests_waiting{namespace=%q,model_name=%q})" .Release.Namespace $name | quote }}
+        query: {{ printf "sum(vllm:num_requests_waiting%s)" $labels | quote }}
         threshold: {{ .Values.autoscaling.waitingPerReplica | quote }}
         # a missing series is an error, so KEDA keeps the current replica count
+        ignoreNullValues: "false"
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.autoscaling.prometheusAddress }}
+        query: {{ printf "sum(vllm:num_requests_running%s)" $labels | quote }}
+        threshold: {{ round (mulf $slots .Values.autoscaling.busyRatio) 2 | quote }}
+        ignoreNullValues: "false"
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.autoscaling.prometheusAddress }}
+        query: {{ printf "sum(vllm:kv_cache_usage_perc%s)" $labels | quote }}
+        threshold: {{ .Values.autoscaling.kvCacheRatio | quote }}
+        # a ratio never exceeds 1, so cached blocks alone do not keep a model awake
+        activationThreshold: "1"
         ignoreNullValues: "false"
     {{- range $crons }}
     - type: cron

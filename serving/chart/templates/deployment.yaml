@@ -111,6 +111,18 @@
 }}
 {{- end }}
 {{- $args = concat $args .Values.extraArgs }}
+{{- /* the busy-slot trigger counts on this limit; an extraArgs value wins and the trigger reads it */}}
+{{- if and .Values.autoscaling.enabled (ne $engine "llamacpp") }}
+{{- $set := false }}
+{{- range $arg := .Values.extraArgs }}
+{{- if eq (replace "_" "-" (first (splitList "=" (toString $arg)))) "--max-num-seqs" }}
+{{- $set = true }}
+{{- end }}
+{{- end }}
+{{- if not $set }}
+{{- $args = concat $args (list "--max-num-seqs" (toString (int .Values.autoscaling.slotsPerReplica))) }}
+{{- end }}
+{{- end }}
 
 {{- $weights := and (ne $engine "simulator") .Values.weights.claimName }}
 {{- $resources := deepCopy (get .Values.resources $engine) }}

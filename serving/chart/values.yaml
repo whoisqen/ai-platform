@@ -51,6 +51,12 @@ autoscaling:
   prometheusAddress: http://prometheus.monitoring.svc:9090
   # waiting requests per replica that the queue is allowed to hold
   waitingPerReplica: 2
+  # concurrent requests of one server (--max-num-seqs); assumption until measured
+  slotsPerReplica: 64
+  # 006 US2.1: a replica is added when this share of the slots is busy
+  busyRatio: 0.7
+  # assumption: the same share of the KV cache
+  kvCacheRatio: 0.7
   # KEDA polling and HPA scale-down stabilization; the defaults of both projects
   pollingSeconds: 30
   scaleDownSeconds: 300

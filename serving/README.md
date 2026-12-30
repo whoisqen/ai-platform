@@ -75,7 +75,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 
 `autoscaling.enabled: true` (типово вимкнено) додає три речі:
 
-- `ScaledObject` KEDA з межами `replicas.min` і `replicas.max` запису. Черга: `vllm:num_requests_waiting` моделі з Prometheus, `autoscaling.waitingPerReplica` запитів на репліку. Розклад: cron-тригери, див. нижче.
+- `ScaledObject` KEDA з межами `replicas.min` і `replicas.max` запису. Навантаження з Prometheus: `vllm:num_requests_waiting` (`waitingPerReplica` запитів на репліку), `vllm:num_requests_running` (`busyRatio` від `slotsPerReplica`, тобто від `--max-num-seqs`) і `vllm:kv_cache_usage_perc` (`kvCacheRatio`). Без Prometheus KEDA лишає поточну кількість, а розклад далі може додати репліку. Розклад: cron-тригери, див. нижче.
 - headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
 - дозвіл входу від Prometheus у `NetworkPolicy`.
 
