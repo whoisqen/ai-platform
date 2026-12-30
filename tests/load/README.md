@@ -2,7 +2,7 @@
 
 Сценарій робочого дня етапу [009](../../specs/009-load-recovery/spec.md): чат, агент, пошук і файли разом. Модель потоків і профіль прогону описані в [model.md](model.md).
 
-Сценарію `workday.js` (009/T004) і цілі `make test-load` ще немає. Жодне число нижче не виміряне: це вимоги з репозиторію або припущення.
+Жодне число нижче не виміряне: це вимоги з репозиторію або припущення.
 
 ## Вимоги з репозиторію
 
@@ -54,3 +54,33 @@
 - Симулятор замість моделі: перевіряється стійкість сервісів, а не швидкість і якість моделей ([009, Assumptions](../../specs/009-load-recovery/spec.md)).
 - F6 і F7 є цілями Nebius. Локальна затримка залежить від A6 і A7, тому не є підтвердженням F6 чи F7.
 - F5 локально порівнює два прогони між собою і показує вплив через спільні частини: шлюз, чергу, пошук. Вплив на спільні картки симулятор не відтворює.
+
+## Running the workday load
+
+`make test-load` runs [workday.js](workday.js) with k6 against a running platform and then [evaluate.py](evaluate.py), which compares chat latency of P3 and P2. `make test-load-script` checks the script itself against a local stub, without a platform.
+
+```bash
+BASE_URL=https://chat.localhost:8443/v1 SSL_CERT_FILE=$PWD/.local/local-ca.crt \
+  MODEL_AGENT=local-simulator MODEL_CHAT=local-simulator INLINE_ONLY=1 PROMPT_SCALE=0.1 make test-load
+```
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BASE_URL` | required | OpenAI-compatible address of the gateway, ending in `/v1` |
+| `MODEL_AGENT` | required | model of the agent flow, the agent pool |
+| `MODEL_CHAT` | required | model of chat, search and files, the chat pool |
+| `SEARCH_URL`, `FILES_URL` | required without `INLINE_ONLY` | MCP endpoint with `search_docs`; upload endpoint that takes a multipart `file` |
+| `INLINE_ONLY` | off | `1` runs generations only and reports FR-001 as not verified |
+| `TOKEN` | none | bearer token sent with every request |
+| `PHASES` | `P1,P2,P3,P4,P5` | phases to run, in this order |
+| `TIME_SCALE` | `1` | factor for phase durations |
+| `PROMPT_SCALE` | `1` | factor for input and answer sizes, for models with a small window |
+| `SUMMARY` | `.local/load-summary.json` | k6 summary |
+
+Simulator capacity per replica times replicas must give at least 100 slots in the agent pool and 65 in the chat pool (70% occupancy, F8). The script cannot set or read this: record the values in the report. With one model for both flows F5 is reported as not verified.
+
+Limits of the script:
+
+- Latency is the full answer time and the time to the first byte. The first byte equals the first token only if the server sends no headers before it.
+- A search or files unit spends part of its time in the search call or upload, so concurrent generations are below 115 by that share.
+- The search call and the upload have not run against real services.

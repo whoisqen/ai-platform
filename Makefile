@@ -5,7 +5,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 .PHONY: test checks-test infra-test doctor local local-down local-purge demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster test-demo
+CLUSTER_TESTS := test-cluster test-demo test-load test-chaos
 DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits
 NETWORK_TESTS := test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
@@ -71,6 +71,9 @@ test-nightly:
 test-local-runbook:
 	python3 -B scripts/checks/local_runbook_test.py
 
+test-disaster-runbook:
+	python3 -B scripts/checks/disaster_runbook_test.py
+
 # Порожній SIMULATOR_LIVE, щоб успадковане значення не запустило Docker.
 test-metric-names:
 	SIMULATOR_LIVE= python3 -B tests/scaling/metrics_test.py
@@ -115,6 +118,22 @@ demo: local test-demo
 
 test-demo:
 	mise exec -- tests/e2e/demo_test.sh
+
+# Loads a running platform (BASE_URL), so it is not part of test or checks-test; settings are in tests/load/README.md.
+test-load:
+	mise exec -- tests/load/run.sh
+
+# Offline: workday.js with compressed phases against a local stub; k6 comes from PATH.
+test-load-script:
+	python3 -B tests/load/workday_test.py
+
+# Deletes one pod of the running local cluster under load; COMPONENT and timings are in tests/chaos/README.md.
+test-chaos:
+	mise exec -- tests/chaos/component_stop_test.sh
+
+# Offline: the same script with a fake kubectl and a fake load.
+test-chaos-script:
+	python3 -B tests/chaos/component_stop_script_test.py
 
 # Локальні Git-сховище та реєстр; кластер не потрібен.
 test-local-services:
@@ -298,6 +317,7 @@ test-models:
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/chart_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/prices_test.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/gpu_budget_test.py
+	$(MODELS_VENV)/bin/python -B tests/serving/gpu_types_test.py
 	$(MODELS_VENV)/bin/python -B scripts/checks/gpu-budget.py
 	$(MODELS_VENV)/bin/python -B serving/catalog/tests/workflow_test.py
 	$(MODELS_VENV)/bin/python -B serving/weights/fetch_test.py
