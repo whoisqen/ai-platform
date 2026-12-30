@@ -170,6 +170,25 @@ func TestOldVersionCannotRestoreAccess(t *testing.T) {
 	}
 }
 
+func TestMissingAliasStillComparesWithTheLastSwitch(t *testing.T) {
+	old := map[string][]string{"docs/a.md": {"support"}, "docs/b.md": {"support"}}
+	for name, current := range map[string]map[string][]string{
+		"last version exists":  {"docs/a.md": {"support"}},
+		"last version is gone": nil,
+	} {
+		f := &fake{found: map[string]int{"v1": 4}, rights: map[string]map[string][]string{"v1": old, "v2": current},
+			record: Record{Current: "v2", Previous: "v1", SwitchedAt: now, Score: 1}}
+		m, _ := manager(f)
+		if _, err := m.Switch(context.Background(), "v1"); !errors.Is(err, ErrWider) || f.target != "" {
+			t.Errorf("%s: %v, %q", name, err, f.target)
+		}
+		m.AcceptWider = true
+		if _, err := m.Switch(context.Background(), "v1"); err != nil || f.target != "v1" {
+			t.Errorf("%s, accepted: %v, %q", name, err, f.target)
+		}
+	}
+}
+
 func TestMorningCheck(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {

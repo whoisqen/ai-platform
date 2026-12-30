@@ -2,6 +2,7 @@
 package versions
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -146,13 +147,16 @@ func (m *Manager) Switch(ctx context.Context, candidate string) (float64, error)
 		if score < before {
 			return score, fmt.Errorf("%w: %.2f against %.2f", ErrWorse, score, before)
 		}
-		if err := m.narrower(ctx, current, candidate); err != nil {
-			return score, err
-		}
 	}
 	old, err := m.Records.Load(ctx, m.Alias)
 	if err != nil {
 		return score, err
+	}
+	// A dropped collection takes the alias with it, so the last switch still says what to compare with.
+	if baseline := cmp.Or(current, old.Current); baseline != "" {
+		if err := m.narrower(ctx, baseline, candidate); err != nil {
+			return score, err
+		}
 	}
 	// The record comes first, so a switched alias can always be rolled back.
 	if err := m.Records.Save(ctx, m.Alias, Record{Current: candidate, Previous: current, SwitchedAt: m.Now(), Score: score}); err != nil {
