@@ -21,6 +21,10 @@ spec:
       - name: keycloak
         issuer: {{ .Values.auth.issuer | default $auth.jwt.issuer | quote }}
         audiences: {{ toJson $auth.jwt.audiences }}
+        # Setting a header source also turns off the default access_token query parameter.
+        extractFrom:
+          headers:
+            - {name: Authorization, valuePrefix: "Bearer "}
         remoteJWKS:
           uri: {{ $auth.jwt.jwksUri | quote }}
   # Authorization runs after Agent Router has set x-ai-eg-model from the request body.
@@ -46,6 +50,8 @@ spec:
       {{- range $model, $groups := $auth.models }}
       - name: {{ $model }}
         action: Allow
+        # A token without exp never matches: a missing key is a CEL error, which counts as no match.
+        cel: "metadata.filter_metadata['envoy.filters.http.jwt_authn']['keycloak']['exp'] > 0.0"
         # The mode is enforced on chat completions only, so no other endpoint is open.
         operation:
           methods: [POST]

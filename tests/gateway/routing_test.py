@@ -41,6 +41,15 @@ class AuthTest(unittest.TestCase):
             (claim,) = rule["principal"]["jwt"]["claims"]
             self.assertEqual((claim["name"], claim["valueType"]), ("groups", "StringArray"))
 
+    def test_token_is_read_from_the_authorization_header_only(self):
+        (provider,) = self.policy()["jwt"]["providers"]
+        self.assertEqual(provider.get("extractFrom"), {"headers": [{"name": "Authorization", "valuePrefix": "Bearer "}]})
+
+    def test_every_allow_rule_requires_an_expiry(self):
+        required = "metadata.filter_metadata['envoy.filters.http.jwt_authn']['keycloak']['exp'] > 0.0"
+        for rule in self.policy()["authorization"]["rules"]:
+            self.assertEqual(rule.get("cel"), required if rule["action"] == "Allow" else None, rule["name"])
+
     def test_deny_by_default(self):
         self.assertEqual(self.policy()["authorization"]["defaultAction"], "Deny")
         for model in ["deepseek", "qwen-shared", "local-chat", "unknown", None]:

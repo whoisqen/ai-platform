@@ -25,7 +25,7 @@ network:
 
 ## Access
 
-`auth.enabled` (default `true`) checks the Keycloak token on the whole Gateway: issuer, audience `chat` or `agent-api`, and the `groups` claim. `auth.yaml` lists which groups may call each model name; everything else is refused.
+`auth.enabled` (default `true`) checks the Keycloak token on the whole Gateway: issuer, audience `chat` or `agent-api`, and the `groups` claim. The token is read only from the `Authorization: Bearer` header, and a token without `exp` is refused. `auth.yaml` lists which groups may call each model name; everything else is refused.
 
 | Model name | Server | Groups | Mode |
 | --- | --- | --- | --- |
@@ -43,12 +43,15 @@ In `local` the check is off (there is no token flow yet): only the models of `ro
 Limitations:
 
 - `general` cannot pick the closed pool by group: `claimToHeaders` of Envoy Gateway does not support the array claim `groups`. Closed departments call `qwen-closed`.
-- Known bypass: Agent Router v1.3.0 rewrites only the first of repeated JSON keys, so a client who sends `chat_template_kwargs` or `reasoning_effort` twice can override the mode (not the server or the access check). It has no declarative fix.
 - Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
+
+## Known limitation
+
+Duplicated `chat_template_kwargs` or `reasoning_effort` keys in the request body survive Agent Router v1.3.0, which rewrites only the first one. A client can change the reasoning mode this way, but not access: the server and the access check stay the same. There is no declarative fix.
 
 ## Check
 
-Without a cluster: `mise exec -- tests/gitops/agent_router_test.sh`, `python3 -B tests/gateway/routing_test.py` and `python3 -B tests/gateway/reasoning_mode_test.py` (PyYAML, helm, kubeconform).
+Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
 
 ```bash
 curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completions \
