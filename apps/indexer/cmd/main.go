@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -126,7 +128,7 @@ func untilNight(now time.Time) time.Duration {
 	return next.Sub(now)
 }
 
-func reconcileNightly(ctx context.Context, r *reconcile.Reconciler, log *slog.Logger) {
+func reconcileNightly(ctx context.Context, r *reconcile.Reconciler, m *metrics, log *slog.Logger) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -136,6 +138,10 @@ func reconcileNightly(ctx context.Context, r *reconcile.Reconciler, log *slog.Lo
 		result, err := r.Run(ctx)
 		if err != nil && ctx.Err() == nil {
 			log.Error("reconciliation incomplete", "error", err)
+		}
+		// A partial run says nothing about the documents it could not read.
+		if err == nil {
+			m.reconciled(result.Ratio())
 		}
 		log.Info("reconciled", "documents", result.Documents, "mismatched", result.Mismatched)
 	}
@@ -186,7 +192,28 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Collection: collection,
 	}
 
+	var names []string
+	for _, source := range sources {
+		names = append(names, source.Name)
+	}
+	measured := newMetrics(store.Lag, time.Now, names)
 	var workers sync.WaitGroup
+	// Metrics are served only when an address is set.
+	if address := os.Getenv("INDEXER_METRICS_ADDR"); address != "" {
+		listener, err := net.Listen("tcp", address)
+		if err != nil {
+			return fmt.Errorf("listen for metrics: %w", err)
+		}
+		mux := http.NewServeMux()
+		mux.Handle("GET /metrics", measured)
+		server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		context.AfterFunc(ctx, func() { _ = server.Close() })
+		workers.Go(func() {
+			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+				log.Error("metrics stopped", "error", err)
+			}
+		})
+	}
 	// The second worker takes only urgent events, which never call the model, so removals do not wait.
 	for _, maxPriority := range []int{queue.Normal, queue.Urgent} {
 		workers.Go(func() {
@@ -221,11 +248,17 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	// Each source has its own loop, so a slow one delays only itself.
 	for _, source := range sources {
-		every(source.Name, func(ctx context.Context) error { return indexer.PollSource(ctx, source) })
+		every(source.Name, func(ctx context.Context) error {
+			err := indexer.PollSource(ctx, source)
+			if err == nil {
+				measured.polled(source.Name)
+			}
+			return err
+		})
 	}
 	every("removed sources", indexer.PurgeRemoved)
 	workers.Go(func() {
-		reconcileNightly(ctx, &reconcile.Reconciler{Indexer: indexer, Index: vectors, Now: time.Now}, log)
+		reconcileNightly(ctx, &reconcile.Reconciler{Indexer: indexer, Index: vectors, Now: time.Now}, measured, log)
 	})
 	workers.Wait()
 	return nil

@@ -43,6 +43,8 @@ type Store interface {
 	Document(ctx context.Context, source, path string) (State, error)
 	Sources(ctx context.Context) ([]string, error)
 	Enqueue(ctx context.Context, changes []Change) error
+	// Lag is how long the oldest pending change has waited; zero for an empty queue.
+	Lag(ctx context.Context) (time.Duration, error)
 	// Claim returns nil when nothing with priority up to maxPriority is ready.
 	Claim(ctx context.Context, lease time.Duration, maxPriority int) (*Event, error)
 	// Done saves the state (nil removes it) and drops the event unless a newer change arrived.

@@ -52,6 +52,10 @@ Removing a source from the list removes its documents from the index. An empty l
 
 At 02:00 UTC the indexer reads every document again and compares chunk IDs and groups with the collection. Differences (lost or extra chunks, wrong groups, chunks of deleted documents or removed sources) are queued and repaired by the workers. A source that cannot be listed is left alone. A change younger than 15 minutes is not counted, except chunks readable by too many groups.
 
+## Metrics
+
+With `INDEXER_METRICS_ADDR` (for example `:9090`) the indexer serves `/metrics`: `indexer_lag_seconds`, the longer of the oldest queued change and the time since the least recently listed source was listed, and `indexer_reconcile_mismatch_ratio` after a complete nightly run. Alerts: `observability/alerts/index.yaml`.
+
 ## Index versions
 
 Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each version is a separate indexer with its own `QDRANT_COLLECTION` (`documents_v1`, `documents_v2`) and its own `DATABASE_URL`, so every version applies deletions and revoked access by itself. The alias name must not be the name of a collection.
