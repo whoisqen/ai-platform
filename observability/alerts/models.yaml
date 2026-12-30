@@ -55,3 +55,37 @@ groups:
           summary: "Model {{ $labels.service }} is not ready for the working day"
           description: "Model Deployment names and readiness after warm-up are unverified: warm-up (006 T009) is not built."
           runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/model-not-ready.md
+      - alert: scale.second_replica_not_ready
+        # 006 T028: both DeepSeek replicas of serving/schedule.yaml from 10:00 to 17:00 on a working day; true from 09:55, so it fires at 10:00
+        # a missing Deployment counts only while another model exists
+        expr: |
+          max by (namespace, service) (
+            label_replace(
+              max by (namespace, deployment) (kube_deployment_status_replicas_ready{deployment="deepseek"}) < 2
+                or (
+                  absent(kube_deployment_status_replicas_ready{deployment="deepseek"})
+                    and on ()
+                  count(kube_deployment_status_replicas_ready{deployment=~"qwen-shared|qwen-closed|qwen-code"})
+                ),
+              "service", "$1", "deployment", "(.+)"
+            )
+          )
+            and on ()
+          (hour(kyiv:timestamp_seconds) * 60 + minute(kyiv:timestamp_seconds) >= 595)
+            and on ()
+          (hour(kyiv:timestamp_seconds) < 17)
+            and on ()
+          (day_of_week(kyiv:timestamp_seconds) >= 1)
+            and on ()
+          (day_of_week(kyiv:timestamp_seconds) <= 5)
+            and on ()
+          (
+            (year(kyiv:timestamp_seconds) * 10000 + month(kyiv:timestamp_seconds) * 100 + day_of_month(kyiv:timestamp_seconds))
+              != 20270101 != 20270308 != 20270501 != 20270502 != 20270508 != 20270620
+              != 20270628 != 20270715 != 20270824 != 20271001 != 20271225
+          )
+        for: 5m
+        annotations:
+          summary: "DeepSeek has fewer than two ready replicas"
+          description: "The Deployment name and readiness after warm-up are unverified: warm-up (006 T009) is not built."
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/model-not-ready.md#second-deepseek-replica

@@ -26,7 +26,7 @@ ALWAYS_REQUIRED = {"service.up", "service.available_replicas"}
 # Labels without texts and personal data that may be shown and filtered.
 SAFE_LABELS = set(
     "job instance namespace deployment model_name handler status gpu le "
-    "error_type finished_reason persistentvolumeclaim "
+    "error_type finished_reason persistentvolumeclaim pool "
     "gen_ai_backend gen_ai_request_model gen_ai_token_type department".split()
 )
 # Names from the metric columns that are labels, not metrics.
@@ -162,7 +162,7 @@ class DashboardsTest(unittest.TestCase):
         cls.panels = [p for d in cls.dashboards.values() for p in panels(d["panels"])]
 
     def declared(self, panel):
-        names = re.findall(r"[a-z]+\.[a-z_]+", panel.get("description", ""))
+        names = re.findall(r"[a-z]+\.[a-z0-9_]+", panel.get("description", ""))
         return [name for name in names if name in self.indicators]
 
     def test_parser_finds_unknown_metric(self):

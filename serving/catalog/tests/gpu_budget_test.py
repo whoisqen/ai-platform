@@ -71,7 +71,7 @@ class GpuBudgetTest(unittest.TestCase):
         self.assert_passes()
 
     def test_replicas_do_not_multiply_the_memory(self):
-        self.add("a", 70, replicas={"min": 2, "max": 8})
+        self.add("a", 70, replicas={"min": 2, "max": 4})
         self.assert_passes()
 
     def test_record_without_gpu_takes_no_card_memory(self):

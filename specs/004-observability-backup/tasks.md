@@ -13,7 +13,7 @@
 Блокує всі сценарії нижче.
 
 - [x] T002 Запустити SeaweedFS у Docker поруч із кластером на окремому томі; `make local-down` його не видаляє, для цього є `make local-purge`; у `scripts/local/s3.sh`
-- [ ] T003 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/monitoring_test.sh`
+- [x] T003 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/monitoring_test.sh`
 
 ## Phase 3: User Story 1 - Стан платформи видно (P1)
 
@@ -21,7 +21,7 @@
 
 **Independent Test**: Надіслати тестове навантаження й побачити його на панелі.
 
-- [ ] T004 [US1] Написати тест, що контрольна фраза, надіслана тестовому сервісу, не потрапляє в журнали й метрики, у `tests/observability/no_prompts_test.py`
+- [x] T004 [US1] Написати тест, що контрольна фраза, надіслана тестовому сервісу, не потрапляє в журнали й метрики, у `tests/observability/no_prompts_test.py`
 - [ ] T005 [US1] Розгорнути Prometheus і Grafana з входом через Keycloak у `platform/monitoring/prometheus/` та `platform/monitoring/grafana/`
 - [ ] T006 [US1] Розгорнути Loki для журналів local у `platform/monitoring/loki/`
 - [x] T007 [US1] Описати панелі як код у `observability/dashboards/`
@@ -52,7 +52,7 @@
 
 - [ ] T018 [US3] Написати тест відновлення однієї копії кожного виду в другому кластері в `tests/backup/restore_test.sh`
 - [x] T019 [US3] Написати тест: прострочені копії видаляються, обліковий запис копій не може видаляти, у `tests/backup/retention_test.sh`
-- [ ] T020 [US3] Налаштувати логічні копії PostgreSQL у префікси `6h/`, `daily/`, `weekly/` без архіву журналів у `platform/data/postgres/backup.yaml`
+- [x] T020 [US3] Налаштувати логічні копії PostgreSQL у префікси `6h/`, `daily/`, `weekly/` без архіву журналів у `platform/data/postgres/backup.yaml`
 - [x] T021 [P] [US3] Налаштувати копії OpenBao в `platform/data/backup/`; копії MongoDB додає етап 007
 - [x] T022 [US3] Описати строки зберігання й заборону видалення в `infra/modules/storage/retention.tf` і `scripts/local/s3.sh`
 - [ ] T023 [US3] Щотижня створювати тимчасовий кластер на Nebius через `.github/workflows/restore-check.yml`; відновлення виконує завдання всередині кластера, запускач отримує лише «успіх» або «помилка»; у local `scripts/backup/restore-check.sh` запускає `make test-restore`

@@ -118,7 +118,7 @@ def test_directories(infra):
         if ".terraform" not in path.parts:
             parent = path.parent
             found.add(parent.parent if parent.name == "tests" else parent)
-    return sorted(found)
+    return sorted(d for d in found if any(p.suffix in (".tf", ".tofu") for p in d.glob("*")))
 
 
 def resources(module):
