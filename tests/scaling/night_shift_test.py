@@ -283,7 +283,8 @@ class Markers(unittest.TestCase):
 
     def test_trigger_is_off_by_default_and_on_for_the_local_simulator(self):
         triggers = self.scaled_object()["spec"]["triggers"]
-        self.assertEqual([t["type"] for t in triggers], ["prometheus"])
+        # the load and schedule triggers of the chart are checked elsewhere
+        self.assertNotIn("kubernetes-workload", [t["type"] for t in triggers])
         app = yaml.safe_load((ROOT / "clusters" / "local" / "apps" / "local-simulator.yaml").read_text())
         self.assertTrue(app["spec"]["source"]["helm"]["valuesObject"]["autoscaling"]["nightShift"])
 
