@@ -124,3 +124,25 @@ run "rejects_cpu_platform_as_gpu" {
 
   expect_failures = [var.gpu_platform]
 }
+
+run "admin_access_from_the_internet_is_closed_by_default" {
+  command = apply
+
+  assert {
+    condition     = output.temporary_admin_access_expires_at == null
+    error_message = "Nothing is open unless temporary_admin_access is set."
+  }
+}
+
+run "temporary_admin_access_reaches_the_network_module" {
+  command = apply
+
+  variables {
+    temporary_admin_access = { cidr = "203.0.113.7/32", expires_at = "2020-01-01T00:00:00Z" }
+  }
+
+  assert {
+    condition     = var.temporary_admin_access != null && output.temporary_admin_access_expires_at == null
+    error_message = "An expired value opens nothing."
+  }
+}
