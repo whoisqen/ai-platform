@@ -84,5 +84,46 @@ class SetsTest(unittest.TestCase):
                 self.assertIn(grading.REFUSAL_PHRASE, data["instruction"])
 
 
+class SemanticCacheSetTest(unittest.TestCase):
+    """False-hit set of the semantic cache (005 T045)."""
+
+    TRAPS = {"negation", "antonym", "number", "entity", "word-order", "time", "scope"}
+
+    @classmethod
+    def setUpClass(cls):
+        lines = (HERE / "sets" / "semantic-cache.jsonl").read_text(encoding="utf-8").splitlines()
+        cls.thresholds, *cls.pairs = [json.loads(line) for line in lines]
+
+    def test_thresholds_are_fixed_before_any_measurement(self):
+        self.assertEqual(self.thresholds, {"kind": "thresholds", "max_false_hits": 0, "min_paraphrase_hit_rate": 0.3})
+
+    def test_fields(self):
+        for pair in self.pairs:
+            with self.subTest(pair.get("id")):
+                self.assertEqual(
+                    set(pair), {"id", "lang", "expect", "trap", "cached", "cached_answer", "query", "query_answer"}
+                )
+                self.assertIn(pair["lang"], {"en", "uk"})
+                self.assertIn(pair["expect"], {"hit", "miss"})
+                self.assertNotEqual(pair["cached"], pair["query"])
+
+    def test_a_miss_has_a_different_correct_answer(self):
+        for pair in self.pairs:
+            with self.subTest(pair["id"]):
+                same = pair["cached_answer"] == pair["query_answer"]
+                self.assertEqual(same, pair["expect"] == "hit")
+                self.assertEqual(pair["trap"] == "paraphrase", pair["expect"] == "hit")
+
+    def test_size_and_coverage(self):
+        ids = [p["id"] for p in self.pairs]
+        self.assertEqual(len(ids), len(set(ids)))
+        for lang in ("en", "uk"):
+            with self.subTest(lang):
+                mine = [p for p in self.pairs if p["lang"] == lang]
+                self.assertGreaterEqual(sum(p["expect"] == "miss" for p in mine), 21)
+                self.assertGreaterEqual(sum(p["expect"] == "hit" for p in mine), 10)
+                self.assertEqual({p["trap"] for p in mine if p["expect"] == "miss"}, self.TRAPS)
+
+
 if __name__ == "__main__":
     unittest.main()
