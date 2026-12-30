@@ -1,0 +1,28 @@
+# Values of the argo/argo-workflows chart 2.0.23 (app v4.1.8); Chart.yaml is missing, see README.md.
+crds:
+  install: true
+
+controller:
+  workflowNamespaces: [night-shift]
+  # only workflows that reference a WorkflowTemplate, so a form user cannot submit own pods
+  workflowRestrictions:
+    templateReferencing: Strict
+
+workflow:
+  serviceAccount:
+    create: false
+
+server:
+  # no token or anonymous access: login goes through Keycloak only
+  authModes: [sso]
+  sso:
+    enabled: true
+    # placeholder: each profile sets the address of its Keycloak realm
+    issuer: https://keycloak.example.test/realms/platform
+    clientId: {name: argo-sso, key: client-id}
+    clientSecret: {name: argo-sso, key: client-secret}
+    redirectUrl: http://localhost:2746/oauth2/callback
+    # the groups claim is added by the client mapper in infra/modules/keycloak
+    scopes: [profile, email]
+    rbac:
+      enabled: true

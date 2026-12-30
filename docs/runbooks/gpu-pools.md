@@ -1,0 +1,62 @@
+# Turning a GPU pool on by hand
+
+Use this when a pool is needed outside its hours in [schedule.yaml](../../serving/schedule.yaml) (shared, closed, code, deepseek) and the change cannot wait for a pull request.
+
+## Not built yet
+
+The model releases of the closed, code, shared and DeepSeek pools are not deployed, the KEDA schedule (006 T008) does not exist, and Argo Workflows is not installed. The commands below have not been run against real models.
+
+## First choice: the form
+
+Submit "Night shift" in Argo Workflows as a member of `gpu-operators`: pick the pools, an end time and a reason. See [night-shift](../../platform/automation/night-shift/README.md). It turns itself off, the manual way below does not.
+
+## By hand
+
+Needs cluster administrator rights (`platform-admins`). `KUBECONFIG` must point to the cluster with the models. Deployment names are assumed to equal model names: `qwen-shared`, `qwen-closed`, `qwen-code`, `deepseek`.
+
+1. Check the current state:
+
+   ```bash
+   NAME=<model>
+   mise exec -- kubectl -n models get deployment/"$NAME" scaledobject/"$NAME"
+   ```
+
+2. Keep one replica. With a `ScaledObject`, a plain `kubectl scale` is undone by KEDA, so pause it at one replica:
+
+   ```bash
+   mise exec -- kubectl -n models annotate scaledobject/"$NAME" autoscaling.keda.sh/paused-replicas=1 --overwrite
+   ```
+
+   Without a `ScaledObject` (Argo CD may undo this within minutes):
+
+   ```bash
+   mise exec -- kubectl -n models scale deployment/"$NAME" --replicas=1
+   ```
+
+3. Wait for the node and the model. A DeepSeek server takes its weights for up to 20 minutes:
+
+   ```bash
+   mise exec -- kubectl -n models get pods -l app.kubernetes.io/instance="$NAME" -o wide -w
+   ```
+
+   A pod in `Pending` waits for a node, see [cluster-autoscaler](../../platform/gpu/cluster-autoscaler/README.md) and the events of the pod.
+
+## Turning it off again
+
+Do this as soon as the work ends: a DeepSeek server costs 8 cards per hour, see [prices.yaml](../../serving/prices.yaml).
+
+```bash
+mise exec -- kubectl -n models annotate scaledobject/"$NAME" autoscaling.keda.sh/paused-replicas-
+```
+
+The empty node is removed 10 minutes later.
+
+## Ending a night shift early
+
+Delete the marker Jobs of the pool; KEDA then follows the other triggers again:
+
+```bash
+mise exec -- kubectl -n models delete jobs -l ai-platform/night-shift-pool=<pool>
+```
+
+Record in the pull request or the incident who turned the pool on, why and for how long.

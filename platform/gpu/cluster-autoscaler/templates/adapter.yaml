@@ -1,0 +1,88 @@
+{{- if .Values.adapter.enabled }}
+{{- $service := .Values.adapter.service }}
+{{- $host := printf "%s.%s.svc" $service .Release.Namespace }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-autoscaler-cloud-config
+data:
+  cloud-config: |
+    address: {{ $host }}:{{ .Values.adapter.port }}
+    key: /etc/autoscaler-tls/tls.key
+    cert: /etc/autoscaler-tls/tls.crt
+    cacert: /etc/autoscaler-tls/ca.crt
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: autoscaler-selfsigned
+spec:
+  selfSigned: {}
+---
+# A private CA only for this pair: the adapter accepts no other client.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: autoscaler-ca
+spec:
+  isCA: true
+  commonName: autoscaler-ca
+  secretName: autoscaler-ca
+  duration: 87600h
+  privateKey: {algorithm: ECDSA, size: 256}
+  issuerRef: {name: autoscaler-selfsigned, kind: Issuer}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: autoscaler-ca
+spec:
+  ca:
+    secretName: autoscaler-ca
+---
+# The adapter reads this Secret: --tls-cert=tls.crt --tls-key=tls.key --tls-client-ca=ca.crt.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nebius-autoscaler-server
+spec:
+  secretName: nebius-autoscaler-server-tls
+  dnsNames: [{{ $host }}]
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  usages:
+    - server auth
+  issuerRef: {name: autoscaler-ca, kind: Issuer}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cluster-autoscaler-client
+spec:
+  commonName: cluster-autoscaler
+  secretName: cluster-autoscaler-client-tls
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  usages:
+    - client auth
+  issuerRef: {name: autoscaler-ca, kind: Issuer}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cluster-autoscaler-adapter
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cluster-autoscaler
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $service }}
+      ports:
+        - {protocol: TCP, port: {{ .Values.adapter.port }}}
+{{- end }}

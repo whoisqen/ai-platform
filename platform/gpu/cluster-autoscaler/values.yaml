@@ -1,0 +1,43 @@
+# Without values-local.yaml or values-prod.yaml the chart renders no Deployment.
+cluster-autoscaler:
+  fullnameOverride: cluster-autoscaler
+  nameOverride: cluster-autoscaler
+
+  # Digest of the multi-arch index of image v1.37.0, from the registry.k8s.io promotion list.
+  image:
+    tag: v1.37.0@sha256:bad6629616b9544dc5e358ee030f6d1d4047192e484d2e15bffb0c9fcd90b949
+
+  extraArgs:
+    logtostderr: true
+    stderrthreshold: info
+    v: 2
+    # order of node groups is in priorities.yaml
+    expander: priority
+    # a temporary group that gives no node in 5 minutes is backed off and a regular one is tried
+    max-node-provision-time: 5m
+    scale-down-enabled: true
+    scale-down-unneeded-time: 10m
+    # a model server drains for up to 930 seconds; the default of 600 would cut its answers
+    max-graceful-termination-sec: 960
+
+  # Limits were not measured and must be checked on a live cluster.
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: [ALL]}
+
+kwok:
+  enabled: false
+  image: registry.k8s.io/kwok/kwok:v0.8.0@sha256:6d25aa8fbdfe78845423160bf125b5513f9522e2770981f0945c2a250c2b26f0
+
+adapter:
+  enabled: false
