@@ -35,6 +35,10 @@ type Config struct {
 	QdrantURL, QdrantKey, Collection                                 string
 	EmbeddingsURL, EmbeddingsKey, EmbeddingsModel, EmbeddingsVersion string
 	RerankURL, RerankKey, RerankModel                                string
+	// Uploads is the temporary collection of chat uploads; empty leaves it out.
+	Uploads string
+	// Summaries is the collection of nightly summaries; empty leaves it out.
+	Summaries string
 	// Links is a JSON object: source name to the base URL of its documents.
 	Links string
 }
@@ -42,6 +46,7 @@ type Config struct {
 // Searcher queries the chunks written by the indexer.
 type Searcher struct {
 	qdrantURL, qdrantKey, collection             string
+	uploads, summaries                           string
 	embeddingsURL, embeddingsKey, model, version string
 	rerankURL, rerankKey, rerankModel            string
 	links                                        map[string]*url.URL
@@ -59,8 +64,14 @@ func New(c Config) (*Searcher, error) {
 	if c.Collection == "" {
 		c.Collection = "documents"
 	}
+	if c.Uploads == c.Collection {
+		return nil, errors.New("uploads need a collection of their own")
+	}
+	if c.Summaries != "" && (c.Summaries == c.Collection || c.Summaries == c.Uploads) {
+		return nil, errors.New("summaries need a collection of their own")
+	}
 	s := &Searcher{
-		qdrantURL: c.QdrantURL, qdrantKey: c.QdrantKey, collection: c.Collection,
+		uploads: c.Uploads, summaries: c.Summaries, qdrantURL: c.QdrantURL, qdrantKey: c.QdrantKey, collection: c.Collection,
 		embeddingsURL: c.EmbeddingsURL, embeddingsKey: c.EmbeddingsKey, model: c.EmbeddingsModel, version: c.EmbeddingsVersion,
 		rerankURL: c.RerankURL, rerankKey: c.RerankKey, rerankModel: c.RerankModel,
 		links: map[string]*url.URL{}, client: &http.Client{Timeout: 10 * time.Second},
@@ -93,6 +104,8 @@ type payload struct {
 	Stale        bool      `json:"stale"`
 	Model        string    `json:"model"`
 	ModelVersion string    `json:"model_version"`
+	Uploader     string    `json:"uploader,omitempty"`
+	ExpiresAt    int64     `json:"expires_at,omitempty"`
 }
 
 // Fragment is one found piece of a document with its source.
@@ -120,20 +133,47 @@ func filter(conditions ...map[string]any) map[string]any {
 	return map[string]any{"must": conditions}
 }
 
-// query returns candidates; groups come from the verified token and filter every branch.
-func (s *Searcher) query(ctx context.Context, text string, dense []float32, groups []string) ([]payload, error) {
-	allowed := match("groups", map[string]any{"any": groups})
+// scope is one collection with the condition that limits it to the caller.
+type scope struct {
+	collection string
+	must       []map[string]any
+	permits    func(payload) bool
+}
+
+// scopes are built from the verified token only; the first one holds the company documents.
+func (s *Searcher) scopes(subject string, groups []string) []scope {
+	inGroups := func(p payload) bool {
+		return slices.ContainsFunc(p.Groups, func(g string) bool { return slices.Contains(groups, g) })
+	}
+	out := []scope{{s.collection, []map[string]any{match("groups", map[string]any{"any": groups})}, inGroups}}
+	if s.summaries != "" {
+		out = append(out, scope{s.summaries, out[0].must, inGroups})
+	}
+	if s.uploads != "" && subject != "" {
+		now := time.Now().Unix()
+		out = append(out, scope{s.uploads, []map[string]any{
+			match("uploader", map[string]any{"value": subject}),
+			{"key": "expires_at", "range": map[string]any{"gt": now}},
+		}, func(p payload) bool { return p.Uploader == subject && p.ExpiresAt > now }})
+	}
+	return out
+}
+
+// query returns the candidates of one scope; its condition filters every branch.
+func (s *Searcher) query(ctx context.Context, in scope, text string, dense []float32) ([]payload, error) {
+	allowed := filter(in.must...)
 	words := vector(text)
-	body := map[string]any{"query": words, "using": "text", "filter": filter(allowed), "limit": candidates, "with_payload": true}
+	body := map[string]any{"query": words, "using": "text", "filter": allowed, "limit": candidates, "with_payload": true}
 	if dense != nil {
 		// Vectors of another model or version are not comparable; their words still are.
+		sameModel := append(slices.Clone(in.must),
+			match("model", map[string]any{"value": s.model}), match("model_version", map[string]any{"value": s.version}))
 		body = map[string]any{
 			"prefetch": []map[string]any{
-				{"query": dense, "using": "dense", "limit": candidates, "filter": filter(allowed,
-					match("model", map[string]any{"value": s.model}), match("model_version", map[string]any{"value": s.version}))},
-				{"query": words, "using": "text", "limit": candidates, "filter": filter(allowed)},
+				{"query": dense, "using": "dense", "limit": candidates, "filter": filter(sameModel...)},
+				{"query": words, "using": "text", "limit": candidates, "filter": allowed},
 			},
-			"query": map[string]any{"fusion": "rrf"}, "filter": filter(allowed), "limit": candidates, "with_payload": true,
+			"query": map[string]any{"fusion": "rrf"}, "filter": allowed, "limit": candidates, "with_payload": true,
 		}
 	}
 	var headers map[string]string
@@ -147,7 +187,7 @@ func (s *Searcher) query(ctx context.Context, text string, dense []float32, grou
 			} `json:"points"`
 		} `json:"result"`
 	}
-	err := s.post(ctx, s.qdrantURL, "/collections/"+url.PathEscape(s.collection)+"/points/query", headers, body, &reply)
+	err := s.post(ctx, s.qdrantURL, "/collections/"+url.PathEscape(in.collection)+"/points/query", headers, body, &reply)
 	// Nothing is indexed until the indexer creates the collection.
 	if errors.Is(err, errMissing) {
 		return nil, nil
@@ -158,15 +198,40 @@ func (s *Searcher) query(ctx context.Context, text string, dense []float32, grou
 	var found []payload
 	for _, point := range reply.Result.Points {
 		// Checked again so that a fault in the store cannot reach the answer or the reranker.
-		if slices.ContainsFunc(point.Payload.Groups, func(g string) bool { return slices.Contains(groups, g) }) {
+		if in.permits(point.Payload) {
 			found = append(found, point.Payload)
 		}
 	}
 	return found, nil
 }
 
+// collect asks every scope and takes their results in turn; only the company documents are required.
+func (s *Searcher) collect(ctx context.Context, scopes []scope, text string, dense []float32) ([]payload, error) {
+	var lists [][]payload
+	for i, in := range scopes {
+		found, err := s.query(ctx, in, text, dense)
+		if err != nil {
+			if i == 0 {
+				return nil, err
+			}
+			slog.Warn("collection left out", "collection", in.collection, "error", err)
+		}
+		lists = append(lists, found)
+	}
+	var out []payload
+	for n, more := 0, true; more; n++ {
+		more = false
+		for _, list := range lists {
+			if n < len(list) {
+				out, more = append(out, list[n]), true
+			}
+		}
+	}
+	return out, nil
+}
+
 // Search returns up to limit fragments; without the embedding model or the reranker it searches by words.
-func (s *Searcher) Search(ctx context.Context, groups []string, text string, limit int) (Response, error) {
+func (s *Searcher) Search(ctx context.Context, subject string, groups []string, text string, limit int) (Response, error) {
 	text = strings.TrimSpace(text)
 	if text == "" || len(text) > maxQuery {
 		return Response{}, errQuery
@@ -179,11 +244,12 @@ func (s *Searcher) Search(ctx context.Context, groups []string, text string, lim
 	}
 	limit = min(limit, maxLimit)
 
-	mode, found, err := s.hybrid(ctx, groups, text)
+	scopes := s.scopes(subject, groups)
+	mode, found, err := s.hybrid(ctx, scopes, text)
 	if err != nil {
 		slog.Warn("searching by words", "reason", err)
 		mode = modeKeywords
-		found, err = s.query(ctx, text, nil, groups)
+		found, err = s.collect(ctx, scopes, text, nil)
 		if err != nil {
 			slog.Error("index unavailable", "error", err)
 			return Response{}, errUnavailable
@@ -199,7 +265,7 @@ func (s *Searcher) Search(ctx context.Context, groups []string, text string, lim
 	return response, nil
 }
 
-func (s *Searcher) hybrid(ctx context.Context, groups []string, text string) (string, []payload, error) {
+func (s *Searcher) hybrid(ctx context.Context, scopes []scope, text string) (string, []payload, error) {
 	if s.embeddingsURL == "" || s.rerankURL == "" {
 		return "", nil, errors.New("embedding model or reranker is not configured")
 	}
@@ -207,7 +273,7 @@ func (s *Searcher) hybrid(ctx context.Context, groups []string, text string) (st
 	if err != nil {
 		return "", nil, err
 	}
-	found, err := s.query(ctx, text, dense, groups)
+	found, err := s.collect(ctx, scopes, text, dense)
 	if err != nil || len(found) == 0 {
 		return modeHybrid, nil, err
 	}
