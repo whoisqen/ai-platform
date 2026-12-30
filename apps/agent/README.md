@@ -17,6 +17,7 @@ python3 apps/agent/container/egress.py > .local/agent-proxy.json
 export AGENT_IMAGE=agent:dev AGENT_RELAY_IMAGE=mcp-servers:dev AGENT_PROXY_CONFIG="$PWD/.local/agent-proxy.json"
 # Set the variables of the table below, then, once per clone:
 echo . > "$AGENT_WORKSPACE/.git/commondir"
+touch "$AGENT_WORKSPACE/.git/config.worktree"
 docker compose -f apps/agent/container/compose.yaml up -d
 docker compose -f apps/agent/container/compose.yaml exec agent opencode
 ```
@@ -39,7 +40,7 @@ The closed network needs Docker 28 or newer (`gateway_mode_ipv4: isolated`).
 ### What the container does not protect against
 
 - The agent can read the employee's access token, which OpenCode itself uses, and can send data to every allowed address.
-- Files the agent writes in the workspace are later opened on the developer's computer. `.git` cannot be replaced, and `.git/hooks`, `.git/config` and `.git/commondir` are read-only; anything else, such as a `Makefile`, needs review before it is run.
+- Files the agent writes in the workspace are later opened on the developer's computer. `.git` cannot be replaced, and `.git/hooks`, `.git/config`, `.git/config.worktree` and `.git/commondir` are read-only. A file that the developer's configuration names (`core.hooksPath`, `include.path`) stays writable if it is elsewhere in the clone; anything else, such as a `Makefile`, needs review before it is run.
 - Git configuration of submodules, nested repositories and worktrees that the agent creates or changes is not protected, and `git status` on the developer's computer runs commands named in a submodule's configuration. Take the agent's commits into a fresh clone before running Git on anything the agent added.
 - Linked worktrees created by the agent record container paths, so Git on the developer's computer sees them as missing. Their branches are usable.
 

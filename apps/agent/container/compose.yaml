@@ -89,6 +89,12 @@ services:
         target: /workspace/.git/commondir
         read_only: true
         bind: {create_host_path: false}
+      # Git also reads this file when extensions.worktreeConfig is on; it must exist before the start.
+      - type: bind
+        source: ${AGENT_WORKSPACE:?}/.git/config.worktree
+        target: /workspace/.git/config.worktree
+        read_only: true
+        bind: {create_host_path: false}
       - ${AGENT_TOKEN_DIR:?}:/run/agent:ro
     tmpfs:
       - /tmp:mode=1777,exec

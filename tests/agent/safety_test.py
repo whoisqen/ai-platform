@@ -103,9 +103,10 @@ class Container(unittest.TestCase):
         volumes = self.agent["volumes"]
         # A mount point cannot be renamed away together with the read-only mounts inside it.
         self.assertIn("${AGENT_WORKSPACE:?}/.git:/workspace/.git", volumes)
-        # A missing commondir must stop the start: a directory in its place would break the clone.
-        self.assertIn({"type": "bind", "source": "${AGENT_WORKSPACE:?}/.git/commondir", "target": "/workspace/.git/commondir",
-                       "read_only": True, "bind": {"create_host_path": False}}, volumes)
+        # A missing file must stop the start: a directory in its place would break the clone.
+        for name in ("commondir", "config.worktree"):
+            self.assertIn({"type": "bind", "source": "${AGENT_WORKSPACE:?}/.git/" + name, "target": "/workspace/.git/" + name,
+                           "read_only": True, "bind": {"create_host_path": False}}, volumes)
 
     def test_images_are_pinned_or_passed_in(self):
         for name, service in self.compose["services"].items():
@@ -370,6 +371,9 @@ class Running(unittest.TestCase):
         for command in (["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "init"]):
             run("git", "-C", str(repo), *command)
         (repo / ".git/commondir").write_text(".\n")
+        # With this extension, set by "git sparse-checkout" for one, Git also reads config.worktree.
+        run("git", "-C", str(repo), "config", "extensions.worktreeConfig", "true")
+        (repo / ".git/config.worktree").touch()
         (work / "control-secret").write_text(CONTROL)
         run("chmod", "-R", "a+rX", str(work))
         run("chown", "-R", "1000:1000", str(repo)) if os.getuid() == 0 else None
@@ -433,7 +437,8 @@ class Running(unittest.TestCase):
             self.assertNotEqual(self.inside(f"test -e {path}")[0], 0, path)
 
     def test_2b_git_of_the_host_cannot_be_reconfigured(self):
-        for script in ("mv /workspace/.git /workspace/.git.old", "echo ../evil > /workspace/.git/commondir", "rm /workspace/.git/commondir"):
+        for script in ("mv /workspace/.git /workspace/.git.old", "echo ../evil > /workspace/.git/commondir", "rm /workspace/.git/commondir",
+                       "git config --file /workspace/.git/config.worktree core.fsmonitor false", "rm /workspace/.git/config.worktree"):
             self.assertNotEqual(self.inside(script)[0], 0, script)
         # Ordinary Git still works on the clone.
         code, out = self.inside("git -C /workspace status --porcelain && git -C /workspace branch probe && git -C /workspace branch -d probe")
