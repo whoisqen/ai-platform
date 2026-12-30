@@ -1,0 +1,8 @@
+apiVersion: v2
+name: qdrant
+description: Vector index of company documents, one replica.
+version: 0.1.0
+dependencies:
+  - name: qdrant
+    version: 1.21.0
+    repository: https://qdrant.github.io/qdrant-helm

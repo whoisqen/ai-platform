@@ -17,6 +17,7 @@ CUSTOM_PINS = {
     ("platform/delivery/argocd/values.yaml", "docker.io/library/redis"),
     ("platform/data/postgres/values.yaml", "ghcr.io/cloudnative-pg/cloudnative-pg"),
     ("platform/data/postgres/values.yaml", "ghcr.io/cloudnative-pg/postgresql"),
+    ("platform/data/qdrant/values.yaml", "docker.io/qdrant/qdrant"),
     ("platform/data/storage/local/values.yaml", "docker.io/rancher/local-path-provisioner"),
     ("platform/data/storage/local/values.yaml", "docker.io/library/busybox"),
     ("platform/data/storage/prod/values.yaml", "cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path"),

@@ -300,6 +300,11 @@
       "separateMajorMinor": false
     },
     {
+      "matchFileNames": ["platform/data/qdrant/**"],
+      "groupName": "qdrant",
+      "separateMajorMinor": false
+    },
+    {
       "matchFileNames": ["platform/gpu/keda/**"],
       "groupName": "keda",
       "separateMajorMinor": false

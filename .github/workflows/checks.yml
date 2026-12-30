@@ -95,6 +95,21 @@ jobs:
             *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
           esac
 
+      # the chart comes from qdrant.github.io, so only when Qdrant, its test, the image policies or the tools change
+      - name: Verify Qdrant chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/data/qdrant tests/gitops/qdrant_test.sh policies mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Qdrant, the policies and the tools did not change, the check is skipped" ;;
+            1) make test-qdrant ;;
+            *) echo "git diff failed with code $changed" >&2; exit "$changed" ;;
+          esac
+
       # чарт із cloudnative-pg.github.io, тому лише коли змінено PostgreSQL, його тест, політику образів, версію Kubernetes або інструментів
       - name: Verify PostgreSQL operator chart
         env:
