@@ -23,7 +23,7 @@ docker compose -f apps/agent/container/compose.yaml exec agent opencode
 | Variable | Meaning |
 | --- | --- |
 | `AGENT_WORKSPACE` | Clone of one repository, mounted at `/workspace`; it must belong to UID 1000 |
-| `AGENT_TOKEN_DIR` | Directory with the file `token`, the employee's access token; readable by UID 1000 and 65532 |
+| `AGENT_TOKEN_DIR` | Directory with the file `token`, the employee's access token; written by `container/login.py`; readable by UID 1000 |
 | `AGENT_RELAY_TOKEN_DIR` | Directory with the file `token`, the relay's own credential; readable by UID 65532 |
 | `AGENT_GATEWAY_URL` | Model gateway, ending in `/v1` |
 | `AGENT_MCP_SEARCH_URL`, `AGENT_MCP_GRAPH_URL`, `AGENT_MCP_INFRA_URL` | MCP servers |
@@ -40,6 +40,21 @@ The closed network needs Docker 28 or newer (`gateway_mode_ipv4: isolated`).
 - The agent can read the employee's access token, which OpenCode itself uses, and can send data to every allowed address.
 - Files the agent writes in the workspace are later opened on the developer's computer. `.git/hooks` and `.git/config` are read-only; anything else, such as a `Makefile`, needs review before it is run.
 - Linked worktrees created by the agent record container paths, so Git on the developer's computer sees them as missing. Their branches are usable.
+
+## Sign-in and OpenCode setup
+
+```sh
+python3 apps/agent/container/login.py --issuer https://sso.example.test/realms/platform --token-dir .local/agent-token
+```
+
+Run it on the developer's computer and leave it running: it signs in through the browser (client `agent-api`, redirect `http://127.0.0.1:8765/callback`), rewrites the 15-minute access token and keeps the refresh token in memory only. `AGENT_TOKEN_DIR` is its `--token-dir`; UID 1000 must be able to enter it.
+
+`config/opencode.json` and `config/AGENTS.md` are installed to `/etc/opencode`, which overrides every other OpenCode setting. Configuration, plugins and `AGENTS.md` of the repository are not loaded.
+
+- Models `code`, `reasoning` and `general` come from the gateway. `plugins/token-refresh` reads the current token for every model request.
+- MCP servers `search`, `graph` and `infra` get the token read when OpenCode starts. **After 15 minutes their calls are refused until OpenCode is restarted.** `graph` and `infra` have no tools yet.
+- `webfetch` and `websearch` are denied and `git push` asks. These rules are not a boundary: a shell command can do the same, and only the closed network and the read-only mounts stop it.
+- Subagents work in `.worktrees/<task>` as `config/AGENTS.md` tells them. The `opencode-worktrees` plugin named in the plan is not installed: no package of that name exists on the npm registry.
 
 ## plugins/action-log
 

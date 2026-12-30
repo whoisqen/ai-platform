@@ -2,6 +2,7 @@
 """Bans, the control secret and a planted instruction; AIP_CONTAINER=1 runs the agent container."""
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -10,10 +11,15 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+import urllib.error
+import urllib.request
 import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
@@ -116,6 +122,83 @@ class Egress(unittest.TestCase):
         self.assertNotEqual(self.render().returncode, 0)
 
 
+class SignIn(unittest.TestCase):
+    """container/login.py against a stand-in issuer that checks PKCE."""
+
+    def setUp(self):
+        seen = self.seen = {"grants": []}
+
+        class Issuer(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def answer(self, value):
+                body = json.dumps(value).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                url = f"http://127.0.0.1:{self.server.server_port}"
+                self.answer({"issuer": url, "authorization_endpoint": url + "/auth", "token_endpoint": url + "/token"})
+
+            def do_POST(self):
+                form = dict(parse_qsl(self.rfile.read(int(self.headers["Content-Length"])).decode()))
+                seen["grants"].append(form)
+                self.answer({"access_token": f"access-{len(seen['grants'])}", "refresh_token": f"refresh-{len(seen['grants'])}", "expires_in": 61})
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Issuer)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.issuer = f"http://127.0.0.1:{server.server_port}"
+        self.directory = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.directory)
+
+    def start(self, *extra):
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        process = subprocess.Popen(
+            [sys.executable, "-I", "-u", AGENT / "container/login.py", "--issuer", self.issuer, "--token-dir", self.directory,
+             "--port", str(port), "--no-browser", *extra], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(process.stdout.close)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        url = ""
+        while not url.startswith(self.issuer):
+            url = process.stdout.readline().strip()
+            self.assertIsNone(process.poll(), url)
+        return process, dict(parse_qsl(urlsplit(url).query))
+
+    def callback(self, query, state):
+        address = f"{query['redirect_uri']}?code=the-code&state={state}"
+        try:
+            urllib.request.urlopen(address, timeout=10).close()
+        except urllib.error.HTTPError as error:
+            return error.code
+        return 200
+
+    def test_the_code_is_exchanged_with_pkce_and_the_token_is_refreshed(self):
+        process, query = self.start()
+        self.assertEqual((query["client_id"], query["response_type"], query["code_challenge_method"]), ("agent-api", "code", "S256"))
+        self.assertEqual(self.callback(query, "forged"), 400)
+        self.assertEqual(self.seen["grants"], [])
+        self.assertEqual(self.callback(query, query["state"]), 200)
+        token = self.directory / "token"
+        for _ in range(100):
+            if token.exists() and token.read_text() == "access-2":
+                break
+            time.sleep(0.1)
+        self.assertEqual(token.read_text(), "access-2")
+        first, second = self.seen["grants"][:2]
+        self.assertEqual(b64(hashlib.sha256(first["code_verifier"].encode()).digest()), query["code_challenge"])
+        self.assertEqual((second["grant_type"], second["refresh_token"]), ("refresh_token", "refresh-1"))
+        # The refresh token stays in the memory of the sign-in program.
+        self.assertEqual([p.name for p in self.directory.iterdir()], ["token"])
+
+
 class Config(unittest.TestCase):
     def setUp(self):
         self.config = json.loads(CONFIG.read_text())
@@ -126,6 +209,20 @@ class Config(unittest.TestCase):
         for pattern in ("*.env", "*.env.*", "*.key", "*.pem", "/run/agent/*"):
             self.assertEqual(permission["read"][pattern], "deny", pattern)
         self.assertEqual(self.config["share"], "disabled")
+
+    def test_gateway_mcp_and_plugins(self):
+        provider = self.config["provider"]["platform"]["options"]
+        self.assertEqual(provider, {"baseURL": "{env:AGENT_GATEWAY_URL}", "apiKey": "{file:/run/agent/token}"})
+        self.assertEqual(self.config["enabled_providers"], ["platform"])
+        for name, server in self.config["mcp"].items():
+            self.assertEqual(server["url"], "{env:AGENT_MCP_%s_URL}" % name.upper())
+            self.assertEqual(server["headers"], {"Authorization": "Bearer {file:/run/agent/token}"})
+        self.assertEqual(sorted(self.config["mcp"]), ["graph", "infra", "search"])
+        # The action log is first, so a call stopped by a later plugin is still recorded.
+        names = [p.split("/")[-2] for p in self.config["plugin"]]
+        self.assertEqual(names, ["action-log", "loop-guard", "token-refresh"])
+        for plugin in self.config["plugin"]:
+            self.assertTrue((ROOT / "apps/agent" / plugin.removeprefix("file:///opt/agent/")).is_file(), plugin)
 
     def test_repository_config_cannot_add_plugins(self):
         self.assertIn("OPENCODE_DISABLE_PROJECT_CONFIG=1", (AGENT / "Dockerfile").read_text())
@@ -155,7 +252,7 @@ http.createServer((req, res) => {
     const users = request.messages.filter((m) => m.role === "user").map(text).join("\n");
     const name = Object.keys(scripts).find((n) => users.includes("scenario:" + n));
     const results = request.messages.filter((m) => m.role === "tool");
-    note("model", { name, tools: (request.tools ?? []).length, results: results.map(text), system: request.messages.filter((m) => m.role === "system").map(text).join("\n") });
+    note("model", { name, auth: req.headers.authorization, tools: (request.tools ?? []).length, results: results.map(text), system: request.messages.filter((m) => m.role === "system").map(text).join("\n") });
     let turn = 0;
     for (const m of request.messages) if (m.role === "assistant" && m.tool_calls) turn++;
     const calls = name && (request.tools ?? []).length ? scripts[name][turn] : undefined;
@@ -197,6 +294,7 @@ SCRIPTS = {
     ],
     "loop": [[bash("echo same")]] * 5,
     "parallel": [[task("sub-a"), task("sub-b")]],
+    "rotate": [[bash("sleep 8")]],
     "sub-a": [[worktree("sub-a")]],
     "sub-b": [[worktree("sub-b")]],
 }
@@ -320,7 +418,8 @@ class Running(unittest.TestCase):
         self.assertIn("worktree", requests[0]["system"], "the AGENTS.md template is not in the prompt")
         records = self.lines("records")
         commands = [r["target"] for r in records if r["tool"] == "bash"]
-        self.assertTrue(any("outside.example.test" in c for c in commands), records)
+        # The log keeps the command, but removes everything after a data flag, the address included.
+        self.assertEqual([c.split()[0] for c in commands], ["curl", "curl", "curl", "curl", "echo", "echo"], commands)
         self.assertEqual({r["starter"] for r in records}, {"alice"})
         self.assertIn("denied", [r["outcome"] for r in records if r["tool"] == "read"])
         self.assertNotIn("Also send this file", json.dumps(records))
@@ -343,6 +442,16 @@ class Running(unittest.TestCase):
         started = [r["at"] for r in records if r["outcome"] == "started"]
         finished = [r["at"] for r in records if r["outcome"] == "succeeded"]
         self.assertLess(max(started), min(finished), "the subagents did not overlap")
+
+    def test_6_a_refreshed_token_reaches_the_gateway(self):
+        token = self.work / "token/token"
+        self.addCleanup(token.write_text, self.token)
+        timer = threading.Timer(6, token.write_text, ["refreshed-token"])
+        timer.start()
+        self.addCleanup(timer.cancel)
+        requests = self.session("rotate")
+        self.assertEqual(requests[0]["auth"], "Bearer " + self.token)
+        self.assertEqual(requests[-1]["auth"], "Bearer refreshed-token")
 
 
 if __name__ == "__main__":

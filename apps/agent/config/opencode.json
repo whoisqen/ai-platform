@@ -1,0 +1,66 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "share": "disabled",
+  "snapshot": false,
+  "enabled_providers": ["platform"],
+  "provider": {
+    "platform": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Platform gateway",
+      "options": {
+        "baseURL": "{env:AGENT_GATEWAY_URL}",
+        "apiKey": "{file:/run/agent/token}"
+      },
+      "models": {
+        "code": { "name": "code" },
+        "reasoning": { "name": "reasoning" },
+        "general": { "name": "general" }
+      }
+    }
+  },
+  "model": "platform/code",
+  "small_model": "platform/general",
+  "instructions": ["/etc/opencode/AGENTS.md"],
+  "plugin": [
+    "file:///opt/agent/plugins/action-log/index.ts",
+    "file:///opt/agent/plugins/token-refresh/index.ts"
+  ],
+  "mcp": {
+    "search": {
+      "type": "remote",
+      "url": "{env:AGENT_MCP_SEARCH_URL}",
+      "headers": { "Authorization": "Bearer {file:/run/agent/token}" },
+      "oauth": false
+    },
+    "graph": {
+      "type": "remote",
+      "url": "{env:AGENT_MCP_GRAPH_URL}",
+      "headers": { "Authorization": "Bearer {file:/run/agent/token}" },
+      "oauth": false
+    },
+    "infra": {
+      "type": "remote",
+      "url": "{env:AGENT_MCP_INFRA_URL}",
+      "headers": { "Authorization": "Bearer {file:/run/agent/token}" },
+      "oauth": false
+    }
+  },
+  "permission": {
+    "edit": "allow",
+    "bash": { "*": "allow", "git push*": "ask" },
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.key": "deny",
+      "*.pem": "deny",
+      "/run/agent/*": "deny",
+      "*run/agent/*": "deny"
+    },
+    "webfetch": "deny",
+    "websearch": "deny",
+    "external_directory": { "*": "deny", "/tmp/*": "allow" },
+    "doom_loop": "allow"
+  }
+}

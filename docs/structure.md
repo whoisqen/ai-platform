@@ -248,6 +248,7 @@ ai-platform-config/
 │   │   ├── plugins/                       # 007
 │   │   │   └── loop-guard/                # 007
 │   │   │   └── action-log/                # 007
+│   │   │   └── token-refresh/             # 007
 │   │   └── token/                         # 007
 │   ├── gateway/                           # 005 · єдиний вхід до моделей
 │   │   ├── file-limits/                   # 007

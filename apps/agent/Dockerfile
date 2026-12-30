@@ -7,6 +7,7 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force && ln -s /
 
 # Owned by root, so the agent cannot change its own guards.
 COPY plugins ./plugins
+COPY config/opencode.json config/AGENTS.md /etc/opencode/
 RUN mkdir -p /etc/agent-xdg/opencode /etc/opencode /workspace && touch /etc/agent-xdg/opencode/.gitignore
 
 # Nothing of the repository or of the user configures the agent.
