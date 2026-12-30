@@ -4,6 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
+# Not evaluated: policies that templates render (the Alertmanager receivers, the simulator replicas).
 # POLICY_ROOT points at another copy of platform/monitoring, to prove the check can fail.
 python3 -B - "${POLICY_ROOT:-platform/monitoring}" <<'PY'
 import pathlib
@@ -60,20 +61,26 @@ FORBIDDEN = [
     ("outsider", "loki", 3100),
     ("kube-state-metrics", "loki", 3100),
     ("stranger", "kube-state-metrics", 8080),
+    ("stranger", "keda", 8080),
     # Not connected yet: Grafana has no Loki data source and Prometheus no Loki target (004 T006).
     ("grafana", "loki", 3100),
     ("prometheus", "loki", 3100),
-    *[(name, "internet", 443) for name in ("prometheus", "grafana", "loki", "alertmanager", "kube-state-metrics")],
+    # Alertmanager is left out: templates/receivers-network.yaml opens public 443 for its receivers.
+    *[(name, "internet", 443) for name in ("prometheus", "grafana", "loki", "kube-state-metrics")],
 ]
 
+# KEDA queries Prometheus, so its own policy decides that direction too.
+files = [(path, "monitoring") for path in sorted(root.glob("*/network-policy.yaml"))]
+if not files:
+    sys.exit(f"FAIL: no NetworkPolicy under {root}")
+files.append((pathlib.Path("platform/gpu/keda/network-policy.yaml"), "keda"))
+
 policies = []
-for path in sorted(root.glob("*/network-policy.yaml")):
+for path, namespace in files:
     for doc in yaml.safe_load_all(path.read_text(encoding="utf-8")):
         if doc and doc["kind"] == "NetworkPolicy":
-            doc["metadata"].setdefault("namespace", "monitoring")
+            doc["metadata"].setdefault("namespace", namespace)
             policies.append(doc)
-if not policies:
-    sys.exit(f"FAIL: no NetworkPolicy under {root}")
 
 
 def matches(selector, labels):
