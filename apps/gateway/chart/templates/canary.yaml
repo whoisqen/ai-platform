@@ -1,5 +1,6 @@
 {{- if .Values.canaryOnly }}
 {{- $c := .Values.canary }}
+{{- $requestTimeout := (.Files.Get "limits.yaml" | fromYaml).request.timeout }}
 {{- if not (has (toString $c.share) (list "0" "10" "100")) }}
 {{- fail (printf "canary.share: %v is not one of 0, 10, 100" $c.share) }}
 {{- end }}
@@ -22,7 +23,7 @@ spec:
       backendRefs:
         - name: {{ $c.candidate }}
       timeouts:
-        request: {{ .Values.requestTimeout }}
+        request: {{ $requestTimeout }}
 {{- if ne (toString $c.share) "0" }}
 ---
 # Two header matches win over the single one of the stable route; scripts/models/rollback.py deletes this object.
@@ -48,7 +49,7 @@ spec:
         - name: {{ $c.candidate }}
           modelNameOverride: {{ $c.candidate }}
       timeouts:
-        request: {{ .Values.requestTimeout }}
+        request: {{ $requestTimeout }}
 {{- end }}
 ---
 apiVersion: aigateway.envoyproxy.io/v1beta1

@@ -103,6 +103,14 @@ class SplitTest(unittest.TestCase):
     def test_the_new_version_is_reachable_at_share_zero(self):
         self.assertEqual(route(self.base + canary_render(0), NEW, {})[0], NEW)
 
+    def test_canary_routes_wait_as_long_as_the_stable_ones(self):
+        limit = yaml.safe_load((ROOT / "apps" / "gateway" / "limits.yaml").read_text())["request"]["timeout"]
+        for share in (0, 10, 100):
+            for obj in canary_render(share):
+                if obj["kind"] == "AIGatewayRoute":
+                    for rule in obj["spec"]["rules"]:
+                        self.assertEqual(rule["timeouts"]["request"], limit, (share, obj["metadata"]["name"]))
+
     def test_only_known_shares_render(self):
         with self.assertRaises(AssertionError):
             canary_render(50)
