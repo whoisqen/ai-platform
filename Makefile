@@ -164,6 +164,15 @@ test-ingress:
 test-datadog:
 	bash tests/cluster/datadog_test.sh
 
+GATEWAY_VENV := .local/venv-gateway
+
+# Pulls the pinned CRD charts but must pass in checks-test, so it is not in NETWORK_TESTS.
+test-gateway:
+	python3 -m venv $(GATEWAY_VENV)
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/routing_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
+
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
 

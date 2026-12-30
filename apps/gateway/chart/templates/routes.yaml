@@ -1,5 +1,18 @@
-{{- if not .Values.routes }}
-{{- fail "routes: at least one route is required (-f ../routes.yaml)" }}
+{{- $rules := list }}
+{{- if .Values.auth.enabled }}
+{{- range $model := .Values.departments.models }}
+{{- if not (hasKey $.Values.departments.backends $model.backend) }}
+{{- fail (printf "departments: unknown backend %s" $model.backend) }}
+{{- end }}
+{{- range $variant := $model.variants }}
+{{- $rules = append $rules (dict "model" $model.name "backend" $model.backend "headers" $variant.headers "kwargs" $variant.chatTemplateKwargs) }}
+{{- end }}
+{{- $rules = append $rules (dict "model" $model.name "backend" $model.backend "headers" (dict) "kwargs" $model.chatTemplateKwargs) }}
+{{- end }}
+{{- else }}
+{{- range .Values.routes }}
+{{- $rules = append $rules (dict "model" .model "backend" .model "headers" (dict)) }}
+{{- end }}
 {{- end }}
 apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIGatewayRoute
@@ -9,36 +22,51 @@ spec:
   parentRefs:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   rules:
-    {{- range .Values.routes }}
+    {{- range $rules }}
     - matches:
         - headers:
             - {type: Exact, name: x-ai-eg-model, value: {{ .model | quote }}}
+            {{- range $name, $value := .headers }}
+            - {type: Exact, name: {{ $name }}, value: {{ $value | quote }}}
+            {{- end }}
       backendRefs:
-        - name: {{ .model }}
+        - name: {{ .backend }}
+          {{- if .kwargs }}
+          modelNameOverride: {{ .backend }}
+          bodyMutation:
+            # A top-level reasoning_effort or chat_template would override the mode below.
+            remove: [reasoning_effort, chat_template]
+            set:
+              - path: chat_template_kwargs
+                value: {{ toJson .kwargs | quote }}
+          {{- end }}
+      {{- if .headers }}
+      excludeFromModelsEndpoint: true
+      {{- end }}
       timeouts:
         request: {{ $.Values.requestTimeout }}
     {{- end }}
-{{- range .Values.routes }}
+{{- range $name, $namespace := include "gateway.backends" . | fromYaml }}
 ---
 apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIServiceBackend
 metadata:
-  name: {{ .model }}
+  name: {{ $name }}
 spec:
   schema:
     name: OpenAI
   backendRef:
     group: gateway.envoyproxy.io
     kind: Backend
-    name: {{ .model }}
+    name: {{ $name }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: Backend
 metadata:
-  name: {{ .model }}
+  name: {{ $name }}
 spec:
   endpoints:
     - fqdn:
-        hostname: {{ .model }}.{{ .namespace }}.svc.cluster.local
+        hostname: {{ $name }}.{{ $namespace }}.svc.cluster.local
         port: 8000
 {{- end }}
