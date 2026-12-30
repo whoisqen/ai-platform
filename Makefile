@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo
-DOCKER_TESTS := test-local-services test-indexer-postgres
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant
 NETWORK_TESTS := test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -307,6 +307,21 @@ test-indexer-postgres:
 	port=$$(docker port "$$id" 5432/tcp | sed -n '1s/.*://p'); \
 	INDEXER_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:$$port/postgres?sslmode=disable" \
 		go -C apps/indexer test -race -count=1 -p 1 -tags postgres ./internal/queue/ ./internal/pipeline/
+
+# Same image as platform/data/qdrant.
+SEARCH_TEST_QDRANT := docker.io/qdrant/qdrant:v1.21.0-unprivileged@sha256:fb311b3c104360680119824dd722ba596c89a9bea94abb05bbad6f00aaa261da
+
+# The indexer writes and search reads; stops only the container it started.
+test-search-qdrant:
+	set -eu; \
+	id=$$(docker run -d --rm -p 127.0.0.1::6333 $(SEARCH_TEST_QDRANT)); \
+	trap 'docker stop "$$id" >/dev/null' EXIT; \
+	port=$$(docker port "$$id" 6333/tcp | sed -n '1s/.*://p'); \
+	n=0; until curl -sf "http://127.0.0.1:$$port/readyz" >/dev/null; do \
+		n=$$((n+1)); [ $$n -lt 60 ] || { docker logs "$$id"; exit 1; }; sleep 1; \
+	done; \
+	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/indexer test -count=1 -tags qdrant -run LiveQdrant ./internal/index/; \
+	QDRANT_TEST_URL="http://127.0.0.1:$$port" go -C apps/mcp-servers test -count=1 -tags qdrant -run LiveQdrant ./internal/search/
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...

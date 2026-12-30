@@ -264,6 +264,7 @@ ai-platform-config/
 │   │       ├── connectors/                # 007
 │   │       ├── gaps/                      # 007
 │   │       ├── graph/                     # 007
+│   │       ├── lexical/                   # 007 · keyword terms, copied in mcp-servers search
 │   │       ├── reconcile/                 # 007
 │   │       ├── summaries/                 # 007
 │   │       ├── uploads/                   # 007
