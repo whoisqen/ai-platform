@@ -259,6 +259,10 @@ test-admin-rights:
 test-admin-runbook:
 	python3 -B tests/access/admin_runbook_test.py
 
+# Offline: docs/threat-model.md names only existing paths and targets.
+test-threat-model:
+	python3 -B tests/access/threat_model_test.py
+
 test-priorities:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt

@@ -463,7 +463,8 @@ ai-platform-config/
 ├── tests/                                 # автоматичні перевірки за темами
 │   ├── access/                            # 003
 │   │   ├── admin_access_test.sh           # 003
-│   │   └── groups_test.py                 # 003
+│   │   ├── groups_test.py                 # 003
+│   │   └── threat_model_test.py           # 003
 │   ├── agent/                             # 007
 │   │   ├── loop_test.ts                   # 007
 │   │   ├── audit_test.py                  # 007
