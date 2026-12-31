@@ -181,7 +181,7 @@ Checked on 2026-12-31 by reading the sources of [vLLM v0.36.0](https://github.co
 
 - For the architecture `Qwen4MoeForConditionalGeneration` vLLM selects the `qwen4` tokenizer mode by itself. The prompt is then built by the checkpoint's own encoder, and a Jinja chat template is refused.
 - A request switches the mode with `chat_template_kwargs`. Thinking is on by default. `enable_thinking: false` turns it off; `thinking` is accepted as the same switch and wins over `enable_thinking`.
-- `reasoning_effort` `off` or `none` also turns thinking off in the `qwen4` parser, and `none` reaches the encoder as `off`.
+- Inside `chat_template_kwargs`, `reasoning_effort` `off` or `none` also turns thinking off in the `qwen4` parser, and `none` reaches the encoder as `off`. The top-level request field accepts `none`, not `off`.
 - vLLM passes the encoder only the arguments its `apply_chat_template` declares by name. Any other is dropped without an error.
 
 **Gateway**: `routes.yaml` sends `enable_thinking: false` on `general` and `qwen-closed`, `true` with the `x-reasoning: on` header and on fallback from DeepSeek, and removes `reasoning_effort` from the body. These are the switches the server expects, so no change is made.
