@@ -144,6 +144,7 @@ ai-platform-config/
 │   │   ├── local/                         # 003
 │   │   │   └── services/                  # 003
 │   │   ├── prod/                          # 001
+│   │   │   ├── apply.sh                   # 001 · timed manual apply
 │   │   │   ├── cluster/
 │   │   │   ├── keycloak-bootstrap/    # 003
 │   │   │   ├── services/
@@ -484,6 +485,7 @@ ai-platform-config/
 │   │   ├── manifests_test.py                  # 002
 │   │   └── fixtures/                          # 002
 │   ├── cluster/                           # 001
+│   │   ├── infra_timed_apply_test.sh      # 001
 │   │   └── local_test.sh                  # 001
 │   ├── cost/                              # 009
 │   │   └── no_block_test.py               # 009

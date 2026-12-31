@@ -35,6 +35,25 @@ tofu -chdir=prod/cluster apply -var-file=<шлях>/cluster.tfvars
 
 Справжні значення prod лежать у приватному репозиторії `ai-platform-config`, а не тут.
 
+## Timed apply
+
+`prod/apply.sh cluster|services` plans one state, asks for `yes`, applies exactly the saved plan and reports the time against the 2 hour limit of SC-007. Run it by hand, not in CI, with `tofu`, `trivy` and `python3` on PATH (`mise exec --`). The terminal output is sensitive: do not copy it to issues or pull requests.
+
+```bash
+export CONFIG_DIR=<private config>/infra/envs/prod   # <state>.tfbackend and <state>.tfvars
+export TF_ENCRYPTION=...                             # plus the state S3 keys and provider credentials
+mise exec -- infra/envs/prod/apply.sh cluster
+# manual step: Keycloak bootstrap, see ../modules/keycloak/README.md
+export KEYCLOAK_CLIENT_SECRET=...
+mise exec -- infra/envs/prod/apply.sh services
+```
+
+- First `cluster` run: add `backend_override.tf` as in the first-run steps below (`Перший запуск`); the script then skips the backend config. Migrate the state afterwards and delete the local state files: without the override the script refuses to run while `terraform.tfstate` is there.
+- Counted: init, plan and apply of every run that reached apply, failed ones included. Not counted: the wait at the prompt, the Keycloak step and the state migration.
+- Times are kept in `.local/infra-apply-times`. Delete it before a new measurement.
+
+Test without cloud: `make test-infra-timed-apply`.
+
 ## Шифрування
 
 Стан і план шифрує сам OpenTofu, ще до відправлення в S3. Це потрібно, бо в стан потрапляють конфігурація Talos і cloud-init сервера VPN.

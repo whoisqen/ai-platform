@@ -536,6 +536,10 @@ test-infra-envs:
 test-infra-apply:
 	tests/ci/infra_apply_test.sh
 
+# The local apply script of the prod states with a stub OpenTofu; runs in infra.yml.
+test-infra-timed-apply:
+	tests/cluster/infra_timed_apply_test.sh
+
 test-talos-prod:
 	./tests/cluster/talos_prod_test.sh
 
