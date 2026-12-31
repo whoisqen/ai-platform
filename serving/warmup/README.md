@@ -18,7 +18,7 @@ The output is JSON, which Helm reads as a values file. The prompts are visible i
 
 Not covered:
 
-- No Application passes `warmupPrompts` yet, because there are no `prod` applications. The demo assistants use `local-chat` and produce nothing for the `prod` models.
+- No Application passes `warmupPrompts` yet, the `prod` ones included. The demo assistants use `local-chat` and produce nothing for the `prod` models.
 - Only the default chat template switches are warmed, not the variants. Tool definitions are not sent, so requests with tools may reuse only part of the prefix.
 - Closed department prompts are not warmed on `qwen-shared` for the night fallback.
 - Embedding models, `llamacpp` and the simulator are checked by `/health` only.
