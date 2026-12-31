@@ -112,3 +112,44 @@
 ### Open after the route decision
 
 - `code` now targets DeepSeek, which supersedes `qwen-code` as its model. The `qwen-code` entry, the `code` pool and the `qwen-shared` fallback to it remain in the contract, schedule, alerts and Datadog; whether to retire the pool or keep it as a fallback is undecided.
+
+### Semantic cache: evaluation of vLLM Semantic Router (T044)
+
+Evaluated on 2026-12-31 by reading the sources of [vLLM Semantic Router v0.5.0](https://github.com/vllm-project/semantic-router/tree/v0.5.0) (commit `c7973f0a`, Apache-2.0), [Envoy Gateway v1.10.1](https://github.com/envoyproxy/gateway/tree/v1.10.1) and [Agent Router v1.3.0](https://github.com/envoyproxy/ai-gateway/tree/v1.3.0). Nothing was run.
+
+**Decision**: Use the `response_cache` plugin of the router as an Envoy external processor, on a second, internal gateway behind the model gateway. One listener and one router instance per department. Disabled by default.
+
+```text
+client -> gateway "models": token, department and model check, mark
+            -> gateway "models-cache", listener of the department: cache router of the department
+                 -> Qwen
+```
+
+**Why not on the model gateway**:
+
+- Envoy Gateway [orders its filters](https://github.com/envoyproxy/gateway/blob/v1.10.1/internal/xds/translator/httpfilters.go) as JWT, external processor, then RBAC, and a cache hit is answered by the processor. A cached answer would reach the caller before authorization.
+- `EnvoyProxy.filterOrder` can move RBAC before the processor. It does not fix the second problem: Agent Router selects the model route after reading the body, when the filter chain is already built. Which per-route processor runs then depends on the headers of the incoming request, which the client controls. This follows from Envoy filter chain creation and was not observed.
+
+With a second hop the model gateway has no cache filter at all. A request reaches the cache only after every filter of the model gateway, RBAC included, has passed it.
+
+**Separation**: a department has its own listener, port, router instance and memory store. The listener is chosen by the model gateway rule, never by a request header. Entries are not shared even if the router's own `scope: tenant` partitioning is wrong.
+
+| Question | What v0.5.0 provides | What the platform adds |
+| --- | --- | --- |
+| Agent Router | An external processor with an OpenAI request and response | The router is behind a plain HTTPRoute, and a hit returns to Agent Router as an ordinary backend response |
+| Similarity | `semantic.match.recall.min_similarity`, a cosine; system prompt, history and parameters must be equal for a semantic hit | 0.95, to be measured (T049) |
+| Departments | `scope: tenant` partitions by the `x-authz-tenant-id` header | Separate instances; the model gateway accepts the header only with that group |
+| Eligibility | No notion of access-restricted documents | A request mark matched by the model gateway |
+| Agent tool calls | Tools only narrow the cache key | A decision that excludes requests with tools or tool results (`conversation` signal) |
+| Client controls | `x-vsr-cache-control` and `x-vsr-skip-processing` headers | Removed at the cache gateway, with the `x-authz-*` identity headers |
+| TTL | `ttl_seconds` per decision | 3600, an assumption |
+| Invalidation | `revision` values are part of the key; the epoch API is per replica and lost on restart | `revision.cache_epoch` carries the index revision |
+| False hits | A lexical negation guard for English only | The test set has Ukrainian pairs (T045) |
+
+**Alternatives considered**: An own cache service (rejected: constitution VII). One router for all departments, separated only by `scope: tenant`: fewer processes, but separation then depends on the router and on a request header. `mode: exact` only: paraphrases would miss, which US6 requires; it is the fallback if the thresholds are missed.
+
+**Cost**: One more Envoy and five router processes, each with its embedding model, and one more hop for marked requests.
+
+**Not verified**: Anything on a live cluster; streaming and replayed answers through both gateways; whether the router keeps `chat_template_kwargs` and `priority` when it re-encodes a request; whether Agent Router adds anything to the cache gateway's Envoy; the chart and image of v0.5.0; its embedding model on Ukrainian and its download without internet access; whether the router keeps prompts out of its logs and metrics.
+
+**Open**: The router is not deployed by this repository (chart, pinned images, Kyverno signature policy, its ingress rule). Qwen accepts traffic only from the model gateway, so its catalog entry needs an ingress rule for `models-cache` before the cache is enabled. The stage 007 indexer emits no reindex event, so the index revision is raised by hand. The stage 007 chat does not send the mark yet.

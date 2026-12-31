@@ -217,6 +217,7 @@ test-gateway:
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/routing_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/semantic_cache_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/department_test.py
 
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.

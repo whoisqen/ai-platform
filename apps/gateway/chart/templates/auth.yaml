@@ -47,6 +47,39 @@ spec:
             provider: keycloak
             claims:
               - {name: groups, valueType: StringArray, values: {{ toJson $auth.closed.groups }}}
+      {{- with include "gateway.semanticCache" . | fromYaml }}
+      {{- $cache := . }}
+      # A department header is accepted only from a token with that group; it selects a semantic cache.
+      {{- range $department := $cache.departments }}
+      {{- if not (has $department (index $auth.models $cache.model)) }}
+      {{- fail (printf "semantic-cache.yaml: %s may not call %s" $department $cache.model) }}
+      {{- end }}
+      - name: semantic-cache-{{ $department }}
+        action: Allow
+        cel: "metadata.filter_metadata['envoy.filters.http.jwt_authn']['keycloak']['exp'] > 0.0"
+        operation:
+          methods: [POST]
+          path: {type: Exact, value: /v1/chat/completions}
+        principal:
+          headers:
+            - {name: x-ai-eg-model, values: [{{ $cache.model | quote }}]}
+            - {name: {{ $cache.departmentHeader }}, values: [{{ $department | quote }}]}
+          jwt:
+            provider: keycloak
+            claims:
+              - {name: groups, valueType: StringArray, values: [{{ $department | quote }}]}
+      {{- end }}
+      - name: semantic-cache-foreign-department
+        action: Deny
+        principal:
+          headers:
+            - {name: x-ai-eg-model, values: [{{ $cache.model | quote }}]}
+            - {name: {{ $cache.departmentHeader }}, values: {{ toJson $cache.departments }}}
+          jwt:
+            provider: keycloak
+            claims:
+              - {name: groups, valueType: StringArray, values: {{ toJson (index $auth.models $cache.model) }}}
+      {{- end }}
       {{- range $model, $groups := $auth.models }}
       - name: {{ $model }}
         action: Allow

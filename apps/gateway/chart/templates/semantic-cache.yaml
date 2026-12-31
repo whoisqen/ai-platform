@@ -1,0 +1,332 @@
+{{- with include "gateway.semanticCache" . | fromYaml }}
+{{- $cache := . }}
+{{- if not $cache.indexRevision }}
+{{- fail "semantic-cache.yaml: indexRevision is empty" }}
+{{- end }}
+{{- $fallback := $.Files.Get "fallback.yaml" | fromYaml }}
+{{- $affinity := $.Files.Get "affinity.yaml" | fromYaml }}
+{{- $salts := ($.Files.Get "cache-salt.yaml" | fromYaml).salts }}
+{{- $queue := $.Files.Get "queue.yaml" | fromYaml }}
+{{- $limits := ($.Files.Get "limits.yaml" | fromYaml).reasoning }}
+{{- $request := ($.Files.Get "limits.yaml" | fromYaml).request }}
+{{- $found := dict }}
+{{- range $.Values.departments.models }}
+{{- if eq .name $cache.model }}
+{{- $found = . }}
+{{- end }}
+{{- end }}
+{{- if not $found }}
+{{- fail (printf "semantic-cache.yaml: unknown model %s" $cache.model) }}
+{{- end }}
+{{- $model := $found.backend }}
+{{- $modelNamespace := (index $.Values.departments.backends $model).namespace }}
+{{- $rules := list }}
+{{- range $department := $cache.departments }}
+{{- $match := dict $cache.mark.header $cache.mark.value $cache.departmentHeader $department }}
+{{- /* The cache is first; the model answers directly when the cache path fails. */}}
+{{- $refs := list (dict "backend" (printf "semantic-cache-%s" $department) "server" $model "modelName" $cache.model "kwargs" $found.chatTemplateKwargs) (dict "backend" $model "kwargs" $found.chatTemplateKwargs) }}
+{{- $rules = append $rules (dict "model" $cache.model "name" (printf "%s-%s" $cache.model $department) "headers" $match "refs" $refs) }}
+{{- /* Variants such as reasoning must stay more specific than the cache rule and skip the cache. */}}
+{{- range $i, $variant := $found.variants }}
+{{- $refs := list (dict "backend" $model "kwargs" $variant.chatTemplateKwargs) }}
+{{- $rules = append $rules (dict "model" $cache.model "name" (printf "%s-%s-%d" $cache.model $department $i) "headers" (merge (deepCopy $match) $variant.headers) "refs" $refs) }}
+{{- end }}
+{{- end }}
+# Marked requests of a department; the token check of the Gateway runs before any of them leaves it.
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIGatewayRoute
+metadata:
+  name: models-semantic-cache
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
+  rules:
+    {{- range $rule := $rules }}
+    {{- include "gateway.rule" (dict "rule" $rule "salts" $salts "queue" $queue "limits" $limits "timeout" $request.timeout "files" $.Files) | nindent 4 }}
+    {{- end }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: models-semantic-cache
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: models-semantic-cache}
+  loadBalancer:
+    type: ConsistentHash
+    consistentHash:
+      type: Headers
+      headers:
+        - {name: {{ $affinity.header }}}
+  retry:
+    {{- $retry := deepCopy $fallback.retry }}
+    {{- /* The cache gateway answers 500 when its router is down. */}}
+    {{- $_ := set $retry.retryOn "httpStatusCodes" (prepend $retry.retryOn.httpStatusCodes 500) }}
+    {{- toYaml $retry | nindent 4 }}
+  timeout:
+    tcp:
+      connectTimeout: {{ $fallback.connectTimeout }}
+{{- range $i, $department := $cache.departments }}
+{{- $port := add (int $cache.firstPort) $i }}
+{{- $router := printf "semantic-cache-router-%s" $department }}
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIServiceBackend
+metadata:
+  name: semantic-cache-{{ $department }}
+spec:
+  schema:
+    name: OpenAI
+  backendRef:
+    group: gateway.envoyproxy.io
+    kind: Backend
+    name: semantic-cache-{{ $department }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: semantic-cache-{{ $department }}
+spec:
+  endpoints:
+    - fqdn:
+        hostname: models-cache.{{ $.Release.Namespace }}.svc.cluster.local
+        port: {{ $port }}
+---
+# The listener, not a request header, decides which department's cache answers.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: models-cache-{{ $department }}
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models-cache, sectionName: {{ $department }}}
+  rules:
+    - matches:
+        - path: {type: Exact, value: /v1/chat/completions}
+      backendRefs:
+        - {group: gateway.envoyproxy.io, kind: Backend, name: {{ $model }}, port: 8000}
+      timeouts:
+        request: {{ $request.timeout }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: models-cache-{{ $department }}
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: models-cache-{{ $department }}}
+  extProc:
+    - backendRefs:
+        - {group: gateway.envoyproxy.io, kind: Backend, name: {{ $router }}, port: {{ $cache.router.port }}}
+      # Closed: the model cannot serve the public name, so the model gateway retries it directly.
+      failOpen: false
+      messageTimeout: {{ $cache.router.messageTimeout }}
+      processingMode:
+        request: {body: Buffered}
+        response: {body: Buffered}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: {{ $router }}
+spec:
+  appProtocols: [gateway.envoyproxy.io/h2c]
+  endpoints:
+    - fqdn:
+        hostname: {{ $router }}.{{ $cache.router.namespace }}.svc.cluster.local
+        port: {{ $cache.router.port }}
+---
+# Router configuration of one department; the public name is an entrypoint, so the decision applies.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $router }}
+  namespace: {{ $cache.router.namespace }}
+data:
+  config.yaml: |
+    version: v0.5
+    listeners: []
+    providers:
+      defaults:
+        model: {{ $model }}
+      models:
+        - name: {{ $model }}
+          backend_refs:
+            - name: {{ $model }}
+              provider: vllm
+              endpoint: {{ $model }}.{{ $modelNamespace }}.svc.cluster.local:8000
+    recipes:
+      - name: default
+        signals:
+          conversation:
+            - name: has_tools
+              feature: {type: exists, source: {type: tool_definition}}
+            - name: has_tool_calls
+              feature: {type: exists, source: {type: assistant_tool_call}}
+            - name: has_tool_results
+              feature: {type: exists, source: {type: message, role: tool}}
+        decisions:
+          - name: repeated-question
+            description: Questions without agent tools
+            priority: 1
+            rules:
+              operator: AND
+              conditions:
+                {{- range list "has_tools" "has_tool_calls" "has_tool_results" }}
+                - {operator: NOT, conditions: [{type: conversation, name: {{ . }}}]}
+                {{- end }}
+            modelRefs:
+              - {model: {{ $model }}, use_reasoning: false}
+            plugins:
+              - type: response_cache
+                configuration:
+                  enabled: true
+                  mode: exact_then_semantic
+                  scope: tenant
+                  ttl_seconds: {{ $cache.ttlSeconds | int }}
+                  revision: {cache_epoch: {{ $cache.indexRevision | toString | quote }}}
+                  semantic:
+                    match:
+                      recall: {top_k: 3, min_similarity: {{ $cache.similarity }}}
+    entrypoints:
+      - model_names: [{{ $cache.model | quote }}]
+        recipe: default
+        default: true
+    global:
+      stores:
+        response_cache:
+          backend_type: memory
+          max_entries: {{ $cache.maxEntries | int }}
+          ttl_seconds: {{ $cache.ttlSeconds | int }}
+{{- end }}
+---
+# Internal gateway of the semantic cache: a ClusterIP that only the model gateway may reach.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: models-cache
+spec:
+  concurrency: 2
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 1
+        container:
+          image: {{ $.Values.images.envoy }}
+          resources:
+            {{- toYaml $.Values.resources.envoy | nindent 12 }}
+      envoyService:
+        name: models-cache
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: models-cache
+spec:
+  gatewayClassName: ai-gateway
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: models-cache
+  listeners:
+    {{- range $i, $department := $cache.departments }}
+    - name: {{ $department }}
+      protocol: HTTP
+      port: {{ add (int $cache.firstPort) $i }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+    {{- end }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: models-cache
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models-cache}
+  connection:
+    bufferLimit: {{ $request.maxBodyBytes }}
+  timeout:
+    http:
+      streamIdleTimeout: {{ $request.timeout }}
+  # Identity and cache controls the router would trust from a client.
+  headers:
+    earlyRequestHeaders:
+      remove: [x-authz-user-id, x-authz-user-groups, x-authz-team-id, x-vsr-cache-control, x-vsr-skip-processing, x-vllm-priority]
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: models-cache
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: models-cache}
+  loadBalancer:
+    type: ConsistentHash
+    consistentHash:
+      type: Headers
+      headers:
+        - {name: {{ $affinity.header }}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: envoy-models-cache
+spec:
+  podSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-name: models-cache
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: models
+      ports:
+        {{- range $i, $department := $cache.departments }}
+        - {protocol: TCP, port: {{ add (int $cache.firstPort) $i }}}
+        {{- end }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels:
+              control-plane: envoy-gateway
+      ports:
+        - {protocol: TCP, port: 18000}
+    {{- range $department := $cache.departments }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $cache.router.namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: semantic-router
+              app.kubernetes.io/instance: semantic-cache-router-{{ $department }}
+      ports:
+        - {protocol: TCP, port: {{ $cache.router.port }}}
+    {{- end }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $modelNamespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: model-server
+              app.kubernetes.io/instance: {{ $model }}
+      ports:
+        - {protocol: TCP, port: 8000}
+{{- end }}
