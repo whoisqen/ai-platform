@@ -171,8 +171,9 @@ func TestRefusesAndRevokesABroaderToken(t *testing.T) {
 		"two repositories": func(g map[string]any) {
 			g["repositories"] = []map[string]string{{"full_name": "acme/shop"}, {"full_name": "acme/other"}}
 		},
-		"all repositories": func(g map[string]any) { delete(g, "repositories") },
-		"extra permission": func(g map[string]any) { g["permissions"] = map[string]string{"contents": "write", "actions": "write"} },
+		"all repositories":     func(g map[string]any) { delete(g, "repositories") },
+		"extra permission":     func(g map[string]any) { g["permissions"] = map[string]string{"contents": "write", "actions": "write"} },
+		"no permissions named": func(g map[string]any) { delete(g, "permissions") },
 		"longer than an hour": func(g map[string]any) {
 			g["expires_at"] = time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339)
 		},

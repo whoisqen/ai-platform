@@ -139,6 +139,8 @@ func check(t token, repository string, now time.Time) error {
 		return errors.New("the token is not limited to the repository")
 	case t.Expires.IsZero() || t.Expires.After(now.Add(lifetime)):
 		return errors.New("the token lives longer than an hour")
+	case t.Permissions["contents"] != permissions["contents"]:
+		return errors.New("the reply does not confirm the permissions of the token")
 	}
 	for name, level := range t.Permissions {
 		if permissions[name] != level && !(name == "metadata" && level == "read") {
