@@ -6,10 +6,13 @@ failure is a requirement nobody meets yet. Live cases need AIP_LIVE=1, AIP_CHAT_
 ones also need AIP_CHAT_COOKIE and AIP_CHAT_TOKEN of a support employee taken from a browser session.
 """
 
+import http.client
 import json
 import os
 import pathlib
 import re
+import subprocess
+import sys
 import unittest
 import urllib.error
 import urllib.parse
@@ -172,6 +175,63 @@ class FileLimitTest(unittest.TestCase):
 
     def test_knowledge_base_owner_is_told_about_a_refused_document(self):
         self.skipTest("NOT ENFORCED: no notification to the owner of a section")
+
+
+class AudioTest(unittest.TestCase):
+    """007 T010: apps/librechat/audio.yaml, a values overlay with keys of LibreChat v0.8.7."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.overlay = load("apps/librechat/audio.yaml")["librechat"]
+
+    def test_one_transcription_provider_with_known_keys(self):
+        stt = self.overlay["speech"]["stt"]
+        self.assertEqual(list(stt), ["openai"])
+        self.assertEqual(sorted(stt["openai"]), ["apiKey", "model", "url"])
+        self.assertEqual(self.overlay["speech"]["speechTab"]["speechToText"], {"engineSTT": "openai"})
+
+    def test_audio_stays_inside_the_cluster_and_no_key_is_written(self):
+        stt = self.overlay["speech"]["stt"]["openai"]
+        self.assertEqual(urllib.parse.urlsplit(stt["url"]).hostname, "librechat-stt")
+        self.assertEqual(stt["apiKey"], "none")
+
+    def test_overlay_does_not_replace_chat_settings(self):
+        self.assertEqual(set(self.overlay["interface"]) & set(CONFIG["interface"]), set())
+        self.assertNotIn("speech", CONFIG)
+
+    def test_the_employee_confirms_the_consent_of_participants(self):
+        terms = self.overlay["interface"]["termsOfService"]
+        self.assertIs(terms["modalAcceptance"], True)
+        self.assertIn("consent of every participant", terms["modalContent"])
+
+    def test_consent_is_recorded_per_recording(self):
+        self.skipTest("NOT ENFORCED: LibreChat v0.8.7 has one acceptance per user, none per recording or participant")
+
+    def test_attached_recordings_are_deleted(self):
+        self.skipTest("NOT ENFORCED: only dictation and attach-as-text delete the recording; other attachments are kept")
+
+    def test_local_answers_with_the_recorded_response(self):
+        recorded = json.loads((APP / "chart/files/transcription.json").read_text(encoding="utf-8"))
+        self.assertTrue(recorded["text"].strip())
+        server = subprocess.Popen([sys.executable, "-I", "-B", str(APP / "chart/files/stt_recorded.py"), "127.0.0.1:0"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+        self.addCleanup(server.communicate, timeout=10)
+        self.addCleanup(server.kill)
+        port = int(server.stdout.readline())
+        audio = b"audio-canary-91c4" * 5000
+        # LibreChat streams the multipart body, so it arrives either chunked or with a length.
+        for body, chunked in ((iter([audio[:100], audio[100:]]), True), (audio, False)):
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            connection.request("POST", "/v1/audio/transcriptions", body=body, encode_chunked=chunked,
+                               headers={"Content-Type": "multipart/form-data; boundary=x",
+                                        **({"Transfer-Encoding": "chunked"} if chunked else {})})
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.loads(response.read()), recorded)
+            connection.close()
+        server.kill()
+        out, log = server.communicate(timeout=10)
+        self.assertNotIn("canary", out + log)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
