@@ -629,3 +629,9 @@ test-no-prompts:
 # Needs promtool on PATH; AIP_LIVE=1 adds the panel queries against Prometheus of the demo cluster.
 test-gateway-dashboard:
 	tests/observability/gateway_dashboard_test.sh
+
+# Needs kyverno on PATH; AIP_LIVE=1 adds probes from test pods on the local cluster.
+test-network-policies:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(NETWORK_VENV)/bin:$$PATH" tests/network/policies_test.sh
