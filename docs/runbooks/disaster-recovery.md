@@ -86,11 +86,13 @@ restore=$(login openbao-restore)
 if { printf '%s\n' "$restore"; cat "$snapshot"; } | kubectl -n openbao exec -i openbao-0 -- \
   sh -c 'read -r BAO_TOKEN; export BAO_TOKEN; bao operator raft snapshot restore -force /dev/stdin'; then
   kubectl -n openbao delete pod openbao-0
+  unset admin restore
 else
   echo 'The restore failed: removing the temporary access' >&2
   remove_restore_access
+  unset admin restore
+  false  # report the failed restore
 fi
-unset admin restore
 ```
 
 The restored data replaces the policies and roles, so the temporary role disappears with it. Check `bao status` in the new pod: `Sealed false`. A copy taken while a restore role existed brings it back, so run `remove_restore_access` once the new pod is unsealed.

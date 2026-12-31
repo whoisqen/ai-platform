@@ -105,7 +105,8 @@ class DisasterRunbookTest(unittest.TestCase):
         script = self.blocks("Restore the OpenBao snapshot")[0]
         _, log, _ = self.run_block(script)
         self.assertIn("delete pod openbao-0", log)
-        _, log, _ = self.run_block(script, RESTORE_STATUS="1")
+        status, log, _ = self.run_block(script, RESTORE_STATUS="1")
+        self.assertNotEqual(status, 0, "a failed restore must not look successful")
         self.assertNotIn("delete pod openbao-0", log)
         self.assertIn("bao delete auth/kubernetes/role/openbao-restore", log)
         self.assertIn("bao policy delete openbao-restore", log)
