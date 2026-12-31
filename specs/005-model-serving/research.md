@@ -172,3 +172,18 @@ So FR-009 is not met by configuring Agent Router alone. The choice between an en
 **Two replicas**: the model gateway runs two Envoy replicas, preferably on different nodes, with a disruption budget of one. Envoy limits are counted per replica, so twice the `reasoning` concurrency limit can now run (T053).
 
 **Not verified**: scheduling, rollout and conversation affinity with two replicas on a live cluster.
+
+### Thinking mode of Qwen4-35B-A3B (T050)
+
+Checked on 2026-12-31 by reading the sources of [vLLM v0.36.0](https://github.com/vllm-project/vllm/tree/v0.36.0) (commit `770a0d5e`), the pinned version. Nothing was run. The checkpoint files could not be read: Hugging Face is not reachable from the session that did this check.
+
+**On the server side** (`vllm/renderers/qwen4.py`, `vllm/parser/qwen4.py`, `vllm/config/model.py`):
+
+- For the architecture `Qwen4MoeForConditionalGeneration` vLLM selects the `qwen4` tokenizer mode by itself. The prompt is then built by the checkpoint's own encoder, and a Jinja chat template is refused.
+- A request switches the mode with `chat_template_kwargs`. Thinking is on by default. `enable_thinking: false` turns it off; `thinking` is accepted as the same switch and wins over `enable_thinking`.
+- `reasoning_effort` `off` or `none` also turns thinking off in the `qwen4` parser, and `none` reaches the encoder as `off`.
+- vLLM passes the encoder only the arguments its `apply_chat_template` declares by name. Any other is dropped without an error.
+
+**Gateway**: `routes.yaml` sends `enable_thinking: false` on `general` and `qwen-closed`, `true` with the `x-reasoning: on` header and on fallback from DeepSeek, and removes `reasoning_effort` from the body. These are the switches the server expects, so no change is made.
+
+**Not verified**: the architecture of the pinned checkpoint, and that its encoder declares `enable_thinking`. If it does not, the model keeps thinking while the parser assumes it does not, and the reasoning is returned as the answer. Before the first rollout, render a request with `enable_thinking: false` with the pinned tokenizer (vLLM `/tokenize` accepts `chat_template_kwargs`): the prompt must end with an empty `<think></think>` block.
