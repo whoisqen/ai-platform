@@ -80,8 +80,11 @@ restore() { # directory kind suffix section
   copy=$(newest_copy "$1/$2" "$3")
   block=$(runbook_block "$4")
   [[ $block == *"path/to/copy.$3"* ]] || fail "section '$4' does not take path/to/copy.$3"
+  # the path goes into shell commands, so it is quoted for the shell
+  printf -v copy '%q' "$copy"
+  block=${block//path\/to\/copy.$3/"$copy"}
   bash -c "set -euo pipefail
-${block//path\/to\/copy.$3/$copy}" || fail "$2: the restore commands of the runbook failed"
+$block" || fail "$2: the restore commands of the runbook failed"
 }
 
 control_of() { # kind
@@ -106,6 +109,9 @@ restore_and_verify() { # directory-with-<kind>/-subdirectories expected-control-
     IFS=: read -r kind suffix section <<<"$entry"
     restore "$1" "$kind" "$suffix" "$section"
     if [[ $kind == openbao ]]; then
+      # the deleted pod may not be created again yet, and a wait for its readiness would fail at once
+      kubectl -n openbao wait --for=create pod/openbao-0 --timeout=300s >/dev/null ||
+        fail "openbao-0 is not created again after the restore"
       kubectl -n openbao wait --for=condition=Ready pod/openbao-0 --timeout=300s >/dev/null ||
         fail "openbao-0 is not Ready after the restore"
     fi
@@ -163,7 +169,10 @@ set -euo pipefail
 case " $* " in
   *" create token "*) echo stub-jwt ;;
   *" get pod "*) echo pod/keycloak-db-1 ;;
-  *" delete pod openbao-0 "* | *" wait "*) ;;
+  # like a StatefulSet, the deleted pod does not exist until it is waited for by creation
+  *" delete pod openbao-0 "*) touch "$STUB_TARGET/openbao-gone" ;;
+  *" wait --for=create pod/openbao-0 "*) rm -f "$STUB_TARGET/openbao-gone" ;;
+  *" wait "*) [[ ! -f $STUB_TARGET/openbao-gone ]] || { echo "Error from server (NotFound): openbao-0" >&2; exit 1; } ;;
   *" exec "*)
     while [[ $1 != -- ]]; do shift; done
     shift
@@ -230,21 +239,22 @@ STUB
   backup openbao "$jobs/cronjob.yaml" snapshot openbao
   backup mongodb "$jobs/mongodb.yaml" dump 6h/mongodb
 
-  # one directory per kind, as downloaded from the bucket
-  mkdir -p "$work/copies/postgres" "$work/copies/openbao" "$work/copies/mongodb"
-  cp "$work/s3/backups/6h/postgres/keycloak-db/"* "$work/copies/postgres/"
-  cp "$work/s3/backups/openbao/"* "$work/copies/openbao/"
-  cp "$work/s3/backups/6h/mongodb/"* "$work/copies/mongodb/"
+  # one directory per kind, as downloaded from the bucket; the operator's path may hold spaces
+  local copies="$work/downloaded copies"
+  mkdir -p "$copies/postgres" "$copies/openbao" "$copies/mongodb"
+  cp "$work/s3/backups/6h/postgres/keycloak-db/"* "$copies/postgres/"
+  cp "$work/s3/backups/openbao/"* "$copies/openbao/"
+  cp "$work/s3/backups/6h/mongodb/"* "$copies/mongodb/"
 
   export PGHOST=$work/second PGUSER=postgres
   export MONGO_INITDB_ROOT_USERNAME=root MONGO_INITDB_ROOT_PASSWORD=stub
 
   # a damaged copy must be rejected before it reaches a database
-  cp "$work/copies/postgres/"* "$work/corrupt/"
+  cp "$copies/postgres/"* "$work/corrupt/"
   printf 'x' >>"$(find "$work/corrupt" -name '*.dump')"
   if (newest_copy "$work/corrupt" dump) >/dev/null 2>&1; then fail "a damaged copy passes the checksum"; fi
 
-  restore_and_verify "$work/copies" "$control"
+  restore_and_verify "$copies" "$control"
   if (require_empty) >/dev/null 2>&1; then fail "a restore over existing data is allowed"; fi
 )
 
