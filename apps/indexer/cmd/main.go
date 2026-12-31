@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -26,11 +28,14 @@ import (
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/index"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/pipeline"
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/queue"
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/reconcile"
 )
 
 const (
 	pollEvery = 2 * time.Minute
 	idle      = 2 * time.Second
+	// Reconciliation starts at this hour, UTC.
+	nightHour = 2
 	// Long enough for a first clone.
 	graphTimeout = 10 * time.Minute
 )
@@ -201,6 +206,34 @@ func env(name, fallback string) (string, error) {
 	return "", fmt.Errorf("%s is required", name)
 }
 
+func untilNight(now time.Time) time.Duration {
+	now = now.UTC()
+	next := time.Date(now.Year(), now.Month(), now.Day(), nightHour, 0, 0, 0, time.UTC)
+	if !next.After(now) {
+		next = next.AddDate(0, 0, 1)
+	}
+	return next.Sub(now)
+}
+
+func reconcileNightly(ctx context.Context, r *reconcile.Reconciler, m *metrics, log *slog.Logger) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(untilNight(r.Now())):
+		}
+		result, err := r.Run(ctx)
+		if err != nil && ctx.Err() == nil {
+			log.Error("reconciliation incomplete", "error", err)
+		}
+		// A partial run says nothing about the documents it could not read.
+		if err == nil {
+			m.reconciled(result.Ratio())
+		}
+		log.Info("reconciled", "documents", result.Documents, "mismatched", result.Mismatched)
+	}
+}
+
 func run(ctx context.Context, log *slog.Logger) error {
 	var missing []error
 	need := func(name, fallback string) string {
@@ -241,17 +274,39 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	vectors := &index.Qdrant{URL: qdrant, APIKey: os.Getenv("QDRANT_API_KEY"), Collection: collection}
 	indexer := &pipeline.Indexer{
 		Sources:   sources,
 		Store:     store,
-		Index:     &index.Qdrant{URL: qdrant, APIKey: os.Getenv("QDRANT_API_KEY"), Collection: collection},
+		Index:     vectors,
 		Model:     &embed.HTTP{BaseURL: embeddings, APIKey: os.Getenv("EMBEDDINGS_API_KEY"), ModelName: model},
 		ModelName: model, ModelVersion: version,
 		Now: time.Now, Log: log,
 		Collection: collection,
 	}
 
+	var names []string
+	for _, source := range sources {
+		names = append(names, source.Name)
+	}
+	measured := newMetrics(store.Lag, time.Now, names)
 	var workers sync.WaitGroup
+	// Metrics are served only when an address is set.
+	if address := os.Getenv("INDEXER_METRICS_ADDR"); address != "" {
+		listener, err := net.Listen("tcp", address)
+		if err != nil {
+			return fmt.Errorf("listen for metrics: %w", err)
+		}
+		mux := http.NewServeMux()
+		mux.Handle("GET /metrics", measured)
+		server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		context.AfterFunc(ctx, func() { _ = server.Close() })
+		workers.Go(func() {
+			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+				log.Error("metrics stopped", "error", err)
+			}
+		})
+	}
 	// The second worker takes only urgent events, which never call the model, so removals do not wait.
 	for _, maxPriority := range []int{queue.Normal, queue.Urgent} {
 		workers.Go(func() {
@@ -286,9 +341,18 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	// Each source has its own loop, so a slow one delays only itself.
 	for _, source := range sources {
-		every(source.Name, func(ctx context.Context) error { return indexer.PollSource(ctx, source) })
+		every(source.Name, func(ctx context.Context) error {
+			err := indexer.PollSource(ctx, source)
+			if err == nil {
+				measured.polled(source.Name)
+			}
+			return err
+		})
 	}
 	every("removed sources", indexer.PurgeRemoved)
+	workers.Go(func() {
+		reconcileNightly(ctx, &reconcile.Reconciler{Indexer: indexer, Index: vectors, Now: time.Now}, measured, log)
+	})
 	if rebuild != nil {
 		every("graph", rebuild)
 	}
@@ -300,15 +364,19 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	start := run
-	if len(os.Args) > 1 {
-		if len(os.Args) != 2 || os.Args[1] != "graph-once" {
-			log.Error("unknown arguments", "usage", "indexer [graph-once]")
-			os.Exit(2)
-		}
-		start = graphOnce
+	var err error
+	switch {
+	case len(os.Args) == 1:
+		err = run(ctx, log)
+	case os.Args[1] == "versions":
+		err = runVersions(ctx, log, os.Args[2:])
+	case len(os.Args) == 2 && os.Args[1] == "graph-once":
+		err = graphOnce(ctx, log)
+	default:
+		log.Error("unknown arguments", "usage", "indexer [graph-once] | "+versionsUsage)
+		os.Exit(2)
 	}
-	if err := start(ctx, log); err != nil {
+	if err != nil {
 		log.Error("indexer stopped", "error", err)
 		os.Exit(1)
 	}

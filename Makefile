@@ -477,7 +477,7 @@ test-neo4j:
 NEO4J_TEST_IMAGE := docker.io/library/neo4j:5.26.35-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
 
 # Builds the graph with the indexer and reads it through the graph server; stops only what it started.
-test-knowledge:
+test-knowledge: test-leaks
 	NEO4J_TEST_IMAGE="$(NEO4J_TEST_IMAGE)" python3 -B tests/knowledge/graph_test.py
 
 CHAT_VENV := .local/venv-chat
@@ -509,6 +509,11 @@ test-mcp-servers:
 # AIP_CONTAINER=1 adds PostgreSQL in Docker, the collector and the archive job.
 test-agent-audit:
 	python3 -B tests/agent/audit_test.py
+
+# Offline: real servers against fakes; needs Go and openssl. index_test.py runs only with INDEXER_TEST_DATABASE_URL.
+test-leaks:
+	python3 -B tests/knowledge/leak_test.py
+	python3 -B tests/knowledge/index_test.py
 
 # Builds the actions server and drives its drafts and confirmations against the imitations.
 test-actions:

@@ -28,4 +28,13 @@ func TestLiveQdrantWrites(t *testing.T) {
 	if err := q.SetGroups(ctx, "docs/support/revoked.md", []string{"management"}); err != nil {
 		t.Fatal(err)
 	}
+	stored, err := q.Scan(ctx)
+	if err != nil || len(stored) != 3 {
+		t.Fatalf("scan: %d chunks, %v", len(stored), err)
+	}
+	for _, s := range stored {
+		if s.DocID != "docs/"+s.Path || s.Source != "docs" || len(s.Groups) != 1 {
+			t.Errorf("scanned chunk %+v", s)
+		}
+	}
 }

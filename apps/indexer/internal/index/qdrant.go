@@ -68,6 +68,40 @@ func (q *Qdrant) SetGroups(ctx context.Context, docID string, groups []string) e
 	return nil
 }
 
+// Scan returns every chunk; a missing collection holds none.
+func (q *Qdrant) Scan(ctx context.Context) ([]Stored, error) {
+	var out []Stored
+	var offset any
+	for {
+		body := map[string]any{"limit": 1000, "with_payload": []string{"doc_id", "source", "path", "groups"}}
+		if offset != nil {
+			body["offset"] = offset
+		}
+		var reply struct {
+			Result struct {
+				Points []struct {
+					ID      string  `json:"id"`
+					Payload Payload `json:"payload"`
+				} `json:"points"`
+				Next any `json:"next_page_offset"`
+			} `json:"result"`
+		}
+		err := q.fetch(ctx, http.MethodPost, "/points/scroll", body, &reply)
+		if errors.Is(err, errMissing) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("scroll points: %w", err)
+		}
+		for _, p := range reply.Result.Points {
+			out = append(out, Stored{ID: p.ID, DocID: p.Payload.DocID, Source: p.Payload.Source, Path: p.Payload.Path, Groups: p.Payload.Groups})
+		}
+		if offset = reply.Result.Next; offset == nil {
+			return out, nil
+		}
+	}
+}
+
 func (q *Qdrant) ensure(ctx context.Context, size int) error {
 	if q.ready.Load() {
 		return nil
@@ -93,6 +127,11 @@ func (q *Qdrant) ensure(ctx context.Context, size int) error {
 }
 
 func (q *Qdrant) call(ctx context.Context, method, path string, body any) error {
+	return q.fetch(ctx, method, path, body, nil)
+}
+
+// fetch sends one request and decodes the response into reply, unless it is nil.
+func (q *Qdrant) fetch(ctx context.Context, method, path string, body, reply any) error {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -119,12 +158,16 @@ func (q *Qdrant) call(ctx context.Context, method, path string, body any) error 
 		return fmt.Errorf("call qdrant: %w", err)
 	}
 	defer response.Body.Close()
-	_, _ = io.Copy(io.Discard, response.Body)
+	defer func() { _, _ = io.Copy(io.Discard, response.Body) }()
 	switch {
 	case response.StatusCode == http.StatusNotFound:
 		return errMissing
 	case response.StatusCode >= 300:
 		return fmt.Errorf("qdrant returned status %d", response.StatusCode)
+	case reply != nil:
+		if err := json.NewDecoder(response.Body).Decode(reply); err != nil {
+			return errors.New("qdrant response is not valid JSON")
+		}
 	}
 	return nil
 }
