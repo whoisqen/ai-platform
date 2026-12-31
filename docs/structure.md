@@ -357,6 +357,9 @@ ai-platform-config/
 │   │       ├── service.yaml               # 005
 │   │       └── scaledobject.yaml          # 006
 │   ├── warmup/                            # 006
+│   │   ├── README.md                      # 006
+│   │   ├── render.py                      # 006 · department prompts for the warm-up
+│   │   └── warmup.py                      # 006
 │   ├── weights/                           # 005
 │   ├── README.md                          # 005
 │   ├── prices.yaml                        # 006
@@ -489,6 +492,8 @@ ai-platform-config/
 │   ├── e2e/                               # 002
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
+│   │   ├── demand_test.py                 # 006
+│   │   ├── night_routes_test.py           # 006
 │   │   ├── fallback_test.py               # 005
 │   │   ├── reasoning_mode_test.py         # 005
 │   │   ├── render.py                      # 005
@@ -561,6 +566,7 @@ ai-platform-config/
 │   │   ├── metrics_test.py                # 006
 │   │   ├── night_shift_test.py            # 006
 │   │   ├── nodes_test.sh                  # 006
+│   │   ├── scale_script_test.py           # 006 · offline run of scale_test.js
 │   │   ├── scale_test.js                  # 006
 │   │   └── schedule_test.py               # 006
 │   ├── secrets/                           # 003

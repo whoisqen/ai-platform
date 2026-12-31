@@ -247,6 +247,9 @@ spec:
                 - {{ .Files.Get "files/warmup.py" | required "files/warmup.py is missing" | quote }}
                 - http://127.0.0.1:8000
                 - {{ $name | quote }}
+                {{- with .Values.warmupPrompts }}
+                - {{ toJson . | quote }}
+                {{- end }}
             timeoutSeconds: 300
             {{- else }}
             httpGet: {path: {{ $health }}, port: http}

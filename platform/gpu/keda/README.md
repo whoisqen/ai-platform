@@ -31,3 +31,5 @@ KEDA 2.21 тестується на Kubernetes 1.34–1.36. Іншу версі�
 Без кластера (потрібен доступ до репозиторію чарта): `mise exec -- tests/gitops/keda_test.sh`.
 
 Наживо в `local` на Kubernetes 1.37 перевірено встановлення й масштабування за чергою з Prometheus (`make demo`). Заборонні напрямки не перевірялись.
+
+Network directions of the scaling services, offline: `make test-scaling-network`. The model server policy is rendered only when `helm` is present; `AIP_LIVE=1 tests/network/scaling_test.sh` also probes a live local cluster. Cluster Autoscaler, Argo Workflows and the night shift form are not installed yet, so they have no rules.

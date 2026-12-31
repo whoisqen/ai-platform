@@ -68,6 +68,7 @@ Rendered only with the token check. One `BackendTrafficPolicy` per model name.
 | File | Effect |
 | --- | --- |
 | `fallback.yaml` | `code` and `reasoning` move from `deepseek` to `qwen-shared` (thinking on) on connect failure, 502 or 503; never the other way |
+| `night-routes.yaml` | `qwen-closed` moves to `qwen-shared` when its pool is not serving, with the separate `cache_salt: closed-departments` |
 | `affinity.yaml` | consistent hash on the `x-conversation-id` request header |
 | `cache-salt.yaml` | `cache_salt: developers` on `code` and `reasoning`; removed from requests to shared models |
 | `limits.yaml` | `reasoning`: concurrent requests (the rest wait); `request`: body up to 200 MiB and 3600 s for a whole answer; values are assumptions |
@@ -110,6 +111,21 @@ Also check on a live router before enabling: questions longer than the embedding
 
 Before enabling: deploy the routers (chart, pinned images, signature policy, ingress from `models-cache` only) and let Qwen accept `models-cache` in its catalog `network.ingressFrom`. Neither is done. Nothing here ran against a router or a live cluster; see the unverified list in research.md. Traffic between the gateways and the routers is not encrypted.
 
+## Pools that are off
+
+`qwen-closed` requests go to `qwen-shared` when the closed pool has no healthy replica, at night or during an outage. The same retry and passive health check as the `deepseek` fallback apply, so connect failures and repeated 502 or 503 also move requests. Department members keep the same access rules, and their requests carry one common `closed-departments` salt: `hr`, `accounting` and `management` share a cache with each other, not with other users of the shared pool.
+
+- `deepseek` uses `fallback.yaml` day and night. There is no code pool (`qwen-code`) in the catalog yet, so it has no daytime replacement by that pool and no route of its own.
+- `local` renders no department routes. Not verified on a live cluster, including the switch with zero endpoints.
+
+## Demand for a stopped model
+
+`metrics.yaml` counts, from the gateway metrics in Prometheus, the successful requests of the last 2 minutes for `code` and `reasoning`, including those the fallback answered. Passed to `serving/chart` as a values file, it adds a KEDA trigger that starts `deepseek` from zero and keeps it awake; the 30 minute cooldown of the chart then applies.
+
+- A request is counted when it finishes, so a long first generation starts the model late.
+- After a Prometheus gap of more than 2 minutes the whole counter counts once and may start the model without new requests.
+- No Application passes this file yet (there are no `prod` applications), and it is not verified on a live cluster.
+
 ## Check
 
 Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
@@ -130,7 +146,8 @@ The gateway has no own code: only configuration, a chart and this file.
 
 - `routes.yaml`: one route per model; `model` equals the catalog entry name in `serving/catalog/`.
 - `auth.yaml`: which groups may call each model name.
-- `metrics.yaml`: which token group becomes the department metric label.
+- `metrics.yaml`: which token group becomes the department metric label, and which requests wake a stopped model.
+- `night-routes.yaml`: the server that replaces a switched-off pool.
 - `chart/`: GatewayClass, Gateway, routes, token check and network policy.
 - `chart/values-local.yaml`: settings of the `local` profile.
 - `file-limits/`: request limits, off until its values file is added ([README](file-limits/README.md)).
