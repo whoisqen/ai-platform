@@ -4,7 +4,7 @@ output "monitors" {
     for key, m in datadog_monitor.this : key => {
       id                  = m.id
       name                = m.name
-      signal              = local.monitors[key].signal
+      signal              = local.routed_monitors[key].signal
       query               = m.query
       message             = m.message
       critical            = m.monitor_thresholds[0].critical
