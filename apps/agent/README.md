@@ -52,7 +52,7 @@ The agent works only in a clone made for it, never in the working clone of the d
 
 ### Taking the agent's branches
 
-Fetch from your working clone, never the other way round, then review before a checkout or a run:
+Fetch from your working clone, never the other way round, then review before a checkout or a run. The fetch needs a Git with the May 2024 security fixes (2.45.1, 2.43.4 and the like, or a distribution backport): without them a command planted in the configuration of the dedicated clone can run during the fetch. `make test-agent` checks the Git of your computer for this.
 
 ```sh
 git fetch --no-tags --no-recurse-submodules "$AGENT_WORKSPACE" agent/task:refs/remotes/agent/task
@@ -61,7 +61,7 @@ git log -p HEAD..agent/task
 
 If the clone belongs to another user, Git refuses the fetch until you allow its `.git` directory: `git config --global --add safe.directory "$AGENT_WORKSPACE/.git"`. With Git 2.43.0 this entry did not allow `git status` inside the clone.
 
-Tested with Git 2.43.0: the fetch did not run a `core.fsmonitor` or an `uploadpack.packObjectsHook` command planted in the configuration of the dedicated clone. Nothing else about fetching from an untrusted clone was tested.
+Tested with Git 2.43.0 (Ubuntu package 1:2.43.0-1ubuntu7.5): the fetch did not run a `core.fsmonitor`, an `uploadpack.packObjectsHook` or a lazy-fetch `remote.<name>.uploadpack` command planted in the configuration of the dedicated clone. Nothing else about fetching from an untrusted clone was tested.
 
 ### What the container does not protect against
 

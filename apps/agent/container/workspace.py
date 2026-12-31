@@ -23,7 +23,8 @@ def write_new(path, text):
 
 
 def create(source, directory):
-    if os.path.lexists(directory):
+    # Path drops a trailing slash, which would hide a dangling link; "" becomes ".".
+    if os.path.lexists(Path(directory)):
         raise Refused(f"{directory} already exists")
     target = Path(directory).resolve()
     for parent in target.parents:

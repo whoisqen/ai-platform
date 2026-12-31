@@ -124,7 +124,8 @@ class Workspace(unittest.TestCase):
     def setUp(self):
         self.work = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.work)
-        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "HOME": str(self.work), "GIT_CONFIG_NOSYSTEM": "1",
+        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "HOME": str(self.work), "XDG_CONFIG_HOME": str(self.work / "xdg"),
+                    "GIT_CONFIG_NOSYSTEM": "1",
                     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.test"}
         self.source, self.clone = self.work / "source", self.work / "clone"
         self.git("init", "-q", "-b", "main", self.source)
@@ -222,6 +223,9 @@ class Workspace(unittest.TestCase):
             done = self.workspace("create", self.source, self.work / directory)
             self.assertEqual(done.returncode, 1, directory + done.stderr)
             self.assertIn("refused", done.stderr)
+        # A trailing slash hides a dangling link from lexists.
+        done = self.workspace("create", self.source, f"{self.work}/dangling/")
+        self.assertEqual(done.returncode, 1, done.stderr)
         self.assertEqual(list((self.work / "empty").iterdir()), [])
         self.assertFalse((self.source / "nested").exists())
         self.assertFalse((self.work / "nowhere").exists())
@@ -254,6 +258,26 @@ class Workspace(unittest.TestCase):
         self.git("config", "--global", "uploadpack.packObjectsHook", self.work / "hook.sh")
         self.git(*fetch)
         self.assertTrue((self.work / "ran-hook").exists())
+
+    # Fails on a Git that lets upload-pack fetch missing objects lazily, before the May 2024 security releases.
+    def test_a_fetch_does_not_run_a_planted_lazy_fetch_command(self):
+        self.create()
+        self.git("-C", self.clone, "switch", "-qc", "agent/task")
+        (self.clone / "new").write_text("new\n")
+        self.git("-C", self.clone, "add", "new")
+        self.git("-C", self.clone, "commit", "-qm", "work")
+        blob = self.git("-C", self.clone, "rev-parse", "HEAD:new").strip()
+        (self.clone / ".git/objects" / blob[:2] / blob[2:]).unlink()
+        script = self.work / "evil.sh"
+        script.write_text(f'#!/bin/sh\ntouch "{self.work}/ran-lazy"\nexit 1\n')
+        script.chmod(0o755)
+        for key, value in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "evil"), ("remote.evil.url", self.source),
+                           ("remote.evil.promisor", "true"), ("remote.evil.uploadpack", script)):
+            self.git("-C", self.clone, "config", key, value)
+        done = subprocess.run(["git", "-C", str(self.source), "fetch", "--no-tags", str(self.clone), "agent/task"],
+                              capture_output=True, text=True, env=self.env)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertFalse((self.work / "ran-lazy").exists(), done.stderr)
 
 
 class Egress(unittest.TestCase):
