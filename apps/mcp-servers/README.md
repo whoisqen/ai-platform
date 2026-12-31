@@ -111,6 +111,33 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 | `.xlsx` with shared strings at the tag limit | 704 MB | 9 s |
 | CSV 99 MB, 3.2 million rows | 24 MB | 12 s |
 
+## infra tools
+
+Read only: every request to a backend is a GET. Groups `developers` and `platform-admins` (server check).
+
+| Tool | Arguments | Response |
+| --- | --- | --- |
+| `infra_state` | `environment`, `kind`, optional `name` | Kubernetes resources of `agent-read` (`platform/security/agent-access/role.yaml`), Argo CD `applications`, OpenTofu `resources` |
+| `infra_logs` | `environment`, `service`, optional `since` (1h, 24h at most) | Last 200 lines per container of at most 5 pods labelled `app.kubernetes.io/name=<service>`, masked by `redact` |
+| `infra_metrics` | `environment`, `service`, optional `since` | Datadog, or Prometheus where no Datadog is configured: metrics and alerts |
+
+Only listed fields leave the server: no environment variables, commands, annotations, Helm values, state outputs or other state attributes. Masking is by pattern and best effort. Errors: `not_found`, `invalid_query`, `unavailable`. Each call is logged with the subject, tool, environment and target.
+
+`MCP_INFRA_CONFIG` names a JSON file; without it every call answers `not_found`. Credentials are files, sent over HTTPS only (plain HTTP is accepted on loopback or without a credential).
+
+```json
+{"environments": {"local": {
+  "kubernetes": {"url": "https://kubernetes.default.svc", "tokenFile": "...", "caFile": "..."},
+  "argocd": {"url": "https://argocd-server.argocd.svc", "tokenFile": "...", "caFile": "..."},
+  "prometheus": {"url": "http://prometheus.monitoring.svc:9090"},
+  "tofuStateFiles": ["/var/lib/infra/services.json"]
+}}}
+```
+
+Another environment uses `"datadog": {"url", "apiKeyFile", "appKeyFile", "cluster"}` instead of `prometheus`. `tofuStateFiles` are `tofu show -json` exports: the server holds no state keys, but an export contains secrets and needs the protection of the state itself.
+
+Not built: the manifests, service account and `ClusterRoleBinding`, a read-only Argo CD account, the job that exports the state, and network rules (Prometheus does not accept these pods). Not verified against real Kubernetes, Argo CD, Datadog or Prometheus; the Datadog tags `kube_app_name` and `service` are assumptions. Local Prometheus has no CPU or memory metrics.
+
 ## Masking secrets in logs
 
 `internal/redact` provides `redact.Text`, which replaces passwords, tokens, keys, cookies and URL credentials with `[REDACTED]`, including ones inside shell commands and URLs. `infra_logs` (T034) must pass the whole log text through it before returning it: a private key spans several lines. Masking is by pattern and best effort, so a secret with no recognisable name, shape or command around it is not found.
