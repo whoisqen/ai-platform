@@ -15,6 +15,7 @@ TOP = "apps|clusters|docs|infra|observability|platform|policies|scripts|serving|
 # Stand-ins that run the runbook blocks without a cluster; every call is logged.
 STUBS = {
     "kubectl": """echo "kubectl $*" >>"$LOG"
+case "$*" in *"delete pod"*) exit "${POD_DELETE_STATUS:-0}" ;; esac
 for arg; do [ "$arg" = token ] && { echo test-jwt; exit 0; }; [ "$arg" = -- ] && break; done
 while [ $# -gt 0 ]; do [ "$1" = -- ] && { shift; exec "$@"; }; shift; done
 """,
@@ -111,6 +112,11 @@ class DisasterRunbookTest(unittest.TestCase):
         self.assertIn("bao delete auth/kubernetes/role/openbao-restore", log)
         self.assertIn("bao policy delete openbao-restore", log)
         self.assertNotIn("test-token", log)
+
+    def test_openbao_pod_that_was_not_deleted_is_not_reported_as_success(self):
+        script = self.blocks("Restore the OpenBao snapshot")[0]
+        status, _, _ = self.run_block(script, POD_DELETE_STATUS="1")
+        self.assertNotEqual(status, 0)
 
     def test_openbao_removal_reports_a_partial_failure_and_lists_what_is_left(self):
         script = "\n".join(self.blocks("Restore the OpenBao snapshot")) + "\nremove_restore_access\n"

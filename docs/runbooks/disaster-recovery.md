@@ -85,8 +85,8 @@ printf '%s\n' "$admin" | kubectl -n openbao exec -i openbao-0 -- sh -c '
 restore=$(login openbao-restore)
 if { printf '%s\n' "$restore"; cat "$snapshot"; } | kubectl -n openbao exec -i openbao-0 -- \
   sh -c 'read -r BAO_TOKEN; export BAO_TOKEN; bao operator raft snapshot restore -force /dev/stdin'; then
-  kubectl -n openbao delete pod openbao-0
   unset admin restore
+  kubectl -n openbao delete pod openbao-0
 else
   echo 'The restore failed: removing the temporary access' >&2
   remove_restore_access
