@@ -625,3 +625,7 @@ test-no-prompts:
 	python3 -m venv $(NO_PROMPTS_VENV)
 	$(NO_PROMPTS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(NO_PROMPTS_VENV)/bin/python -B tests/observability/no_prompts_test.py
+
+# Needs promtool on PATH; AIP_LIVE=1 adds the panel queries against Prometheus of the demo cluster.
+test-gateway-dashboard:
+	tests/observability/gateway_dashboard_test.sh
