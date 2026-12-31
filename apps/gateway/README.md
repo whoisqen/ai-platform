@@ -124,7 +124,7 @@ Before enabling: deploy the routers (chart, pinned images, signature policy, ing
 
 - A request is counted when it finishes, so a long first generation starts the model late.
 - After a Prometheus gap of more than 2 minutes the whole counter counts once and may start the model without new requests.
-- No Application passes this file yet (there are no `prod` applications), and it is not verified on a live cluster.
+- No Application passes this file yet: `clusters/prod/apps/deepseek.yaml` passes neither it nor `serving/schedule.yaml` and does not enable autoscaling. Not verified on a live cluster.
 
 ## Check
 
