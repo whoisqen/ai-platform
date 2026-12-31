@@ -1,20 +1,20 @@
-# Захист гілки main
+# Protection of the main branch
 
-Набір правил GitHub для `main` репозиторію (002 T018, SC-006): зміни лише через pull request, обов'язкові перевірки на актуальній гілці, заборона видалення й force push, без винятків.
+A GitHub ruleset for the `main` branch of the repository (002 T018, SC-006): changes only through a pull request, required checks on an up-to-date branch, deletion and force push forbidden, no exceptions.
 
-Модуль ще не підключений до `infra/envs/` і не застосовувався, тому GitHub його поки не виконує. Власника репозиторію й токен задає провайдер у середовищі (`GITHUB_OWNER`, `GITHUB_TOKEN`); токену потрібне право адміністрування репозиторію.
+The module is not yet wired into `infra/envs/` and has not been applied, so GitHub does not enforce it yet. The repository owner and the token are set by the provider in the environment (`GITHUB_OWNER`, `GITHUB_TOKEN`); the token needs the repository administration permission.
 
-## Обов'язкові перевірки
+## Required checks
 
-`checks`, `infra`, `manifests`, `models`, `secrets`: завдання, які запускаються на кожному pull request. `tofu test` звіряє ці назви з `.github/workflows/`. Новий такий workflow додає назву завдання в `required_checks`.
+`checks`, `infra`, `manifests`, `models`, `secrets`: the jobs that run on every pull request. `tofu test` compares these names with `.github/workflows/`. A new workflow of this kind adds its job name to `required_checks`.
 
-Збірки образів (`images-changed.yml`) не обов'язкові: їхні назви залежать від зміненого образу, тому невдала збірка злиття не блокує.
+Image builds (`images-changed.yml`) are not required: their names depend on the changed image, so a failed build does not block the merge.
 
-## Схвалення
+## Approvals
 
-`required_approvals = 0`: відповідальна людина одна, а GitHub не дає авторові схвалити власний pull request. Схвалення людиною лишається кроком процесу (принцип IX), набір правил його не вимагає. З другим супровідником значення треба підняти.
+`required_approvals = 0`: there is one responsible person, and GitHub does not let authors approve their own pull request. Approval by a person remains a step of the process (principle IX); the ruleset does not require it. With a second maintainer the value must be raised.
 
-## Перевірка
+## Check
 
 ```bash
 make test-infra
