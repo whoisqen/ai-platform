@@ -10,8 +10,11 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/whoisqen/ai-platform/apps/mcp-servers/internal/release"
 )
 
 const (
@@ -35,6 +38,8 @@ type Config struct {
 	QdrantURL, QdrantKey, Collection                                 string
 	EmbeddingsURL, EmbeddingsKey, EmbeddingsModel, EmbeddingsVersion string
 	RerankURL, RerankKey, RerankModel                                string
+	// CandidateCollection is the index in canary; CanaryShare is its percent of conversations: empty, 0, 10 or 100.
+	CandidateCollection, CanaryShare string
 	// Links is a JSON object: source name to the base URL of its documents.
 	Links string
 }
@@ -44,6 +49,8 @@ type Searcher struct {
 	qdrantURL, qdrantKey, collection             string
 	embeddingsURL, embeddingsKey, model, version string
 	rerankURL, rerankKey, rerankModel            string
+	candidate                                    string
+	share                                        int
 	links                                        map[string]*url.URL
 	client                                       *http.Client
 }
@@ -59,7 +66,18 @@ func New(c Config) (*Searcher, error) {
 	if c.Collection == "" {
 		c.Collection = "documents"
 	}
+	share := 0
+	if c.CanaryShare != "" {
+		var err error
+		if share, err = strconv.Atoi(c.CanaryShare); err != nil || share != 0 && share != 10 && share != 100 {
+			return nil, fmt.Errorf("canary share %q is not one of 0, 10, 100", c.CanaryShare)
+		}
+	}
+	if share != 0 && c.CandidateCollection == "" {
+		return nil, errors.New("a canary share needs the candidate collection")
+	}
 	s := &Searcher{
+		candidate: c.CandidateCollection, share: share,
 		qdrantURL: c.QdrantURL, qdrantKey: c.QdrantKey, collection: c.Collection,
 		embeddingsURL: c.EmbeddingsURL, embeddingsKey: c.EmbeddingsKey, model: c.EmbeddingsModel, version: c.EmbeddingsVersion,
 		rerankURL: c.RerankURL, rerankKey: c.RerankKey, rerankModel: c.RerankModel,
@@ -80,6 +98,13 @@ func New(c Config) (*Searcher, error) {
 		s.links[source] = parsed
 	}
 	return s, nil
+}
+
+// forConversation returns the searcher of the index that serves this conversation.
+func (s *Searcher) forConversation(id string) *Searcher {
+	chosen := *s
+	chosen.collection = release.Pick(id, s.share, s.collection, s.candidate)
+	return &chosen
 }
 
 // payload is the part of the indexer's chunk payload that search reads.

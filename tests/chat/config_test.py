@@ -137,7 +137,8 @@ class TokenTest(unittest.TestCase):
         allowed = self.config["mcpSettings"]["allowedAddresses"]
         for name, server in servers.items():
             self.assertEqual(server["type"], "streamable-http")
-            self.assertEqual(server["headers"], {"Authorization": "Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}"})
+            self.assertEqual(server["headers"]["Authorization"], "Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}")
+            self.assertLessEqual(set(server["headers"]), {"Authorization", "x-conversation-id"})
             self.assertIs(server["startup"], False)
             self.assertEqual(server["url"], f"http://mcp-{name}.mcp.svc:8080")
             self.assertIn(f"mcp-{name}.mcp.svc:8080", allowed)
@@ -173,6 +174,23 @@ class TokenTest(unittest.TestCase):
                      "OPENID_CLIENT_SECRET", "MONGO_URI", "GATEWAY_API_KEY"):
             self.assertIn("secretKeyRef", self.env[name]["valueFrom"], name)
         self.assertNotIn("Secret", [d["kind"] for d in self.docs])
+
+
+class ConversationTest(unittest.TestCase):
+    """008 T010: the canary picks a version by this header; needs no helm."""
+
+    HEADER = {"x-conversation-id": "{{LIBRECHAT_BODY_CONVERSATIONID}}"}
+
+    def setUp(self):
+        self.config = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))["librechat"]
+
+    def test_the_gateway_gets_the_conversation_id(self):
+        (endpoint,) = self.config["endpoints"]["custom"]
+        self.assertEqual(endpoint.get("headers"), self.HEADER)
+
+    def test_the_search_server_gets_the_conversation_id(self):
+        headers = self.config["mcpServers"]["search"]["headers"]
+        self.assertEqual({k: v for k, v in headers.items() if k != "Authorization"}, self.HEADER)
 
 
 class PodTest(unittest.TestCase):

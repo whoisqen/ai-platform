@@ -2,6 +2,8 @@
 """Automatic rollback with a fake cluster, repository and clock."""
 
 import base64
+import http.client
+import json
 import os
 import pathlib
 import sys
@@ -168,6 +170,35 @@ class RetryTest(unittest.TestCase):
                 self.assertFalse(cluster.route)
                 self.assertTrue(cluster.automated)
                 self.assertIsNotNone(repository.proposed)
+
+
+class BrokenReplyTest(unittest.TestCase):
+    """A cut off or garbled reply must not end the rollback with the sync still off."""
+
+    REPLIES = (http.client.IncompleteRead(b""), json.JSONDecodeError("not json", "<html>", 0))
+
+    def test_a_broken_reply_to_a_step_is_retried(self):
+        for reply in self.REPLIES:
+            with self.subTest(reply=type(reply).__name__):
+                log, clock = [], Clock()
+                cluster, repository = Cluster(log), Repository(log)
+                real, failures = cluster.synced, [reply]
+
+                def flaky():
+                    if failures:
+                        raise failures.pop()
+                    return real()
+
+                cluster.synced = flaky
+                rollback.watch(lambda: healthy(error_ratio=0.5), cluster, repository, clock=clock, sleep=clock.sleep)
+                self.assertTrue(cluster.automated)
+
+    def test_a_broken_reply_while_waiting_for_the_merge_keeps_waiting(self):
+        for reply in self.REPLIES:
+            with self.subTest(reply=type(reply).__name__):
+                repository = rollback.Repository("owner/name", "token")
+                with mock.patch.object(repository, "_call", side_effect=reply):
+                    self.assertFalse(repository.merged(7))
 
 
 class FakeGitHub:
