@@ -319,6 +319,11 @@ test-autoscaler:
 	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/nebius-autoscaler test -race ./...
 
+test-agent-token:
+	go -C apps/agent/token vet ./...
+	out="$$(gofmt -l apps/agent/token)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
+	go -C apps/agent/token test -race ./...
+
 MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
 SCHEDULE_VENV := .local/venv-schedule
