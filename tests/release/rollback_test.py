@@ -175,7 +175,9 @@ class RetryTest(unittest.TestCase):
 class BrokenReplyTest(unittest.TestCase):
     """A cut off or garbled reply must not end the rollback with the sync still off."""
 
-    REPLIES = (http.client.IncompleteRead(b""), json.JSONDecodeError("not json", "<html>", 0))
+    # json.load raises UnicodeDecodeError for a reply cut inside a character
+    REPLIES = (http.client.IncompleteRead(b""), json.JSONDecodeError("not json", "<html>", 0),
+               UnicodeDecodeError("utf-8", b"\xd0", 0, 1, "unexpected end of data"))
 
     def test_a_broken_reply_to_a_step_is_retried(self):
         for reply in self.REPLIES:
@@ -199,6 +201,13 @@ class BrokenReplyTest(unittest.TestCase):
                 repository = rollback.Repository("owner/name", "token")
                 with mock.patch.object(repository, "_call", side_effect=reply):
                     self.assertFalse(repository.merged(7))
+
+    def test_a_file_in_git_that_is_not_utf8_stops_the_script(self):
+        repository = rollback.Repository("owner/name", "token")
+        with mock.patch.object(repository, "_call", return_value={"content": base64.b64encode(b"\xff").decode()}):
+            with self.assertRaises(ValueError) as stopped:
+                repository.read("apps/gateway/canary.yaml")
+        self.assertNotIsInstance(stopped.exception, rollback.API_ERRORS)
 
 
 class FakeGitHub:
