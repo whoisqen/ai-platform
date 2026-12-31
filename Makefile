@@ -470,6 +470,12 @@ test-chat-config:
 	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(CHAT_VENV)/bin/python -B tests/chat/config_test.py
 
+# Offline checks of login, assistants and file limits; AIP_LIVE=1 adds cases against a running chat (tests/chat/chat_test.py).
+test-chat:
+	python3 -m venv $(CHAT_VENV)
+	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(CHAT_VENV)/bin/python -B tests/chat/chat_test.py
+
 test-restore-mongo:
 	python3 -m venv $(CHAT_VENV)
 	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
