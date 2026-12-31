@@ -61,6 +61,18 @@ The imitations of Jira, CRM and helpdesk live in memory, together with the draft
 
 Not verified: LibreChat 0.8.7 with this dialog, and a cluster. `make test-actions` runs the server with a test issuer.
 
+## Employee consent (OAuth)
+
+`internal/oauth` (T042) is the per-employee consent to `jira`, `crm` and `helpdesk`: authorization code with PKCE (S256). `Start` returns the address for the verified subject, `Callback` handles the return, `Client` calls the system's API as that employee, `Forget` deletes the stored token. A state is random, single-use, lives 10 minutes and works only for the subject that started it; an employee has at most 5 pending. The token is added inside the package, only to requests under the system's API address, without following redirects. Tokens, codes and provider replies are not logged or returned.
+
+No program uses it yet: `actions` still writes to imitations. Open before it can:
+
+- Provider addresses, client ids, scopes and secrets of the real systems (configuration, none invented).
+- Where tokens are kept (`Store` has no implementation) and how they are encrypted.
+- How the callback learns who the browser's employee is (`Callback` requires such a function). Without it a consent link sent to another person would bind their account.
+- How the link reaches the employee from the chat, and the `consent_required` code, which `contracts/mcp-tools.md` does not list.
+- Pending consents are in memory: one replica. `Forget` does not revoke the token at the provider.
+
 ## calc tools
 
 Code does the arithmetic, not the model. Fractions are exact; a result that does not terminate is rounded to 12 places and has `exact: false`.
