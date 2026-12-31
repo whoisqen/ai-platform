@@ -1,4 +1,4 @@
-# Model gateway: one Envoy and the routes by model (005 T011).
+# Model gateway: the Envoy and the routes by model (005 T011).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

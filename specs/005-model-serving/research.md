@@ -153,3 +153,22 @@ With a second hop the model gateway has no cache filter at all. A request reache
 **Not verified**: Anything on a live cluster; streaming and replayed answers through both gateways; whether the router keeps `chat_template_kwargs` and `priority` when it re-encodes a request; whether Agent Router adds anything to the cache gateway's Envoy; the chart and image of v0.5.0; its embedding model on Ukrainian and its download without internet access; whether the router keeps prompts out of its logs and metrics.
 
 **Open**: The router is not deployed by this repository (chart, pinned images, Kyverno signature policy, its ingress rule). Qwen accepts traffic only from the model gateway, so its catalog entry needs an ingress rule for `models-cache` before the cache is enabled. The stage 007 indexer emits no reindex event, so the index revision is raised by hand. The stage 007 chat does not send the mark yet.
+
+### Queue by department, `cache_salt` and two replicas (T011)
+
+Checked on 2026-12-31 by reading the sources of [Agent Router v1.3.0](https://github.com/envoyproxy/ai-gateway/tree/v1.3.0) (commit `d63bb19f`), [vLLM v0.36.0](https://github.com/vllm-project/vllm/tree/v0.36.0) (commit `770a0d5e`) and [Gateway API Inference Extension v1.6.2](https://github.com/kubernetes-sigs/gateway-api-inference-extension/tree/v1.6.2) (commit `50872e06`). Nothing was run against these sources.
+
+**Queue by department**: Agent Router has none.
+
+- No queue or fairness setting was found in its route API. `QuotaPolicy` is a token quota that refuses with 429, not a queue, and FR-007 excludes quotas.
+- The Envoy circuit breaker holds waiting requests (`maxPendingRequests`) with no notion of a department.
+- vLLM `priority` orders requests inside one replica by a number (lower first). It is not fair sharing between departments.
+- A route can point to an `InferencePool`, but such a rule takes exactly one backend and cannot mix it with `AIServiceBackend`, so the DeepSeek to Qwen fallback would not fit the same rule. Inference Extension v1.6.2 names a fairness header (`x-gateway-inference-fairness-id`); the endpoint picker that would act on it is a further component and was not evaluated.
+
+So FR-009 is not met by configuring Agent Router alone. The choice between an endpoint picker and a separate queue in front of the gateway belongs to T021.
+
+**`cache_salt`**: passes through. Agent Router does not interpret the field: for an OpenAI backend it edits the original request body, so other fields are kept, and `bodyMutation` sets or removes it. vLLM accepts a non-empty string of at most 128 characters without `@`, `/`, `\` or NUL.
+
+**Two replicas**: the model gateway runs two Envoy replicas, preferably on different nodes, with a disruption budget of one. Envoy limits are counted per replica, so twice the `reasoning` concurrency limit can now run (T053).
+
+**Not verified**: scheduling, rollout and conversation affinity with two replicas on a live cluster.

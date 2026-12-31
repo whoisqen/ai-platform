@@ -1,6 +1,6 @@
 # Model gateway
 
-A single Envoy replica managed by Agent Router (`platform/network/agent-router/`). The route is chosen by the `model` field of the request; the list is in `routes.yaml`. Namespace and release: `envoy-gateway-system`, `gateway`.
+Two Envoy replicas managed by Agent Router (`platform/network/agent-router/`). The route is chosen by the `model` field of the request; the list is in `routes.yaml`. Namespace and release: `envoy-gateway-system`, `gateway`.
 
 ```bash
 helm template gateway apps/gateway/chart -n envoy-gateway-system -f apps/gateway/chart/values-local.yaml -f apps/gateway/routes.yaml
@@ -84,7 +84,7 @@ Limitations:
 
 - `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`. The `x-department` header of the label below is set after the route is chosen, so it cannot select a salt as it is; no other path is implemented or tested.
 - The repeated JSON key bypass above also applies to `cache_salt`, `priority`, `thinking_token_budget` and `repetition_detection`.
-- The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against the request timeout, so a long queue ends in a timeout error.
+- The concurrency limit counts upstream connections per Envoy replica and is approximate: with two replicas up to twice `maxConcurrent` requests of `reasoning` can run. Waiting counts against the request timeout, so a long queue ends in a timeout error.
 - A request is held in memory, so only a few of the largest size fit the 1 GiB limit at once. A request above the retry buffer of Envoy is not expected to be repeated on the fallback model. Neither is verified on a live cluster.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
 
@@ -122,7 +122,7 @@ curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completion
 
 Verified live by the request from `tests/e2e/demo_test.sh` (host port 18443) for `local-chat` and `local-simulator`.
 
-Not there yet: two replicas, fair queueing between departments. The token check, the department routes and everything under "Resilience and load" are not verified on a live cluster.
+Two replicas run in every profile, on different nodes where possible, with a disruption budget of one; not verified on a live cluster. Not there yet: fair queueing between departments ([research.md](../../specs/005-model-serving/research.md), T011). The token check, the department routes and everything under "Resilience and load" are not verified on a live cluster.
 
 ## Layout
 
