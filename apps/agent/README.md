@@ -15,16 +15,18 @@ docker build -t mcp-servers:dev apps/mcp-servers
 export AGENT_ALLOWED_HOSTS="gateway.example.test:443 sso.example.test:443"
 python3 apps/agent/container/egress.py > .local/agent-proxy.json
 export AGENT_IMAGE=agent:dev AGENT_RELAY_IMAGE=mcp-servers:dev AGENT_PROXY_CONFIG="$PWD/.local/agent-proxy.json"
-# Set the variables of the table below, then, once per clone:
-echo . > "$AGENT_WORKSPACE/.git/commondir"
-touch "$AGENT_WORKSPACE/.git/config.worktree"
-docker compose -f apps/agent/container/compose.yaml up -d
+# Once: a dedicated clone outside every Git work tree, owned by UID 1000 (see below).
+export AGENT_WORKSPACE="$HOME/agent-clones/project"
+python3 -I apps/agent/container/workspace.py create /path/to/working-clone "$AGENT_WORKSPACE"
+sudo chown -R 1000:1000 "$AGENT_WORKSPACE"
+# Set the other variables of the table below, then start:
+python3 -I apps/agent/container/workspace.py up "$AGENT_WORKSPACE"
 docker compose -f apps/agent/container/compose.yaml exec agent opencode
 ```
 
 | Variable | Meaning |
 | --- | --- |
-| `AGENT_WORKSPACE` | Clone of one repository, mounted at `/workspace`; it must belong to UID 1000 |
+| `AGENT_WORKSPACE` | Dedicated clone made by `workspace.py create`, mounted at `/workspace`; it must belong to UID 1000 |
 | `AGENT_TOKEN_DIR` | Directory with the file `token`, the employee's access token; written by `container/login.py`; readable by UID 1000 |
 | `AGENT_RELAY_TOKEN_DIR` | Directory with the file `token`, the relay's own credential; readable by UID 65532 |
 | `AGENT_GATEWAY_URL` | Model gateway, ending in `/v1` |
@@ -37,11 +39,35 @@ Every gateway, MCP and issuer address the agent uses must be in `AGENT_ALLOWED_H
 
 The closed network needs Docker 28 or newer (`gateway_mode_ipv4: isolated`).
 
+### The dedicated clone
+
+The agent works only in a clone made for it, never in the working clone of the developer.
+
+- `workspace.py create <source> <directory>` refuses an existing directory and one inside a Git work tree. It clones with `--no-local`, so no object file is shared with the source, and adds the marker `.git/agent-clone`, `.git/commondir` and an empty `.git/config.worktree`. The clone holds the commits of the source, not its uncommitted changes.
+- `workspace.py up <directory>` checks the files of the clone without running Git in it, then runs `docker compose up -d`. It refuses a clone without the marker, with links in place of the checked files, or with another `commondir`. `compose.yaml` mounts the marker without creating it, so a plain `docker compose up` on an unmarked clone is meant to fail too.
+- The marker is a guard against mistakes, not a security boundary.
+- `chown` is not needed if your user has UID 1000. Other `docker compose` commands need the same exported variables, `AGENT_WORKSPACE` included.
+
+**Do not run anything from the dedicated clone on the developer's computer without review, Git commands included: its `.git` is not trusted.** Do not open an IDE or an editor with Git integration on it. A file there, such as a `Makefile`, a script or the `exec` lines of `.git/rebase-merge/git-rebase-todo`, runs with your rights once you start the tool that reads it.
+
+### Taking the agent's branches
+
+Fetch from your working clone, never the other way round, then review before a checkout or a run:
+
+```sh
+git fetch --no-tags --no-recurse-submodules "$AGENT_WORKSPACE" agent/task:refs/remotes/agent/task
+git log -p HEAD..agent/task
+```
+
+If the clone belongs to another user, Git refuses the fetch until you allow its `.git` directory: `git config --global --add safe.directory "$AGENT_WORKSPACE/.git"`. With Git 2.43.0 this entry did not allow `git status` inside the clone.
+
+Tested with Git 2.43.0: the fetch did not run a `core.fsmonitor` or an `uploadpack.packObjectsHook` command planted in the configuration of the dedicated clone. Nothing else about fetching from an untrusted clone was tested.
+
 ### What the container does not protect against
 
 - The agent can read the employee's access token, which OpenCode itself uses, and can send data to every allowed address.
-- Files the agent writes in the workspace are later opened on the developer's computer. `.git` cannot be replaced, and `.git/hooks`, `.git/config`, `.git/config.worktree` and `.git/commondir` are read-only. A file that the developer's configuration names (`core.hooksPath`, `include.path`) stays writable if it is elsewhere in the clone; anything else, such as a `Makefile`, needs review before it is run.
-- Git configuration of submodules, nested repositories and worktrees that the agent creates or changes is not protected, and `git status` on the developer's computer runs commands named in a submodule's configuration. Take the agent's commits into a fresh clone before running Git on anything the agent added.
+- The agent writes every file of the dedicated clone except the read-only mounts `.git/hooks`, `.git/config`, `.git/config.worktree`, `.git/commondir` and `.git/agent-clone`, and it cannot rename `.git`. **A read-only mount of a file holds only until the host replaces that file**: `git config`, for one, renames a new file over `.git/config`, which detaches the mount, and the running agent can then write it.
+- Git configuration of submodules, nested repositories and worktrees that the agent creates or changes is not protected, and `git status` runs commands named in a submodule's configuration.
 - Linked worktrees created by the agent record container paths, so Git on the developer's computer sees them as missing. Their branches are usable.
 
 ## Sign-in and OpenCode setup

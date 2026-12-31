@@ -1,4 +1,4 @@
-# Coding agent on a developer's computer (007 US5); see ../README.md for the variables.
+# Coding agent on a developer's computer (007 US5); start it with workspace.py, see ../README.md.
 name: agent
 
 x-confined: &confined
@@ -78,9 +78,9 @@ services:
       GIT_COMMITTER_EMAIL: ${AGENT_GIT_EMAIL:?}
     volumes:
       - ${AGENT_WORKSPACE:?}:/workspace
-      # A mount point cannot be renamed, so .git cannot be swapped for one without the mounts below.
+      # The agent cannot rename a mount point, so it cannot swap .git for one without the mounts below.
       - ${AGENT_WORKSPACE:?}/.git:/workspace/.git
-      # Git on the developer's computer runs what these name, so the agent cannot write them.
+      # Read-only only until the host replaces the file: a rename over it detaches its mount.
       - ${AGENT_WORKSPACE:?}/.git/hooks:/workspace/.git/hooks:ro
       - ${AGENT_WORKSPACE:?}/.git/config:/workspace/.git/config:ro
       # commondir points Git at another config, so it is fixed to "." and must exist before the start.
@@ -93,6 +93,12 @@ services:
       - type: bind
         source: ${AGENT_WORKSPACE:?}/.git/config.worktree
         target: /workspace/.git/config.worktree
+        read_only: true
+        bind: {create_host_path: false}
+      # Fails the start on a clone without this marker; a guard against mistakes, not a security boundary.
+      - type: bind
+        source: ${AGENT_WORKSPACE:?}/.git/agent-clone
+        target: /workspace/.git/agent-clone
         read_only: true
         bind: {create_host_path: false}
       - ${AGENT_TOKEN_DIR:?}:/run/agent:ro
