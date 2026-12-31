@@ -75,5 +75,5 @@ The server is built again from code and its database comes from the 6-hourly cop
 
 - Every step on Nebius, including adding a public address to a running node without replacing it.
 - That Talos puts the node name into its API certificate on Nebius, and that the Kubernetes certificate accepts `kubernetes`.
-- The login itself in `local`: `tests/access/admin_access_test.sh` (003, T020) does not exist yet.
+- The login itself in `local`: `make test-admin-access` with `AIP_LIVE=1` (003, T020) has not been run; without it only the configuration is checked.
 - The restore of the VPN from a real copy.

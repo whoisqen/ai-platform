@@ -635,3 +635,7 @@ test-network-policies:
 	python3 -m venv $(NETWORK_VENV)
 	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	PATH="$(CURDIR)/$(NETWORK_VENV)/bin:$$PATH" tests/network/policies_test.sh
+
+# Offline; AIP_LIVE=1 logs in to the local cluster with KUBECONFIG and TALOSCONFIG.
+test-admin-access:
+	tests/access/admin_access_test.sh
