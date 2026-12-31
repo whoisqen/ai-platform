@@ -232,6 +232,10 @@ test-drift:
 test-netbird-backup:
 	bash tests/backup/netbird_backup_test.sh
 
+# Offline: copies of every kind restored with the runbook commands; needs PostgreSQL server binaries. AIP_LIVE=1: see the script.
+test-restore:
+	bash tests/backup/restore_test.sh
+
 # Offline: retention periods of backup copies; needs helm. AIP_CONTAINER=1 adds container checks.
 test-retention:
 	bash tests/backup/retention_test.sh
