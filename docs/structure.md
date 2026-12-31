@@ -482,6 +482,7 @@ ai-platform-config/
 │   │   └── chat_test.py                   # 007
 │   ├── ci/                                # 002
 │   │   ├── infra_apply_test.sh                # 002
+│   │   ├── restore_check_test.sh              # 004
 │   │   ├── fork_secrets_test.py               # 002
 │   │   ├── manifests_test.py                  # 002
 │   │   └── fixtures/                          # 002

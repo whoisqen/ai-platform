@@ -633,3 +633,7 @@ test-no-prompts:
 	python3 -m venv $(NO_PROMPTS_VENV)
 	$(NO_PROMPTS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(NO_PROMPTS_VENV)/bin/python -B tests/observability/no_prompts_test.py
+
+# Offline: restore-check.sh with stub tools and the weekly workflow; the restore itself is 004 T018.
+test-restore-check:
+	bash tests/ci/restore_check_test.sh
