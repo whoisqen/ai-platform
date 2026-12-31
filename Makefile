@@ -220,6 +220,11 @@ test-gateway:
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/semantic_cache_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/department_test.py
 
+test-access-log:
+	python3 -m venv $(GATEWAY_VENV)
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/access_log_test.py
+
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
 
@@ -268,6 +273,11 @@ test-alert-routing:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ACCESS_VENV)/bin/python -B tests/observability/alertmanager_routing_test.py
+
+test-loki-scrape:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/observability/loki_scrape_test.py
 
 # Downloads the chart and amtool from github.com, so it is a network test.
 test-alertmanager:
