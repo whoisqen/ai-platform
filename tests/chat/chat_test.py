@@ -55,8 +55,27 @@ def gateway_filter():
     return load(GATEWAY_LIMITS)["fileLimits"]["lua"]
 
 
+def loads_file_limits(application):
+    """Whether an Argo CD application of the gateway chart lists the file limits among its value files."""
+    source = ((application or {}).get("spec") or {}).get("source") or {}
+    files = (source.get("helm") or {}).get("valueFiles") or []
+    # Value files are relative to the chart directory.
+    return source.get("path") == "apps/gateway/chart" and "../file-limits/values.yaml" in files
+
+
 def gateway_filter_enabled():
-    return any(GATEWAY_LIMITS in p.read_text(encoding="utf-8") for p in (REPO / "clusters").glob("*/**/*.yaml"))
+    return any(loads_file_limits(document) for path in (REPO / "clusters").glob("*/apps/*.yaml")
+               for document in yaml.safe_load_all(path.read_text(encoding="utf-8")))
+
+
+class GatewayFilterTest(unittest.TestCase):
+    def test_only_a_gateway_value_file_loads_the_filter(self):
+        def application(*files):
+            return {"spec": {"source": {"path": "apps/gateway/chart", "helm": {"valueFiles": list(files)}}}}
+
+        self.assertTrue(loads_file_limits(application("values.yaml", "../file-limits/values.yaml")))
+        self.assertFalse(loads_file_limits(application("values.yaml", "../routes.yaml")))
+        self.assertFalse(loads_file_limits(None))
 
 
 class LoginTest(unittest.TestCase):
@@ -126,7 +145,10 @@ class FileLimitTest(unittest.TestCase):
 
     def test_row3_scans_and_images_enforced(self):
         if not gateway_filter_enabled():
-            self.skipTest("NOT ENFORCED: no profile loads the gateway filter; pages inside a PDF are not counted")
+            self.skipTest("NOT ENFORCED: no profile loads the gateway filter")
+
+    def test_row3_pdf_pages(self):
+        self.skipTest("NOT ENFORCED: pages inside a PDF are not counted")
 
     def test_row4_spreadsheet_size(self):
         (size,) = rows()[3]
