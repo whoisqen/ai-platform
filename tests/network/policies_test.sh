@@ -231,8 +231,13 @@ created_model=1
 kubectl -n models wait --for=condition=Ready "pod/$model_pod" --timeout=180s >/dev/null
 kubectl -n "$service_ns" wait --for=condition=Ready "pod/$service_pod" --timeout=180s >/dev/null
 
-probe() { # namespace pod address port
-  kubectl -n "$1" exec "$2" -- nc -z -w 5 "$3" "$4" >/dev/null 2>&1
+# the answer comes from inside the pod, so that a failed exec cannot pass for a blocked connection
+blocked() { # namespace pod address port
+  local answer
+  # shellcheck disable=SC2016 # expanded by the shell in the pod
+  answer=$(kubectl -n "$1" exec "$2" -- sh -c 'if nc -z -w 5 "$1" "$2" >/dev/null 2>&1; then echo open; else echo blocked; fi' probe "$3" "$4") ||
+    fail "cannot run a probe in $1/$2"
+  [[ $answer == blocked ]]
 }
 # the probe tool works inside the pod, otherwise every "blocked" below would be empty
 for target in "models $model_pod" "$service_ns $service_pod"; do
@@ -251,8 +256,8 @@ while read -r ns selector port required; do
     echo "NOT CHECKED: no running pod $selector in $ns"
     continue
   fi
-  ! probe models "$model_pod" "$address" "$port" || fail "open: model pod -> $ns $selector:$port"
-  ! probe "$service_ns" "$service_pod" "$address" "$port" || fail "open: new service -> $ns $selector:$port"
+  blocked models "$model_pod" "$address" "$port" || fail "open: model pod -> $ns $selector:$port"
+  blocked "$service_ns" "$service_pod" "$address" "$port" || fail "open: new service -> $ns $selector:$port"
   checked=$((checked + 1))
 done <<'TARGETS'
 postgres cnpg.io/cluster=keycloak-db 5432 yes
@@ -265,6 +270,6 @@ TARGETS
 # a public resolver by address; the host must reach it, or a block proves nothing
 internet=${AIP_INTERNET_ADDRESS:-1.1.1.1}
 timeout 10 bash -c 'exec 3<>"/dev/tcp/$1/443"' _ "$internet" || fail "this host cannot reach $internet:443"
-! probe models "$model_pod" "$internet" 443 || fail "open: model pod -> internet"
-! probe "$service_ns" "$service_pod" "$internet" 443 || fail "open: new service -> internet"
+blocked models "$model_pod" "$internet" 443 || fail "open: model pod -> internet"
+blocked "$service_ns" "$service_pod" "$internet" 443 || fail "open: new service -> internet"
 echo "PASS: the internet and $checked foreign services are blocked on the cluster"
