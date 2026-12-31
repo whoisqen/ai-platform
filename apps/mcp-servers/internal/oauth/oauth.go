@@ -271,9 +271,14 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 		return nil, err
 	}
-	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+access)
-	return http.DefaultTransport.RoundTrip(r)
+	authorized := r.Clone(r.Context())
+	authorized.Header.Set("Authorization", "Bearer "+access)
+	response, err := http.DefaultTransport.RoundTrip(authorized)
+	if response != nil {
+		// The response would otherwise hand the token back to the caller.
+		response.Request = r
+	}
+	return response, err
 }
 
 // Callback handles the return from a provider; identify must yield the verified subject of the browser.

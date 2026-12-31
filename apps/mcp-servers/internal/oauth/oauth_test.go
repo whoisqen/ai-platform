@@ -176,6 +176,9 @@ func TestConsentPerEmployeeAndSystem(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = response.Body.Close()
+		if response.Request.Header.Get("Authorization") != "" {
+			t.Errorf("%s: the response carries the token to the caller", system)
+		}
 	}
 	if len(s.fake.auth) != 3 || s.fake.auth[0] != "Bearer "+canary+"-access-1" {
 		t.Errorf("authorization %v", s.fake.auth)
