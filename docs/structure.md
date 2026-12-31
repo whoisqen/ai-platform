@@ -268,7 +268,9 @@ ai-platform-config/
 │   │   └── tracing.yaml                   # 008
 │   ├── indexer/                           # 007 · індексація документів і граф
 │   │   ├── cmd/                           # 007
-│   │   │   └── main.go                    # 007
+│   │   │   ├── main.go                    # 007
+│   │   │   ├── metrics.go                 # 007
+│   │   │   └── versions.go                # 007
 │   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── connectors/                # 007
@@ -393,6 +395,7 @@ ai-platform-config/
 │   │   │   ├── backup_test.yaml               # 004
 │   │   │   ├── cache_test.yaml                # 005
 │   │   │   ├── platform_test.yaml             # 004
+│   │   │   ├── index_test.yaml                # 007
 │   │   │   ├── models_test.yaml               # 006
 │   │   │   ├── requirements.txt               # 004
 │   │   │   ├── model_not_ready_test.yaml      # 006
@@ -510,6 +513,7 @@ ai-platform-config/
 │   │   ├── cluster_images_test.sh         # 001
 │   │   └── verify_test.sh                 # 001
 │   ├── knowledge/                         # 007
+│   │   ├── harness.py                     # 007 · shared fakes of the knowledge tests
 │   │   ├── graph_test.py                  # 007
 │   │   ├── index_test.py                  # 007
 │   │   └── leak_test.py                   # 007
@@ -576,6 +580,7 @@ ai-platform-config/
 │   │   ├── backup-stale.md                # 004
 │   │   ├── disaster-recovery.md           # 009
 │   │   ├── gpu-idle.md                    # 004
+│   │   ├── index-behind.md                # 007
 │   │   ├── gpu-pools.md                   # 006
 │   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001

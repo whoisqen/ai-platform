@@ -4,7 +4,25 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+func TestNextNight(t *testing.T) {
+	for now, want := range map[string]time.Duration{
+		"2026-12-30T01:00:00Z":      time.Hour,
+		"2026-12-30T02:00:00Z":      24 * time.Hour,
+		"2026-12-30T23:00:00Z":      3 * time.Hour,
+		"2026-12-30T03:30:00+02:00": 30 * time.Minute,
+	} {
+		at, err := time.Parse(time.RFC3339, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := untilNight(at); got != want {
+			t.Errorf("%s: %v, want %v", now, got, want)
+		}
+	}
+}
 
 func load(t *testing.T, text string) ([]string, error) {
 	t.Helper()
