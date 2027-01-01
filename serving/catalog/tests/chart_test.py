@@ -133,6 +133,27 @@ class VllmArgumentsTest(unittest.TestCase):
         self.assertEqual(options(args)["--limit-mm-per-prompt"], '{"audio":0,"image":0,"video":0}')
         self.assertNotIn("--media-io-kwargs", options(args))
 
+    def test_audio_input_is_limited_by_count_and_clip_size(self):
+        record = {**CHAT, "inputs": ["text", "audio"], "limits": {"audioMB": 100}}
+        container = server(render(record))
+        self.assertEqual(options(container["args"])["--limit-mm-per-prompt"], '{"audio":1,"image":0,"video":0}')
+        self.assertIn({"name": "VLLM_MAX_AUDIO_CLIP_FILESIZE_MB", "value": "100"}, container["env"])
+
+    def test_audio_input_without_a_clip_size_is_rejected(self):
+        for limits in (None, {}, {"audioMB": 0}):
+            with self.subTest(limits=limits):
+                record = {k: v for k, v in CHAT.items() if k != "limits"}
+                record["inputs"] = ["text", "audio"]
+                if limits is not None:
+                    record["limits"] = limits
+                result = helm(record)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("limits.audioMB", result.stderr)
+
+    def test_no_clip_size_without_audio_input(self):
+        env = server(render(CHAT))["env"]
+        self.assertNotIn("VLLM_MAX_AUDIO_CLIP_FILESIZE_MB", [v["name"] for v in env])
+
     def test_speculative_decoding_follows_the_record(self):
         self.assertNotIn("--speculative-config", server(render(CHAT))["args"])
         args = server(render(CHAT, {"speculative": {"method": "mtp", "tokens": 3}}))["args"]

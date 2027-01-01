@@ -20,7 +20,8 @@ function targetOf(tool: string, args: any): string {
     const files = pick("patchText").matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm);
     return [...files].map((m) => m[1]).join(",");
   }
-  // MCP and other tools: only an argument that names the object.
+  // MCP and other tools: only arguments that name the object.
+  if (typeof args?.environment === "string") return ["environment", "kind", "service", "name"].map((n) => pick(n)).filter(Boolean).join("/");
   return pick("filePath", "path", "file", "url", "name", "resource", "id");
 }
 
