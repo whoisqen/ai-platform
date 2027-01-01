@@ -62,7 +62,7 @@
 - [ ] T021 [US4] Налаштувати справедливу чергу між відділами й пріоритет чату при збої картки в `apps/gateway/queue.yaml`
 - [ ] T022 [US4] Закріплювати розмову за реплікою в `apps/gateway/affinity.yaml`
 - [ ] T023 [US4] Додавати ключ кешу відділу на шлюзі в `apps/gateway/cache-salt.yaml`
-- [ ] T024 [US4] Додати метрики кешу, цілі 80% для агента й 40% для чату та алерт у `observability/alerts/cache.yaml`
+- [x] T024 [US4] Додати метрики кешу, цілі 80% для агента й 40% для чату та алерт у `observability/alerts/cache.yaml`
 - [x] T025 [US4] Описати порядок промпту: незмінна частина спочатку, дата й ім'я в кінці, у `serving/prompt-order.md`
 - [x] T026 [US4] Завершувати поточні запити перед зупинкою репліки в `serving/chart/templates/deployment.yaml`
 - [x] T027 [US4] Увімкнути виявлення повторів і межу міркувань у `serving/catalog/`
