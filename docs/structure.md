@@ -265,7 +265,8 @@ ai-platform-config/
 │   │   ├── queue.yaml                     # 005
 │   │   ├── routes.yaml                    # 005
 │   │   ├── semantic-cache.yaml            # 005
-│   │   └── tracing.yaml                   # 008
+│   │   ├── tracing.yaml                   # 008
+│   │   └── unique-keys.lua                # 005
 │   ├── indexer/                           # 007 · індексація документів і граф
 │   │   ├── cmd/                           # 007
 │   │   │   ├── main.go                    # 007
@@ -499,6 +500,7 @@ ai-platform-config/
 │   │   ├── night_routes_test.py           # 006
 │   │   ├── fallback_test.py               # 005
 │   │   ├── reasoning_mode_test.py         # 005
+│   │   ├── unique_keys_test.py            # 005
 │   │   ├── render.py                      # 005
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002

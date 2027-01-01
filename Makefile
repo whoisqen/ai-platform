@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-knowledge
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-gateway-unique-keys test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -500,6 +500,14 @@ test-gateway-file-limits:
 	python3 -m venv $(FILE_LIMITS_VENV)
 	$(FILE_LIMITS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(FILE_LIMITS_VENV)/bin/python -B tests/gateway/file_limits_test.py
+
+UNIQUE_KEYS_VENV := .local/venv-unique-keys
+
+# Runs the repeated key filter in the Envoy image of apps/gateway.
+test-gateway-unique-keys:
+	python3 -m venv $(UNIQUE_KEYS_VENV)
+	$(UNIQUE_KEYS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(UNIQUE_KEYS_VENV)/bin/python -B tests/gateway/unique_keys_test.py
 
 test-mcp-servers:
 	go -C apps/mcp-servers vet ./...
