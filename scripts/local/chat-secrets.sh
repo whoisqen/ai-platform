@@ -60,7 +60,7 @@ ca=$(k -n ingress get secret local-ca -o 'jsonpath={.data.ca\.crt}' | base64 -d)
 [[ -n $ca ]] || die "the local CA is empty, see the ingress application in Argo CD"
 {
   printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: local-ca\n  namespace: librechat\ndata:\n  ca.crt: |\n'
-  sed 's/^/    /' <<<"$ca"
+  printf '    %s\n' "${ca//$'\n'/$'\n'    }"
 } | k apply --server-side --force-conflicts -f - >/dev/null
 
 echo "Secrets of the chat are ready"
