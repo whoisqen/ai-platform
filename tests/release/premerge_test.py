@@ -150,6 +150,32 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(premerge.command_evaluator([sys.executable, "-c", script])({})[0], 0)
 
 
+class PollTest(unittest.TestCase):
+    ARGV = ["premerge.py", "--repository", "o/r", "--maintainer", "m", "--evaluate", "true"]
+
+    def poll(self, check, gpus=(1, 1)):
+        github, cluster = mock.Mock(), mock.Mock()
+        github.open_pulls.return_value, cluster.get.return_value = [{"number": 1}, {"number": 2}], []
+        with mock.patch.object(sys, "argv", self.ARGV), mock.patch.dict(os.environ, {"GITHUB_TOKEN": "token"}), \
+                mock.patch.object(premerge, "GitHub", return_value=github), \
+                mock.patch.object(premerge.rollback, "Cluster", return_value=cluster), \
+                mock.patch.object(premerge, "free_gpus", side_effect=list(gpus)), mock.patch.object(premerge, "check", check):
+            premerge.main()
+
+    def test_a_failing_pull_request_does_not_stop_the_others(self):
+        check = mock.Mock(side_effect=[OSError("secret url"), ("success", "passed")])
+        with mock.patch("sys.stderr") as stderr, self.assertRaises(SystemExit) as stopped:
+            self.poll(check)
+        self.assertEqual(check.call_count, 2)
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertNotIn("secret", str(stderr.write.call_args_list))
+
+    def test_free_gpus_are_counted_for_each_pull_request(self):
+        check = mock.Mock(return_value=("pending", "no-gpu"))
+        self.poll(check, gpus=(1, 0))
+        self.assertEqual([call.args[3] for call in check.call_args_list], [True, False])
+
+
 class ScriptTest(unittest.TestCase):
     def test_parameters_reach_the_script_as_data_and_pip_gets_no_token(self):
         path = ROOT / "platform" / "automation" / "model-tests" / "premerge.yaml"

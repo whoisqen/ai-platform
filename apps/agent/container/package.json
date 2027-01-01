@@ -1,0 +1,8 @@
+{
+  "name": "agent-container",
+  "private": true,
+  "description": "Pinned tools of the coding agent image",
+  "dependencies": {
+    "opencode-ai": "1.19.6"
+  }
+}
