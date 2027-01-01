@@ -30,6 +30,7 @@
 {{- $args := list }}
 {{- $uid := 65534 }}
 {{- $health := "/health" }}
+{{- $audioMB := 0 }}
 {{- if eq $engine "vllm" }}
 {{- $gpu := required "gpu: обов'язкове поле для vllm" .Values.gpu }}
 {{- if not .Values.weights.claimName }}
@@ -59,6 +60,12 @@
 {{- end }}
 {{- $args = concat $args (list "--kv-cache-dtype" .format) }}
 {{- end }}
+{{- if has "audio" (.Values.inputs | default list) }}
+{{- $audioMB = int (required "limits.audioMB: required for audio input" (.Values.limits | default dict).audioMB) }}
+{{- if lt $audioMB 1 }}
+{{- fail "limits.audioMB: must be at least 1 for audio input" }}
+{{- end }}
+{{- end }}
 {{- /* max_new_tokens in the generation config caps the output of every request */}}
 {{- with $context.output }}
 {{- $args = concat $args (list "--override-generation-config" (dict "max_new_tokens" (int64 .) | toJson)) }}
@@ -72,8 +79,9 @@
 {{- if has "video" $inputs }}
 {{- $_ := set $counts "video" (int (required "limits.videos: required for video input" .videos)) }}
 {{- end }}
+{{- /* one clip per request; its size is bounded by the environment variable below */}}
 {{- if has "audio" $inputs }}
-{{- fail "inputs: the chart has no vllm audio limit" }}
+{{- $_ := set $counts "audio" 1 }}
 {{- end }}
 {{- $args = concat $args (list "--limit-mm-per-prompt" (toJson $counts)) }}
 {{- /* a sampling default for server-side video decoding */}}
@@ -231,6 +239,9 @@ spec:
             - {name: VLLM_NO_USAGE_STATS, value: "1"}
             - {name: DO_NOT_TRACK, value: "1"}
             {{- end }}
+            {{- if $audioMB }}
+            - {name: VLLM_MAX_AUDIO_CLIP_FILESIZE_MB, value: {{ $audioMB | quote }}}
+            {{- end }}
             {{- if eq $engine "simulator" }}
             # без POD_IP симулятор не стартує з --enable-kvcache
             - {name: POD_IP, valueFrom: {fieldRef: {fieldPath: status.podIP}}}
@@ -247,6 +258,9 @@ spec:
                 - {{ .Files.Get "files/warmup.py" | required "files/warmup.py is missing" | quote }}
                 - http://127.0.0.1:8000
                 - {{ $name | quote }}
+                {{- with .Values.warmupPrompts }}
+                - {{ toJson . | quote }}
+                {{- end }}
             timeoutSeconds: 300
             {{- else }}
             httpGet: {path: {{ $health }}, port: http}

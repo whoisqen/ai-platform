@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fallback, conversation affinity and cache salt, without a cluster (005 T020, T022, T023, T052)."""
+"""Fallback, conversation affinity and cache salt, without a cluster (005 T020, T022, T023, T052, 006 T014)."""
 
 import http.server
 import json
@@ -14,6 +14,8 @@ import render as gateway
 # Concurrent generations of 005 SC-004.
 BURST = 115
 MODELS = ["code", "reasoning", "general", "qwen-closed"]
+# a route with a second backend and the only groups that may use it
+MOVES = {"code": ["developers"], "reasoning": ["developers"], "qwen-closed": ["hr", "accounting", "management"]}
 
 
 def model_of(rule):
@@ -30,22 +32,24 @@ class FallbackTest(unittest.TestCase):
     def setUpClass(cls):
         cls.docs = gateway.render()
 
-    def test_only_deepseek_routes_fall_back_to_qwen(self):
+    def test_only_deepseek_and_closed_routes_fall_back_to_shared(self):
         for rule in gateway.rules(self.docs):
             refs = [(ref["name"], ref.get("priority", 0)) for ref in rule["backendRefs"]]
             if model_of(rule) in ["code", "reasoning"]:
                 self.assertEqual(refs, [("deepseek", 0), ("qwen-shared", 1)], model_of(rule))
+            elif model_of(rule) == "qwen-closed":
+                self.assertEqual(refs, [("qwen-closed", 0), ("qwen-shared", 1)])
             else:
                 self.assertEqual(len(refs), 1, model_of(rule))
                 self.assertNotEqual(refs[0][0], "deepseek", model_of(rule))
 
-    def test_fallback_is_only_for_developers(self):
+    def test_a_fallback_admits_no_other_group(self):
         for rule in gateway.rules(self.docs):
             if len(rule["backendRefs"]) == 1:
                 continue
             headers = {h["name"]: h["value"] for h in rule["matches"][0]["headers"]}
             for group in gateway.GROUPS:
-                self.assertEqual(gateway.allowed(self.docs, headers, [group]), group == "developers", (headers, group))
+                self.assertEqual(gateway.allowed(self.docs, headers, [group]), group in MOVES[model_of(rule)], (headers, group))
 
     def test_qwen_answers_with_thinking_on_and_its_own_name(self):
         for model in ["code", "reasoning"]:
@@ -54,7 +58,7 @@ class FallbackTest(unittest.TestCase):
             self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": True})
 
     def test_retry_moves_to_the_fallback_without_repeating_a_generation(self):
-        for model in ["code", "reasoning"]:
+        for model in MOVES:
             spec = policy(self.docs, model)
             self.assertEqual(spec["retry"]["numAttemptsPerPriority"], 1)
             on = spec["retry"]["retryOn"]
@@ -63,8 +67,7 @@ class FallbackTest(unittest.TestCase):
             self.assertNotIn("perRetry", spec["retry"])
             self.assertEqual(spec["timeout"]["tcp"]["connectTimeout"], "1s")
             self.assertIn("passive", spec["healthCheck"])
-        for model in ["general", "qwen-closed"]:
-            self.assertNotIn("retry", policy(self.docs, model))
+        self.assertNotIn("retry", policy(self.docs, "general"))
 
 
 class PolicyTest(unittest.TestCase):

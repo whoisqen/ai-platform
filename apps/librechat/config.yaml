@@ -25,6 +25,9 @@ librechat:
         # The gateway has no token check yet (005 T012), so this key is a placeholder from the Secret.
         apiKey: "${GATEWAY_API_KEY}"
         baseURL: "${GATEWAY_URL}"
+        # The canary of a release picks the version by this ID (008 T010).
+        headers:
+          x-conversation-id: "{{LIBRECHAT_BODY_CONVERSATIONID}}"
         models:
           default: [local-chat]
           fetch: false
@@ -80,6 +83,7 @@ librechat:
       startup: false
       headers:
         Authorization: "Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}"
+        x-conversation-id: "{{LIBRECHAT_BODY_CONVERSATIONID}}"
     calc:
       type: streamable-http
       url: http://mcp-calc.mcp.svc:8080
