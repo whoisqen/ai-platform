@@ -21,6 +21,7 @@
       "managerFilePatterns": [
         "/^scripts/local/[^/]+\\.sh$/",
         "/^Makefile$/",
+        "/^apps/.+/compose\\.yaml$/",
         "/^(apps|platform|serving)/.+/values[^/]*\\.yaml$/",
         "/^platform/automation/.+\\.yaml$/",
         "/^platform/data/neo4j/templates/statefulset\\.yaml$/",

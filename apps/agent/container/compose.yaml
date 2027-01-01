@@ -1,0 +1,121 @@
+# Coding agent on a developer's computer (007 US5); start it with workspace.py, see ../README.md.
+name: agent
+
+x-confined: &confined
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # A new volume belongs to root; the relay does not.
+  queue-init:
+    image: ${AGENT_IMAGE:?}
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: ["no-new-privileges:true"]
+    command: [chown, "65532:65532", /queue]
+    volumes:
+      - queue:/queue
+
+  # The only way out of the closed network.
+  proxy:
+    <<: *confined
+    image: docker.io/envoyproxy/envoy:distroless-v1.40.2@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded
+    command: [-c, /etc/envoy/envoy.json]
+    volumes:
+      - ${AGENT_PROXY_CONFIG:?}:/etc/envoy/envoy.json:ro
+    networks: [agent, egress]
+
+  # Masks, queues and delivers the action log; its queue and credential are not mounted into the agent.
+  relay:
+    <<: *confined
+    image: ${AGENT_RELAY_IMAGE:?}
+    user: "65532:65532"
+    entrypoint: [/usr/local/bin/audit, relay]
+    environment:
+      MCP_OIDC_ISSUER: ${AGENT_OIDC_ISSUER:?}
+      MCP_OIDC_JWKS_URL: ${AGENT_OIDC_JWKS_URL:?}
+      MCP_OIDC_AUDIENCE: agent-api
+      MCP_LISTEN_ADDR: ":8090"
+      AUDIT_COLLECTOR_URL: ${AGENT_COLLECTOR_URL:?}
+      AUDIT_TOKEN_FILE: /run/relay/token
+      AUDIT_QUEUE_DIR: /queue
+      AUDIT_QUEUE_MAX: ${AGENT_AUDIT_QUEUE_MAX:-1000}
+    volumes:
+      - ${AGENT_RELAY_TOKEN_DIR:?}:/run/relay:ro
+      - queue:/queue
+    networks: [agent, egress]
+    restart: unless-stopped
+    depends_on:
+      queue-init:
+        condition: service_completed_successfully
+
+  agent:
+    <<: *confined
+    image: ${AGENT_IMAGE:?}
+    command: [sleep, infinity]
+    init: true
+    pids_limit: 2048
+    environment:
+      AGENT_GATEWAY_URL: ${AGENT_GATEWAY_URL:?}
+      AGENT_MCP_SEARCH_URL: ${AGENT_MCP_SEARCH_URL:?}
+      AGENT_MCP_GRAPH_URL: ${AGENT_MCP_GRAPH_URL:?}
+      AGENT_MCP_INFRA_URL: ${AGENT_MCP_INFRA_URL:?}
+      HTTP_PROXY: http://proxy:3128
+      HTTPS_PROXY: http://proxy:3128
+      http_proxy: http://proxy:3128
+      https_proxy: http://proxy:3128
+      NO_PROXY: relay,localhost,127.0.0.1
+      no_proxy: relay,localhost,127.0.0.1
+      AUDIT_RELAY_URL: http://relay:8090
+      AUDIT_TOKEN_FILE: /run/agent/token
+      GIT_AUTHOR_NAME: ${AGENT_GIT_NAME:?}
+      GIT_AUTHOR_EMAIL: ${AGENT_GIT_EMAIL:?}
+      GIT_COMMITTER_NAME: ${AGENT_GIT_NAME:?}
+      GIT_COMMITTER_EMAIL: ${AGENT_GIT_EMAIL:?}
+    volumes:
+      - ${AGENT_WORKSPACE:?}:/workspace
+      # The agent cannot rename a mount point, so it cannot swap .git for one without the mounts below.
+      - ${AGENT_WORKSPACE:?}/.git:/workspace/.git
+      # Read-only only until the host replaces the file: a rename over it detaches its mount.
+      - ${AGENT_WORKSPACE:?}/.git/hooks:/workspace/.git/hooks:ro
+      - ${AGENT_WORKSPACE:?}/.git/config:/workspace/.git/config:ro
+      # commondir points Git at another config, so it is fixed to "." and must exist before the start.
+      - type: bind
+        source: ${AGENT_WORKSPACE:?}/.git/commondir
+        target: /workspace/.git/commondir
+        read_only: true
+        bind: {create_host_path: false}
+      # Git also reads this file when extensions.worktreeConfig is on; it must exist before the start.
+      - type: bind
+        source: ${AGENT_WORKSPACE:?}/.git/config.worktree
+        target: /workspace/.git/config.worktree
+        read_only: true
+        bind: {create_host_path: false}
+      # Fails the start on a clone without this marker; a guard against mistakes, not a security boundary.
+      - type: bind
+        source: ${AGENT_WORKSPACE:?}/.git/agent-clone
+        target: /workspace/.git/agent-clone
+        read_only: true
+        bind: {create_host_path: false}
+      - ${AGENT_TOKEN_DIR:?}:/run/agent:ro
+    tmpfs:
+      - /tmp:mode=1777,exec
+      - /home/node:uid=1000,gid=1000,mode=0700,exec
+    networks: [agent]
+    depends_on: [proxy, relay]
+
+networks:
+  # No route out and no address of the host on the bridge (Docker 28 or newer).
+  agent:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+  egress: {}
+
+volumes:
+  queue: {}
