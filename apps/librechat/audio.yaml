@@ -1,0 +1,25 @@
+# Speech-to-text of LibreChat v0.8.7 (007 T010), a values overlay of the chart, loaded after config.yaml.
+# The recording never goes to the browser's own speech engine by default; README.md lists what is not met.
+librechat:
+  speech:
+    speechTab:
+      speechToText:
+        engineSTT: openai
+      textToSpeech: false
+    stt:
+      openai:
+        # Full transcription URL; this address is the recorded-response server of local (chart/files/).
+        url: http://librechat-stt:8080/v1/audio/transcriptions
+        # The schema requires a key; the recorded server takes none. A real model needs a reference to a Secret.
+        apiKey: "none"
+        model: recorded
+
+  interface:
+    # The only consent LibreChat can ask for: once per employee, not per recording.
+    termsOfService:
+      modalAcceptance: true
+      modalTitle: "Recordings and transcription"
+      modalContent: |
+        Upload or dictate a recording only with the consent of every participant.
+        Tell them that it will be transcribed and that the recording is deleted after transcription.
+        Attach a recording as text only: other attachments are kept.

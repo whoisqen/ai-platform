@@ -352,6 +352,11 @@ test-autoscaler:
 	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/nebius-autoscaler test -race ./...
 
+test-agent-token:
+	go -C apps/agent/token vet ./...
+	out="$$(gofmt -l apps/agent/token)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
+	go -C apps/agent/token test -race ./...
+
 TRACE_VENV := .local/venv-trace
 
 # The chart render part is skipped when helm is not installed.
@@ -512,6 +517,12 @@ test-chat-config:
 	python3 -m venv $(CHAT_VENV)
 	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(CHAT_VENV)/bin/python -B tests/chat/config_test.py
+
+# Offline checks of login, assistants and file limits; AIP_LIVE=1 adds cases against a running chat (tests/chat/chat_test.py).
+test-chat:
+	python3 -m venv $(CHAT_VENV)
+	$(CHAT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(CHAT_VENV)/bin/python -B tests/chat/chat_test.py
 
 test-restore-mongo:
 	python3 -m venv $(CHAT_VENV)
