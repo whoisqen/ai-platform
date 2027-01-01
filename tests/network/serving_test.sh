@@ -114,11 +114,16 @@ for path in sorted(WORK.glob("closed-*.yaml")):
                allows(spec.get("ingress", []), "from", namespace, labels, 8000, "models"), False)
     expect(f"{name} -> anything", bool(spec.get("egress")), False)
 
+# The only cluster callers of the gateway are the model test jobs (008 T003).
+TESTS = [{"from": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "model-tests"}},
+                    "podSelector": {"matchLabels": {"ai-platform/job": "model-tests"}}}],
+          "ports": [{"protocol": "TCP", "port": 8080}]}]
+
 for file, backends in [("gateway.yaml", ["deepseek", "qwen-closed", "qwen-shared"]),
                        ("gateway-local.yaml", ["local-chat", "local-simulator"])]:
     policies = {d["metadata"]["name"]: d["spec"] for d in load(WORK / file) if d["kind"] == "NetworkPolicy"}
     spec = policies["envoy-models"]
-    expect(f"cluster pods -> gateway ({file})", bool(spec["ingress"]), False)
+    expect(f"gateway ingress other than the model tests ({file})", spec["ingress"] != TESTS, False)
     for backend in backends:
         labels = {"app.kubernetes.io/name": "model-server", "app.kubernetes.io/instance": backend}
         expect(f"gateway -> {backend} ({file})", allows(spec["egress"], "to", "models", labels, 8000, "envoy-gateway-system"), True)
