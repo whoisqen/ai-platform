@@ -230,6 +230,15 @@ class Workspace(unittest.TestCase):
         self.assertFalse((self.source / "nested").exists())
         self.assertFalse((self.work / "nowhere").exists())
 
+    def test_create_refuses_a_source_url_with_a_credential(self):
+        # Git writes the source URL to .git/config of the clone, which the agent reads.
+        for source in ("https://user:s3cret@host.invalid/repo", "HTTPS://s3cret@host.invalid/repo", "ssh://git:s3cret@host.invalid/repo"):
+            done = self.workspace("create", source, self.clone)
+            self.assertEqual(done.returncode, 1, done.stderr)
+            self.assertIn("refused", done.stderr)
+            self.assertNotIn("s3cret", done.stdout + done.stderr)
+            self.assertFalse(self.clone.exists())
+
     def test_the_clone_shares_no_object_file_with_the_source(self):
         self.create()
         for repository in (self.source, self.clone):

@@ -43,7 +43,7 @@ The closed network needs Docker 28 or newer (`gateway_mode_ipv4: isolated`).
 
 The agent works only in a clone made for it, never in the working clone of the developer.
 
-- `workspace.py create <source> <directory>` refuses an existing directory and one inside a Git work tree. It clones with `--no-local`, so no object file is shared with the source, and adds the marker `.git/agent-clone`, `.git/commondir` and an empty `.git/config.worktree`. The clone holds the commits of the source, not its uncommitted changes.
+- `workspace.py create <source> <directory>` refuses an existing directory, one inside a Git work tree and a source URL with a password or token, which the agent could read in `.git/config`. It clones with `--no-local`, so no object file is shared with the source, and adds the marker `.git/agent-clone`, `.git/commondir` and an empty `.git/config.worktree`. The clone holds the commits of the source, not its uncommitted changes.
 - `workspace.py up <directory>` checks the files of the clone without running Git in it, then runs `docker compose up -d`. It refuses a clone without the marker, with links in place of the checked files, or with another `commondir`. `compose.yaml` mounts the marker without creating it, so a plain `docker compose up` on an unmarked clone is meant to fail too.
 - The marker is a guard against mistakes, not a security boundary.
 - `chown` is not needed if your user has UID 1000. Other `docker compose` commands need the same exported variables, `AGENT_WORKSPACE` included.

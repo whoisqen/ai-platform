@@ -6,6 +6,7 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # A guard against mounting a working clone by mistake, not a security boundary.
 MARKER = "agent-clone"
@@ -23,6 +24,10 @@ def write_new(path, text):
 
 
 def create(source, directory):
+    # Git stores the source URL in .git/config of the clone, which the agent reads.
+    url = urlsplit(source)
+    if url.password is not None or (url.scheme in ("http", "https") and url.username is not None):
+        raise Refused("the source URL holds a credential; use a local path or a credential helper")
     # Path drops a trailing slash, which would hide a dangling link; "" becomes ".".
     if os.path.lexists(Path(directory)):
         raise Refused(f"{directory} already exists")
@@ -85,7 +90,7 @@ def main(args):
         return command(*args[1:])
     except Refused as error:
         print(f"refused: {error}", file=sys.stderr)
-    except OSError as error:
+    except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
     return 1
 
