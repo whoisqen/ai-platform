@@ -110,15 +110,29 @@ admin() { # path curl-arguments...
     curl -sS -K - --aws-sigv4 aws:amz:us-east-1:s3 "$@" "http://$(endpoint)/$path"
 }
 
+# a fatal line comes before a long goroutine dump, so errors are shown apart from the tail
+container_log() {
+  local log
+  log=$(docker logs "$name" 2>&1) || true
+  echo "== $name: errors" >&2
+  grep -E '^[EF][0-9]{4} ' <<<"$log" | tail -n 20 >&2 || true
+  echo "== $name: last lines" >&2
+  tail -n 20 <<<"$log" >&2
+}
+
 apply_retention() {
   local code body
   for _ in $(seq 60); do
     code=$(admin "$bucket" -o /dev/null -w '%{http_code}' -X PUT 2>/dev/null) || code=000
     # 409: the bucket exists
     [[ $code != 200 && $code != 409 ]] || break
+    [[ $(docker container inspect "$name" --format '{{.State.Running}}') == true ]] || break
     sleep 1
   done
-  [[ $code == 200 || $code == 409 ]] || die "cannot create the bucket (HTTP $code), see docker logs $name"
+  if [[ $code != 200 && $code != 409 ]]; then
+    container_log
+    die "cannot create the bucket (HTTP $code), see docker logs $name"
+  fi
   admin "$bucket?versioning" --fail-with-body -X PUT \
     --data-binary '<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>' >/dev/null ||
     die "cannot enable versioning"
@@ -144,7 +158,8 @@ start() {
     docker start "$name" >/dev/null
   else
     docker volume create --label "ai-platform.cache=$cache" "$volume" >/dev/null
-    docker run --rm --network none --user 0 -v "$volume:/data" --entrypoint chown "$image" "$user" /data
+    # the image ships directories in /data owned by its own user, which the volume inherits
+    docker run --rm --network none --user 0 -v "$volume:/data" --entrypoint chown "$image" -R "$user" /data
     # only S3 listens outside loopback; expiry is a pass of the lifecycle worker in a loop next to the server
     # shellcheck disable=SC2016
     docker run -d --name "$name" --network "$cluster" --ip "$ip" -p 127.0.0.1::8333 --memory 512m --user "$user" \
