@@ -254,6 +254,7 @@ DRIFT_VENV := .local/venv-drift
 test-drift:
 	python3 -m venv $(DRIFT_VENV)
 	$(DRIFT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	python3 -B tests/gitops/drift_live_test.py
 	AIP_LIVE= PATH="$(CURDIR)/$(DRIFT_VENV)/bin:$$PATH" tests/gitops/drift_test.sh
 
 # Offline: the backup scripts against a directory in place of S3; needs gpg.
