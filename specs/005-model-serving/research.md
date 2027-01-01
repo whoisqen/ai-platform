@@ -97,7 +97,7 @@
 
 **Decision** (owner): DeepSeek serves only `developers`; other groups get reasoning from Qwen4-35B-A3B thinking mode; fallback goes only from DeepSeek to Qwen.
 
-**Not verified**: The thinking mode of Qwen4-35B-A3B on the pinned vLLM version and its request parameter (T050).
+**Checked later**: see the T050 section below.
 
 **Open**: Values of the reasoning limits; how a client asks for reasoning on `general`.
 
