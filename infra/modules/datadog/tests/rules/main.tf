@@ -21,6 +21,8 @@ locals {
     "scale.model_not_ready"          = "\\) (==) (\\d+)"
     "scale.second_replica_not_ready" = "\\}\\) (<) (\\d+)"
     "model.waiting"                  = "(>) (\\d+)"
+    "index.lag"                      = "(>) (\\d+)"
+    "index.mismatch"                 = "(>) ([0-9.]+)"
     "model.cache_hit_ratio"          = "\\) (<) ([0-9.]+)"
     "cost.budget_50"                 = "month_usd (>=) (\\d+)"
     "cost.budget_80"                 = "month_usd (>=) (\\d+)"
@@ -28,8 +30,6 @@ locals {
     "cost.forecast"                  = "month_forecast_usd (>) (\\d+)"
     "cost.deepseek_day"              = "deepseek_day_usd (>) (\\d+)"
     "cost.pool_off_schedule"         = "\\} (>) (\\d+)"
-    "index.lag"                      = "(>) (\\d+)"
-    "index.mismatch"                 = "(>) ([\\d.]+)"
   }
 
   expr = { for key, rule in local.keyed : key => rule.expr }

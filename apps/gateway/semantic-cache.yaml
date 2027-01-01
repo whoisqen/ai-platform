@@ -1,0 +1,19 @@
+# Semantic cache of repeated general questions (005 T047); enable only with a passing report in docs/verification/semantic-cache.md (T049).
+enabled: false
+model: general
+# Set by the calling service when an answer may be shared within one department; without it the cache is bypassed.
+mark: {header: x-semantic-cache, value: eligible}
+# Accepted only from a token with that group; it selects the cache of the department.
+departmentHeader: x-authz-tenant-id
+# Each department gets its own cache gateway listener and router instance.
+departments: [developers, marketing, product, sales, support]
+# Cosine similarity and lifetime are assumptions, not measured.
+similarity: 0.95
+ttlSeconds: 3600
+maxEntries: 10000
+# Part of every cache key: change it whenever the document index is rebuilt (005 T048); no reindex event sets it yet.
+indexRevision: "1"
+# First listener port of the internal cache gateway; one port per department in list order.
+firstPort: 8081
+# vLLM Semantic Router v0.5.0 in extproc mode (005 T044); this repository does not deploy it yet.
+router: {namespace: semantic-cache, port: 50051, messageTimeout: 2s}

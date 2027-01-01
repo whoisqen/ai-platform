@@ -112,7 +112,9 @@ class Index(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def test_update_and_switch_without_downtime(self):
-        self.indexer("v1", self.documents)
+        temporary = self.documents / "support" / "temporary.md"
+        temporary.write_text("# Тимчасове\n\nОрхідея цвіте у вівторок.\n", encoding="utf-8")
+        first = self.indexer("v1", self.documents)
         time.sleep(5)
         self.assert_switched("v1")
         self.assertIn("щонеділі з 02:00 до 04:00", self.texts("планові роботи"))
@@ -156,8 +158,17 @@ class Index(unittest.TestCase):
 
             checked = self.versions("check")
             self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
-            rolled = self.versions("rollback")
-            self.assertEqual(rolled.returncode, 0, rolled.stdout + rolled.stderr)
+            # A previous version that is no longer updated must not bring a deleted document back.
+            first.stop()
+            temporary.unlink()
+            self.wait("deleted during the outage", lambda: "Орхідея" not in self.texts("орхідея"))
+            stale = self.versions("rollback")
+            self.assertNotEqual(stale.returncode, 0, stale.stdout + stale.stderr)
+            self.assertIn("readable more widely", stale.stderr)
+            self.assertNotIn("Орхідея", self.texts("орхідея"))
+            self.indexer("v1", self.documents)
+            self.wait("rollback once the previous version caught up", lambda: self.versions("rollback").returncode == 0)
+            self.assertNotIn("Орхідея", self.texts("орхідея"))
             again = self.versions("rollback")
             self.assertNotEqual(again.returncode, 0, again.stdout)
         finally:

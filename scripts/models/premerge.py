@@ -153,10 +153,20 @@ def main():
         parser.error("--evaluate needs a command")
     github = GitHub(args.repository, os.environ["GITHUB_TOKEN"])
     cluster = rollback.Cluster()
-    free = free_gpus(cluster.get("/api/v1/nodes"), cluster.get("/api/v1/pods"))
+    failed = False
     for pr in github.open_pulls():
-        state, code = check(github, pr, args.maintainer, free >= args.needed_gpus, command_evaluator(args.evaluate))
+        try:
+            # Counted per pull request: an earlier evaluation can run for hours.
+            free = free_gpus(cluster.get("/api/v1/nodes"), cluster.get("/api/v1/pods"))
+            state, code = check(github, pr, args.maintainer, free >= args.needed_gpus, command_evaluator(args.evaluate))
+        # One broken pull request must not leave the later ones unchecked.
+        except Exception as error:
+            print(f"premerge: #{pr['number']} failed: {type(error).__name__}", file=sys.stderr)
+            failed = True
+            continue
         print(f"premerge: #{pr['number']} {state} {code}")
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

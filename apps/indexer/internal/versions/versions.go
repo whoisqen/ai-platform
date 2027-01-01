@@ -2,10 +2,13 @@
 package versions
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -17,6 +20,9 @@ const (
 
 // ErrWorse means the candidate answers fewer control questions than the current version.
 var ErrWorse = errors.New("the new version answers worse")
+
+// ErrWider means the collection lets someone read what the current version does not.
+var ErrWider = errors.New("documents would be readable more widely")
 
 // Question is a control question with the document that must be found for it.
 type Question struct {
@@ -41,6 +47,11 @@ type Retriever interface {
 	Find(ctx context.Context, collection, text string, groups []string, limit int) ([]Document, error)
 }
 
+// Contents reports which groups may read each document of a collection.
+type Contents interface {
+	Rights(ctx context.Context, collection string) (map[string][]string, error)
+}
+
 // Aliases moves the name that search reads; Target is empty for a missing alias.
 type Aliases interface {
 	Target(ctx context.Context, alias string) (string, error)
@@ -59,8 +70,11 @@ type Manager struct {
 	Aliases   Aliases
 	Records   Records
 	Retriever Retriever
-	Questions []Question
-	Now       func() time.Time
+	Contents  Contents
+	// AcceptWider is the decision of a person who has checked the difference.
+	AcceptWider bool
+	Questions   []Question
+	Now         func() time.Time
 }
 
 // Score is the share of control questions whose document the collection returns.
@@ -79,6 +93,31 @@ func (m *Manager) Score(ctx context.Context, collection string) (float64, error)
 		}
 	}
 	return float64(found) / float64(len(m.Questions)), nil
+}
+
+// narrower refuses a target that was not kept up to date: it would restore deleted documents or revoked groups.
+func (m *Manager) narrower(ctx context.Context, current, target string) error {
+	if m.AcceptWider {
+		return nil
+	}
+	now, err := m.Contents.Rights(ctx, current)
+	if err != nil {
+		return err
+	}
+	then, err := m.Contents.Rights(ctx, target)
+	if err != nil {
+		return err
+	}
+	var wider []string
+	for _, document := range slices.Sorted(maps.Keys(then)) {
+		if slices.ContainsFunc(then[document], func(g string) bool { return !slices.Contains(now[document], g) }) {
+			wider = append(wider, document)
+		}
+	}
+	if len(wider) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: %d in %s, for example %s", ErrWider, len(wider), target, strings.Join(wider[:min(len(wider), 3)], ", "))
 }
 
 // Switch points the alias at candidate unless it answers worse, and returns its score.
@@ -112,6 +151,12 @@ func (m *Manager) Switch(ctx context.Context, candidate string) (float64, error)
 	old, err := m.Records.Load(ctx, m.Alias)
 	if err != nil {
 		return score, err
+	}
+	// A dropped collection takes the alias with it, so the last switch still says what to compare with.
+	if baseline := cmp.Or(current, old.Current); baseline != "" {
+		if err := m.narrower(ctx, baseline, candidate); err != nil {
+			return score, err
+		}
 	}
 	// The record comes first, so a switched alias can always be rolled back.
 	if err := m.Records.Save(ctx, m.Alias, Record{Current: candidate, Previous: current, SwitchedAt: m.Now(), Score: score}); err != nil {
@@ -151,6 +196,9 @@ func (m *Manager) Rollback(ctx context.Context) error {
 	}
 	if !m.canReturn(record) {
 		return errors.New("no previous version within seven days")
+	}
+	if err := m.narrower(ctx, record.Current, record.Previous); err != nil {
+		return err
 	}
 	score, err := m.Score(ctx, record.Previous)
 	if err != nil {

@@ -24,7 +24,7 @@
 - [x] T004 [US1] Створити схему за `contracts/model-catalog.md`, приклади помилок і перевірку параметрів vLLM на рендері чарту в `serving/catalog/schema.json` і `serving/catalog/tests/`
 - [x] T005 [US1] Створити чарт для vLLM, llama.cpp і симулятора в `serving/chart/`
 - [x] T006 [US1] Завантажувати ваги окремим завданням, звіряти суми файлів і ставити позначку версії, яку перевіряє под, у `serving/weights/`
-- [ ] T007 [US1] Задати формат KV-кешу, вікно, резерв, ліміти зображень, відео й аудіо та спекулятивну генерацію в `serving/catalog/` і `serving/chart/`; винесення в RAM вимкнене
+- [x] T007 [US1] Задати формат KV-кешу, вікно, резерв, ліміти зображень, відео й аудіо та спекулятивну генерацію в `serving/catalog/` і `serving/chart/`; винесення в RAM вимкнене
 - [ ] T008 [US1] Додати записи моделей у `serving/catalog/prod/` і `serving/catalog/local/`, зокрема симулятора, і набори `clusters/{local,local-lite,ci}/`
 - [x] T009 [P] [US1] Перевіряти ліцензію та схему в `.github/workflows/models.yml`
 
@@ -112,9 +112,9 @@
 
 **Independent Test**: Ask a paraphrased question twice from one department and once from another.
 
-- [ ] T044 [US6] Evaluate vLLM Semantic Router, including compatibility with Agent Router, separation, exclusions, TTL and invalidation; record the decision in `research.md`
-- [ ] T045 [P] [US6] Build a false-hit test set of similar questions with different correct answers in `tests/quality/sets/semantic-cache.jsonl`, and set the acceptance thresholds
-- [ ] T046 [US6] Write tests of exclusions, department separation, TTL, invalidation on reindex and the disabled default in `tests/gateway/semantic_cache_test.py`
+- [x] T044 [US6] Evaluate vLLM Semantic Router, including compatibility with Agent Router, separation, exclusions, TTL and invalidation; record the decision in `research.md`
+- [x] T045 [P] [US6] Build a false-hit test set of similar questions with different correct answers in `tests/quality/sets/semantic-cache.jsonl`, and set the acceptance thresholds
+- [x] T046 [US6] Write tests of exclusions, department separation, TTL, invalidation on reindex and the disabled default in `tests/gateway/semantic_cache_test.py`
 - [ ] T047 [US6] Add the semantic cache, disabled by default, in `apps/gateway/semantic-cache.yaml`, and list the file in `docs/structure.md`
 - [ ] T048 [US6] Invalidate semantic cache entries when the document index is rebuilt, in `apps/gateway/semantic-cache.yaml`
 - [ ] T049 [US6] Measure hit rate, saved tokens and false hits and record the enabling decision in `docs/verification/semantic-cache.md`

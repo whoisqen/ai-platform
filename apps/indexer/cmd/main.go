@@ -428,15 +428,15 @@ func main() {
 	defer stop()
 	var err error
 	switch {
-	case len(os.Args) > 1 && os.Args[1] == "versions":
+	case len(os.Args) == 1:
+		err = run(ctx, log)
+	case os.Args[1] == "versions":
 		err = runVersions(ctx, log, os.Args[2:])
 	case len(os.Args) == 2 && os.Args[1] == "graph-once":
 		err = graphOnce(ctx, log)
-	case len(os.Args) > 1:
+	default:
 		log.Error("unknown arguments", "usage", "indexer [graph-once] | "+versionsUsage)
 		os.Exit(2)
-	default:
-		err = run(ctx, log)
 	}
 	if err != nil {
 		log.Error("indexer stopped", "error", err)

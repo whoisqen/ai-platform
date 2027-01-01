@@ -333,20 +333,24 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.requests.append((self.path, body))
-        self.reply(self.server.status, {"usage": {"completion_tokens": self.server.tokens}})
+        chat = self.path == "/v1/chat/completions"
+        status = self.server.chat_status if chat else self.server.status
+        self.reply(status, {"usage": {"completion_tokens": self.server.tokens}})
 
 
 class WarmupTrafficTest(unittest.TestCase):
     """A pod gets no traffic until the control request succeeds."""
 
-    def warmup(self, health=200, status=200, tokens=3):
+    def warmup(self, health=200, status=200, tokens=3, chat_status=200, prompts=None):
         server = http.server.HTTPServer(("127.0.0.1", 0), FakeModel)
         server.health, server.status, server.tokens, server.requests = health, status, tokens, []
+        server.chat_status = chat_status
+        extra = [] if prompts is None else [json.dumps(prompts)]
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         try:
             url = f"http://127.0.0.1:{server.server_port}"
-            result = subprocess.run([sys.executable, str(WARMUP), url, "deepseek"],
+            result = subprocess.run([sys.executable, str(WARMUP), url, "deepseek", *extra],
                                     capture_output=True, encoding="utf-8", timeout=30, check=False)
         finally:
             server.shutdown()
@@ -366,6 +370,52 @@ class WarmupTrafficTest(unittest.TestCase):
                 result, _ = self.warmup(**fault)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("warm-up:", result.stderr)
+
+    def test_department_prompts_fill_the_cache_with_their_salt_and_mode(self):
+        prompts = [{"system": "Answer for developers.", "cacheSalt": "developers", "chatTemplateKwargs": {"thinking": True}},
+                   {"system": "Answer for support."}]
+        result, requests = self.warmup(prompts=prompts)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([path for path, _ in requests], ["/v1/completions", "/v1/chat/completions", "/v1/chat/completions"])
+        first, second = (body for _, body in requests[1:])
+        self.assertEqual(first["messages"][0], {"role": "system", "content": "Answer for developers."})
+        self.assertEqual((first["model"], first["cache_salt"]), ("deepseek", "developers"))
+        self.assertEqual(first["chat_template_kwargs"], {"thinking": True})
+        self.assertNotIn("cache_salt", second)
+        self.assertNotIn("chat_template_kwargs", second)
+
+    def test_a_failed_prompt_keeps_the_pod_out_of_traffic(self):
+        result, _ = self.warmup(chat_status=400, prompts=[{"system": "Answer for support."}])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("warm-up:", result.stderr)
+        self.assertNotIn("Answer for support", result.stderr)
+
+    def test_prompts_are_built_from_the_assistants_of_the_served_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for department, model in (("hr", "qwen-closed"), ("development", "code"), ("support", "local-chat")):
+                target = pathlib.Path(folder) / department
+                target.mkdir()
+                (target / "assistant.json").write_text(json.dumps({"model": model}), encoding="utf-8")
+                (target / "instructions.md").write_text(f"Instructions of {department}.", encoding="utf-8")
+            expected = {
+                "deepseek": [{"system": "Instructions of development.", "cacheSalt": "developers",
+                              "chatTemplateKwargs": {"thinking": True, "reasoning_effort": "high"}}],
+                "qwen-closed": [{"system": "Instructions of hr.", "chatTemplateKwargs": {"enable_thinking": False}}],
+                "qwen-shared": [],
+            }
+            for model, prompts in expected.items():
+                result = subprocess.run([sys.executable, str(WARMUP.parent / "render.py"), model, folder],
+                                        capture_output=True, encoding="utf-8", timeout=30, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {"warmupPrompts": prompts}, model)
+
+    def test_startup_probe_passes_the_prompts_to_the_warmup(self):
+        prompts = [{"system": "Answer for HR."}]
+        result = helm("qwen-closed", {"warmupPrompts": prompts})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (deployment,) = [d for d in yaml.safe_load_all(result.stdout) if d and d["kind"] == "Deployment"]
+        (container,) = deployment["spec"]["template"]["spec"]["containers"]
+        self.assertEqual(json.loads(container["startupProbe"]["exec"]["command"][5]), prompts)
 
     def test_startup_probe_of_every_prod_model_runs_the_warmup(self):
         for record in ("deepseek", "qwen-closed", "qwen-shared"):

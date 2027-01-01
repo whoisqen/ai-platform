@@ -23,6 +23,7 @@ MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`
 | --- | --- |
 | `QDRANT_URL`, `QDRANT_API_KEY` | Index; a read-only key is enough. Without the URL the tool answers `unavailable` |
 | `QDRANT_COLLECTION` | Default `documents` |
+| `QDRANT_CANDIDATE_COLLECTION`, `MCP_SEARCH_CANARY_SHARE` | Index in canary (008 T010) and its percent of conversations: empty, `0`, `10` or `100`; other values stop the server. The conversation comes from the `x-conversation-id` header, by the same rule as the gateway. The automatic rollback does not change this share; set it to `0` by hand. A missing candidate collection returns no document fragments |
 | `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | OpenAI-compatible endpoint without `/v1/embeddings` |
 | `EMBEDDINGS_MODEL`, `EMBEDDINGS_MODEL_VERSION` | Must equal the indexer's values, otherwise only words match |
 | `RERANK_URL`, `RERANK_API_KEY`, `RERANK_MODEL` | Endpoint with `/v1/rerank`, without that suffix |

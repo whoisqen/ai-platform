@@ -15,7 +15,7 @@ spec:
   validations:
     - expression: >-
         (request.operation == 'UPDATE' && object.?spec == oldObject.?spec)
-        || (object.metadata.name == 'models'
+        || (object.metadata.name in ['models', 'models-cache']
         && object.metadata.namespace == 'envoy-gateway-system'
         && request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller')
-      message: Only the models EnvoyProxy of the gateway, applied by Argo CD, may be created or changed.
+      message: Only the models and models-cache EnvoyProxy of the gateway, applied by Argo CD, may be created or changed.

@@ -14,7 +14,10 @@ import (
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/versions"
 )
 
-const versionsUsage = "usage: indexer versions switch <collection> | check | rollback"
+const (
+	versionsUsage = "usage: indexer versions switch <collection> | check | rollback [--accept-wider-access]"
+	acceptWider   = "--accept-wider-access"
+)
 
 func loadQuestions(file string) ([]versions.Question, error) {
 	data, err := os.ReadFile(file)
@@ -35,6 +38,10 @@ func loadQuestions(file string) ([]versions.Question, error) {
 
 // runVersions switches, checks or rolls back the alias that search reads.
 func runVersions(ctx context.Context, log *slog.Logger, args []string) error {
+	accepted := len(args) > 1 && args[len(args)-1] == acceptWider && args[0] != "check"
+	if accepted {
+		args = args[:len(args)-1]
+	}
 	switching := len(args) == 2 && args[0] == "switch"
 	if !switching && !(len(args) == 1 && (args[0] == "check" || args[0] == "rollback")) {
 		return errors.New(versionsUsage)
@@ -68,7 +75,7 @@ func runVersions(ctx context.Context, log *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
-	manager := &versions.Manager{Alias: alias, Aliases: qdrant, Records: records, Retriever: qdrant, Questions: questions, Now: time.Now}
+	manager := &versions.Manager{Alias: alias, Aliases: qdrant, Records: records, Retriever: qdrant, Contents: qdrant, AcceptWider: accepted, Questions: questions, Now: time.Now}
 	switch args[0] {
 	case "switch":
 		score, err := manager.Switch(ctx, args[1])

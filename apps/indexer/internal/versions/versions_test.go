@@ -14,6 +14,11 @@ type fake struct {
 	record    Record
 	found     map[string]int // collection to the number of questions it answers
 	switchErr error
+	rights    map[string]map[string][]string // collection to document to groups
+}
+
+func (f *fake) Rights(_ context.Context, collection string) (map[string][]string, error) {
+	return f.rights[collection], nil
 }
 
 func (f *fake) Target(context.Context, string) (string, error) { return f.target, nil }
@@ -46,7 +51,7 @@ func manager(f *fake) (*Manager, *time.Time) {
 	for _, path := range []string{"0", "1", "2", "3"} {
 		questions = append(questions, Question{Text: path, Groups: []string{"support"}, Source: "docs", Path: path})
 	}
-	return &Manager{Alias: "documents", Aliases: f, Records: f, Retriever: f, Questions: questions,
+	return &Manager{Alias: "documents", Aliases: f, Records: f, Retriever: f, Contents: f, Questions: questions,
 		Now: func() time.Time { return clock }}, &clock
 }
 
@@ -118,6 +123,69 @@ func TestRollback(t *testing.T) {
 	m, _ := manager(f)
 	if m.Rollback(ctx) == nil || f.target != "v9" {
 		t.Errorf("rollback of an unknown alias target: %q", f.target)
+	}
+}
+
+func TestOldVersionCannotRestoreAccess(t *testing.T) {
+	ctx := context.Background()
+	current := map[string][]string{"docs/a.md": {"support"}}
+	for name, c := range map[string]struct {
+		old     map[string][]string
+		refused bool
+	}{
+		"same rights":      {map[string][]string{"docs/a.md": {"support"}}, false},
+		"narrower rights":  {map[string][]string{}, false},
+		"revoked group":    {map[string][]string{"docs/a.md": {"sales", "support"}}, true},
+		"deleted document": {map[string][]string{"docs/a.md": {"support"}, "docs/b.md": {"support"}}, true},
+		"readable by none": {map[string][]string{"docs/b.md": nil}, false},
+	} {
+		for _, action := range []string{"rollback", "switch"} {
+			f := &fake{target: "v2", found: map[string]int{"v1": 4, "v2": 4},
+				rights: map[string]map[string][]string{"v1": c.old, "v2": current},
+				record: Record{Current: "v2", Previous: "v1", SwitchedAt: now, Score: 1}}
+			m, _ := manager(f)
+			var err error
+			if action == "rollback" {
+				err = m.Rollback(ctx)
+			} else {
+				_, err = m.Switch(ctx, "v1")
+			}
+			if errors.Is(err, ErrWider) != c.refused || (f.target == "v2") != c.refused {
+				t.Errorf("%s, %s: %v, %q", name, action, err, f.target)
+			}
+			if !c.refused {
+				continue
+			}
+			// A person who checked the difference may still go back.
+			m.AcceptWider = true
+			if action == "rollback" {
+				err = m.Rollback(ctx)
+			} else {
+				_, err = m.Switch(ctx, "v1")
+			}
+			if err != nil || f.target != "v1" {
+				t.Errorf("%s, accepted %s: %v, %q", name, action, err, f.target)
+			}
+		}
+	}
+}
+
+func TestMissingAliasStillComparesWithTheLastSwitch(t *testing.T) {
+	old := map[string][]string{"docs/a.md": {"support"}, "docs/b.md": {"support"}}
+	for name, current := range map[string]map[string][]string{
+		"last version exists":  {"docs/a.md": {"support"}},
+		"last version is gone": nil,
+	} {
+		f := &fake{found: map[string]int{"v1": 4}, rights: map[string]map[string][]string{"v1": old, "v2": current},
+			record: Record{Current: "v2", Previous: "v1", SwitchedAt: now, Score: 1}}
+		m, _ := manager(f)
+		if _, err := m.Switch(context.Background(), "v1"); !errors.Is(err, ErrWider) || f.target != "" {
+			t.Errorf("%s: %v, %q", name, err, f.target)
+		}
+		m.AcceptWider = true
+		if _, err := m.Switch(context.Background(), "v1"); err != nil || f.target != "v1" {
+			t.Errorf("%s, accepted: %v, %q", name, err, f.target)
+		}
 	}
 }
 

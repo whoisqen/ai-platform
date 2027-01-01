@@ -1,6 +1,6 @@
 # Сценарії масштабування
 
-Сценарії навантаження етапу [006](../../specs/006-gpu-autoscaling/spec.md). Сценарію `scale_test.js` (006/T011) і цілі `make test-scaling` ще немає. Жоден сценарій не запускався, жодне число нижче не виміряне: це вимоги з репозиторію, припущення або обчислення з них.
+Сценарії навантаження етапу [006](../../specs/006-gpu-autoscaling/spec.md). `scale_test.js` (006/T011) наживо ще не запускався, жодне число нижче не виміряне: це вимоги з репозиторію, припущення або обчислення з них.
 
 ## Вимоги з репозиторію
 
@@ -92,6 +92,28 @@ DeepSeek з 2 репліками, L = 10. Prometheus вимикається, д�
 ### N9. Провайдер забрав сервер
 
 Під час L = 10 примусово видаляється один под. Очікується, що нові запити обслуговуються, за потреби запасною моделлю, а репліка відновлюється. Обірвані відповіді видаленого пода рахуються окремо й у нуль втрачених запитів не входять: порогу для них немає. [Edge Cases](../../specs/006-gpu-autoscaling/spec.md); цей сценарій не названий у T011.
+
+## Running scale_test.js
+
+```sh
+BASE_URL=<gateway> PROMETHEUS_URL=<prometheus> make test-scaling   # SCENARIO=cycle: N1
+SCENARIO=night BASE_URL=<gateway> PROMETHEUS_URL=<prometheus> make test-scaling   # N5
+make test-scaling-script   # offline, short stages against a stub
+```
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `TOKEN_DEVELOPER`, `TOKEN_HR` | empty | Bearer tokens, passed only as environment variables |
+| `MODEL`, `DEPLOYMENT`, `FALLBACK` | `code`, `deepseek`, `qwen-shared` | Model name, its Deployment and the model that answers while it is off |
+| `MODEL_CLOSED`, `MODEL_CODE_POOL` | `qwen-closed`, `qwen-code` | Names of the night requests |
+| `STAGE_SECONDS`, `IDLE_SECONDS` | 120, 2100 | One load step; the last step, longer than the cooldown |
+| `WAIT_SECONDS`, `TIMEOUT` | 1200, `900s` | Wait for DeepSeek to start at night; one request |
+
+- `cycle` passes when no request is lost, DeepSeek answers, and ready replicas at the end of each step are 0, 1, 2, 3, 4, 0 with never more than 4.
+- `night` checks that the closed pool and the code pool stay off and `qwen-shared` answers, and that DeepSeek starts. It fails today on `qwen-code`: the catalog and the gateway have no such model.
+- N7 (without Datadog) is `cycle` with Datadog blocked from outside; the script reads replica counts from Prometheus only.
+- Separate department caches cannot be observed from a client and are not checked.
+- The local profile has no scale-to-zero DeepSeek, so neither scenario can pass there yet.
 
 ## Назви метрик
 

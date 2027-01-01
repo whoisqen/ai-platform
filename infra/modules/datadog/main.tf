@@ -91,6 +91,23 @@ locals {
       summary = "DeepSeek ({{kube_namespace.name}}) has fewer than two ready replicas"
       runbook = "model-not-ready.md#second-deepseek-replica"
     }
+    # indexer metric names are unverified: the indexer has no chart and nothing scrapes it yet
+    index_lag = {
+      name     = "index.lag"
+      signal   = "index-lag"
+      critical = "900"
+      query    = "min(last_1m):max:indexer.lag_seconds{*} by {kube_namespace} > 900"
+      summary  = "The search index ({{kube_namespace.name}}) is more than 15 minutes behind its sources"
+      runbook  = "index-behind.md"
+    }
+    index_mismatch = {
+      name     = "index.mismatch"
+      signal   = "index-mismatch"
+      critical = "0.005"
+      query    = "min(last_1m):max:indexer.reconcile_mismatch_ratio{*} by {kube_namespace} > 0.005"
+      summary  = "Nightly reconciliation ({{kube_namespace.name}}) found more than 0.5% of documents out of step"
+      runbook  = "index-behind.md"
+    }
     # pool_cost.* are Prometheus recording rules: the agent does not collect them, the metric names are unverified
     cost_budget_50 = {
       name     = "cost.budget_50"
@@ -141,23 +158,6 @@ locals {
       query   = "min(last_30m):max:kubernetes_state.deployment.replicas_desired{kube_deployment IN (deepseek*,qwen-closed*,qwen-code*)} by {kube_namespace,kube_deployment} > 0"
       summary = "Pool Deployment {{kube_deployment.name}} ({{kube_namespace.name}}) has been running outside the schedule for 30 minutes"
       runbook = "cost.md#pool-running-outside-the-schedule"
-    }
-    # indexer metric names are unverified: the indexer has no chart and nothing scrapes it yet
-    index_lag = {
-      name     = "index.lag"
-      signal   = "index-lag"
-      critical = "900"
-      query    = "min(last_1m):max:indexer.lag_seconds{*} by {kube_namespace} > 900"
-      summary  = "The search index ({{kube_namespace.name}}) is more than 15 minutes behind its sources"
-      runbook  = "index-behind.md"
-    }
-    index_mismatch = {
-      name     = "index.mismatch"
-      signal   = "index-mismatch"
-      critical = "0.005"
-      query    = "min(last_1m):max:indexer.reconcile_mismatch_ratio{*} by {kube_namespace} > 0.005"
-      summary  = "Nightly reconciliation ({{kube_namespace.name}}) found more than 0.5% of documents out of step"
-      runbook  = "index-behind.md"
     }
   }
 

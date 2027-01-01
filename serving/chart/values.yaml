@@ -48,6 +48,9 @@ runtimeClassName: ""
 nodeSelector: {}
 tolerations: []
 
+# department system prompts that fill the KV cache before traffic; printed by serving/warmup/render.py
+warmupPrompts: []
+
 # KEDA ScaledObject on the schedule and the request queue; needs KEDA, Prometheus and replicas.min >= 1 or scheduled starts
 autoscaling:
   enabled: false
@@ -70,6 +73,9 @@ autoscaling:
 
 # filled by serving/schedule.yaml passed as a values file
 schedule: {}
+
+# filled by apps/gateway/metrics.yaml passed as a values file
+demand: {}
 
 # порожній список забороняє весь вхідний трафік
 network:
