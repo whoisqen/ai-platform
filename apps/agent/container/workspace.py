@@ -2,11 +2,11 @@
 """Creates the dedicated clone of the coding agent and starts the containers only on such a clone."""
 
 import os
+import re
 import stat
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
 # A guard against mounting a working clone by mistake, not a security boundary.
 MARKER = "agent-clone"
@@ -23,11 +23,25 @@ def write_new(path, text):
         file.write(text)
 
 
+# Text rules, not a URL parser: Git reads more forms than a parser does, and its errors quote the input.
+def may_hold_credential(source):
+    # "<helper>::<address>" hides the address, and Git stores the whole string.
+    if re.match(r"[A-Za-z0-9+.-]*::", source):
+        return True
+    scheme, separator, rest = source.partition("://")
+    if not separator or scheme.lower() == "file":
+        return False
+    if scheme.lower() in ("ssh", "git+ssh", "ssh+git"):
+        # A user name is not a secret here; a ":" before "@" starts a password.
+        return ":" in rest.rpartition("@")[0]
+    # Elsewhere a user name or a query can be a token.
+    return "@" in rest or "?" in rest
+
+
 def create(source, directory):
     # Git stores the source URL in .git/config of the clone, which the agent reads.
-    url = urlsplit(source)
-    if url.password is not None or (url.scheme in ("http", "https") and url.username is not None):
-        raise Refused("the source URL holds a credential; use a local path or a credential helper")
+    if may_hold_credential(source):
+        raise Refused("the source may hold a credential or names a remote helper; use a local path or a credential helper")
     # Path drops a trailing slash, which would hide a dangling link; "" becomes ".".
     if os.path.lexists(Path(directory)):
         raise Refused(f"{directory} already exists")
@@ -90,7 +104,7 @@ def main(args):
         return command(*args[1:])
     except Refused as error:
         print(f"refused: {error}", file=sys.stderr)
-    except (OSError, ValueError) as error:
+    except OSError as error:
         print(f"error: {error}", file=sys.stderr)
     return 1
 

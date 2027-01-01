@@ -232,12 +232,23 @@ class Workspace(unittest.TestCase):
 
     def test_create_refuses_a_source_url_with_a_credential(self):
         # Git writes the source URL to .git/config of the clone, which the agent reads.
-        for source in ("https://user:s3cret@host.invalid/repo", "HTTPS://s3cret@host.invalid/repo", "ssh://git:s3cret@host.invalid/repo"):
+        for source in ("https://user:s3cret@host.invalid/repo", "HTTPS://s3cret@host.invalid/repo", "ssh://git:s3cret@host.invalid/repo",
+                       # Remote helper syntax, a URL that Python cannot parse, an unencoded "/" and a token outside the user part.
+                       "https::https://user:s3cret@host.invalid/repo", "https://user:s3cret\u2100@host.invalid/repo",
+                       "https://user:s3cret/x@host.invalid/repo", "ssh://git:s3cret/x@host.invalid/repo",
+                       "ftp://s3cret@host.invalid/repo", "https://host.invalid/repo?private_token=s3cret"):
             done = self.workspace("create", source, self.clone)
             self.assertEqual(done.returncode, 1, done.stderr)
             self.assertIn("refused", done.stderr)
             self.assertNotIn("s3cret", done.stdout + done.stderr)
             self.assertFalse(self.clone.exists())
+
+    def test_create_passes_a_source_without_a_credential_to_git(self):
+        for number, source in enumerate(("git@host.invalid:org/repo", "ssh://git@host.invalid:2222/repo", "ssh://git@[::1]/repo",
+                                         "https://host.invalid:8443/repo", "file:///srv/a@b", "/srv/a::b")):
+            done = self.workspace("create", source, self.work / f"passed-{number}", PATH=str(self.bin))
+            self.assertNotIn("refused", done.stderr, source)
+            self.assertEqual(self.started()[-1][1][:4], ["clone", "--no-local", "--", source])
 
     def test_the_clone_shares_no_object_file_with_the_source(self):
         self.create()
