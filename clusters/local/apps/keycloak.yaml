@@ -1,0 +1,28 @@
+# Sign-in of the platform with its database (003 T013); secrets come from scripts/local/bootstrap-secrets.sh.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keycloak
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "12"
+spec:
+  project: default
+  source:
+    repoURL: git://10.5.0.231/ai-platform.git
+    targetRevision: main
+    path: platform/security/keycloak
+    helm:
+      valueFiles: [values.yaml, values-local.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: keycloak
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
+    syncOptions:
+      - CreateNamespace=true

@@ -31,6 +31,19 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: librechat
+        # Signing keys for the MCP servers of apps/mcp-servers.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mcp-search
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mcp-calc
       ports:
         - {protocol: TCP, port: 8080}
     - from:

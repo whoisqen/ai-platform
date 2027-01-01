@@ -5,6 +5,9 @@ image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3
 hostname: ""
 # Separate address of the admin console; empty means the same as hostname.
 hostnameAdmin: ""
+# Hostname of the HTTPRoute on the platform gateway; empty means no route.
+route:
+  hostname: ""
 # Header style of the proxy that terminates TLS; empty without a proxy.
 proxyHeaders: xforwarded
 
