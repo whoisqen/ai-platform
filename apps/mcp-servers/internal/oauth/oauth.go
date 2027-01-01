@@ -35,6 +35,7 @@ const (
 	stateLife  = 10 * time.Minute
 	maxPending = 5
 	maxStates  = 10_000
+	keepLife   = 30 * time.Second
 )
 
 // Provider is the OAuth client of one system; every address comes from configuration.
@@ -171,6 +172,11 @@ func (s *Service) lock(subject, system string) func() {
 	return mu.Unlock
 }
 
+// keep outlives a cancelled request, so a token the provider has issued or rotated is not lost.
+func keep(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), keepLife)
+}
+
 // Finish exchanges the code; subject is the verified identity of the one who returned from the provider.
 func (s *Service) Finish(ctx context.Context, subject, state, code string) error {
 	p, err := s.take(subject, state)
@@ -181,6 +187,8 @@ func (s *Service) Finish(ctx context.Context, subject, state, code string) error
 	if err != nil {
 		return err
 	}
+	ctx, cancel := keep(ctx)
+	defer cancel()
 	token, err := config.Exchange(context.WithValue(ctx, oauth2.HTTPClient, s.http), code, oauth2.VerifierOption(p.verifier))
 	if err != nil {
 		slog.Warn("code exchange refused", "system", p.system, "subject", subject)
@@ -220,6 +228,8 @@ func (s *Service) Client(subject, system string) (*http.Client, error) {
 // access returns a usable access token, refreshing and saving it when it has expired.
 func (s *Service) access(ctx context.Context, subject, system string) (string, error) {
 	defer s.lock(subject, system)()
+	ctx, cancel := keep(ctx)
+	defer cancel()
 	stored, err := s.store.Load(ctx, subject, system)
 	if errors.Is(err, ErrNoConsent) {
 		return "", ErrNoConsent

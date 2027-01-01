@@ -364,3 +364,36 @@ func TestBadProvidersAreRefused(t *testing.T) {
 		t.Error("plain redirect accepted")
 	}
 }
+
+// contextStore refuses to save once the context is cancelled, as a database client does.
+type contextStore struct{ *memory }
+
+func (c contextStore) Save(ctx context.Context, subject, system string, token *oauth2.Token) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return c.memory.Save(ctx, subject, system, token)
+}
+
+func TestACancelledRequestDoesNotLoseARotatedToken(t *testing.T) {
+	s := prepare(t)
+	s.service.store = contextStore{s.store}
+	s.store.tokens["alice/jira"] = &oauth2.Token{AccessToken: "old", RefreshToken: "r", Expiry: time.Now().Add(-time.Hour)}
+	client, err := s.service.Client("alice", "jira")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url+"/api/item", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response, err := client.Do(request); err == nil {
+		_ = response.Body.Close()
+		t.Error("a cancelled request was answered")
+	}
+	if got := s.store.tokens["alice/jira"].AccessToken; got != canary+"-access-1" {
+		t.Errorf("stored %q", got)
+	}
+}
