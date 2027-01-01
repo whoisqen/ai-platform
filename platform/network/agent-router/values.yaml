@@ -57,6 +57,8 @@ ai-gateway-helm:
   controller:
     image:
       tag: v1.3.0@sha256:10849676ab2b9015d456a30ec4c56e3b974f601116714adf63a5a45fe80564a0
+    # Request headers kept on traces (apps/gateway/tracing.yaml); the model version comes from the response.
+    spanRequestHeaderAttributes: "x-conversation-id:session.id,x-prompt-version:langfuse.trace.metadata.prompt_version,x-index-version:langfuse.trace.metadata.index_version"
     resources:
       requests: {cpu: 50m, memory: 64Mi}
       limits: {cpu: 500m, memory: 256Mi}
