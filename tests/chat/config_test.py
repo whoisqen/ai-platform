@@ -24,12 +24,15 @@ POLICIES = [
 # The same order as in an Argo CD Application: the profile comes last.
 VALUES = [APP / "config.yaml", APP / "assistants.yaml"]
 TOOL_SERVERS = {"search_docs": "search", "calculate": "calc"}
+# 008 T019: LibreChat's own Langfuse rating export, off unless this file is added.
+FEEDBACK = APP / "feedback" / "values.yaml"
+LANGFUSE_URL = "http://langfuse-web.langfuse.svc.cluster.local:3000"
 
 
-def render(*profile):
+def render(*profile, extra=()):
     files = [arg for f in [*VALUES, *profile] for arg in ("--values", str(f))]
     result = subprocess.run(
-        ["helm", "template", "librechat", str(CHART), "--namespace", "librechat", *files],
+        ["helm", "template", "librechat", str(CHART), "--namespace", "librechat", *files, *extra],
         capture_output=True, encoding="utf-8", check=False,
     )
     if result.returncode:
@@ -49,6 +52,29 @@ def config(docs):
 def container(docs, kind, name):
     (only,) = find(docs, kind, name)["spec"]["template"]["spec"]["containers"]
     return only
+
+
+def langfuse_env(docs):
+    return {e["name"]: e for e in container(docs, "Deployment", "librechat")["env"] if e["name"].startswith("LANGFUSE_")}
+
+
+def egress_to_namespace(docs, namespace):
+    rules = find(docs, "NetworkPolicy", "librechat")["spec"]["egress"]
+    selector = {"matchLabels": {"kubernetes.io/metadata.name": namespace}}
+    return [r for r in rules if any(t.get("namespaceSelector") == selector for t in r["to"])]
+
+
+def assert_policies_accept(test, docs):
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml") as objects:
+        yaml.safe_dump_all(docs, objects)
+        objects.flush()
+        for policy in POLICIES:
+            result = subprocess.run(
+                ["kyverno", "apply", str(REPO / policy), "--resource", objects.name],
+                capture_output=True, encoding="utf-8", check=False,
+            )
+            test.assertEqual(result.returncode, 0, f"{policy}: {result.stdout}")
+            test.assertRegex(result.stdout, r"pass: [1-9]\d*, fail: 0, warn: 0, error: 0", policy)
 
 
 class AssistantTest(unittest.TestCase):
@@ -193,22 +219,75 @@ class ConversationTest(unittest.TestCase):
         self.assertEqual({k: v for k, v in headers.items() if k != "Authorization"}, self.HEADER)
 
 
+class FeedbackSettingsTest(unittest.TestCase):
+    """008 T019: the values files themselves; needs no helm."""
+
+    def test_disabled_in_the_chart_defaults(self):
+        values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(values.get("feedback"), {"enabled": False})
+
+    def test_the_enabling_file_names_the_cluster_address_and_a_secret(self):
+        values = yaml.safe_load(FEEDBACK.read_text(encoding="utf-8"))
+        self.assertEqual(values, {"feedback": {
+            "enabled": True, "baseUrl": LANGFUSE_URL, "secretName": "librechat-langfuse",
+        }})
+
+
+class FeedbackRenderTest(unittest.TestCase):
+    """008 T019: the rendered chart with the rating export off and on."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.default = render()
+        cls.enabled = render(FEEDBACK)
+
+    def test_disabled_by_default(self):
+        for docs in (self.default, render(CHART / "values-local.yaml")):
+            self.assertEqual(langfuse_env(docs), {})
+            self.assertEqual(egress_to_namespace(docs, "langfuse"), [])
+
+    def test_keys_come_from_a_secret_and_the_address_is_in_the_cluster(self):
+        env = langfuse_env(self.enabled)
+        self.assertEqual(sorted(env), ["LANGFUSE_BASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"])
+        self.assertEqual(env["LANGFUSE_BASE_URL"]["value"], LANGFUSE_URL)
+        for name, key in (("LANGFUSE_PUBLIC_KEY", "public-key"), ("LANGFUSE_SECRET_KEY", "secret-key")):
+            self.assertEqual(env[name]["valueFrom"], {"secretKeyRef": {"name": "librechat-langfuse", "key": key}})
+            self.assertNotIn("value", env[name])
+        self.assertNotIn("Secret", [d["kind"] for d in self.enabled])
+
+    def test_one_egress_rule_to_langfuse(self):
+        self.assertEqual(egress_to_namespace(self.enabled, "langfuse"), [{
+            "to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "langfuse"}}}],
+            "ports": [{"protocol": "TCP", "port": 3000}],
+        }])
+
+    def test_the_issuer_rule_is_still_appended(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as profile:
+            profile.write("issuerEgress: {cidrs: [192.0.2.10/32]}\n")
+            profile.flush()
+            docs = render(FEEDBACK, pathlib.Path(profile.name))
+        rules = find(docs, "NetworkPolicy", "librechat")["spec"]["egress"]
+        self.assertEqual([t["ipBlock"]["cidr"] for r in rules for t in r["to"] if "ipBlock" in t], ["192.0.2.10/32"])
+        self.assertEqual(len(egress_to_namespace(docs, "langfuse")), 1)
+
+    def test_the_cloud_default_is_never_used(self):
+        # LibreChat falls back to the public cloud without a base URL, so the render must fail.
+        for extra in (["--set", "feedback.enabled=true"],
+                      ["--values", str(FEEDBACK), "--set", "feedback.baseUrl="]):
+            with self.assertRaisesRegex(AssertionError, "feedback"):
+                render(extra=extra)
+
+    def test_policies_accept_every_object(self):
+        assert_policies_accept(self, self.enabled)
+
+
 class PodTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.docs = render()
 
     def test_policies_accept_every_object(self):
-        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as objects:
-            yaml.safe_dump_all(self.docs, objects)
-            objects.flush()
-            for policy in POLICIES:
-                result = subprocess.run(
-                    ["kyverno", "apply", str(REPO / policy), "--resource", objects.name],
-                    capture_output=True, encoding="utf-8", check=False,
-                )
-                self.assertEqual(result.returncode, 0, f"{policy}: {result.stdout}")
-                self.assertRegex(result.stdout, r"pass: [1-9]\d*, fail: 0, warn: 0, error: 0", policy)
+        assert_policies_accept(self, self.docs)
 
     def test_read_only_roots_without_tokens(self):
         for kind, name in (("Deployment", "librechat"), ("StatefulSet", "librechat-mongodb")):

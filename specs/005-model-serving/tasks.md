@@ -12,7 +12,7 @@
 
 Блокує всі сценарії нижче.
 
-- [ ] T002 Додати fake-gpu-operator у `platform/gpu/fake-gpu/`
+- [x] T002 Додати fake-gpu-operator у `platform/gpu/fake-gpu/`
 - [x] T003 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/serving_test.sh`
 
 ## Phase 3: User Story 1 - Каталог моделей у Git (P1)
@@ -46,7 +46,7 @@
 
 **Independent Test**: На імітованому GPU розмістити чотири моделі й другу репліку Qwen.
 
-- [ ] T015 [US3] Написати тест розміщення на fake-gpu-operator у `tests/serving/gpu_sharing_test.sh`
+- [x] T015 [US3] Написати тест розміщення на fake-gpu-operator у `tests/serving/gpu_sharing_test.sh`
 - [x] T016 [US3] Описати NVIDIA GPU Operator із драйверами від Talos і time-slicing загального пулу в `platform/gpu/gpu-operator/`
 - [x] T017 [US3] Заборонити дві репліки Qwen на одній картці в `serving/chart/templates/deployment.yaml`
 - [x] T018 [US3] Перевіряти суму пам'яті моделей у `scripts/checks/gpu-budget.py`
@@ -96,8 +96,8 @@
 
 **Independent Test**: Send a request to each route and check the model and the mode that reached the backend.
 
-- [ ] T038 [US5] Write tests of the three routes, the explicit mode on every DeepSeek request and both modes served by any replica, the `developers`-only rule, one-way fallback, reasoning limits and `code` priority in `tests/gateway/reasoning_mode_test.py`
-- [ ] T039 [US5] Set separate min/max replicas per model in `serving/catalog/`
+- [x] T038 [US5] Write tests of the three routes, the explicit mode on every DeepSeek request and both modes served by any replica, the `developers`-only rule, one-way fallback, reasoning limits and `code` priority in `tests/gateway/reasoning_mode_test.py`
+- [x] T039 [US5] Set separate min/max replicas per model in `serving/catalog/`
 - [ ] T040 [US5] Verify `chat_template_kwargs` and `reasoning_effort` on vLLM 0.31.0 or later with `DeepSeek-V4.1-Flash-1214`, and request body rewriting in Agent Router; record in `research.md`
 - [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`code` on: effort `high` by default, `low` for agent service steps, `xhigh` when the agent asks for it; `reasoning` on with effort `max`; `general` as requested; `code` thinking is never switched off) in `apps/gateway/routes.yaml`
 - [x] T043 [US5] Reconcile the DeepSeek pool platform, region and price with 8 x H200 (`eu-north1` or `eu-west1`, as in `infra/envs`) in `serving/prices.yaml` and `research.md`

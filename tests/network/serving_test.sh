@@ -140,7 +140,8 @@ KEYCLOAK = {to("keycloak", 8080, **{"app.kubernetes.io/name": "keycloak"})}
 CACHE_PORTS = range(8081, 8086)
 CACHE = {to(OWN, port, **{OWNER: "models-cache"}) for port in CACHE_PORTS}
 
-# With the token check only the chat may connect; without it no cluster pod may.
+# The model test jobs may always connect (008 T003); the chat only with the token check (007 T004).
+TESTS = {to("model-tests", 8080, **{"ai-platform/job": "model-tests"})}
 CHAT = {to("librechat", 8080, **{"app.kubernetes.io/name": "librechat"})}
 
 prod = DNS | CONTROLLER | KEYCLOAK | {server(n) for n in ("deepseek", "qwen-closed", "qwen-shared")}
@@ -155,7 +156,7 @@ for file, want in [("gateway.yaml", prod),
         names.append(("NetworkPolicy", "envoy-models-cache"))
     expect(f"{file} renders other network policies", network_policies(docs) != sorted(names), False)
     spec = policies(docs)["envoy-models"]
-    opens(f"gateway ({file})", spec, "ingress", OWN, set() if file == "gateway-local.yaml" else CHAT)
+    opens(f"gateway ({file})", spec, "ingress", OWN, TESTS if file == "gateway-local.yaml" else TESTS | CHAT)
     opens(f"gateway ({file})", spec, "egress", OWN, want)
 
 # Both other ends of the gateway egress: the login service and the control plane.
@@ -186,10 +187,11 @@ docs = load(WORK / "canary.yaml")
 expect("the canary application renders other policies",
        network_policies(docs) != [("NetworkPolicy", "envoy-models-canary")], False)
 canary = policies(docs)["envoy-models-canary"]
-opens("canary", canary, "ingress", OWN, {to("model-tests", 8080, **{"ai-platform/job": "model-tests"})})
+opens("canary", canary, "ingress", OWN, TESTS)
 opens("canary", canary, "egress", OWN, {server("local-simulator-next")})
 tests = load(ROOT / "platform/automation/model-tests/network-policy.yaml")
-opens("release test jobs", policies(tests)["model-tests"], "egress", "model-tests", {to(OWN, 8080, **ENVOY[1])})
+opens("release test jobs", policies(tests)["model-tests"], "egress", "model-tests",
+      {to(OWN, 8080, **ENVOY[1]), to("mcp", 8080, **{"app.kubernetes.io/name": "mcp-search"})})
 
 weights = load(WORK / "weights.yaml")
 (closed,) = [d["spec"] for d in weights if d["kind"] == "NetworkPolicy"]

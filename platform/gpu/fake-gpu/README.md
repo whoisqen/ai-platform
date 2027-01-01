@@ -26,4 +26,10 @@ kubectl label node <node> run.ai/simulated-gpu-node-pool=shared
 
 ## Verification
 
-Without a cluster: `make test-fake-gpu`. Not verified on a live cluster: startup of both components, their RBAC, node labelling and the advertised resource.
+Without a cluster: `make test-fake-gpu`.
+
+Live: the CI job `fake-gpu` in `.github/workflows/checks.yml` installed the chart on a throwaway Talos-in-Docker cluster (1 control plane, 1 worker, default CNI) and passed `tests/serving/gpu_sharing_test.sh`. Both components started, the labelled node advertised 4 GPUs, four models were placed, and a second Qwen replica and a fifth pod stayed `Pending`.
+
+On Talos the namespace needs the label `pod-security.kubernetes.io/enforce=privileged`.
+
+Not verified: `NetworkPolicy` enforcement (the job uses the default flannel), the `policies/pods/` exception and installation by Argo CD.

@@ -291,6 +291,7 @@ ai-platform-config/
 │   │       └── versions/                  # 007
 │   ├── librechat/                         # 007 · чат
 │   │   ├── feedback/                      # 008
+│   │   │   └── values.yaml                    # 008
 │   │   ├── assistants.yaml                # 007 · generated from assistants/
 │   │   ├── audio.yaml                     # 007
 │   │   ├── config.yaml                    # 007
@@ -572,6 +573,8 @@ ai-platform-config/
 │   │   ├── sets_test.py                       # 008
 │   │   ├── retrieval.py                       # 008
 │   │   ├── retrieval_test.py                  # 008
+│   │   ├── assistant.py                       # 008
+│   │   ├── assistant_test.py                  # 008
 │   │   ├── run.py                             # 008
 │   │   ├── run_test.py                        # 008
 │   │   └── result.schema.json             # 008

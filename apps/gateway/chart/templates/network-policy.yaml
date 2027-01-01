@@ -9,21 +9,25 @@ spec:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-name: models
   policyTypes: [Ingress, Egress]
-  {{- if .Values.auth.enabled }}
-  # The chat is the only cluster client (007 T004), and only while the token check is on.
+  # Cluster callers: the model test jobs (008 T003) and, only while the token check is on, the chat (007 T004).
   ingress:
     - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: model-tests
+          podSelector:
+            matchLabels:
+              ai-platform/job: model-tests
+        {{- if .Values.auth.enabled }}
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: librechat
           podSelector:
             matchLabels:
               app.kubernetes.io/name: librechat
+        {{- end }}
       ports:
         - {protocol: TCP, port: {{ .Values.port }}}
-  {{- else }}
-  ingress: []
-  {{- end }}
   egress:
     - to:
         - namespaceSelector:

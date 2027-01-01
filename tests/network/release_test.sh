@@ -11,6 +11,8 @@ fail() {
 
 python3 -B - <<'PY'
 import pathlib
+import subprocess
+
 import yaml
 
 for name in ("model-release", "model-tests"):
@@ -33,6 +35,33 @@ for name in ("model-release", "model-tests"):
                 names.add(target["matchName"])
     assert names <= {"api.github.com", "codeload.github.com", "pypi.org", "files.pythonhosted.org"}, f"{name}: unexpected host {names}"
     print(f"PASS: {name} network policy")
+
+# The model test jobs are always admitted to the gateway; the chat only with the token check.
+def caller(namespace, label, value):
+    return {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": namespace}},
+            "podSelector": {"matchLabels": {label: value}}}
+
+
+def ingress_peers(*values):
+    command = ["helm", "template", "gateway", "apps/gateway/chart", "-n", "envoy-gateway-system",
+               "-f", "apps/gateway/routes.yaml", *values]
+    rendered = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    (policy,) = [d for d in yaml.safe_load_all(rendered)
+                 if d and d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "envoy-models"]
+    peers = []
+    for rule in policy["spec"]["ingress"]:
+        assert set(rule) == {"from", "ports"} and rule["ports"] == [{"protocol": "TCP", "port": 8080}], "gateway: TCP 8080 only"
+        assert rule["from"], "gateway: a rule without a source admits everyone"
+        peers += rule["from"]
+    return peers
+
+
+tests = caller("model-tests", "ai-platform/job", "model-tests")
+chat = caller("librechat", "app.kubernetes.io/name", "librechat")
+assert ingress_peers() == [tests, chat], "the gateway must admit exactly the model-tests jobs and the chat"
+assert ingress_peers("-f", "apps/gateway/chart/values-local.yaml") == [tests], \
+    "without the token check the gateway must admit exactly the model-tests jobs"
+print("PASS: the gateway admits the model-tests jobs and, with the token check, the chat")
 
 prometheus = pathlib.Path("platform/monitoring/prometheus/network-policy.yaml").read_text(encoding="utf-8")
 (policy,) = [d for d in yaml.safe_load_all(prometheus) if d and d["metadata"]["name"] == "prometheus"]

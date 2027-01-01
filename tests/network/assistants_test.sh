@@ -41,6 +41,7 @@ def pod(namespace, name):
 
 PODS = {
     "librechat": pod("librechat", "librechat"),
+    "model-tests": ("model-tests", (("ai-platform/job", "model-tests"),)),
     "mongodb": pod("librechat", "librechat-mongodb"),
     "mongodb-backup": pod("backup", "mongodb-backup"),
     "indexer": pod("indexer", "indexer"),
@@ -65,6 +66,8 @@ FLOWS = {
     ("librechat", "gateway", "8080/TCP"),
     ("librechat", "mcp-search", "8080/TCP"),
     ("librechat", "mcp-calc", "8080/TCP"),
+    ("model-tests", "gateway", "8080/TCP"),
+    ("model-tests", "mcp-search", "8080/TCP"),
     ("mongodb-backup", "mongodb", "27017/TCP"),
     ("gateway", "keycloak", "8080/TCP"),
     ("gateway", "controller", "18000/TCP"),
@@ -170,8 +173,8 @@ if RENDERED:
     gateway = ("envoy-gateway-system", "envoy-models")
     compare("gateway chart", load(RENDERED / "gateway.yaml"), gateway[0], {gateway: policy("gateway")})
     local = [d for d in load(RENDERED / "gateway-local.yaml") if d["kind"] == "NetworkPolicy"]
-    if [base.exact_rules(d["spec"], "ingress", gateway[0]) for d in local] != [set()]:
-        failures.append("FAIL: the gateway without a token check takes cluster clients")
+    if [base.exact_rules(d["spec"], "ingress", gateway[0]) for d in local] != [{(*PODS["model-tests"], "8080/TCP")}]:
+        failures.append("FAIL: the gateway without a token check takes other cluster clients than the model tests")
 
 # The addresses in the configuration are the ones the rules open.
 chat = yaml.safe_load((ROOT / "apps/librechat/config.yaml").read_text(encoding="utf-8"))["librechat"]

@@ -329,3 +329,110 @@ jobs:
 
       - name: Verify OpenBao
         run: AIP_CONTAINER=1 make test-secrets
+
+  # Installs platform/gpu/fake-gpu on a throwaway Talos cluster and runs the live placement test (005 T015).
+  fake-gpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MISE_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
+      MISE_NOT_FOUND_AUTO_INSTALL: "false"
+      MISE_LOCKED: "1"
+      CLUSTER: ai-platform-fake-gpu
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # the cluster pulls images, so the later steps run only when what they prove has changed
+      - name: Detect changes
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/gpu/fake-gpu platform/gpu/gpu-operator/values.yaml serving/chart serving/catalog/prod/qwen-shared.yaml tests/serving/gpu_sharing_test.sh .github/workflows/checks.yml scripts/local/up.sh Makefile mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "fake GPU, serving chart, its test and tool versions unchanged, check skipped" ;;
+            1) echo "run=true" >>"$GITHUB_OUTPUT" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
+      - name: Install tools
+        if: steps.changes.outputs.run == 'true'
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: python talosctl kubectl helm
+
+      # Talos image, Kubernetes version and component digests are the pins of scripts/local/up.sh
+      - name: Create a throwaway cluster
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          pin() { sed -n "s/^$1=//p" scripts/local/up.sh; }
+          talos_image=$(pin talos_image)
+          kubernetes_version=$(pin kubernetes_version)
+          subnet=$(pin subnet)
+          controlplane_ip=$(pin controlplane_ip)
+          for value in "$talos_image" "$kubernetes_version" "$subnet" "$controlplane_ip"; do
+            [ -n "$value" ] || { echo "a pin is missing in scripts/local/up.sh" >&2; exit 1; }
+          done
+          dir=$RUNNER_TEMP/$CLUSTER
+          mkdir -m 700 "$dir"
+          export TALOSCONFIG=$dir/talosconfig KUBECONFIG=$dir/kubeconfig
+          printf 'TALOSCONFIG=%s\nKUBECONFIG=%s\n' "$TALOSCONFIG" "$KUBECONFIG" >>"$GITHUB_ENV"
+          scripts/local/up.sh image-patch all >"$dir/images.yaml"
+          scripts/local/up.sh image-patch controlplane >"$dir/images-controlplane.yaml"
+          talosctl cluster create docker --name "$CLUSTER" --state "$dir/state" --talosconfig-destination "$TALOSCONFIG" \
+            --host-ip 127.0.0.1 --subnet "$subnet" --image "$talos_image" --kubernetes-version "$kubernetes_version" --workers 1 \
+            --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml"
+          talosctl config endpoint "$(docker port "$CLUSTER-controlplane-1" 50000/tcp)"
+          talosctl -n "$controlplane_ip" kubeconfig "$KUBECONFIG" --force --merge=false
+          kubectl config set-cluster "$(kubectl config view -o jsonpath='{.clusters[0].name}')" \
+            --server "https://$(docker port "$CLUSTER-controlplane-1" 6443/tcp)" >/dev/null
+          kubectl wait --for=condition=Ready nodes --all --timeout=300s
+
+      # the device plugin is privileged, which the default PodSecurity level of Talos rejects
+      - name: Install fake GPU
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          kubectl create namespace fake-gpu
+          kubectl label namespace fake-gpu pod-security.kubernetes.io/enforce=privileged
+          helm install fake-gpu platform/gpu/fake-gpu -n fake-gpu --wait --timeout 5m
+          kubectl -n fake-gpu rollout status deployment/status-updater --timeout=300s
+          kubectl -n fake-gpu rollout status daemonset/device-plugin --timeout=300s
+
+      # the test removes the node label on exit and the device plugin with it, so its log is saved while it runs
+      - name: Place four models on the imitated card
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          node=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o 'jsonpath={.items[0].metadata.name}')
+          log=$RUNNER_TEMP/device-plugin.log
+          while true; do
+            kubectl -n fake-gpu logs daemonset/device-plugin --tail=200 >"$log.new" 2>&1 && mv "$log.new" "$log"
+            sleep 3
+          done &
+          watcher=$!
+          trap 'status=$?; kill "$watcher"; if [ "$status" != 0 ] && [ -f "$log" ]; then echo "--- device-plugin log"; cat "$log"; fi' EXIT
+          AIP_LIVE=1 AIP_GPU_NODE=$node make test-gpu-sharing
+
+      - name: Diagnostics
+        if: failure() && steps.changes.outputs.run == 'true'
+        run: |
+          docker ps -a
+          kubectl get nodes -o wide --show-labels || true
+          kubectl get pods -A -o wide || true
+          kubectl -n fake-gpu describe pods || true
+          kubectl -n fake-gpu describe daemonset,deployment || true
+          kubectl -n fake-gpu get events --sort-by=.lastTimestamp || true
+          kubectl -n fake-gpu logs deployment/status-updater --tail=200 || true
+          kubectl -n fake-gpu logs daemonset/device-plugin --tail=200 || true
