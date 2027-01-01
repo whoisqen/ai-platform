@@ -1,39 +1,39 @@
-# Середовища OpenTofu
+# OpenTofu environments
 
-Тут лежать значення середовищ. Модулі з `../modules/` значень середовища не містять.
+Environment values are here. The modules in `../modules/` contain no environment values.
 
-## Каталоги
+## Directories
 
-Кожен стан має власний кореневий каталог. Хмарне середовище одне: `prod`.
+Each state has its own root directory. There is one cloud environment: `prod`.
 
-| Файл | Призначення |
+| File | Purpose |
 | --- | --- |
-| `terraform.tfvars.example` | вигадані значення змінних: локація `region`, тип GPU `gpu_platform` і `gpu_preset` та інше |
-| `backend.tfbackend.example` | бакет, ключ, регіон і endpoint стану |
+| `terraform.tfvars.example` | made-up variable values: location `region`, GPU type `gpu_platform` and `gpu_preset`, and others |
+| `backend.tfbackend.example` | bucket, key, region and endpoint of the state |
 
 ```bash
-tofu -chdir=prod/cluster init -backend-config=<шлях>/cluster.tfbackend
-tofu -chdir=prod/cluster apply -var-file=<шлях>/cluster.tfvars
+tofu -chdir=prod/cluster init -backend-config=<path>/cluster.tfbackend
+tofu -chdir=prod/cluster apply -var-file=<path>/cluster.tfvars
 ```
 
-`gpu_platform` і `gpu_preset` OpenTofu лише передає далі виходами: пули GPU створює autoscaler за своїм `config.yaml`.
+OpenTofu only passes `gpu_platform` and `gpu_preset` on as outputs: the autoscaler creates the GPU pools from its own `config.yaml`.
 
-Тести без хмари: `./tests/cluster/infra_envs_test.sh`.
+Tests without the cloud: `./tests/cluster/infra_envs_test.sh`.
 
-## Два стани
+## Two states
 
-Середовище `prod` має два окремі стани (FR-006).
+The `prod` environment has two separate states (FR-006).
 
-| Стан | Каталог | Що містить | Ключ у бакеті стану |
+| State | Directory | Contents | Key in the state bucket |
 | --- | --- | --- | --- |
-| `cluster` | `<середовище>/cluster/` | мережа, системний пул, сервер VPN, сховища, DNS, облікові записи | `<середовище>/cluster.tfstate` |
-| `services` | `<середовище>/services/` | ресурси сервісів для готового кластера | `<середовище>/services.tfstate` |
+| `cluster` | `<environment>/cluster/` | network, system pool, VPN server, storage, DNS, service accounts | `<environment>/cluster.tfstate` |
+| `services` | `<environment>/services/` | service resources for a ready cluster | `<environment>/services.tfstate` |
 
-Окремо від цих двох є одноразовий корінь `prod/keycloak-bootstrap/`: його застосовує людина між розгортанням Keycloak і першим `services`, стан локальний і зашифрований ([кроки](../modules/keycloak/README.md)).
+Apart from these two there is a one-time root `prod/keycloak-bootstrap/`: a person applies it between the Keycloak deployment and the first `services`, its state is local and encrypted ([steps](../modules/keycloak/README.md)).
 
-`cluster` застосовується першим. `services` читає лише його виходи й нічого в ньому не змінює. Пули GPU не входять до жодного стану: їх створює Cluster Autoscaler.
+`cluster` is applied first. `services` reads only its outputs and changes nothing in it. GPU pools belong to neither state: Cluster Autoscaler creates them.
 
-Справжні значення prod лежать у приватному репозиторії `ai-platform-config`, а не тут.
+The real prod values are in the private repository `ai-platform-config`, not here.
 
 ## Timed apply
 
@@ -48,17 +48,18 @@ export KEYCLOAK_CLIENT_SECRET=...
 mise exec -- infra/envs/prod/apply.sh services
 ```
 
-- First `cluster` run: add `backend_override.tf` as in the first-run steps below (`Перший запуск`); the script then skips the backend config. Migrate the state afterwards and delete the local state files: without the override the script refuses to run while `terraform.tfstate` is there.
+- First `cluster` run: add `backend_override.tf` as in the first-run steps below (`First run`); the script then skips the backend config. Migrate the state afterwards and delete the local state files: without the override the script refuses to run while `terraform.tfstate` is there.
 - Counted: init, plan and apply of every run that reached apply, failed ones included. Not counted: the wait at the prompt, the Keycloak step and the state migration.
 - Times are kept in `.local/infra-apply-times`. Delete it before a new measurement.
 
 Test without cloud: `make test-infra-timed-apply`.
 
 ## Шифрування
+## Encryption
 
-Стан і план шифрує сам OpenTofu, ще до відправлення в S3. Це потрібно, бо в стан потрапляють конфігурація Talos і cloud-init сервера VPN.
+OpenTofu itself encrypts the state and the plan before they are sent to S3. This is required because the Talos configuration and the cloud-init of the VPN server end up in the state.
 
-У коді середовища лише вимога шифрувати:
+The environment code only requires encryption:
 
 ```hcl
 terraform {
@@ -73,11 +74,11 @@ terraform {
 }
 ```
 
-Постачальник ключа, метод і пароль передаються тільки змінною середовища `TF_ENCRYPTION`:
+The key provider, the method and the passphrase are passed only through the `TF_ENCRYPTION` environment variable:
 
 ```hcl
 key_provider "pbkdf2" "state" {
-  passphrase = "<пароль зі сховища кореневих ключів>"
+  passphrase = "<passphrase from the root key storage>"
 }
 method "aes_gcm" "state" {
   keys = key_provider.pbkdf2.state
@@ -95,21 +96,21 @@ remote_state_data_sources {
 }
 ```
 
-- Блок `remote_state_data_sources` потрібен каталогу `services`: без нього він не прочитає зашифрований стан `cluster`.
-- Без `TF_ENCRYPTION` OpenTofu зупиняється з помилкою `Invalid expression` у блоках `state` і `plan`: перевірено на `plan`; `init -backend=false` і `validate` проходять.
-- Пароль не комітиться, не пишеться в `.tfvars` і не друкується в журнал. Втрата пароля означає втрату стану, тому його копія зберігається поза хмарою разом з іншими кореневими ключами.
+- The `services` directory needs the `remote_state_data_sources` block: without it, it cannot read the encrypted `cluster` state.
+- Without `TF_ENCRYPTION` OpenTofu stops with an `Invalid expression` error in the `state` and `plan` blocks: verified on `plan`; `init -backend=false` and `validate` pass.
+- The passphrase is not committed, not written to `.tfvars` and not printed to logs. Losing the passphrase means losing the state, so a copy of it is kept outside the cloud together with the other root keys.
 
-## Зберігання та блокування
+## Storage and locking
 
-Стан лежить у бакеті Object Storage з версіями, який описує модуль `../modules/storage/`.
+The state is in a versioned Object Storage bucket, which the `../modules/storage/` module describes.
 
 ```hcl
 terraform {
   backend "s3" {
-    bucket       = "<бакет стану>"
-    key          = "<середовище>/cluster.tfstate"
-    region       = "<регіон>"
-    endpoints    = { s3 = "https://storage.<регіон>.nebius.cloud" }
+    bucket       = "<state bucket>"
+    key          = "<environment>/cluster.tfstate"
+    region       = "<region>"
+    endpoints    = { s3 = "https://storage.<region>.nebius.cloud" }
     use_lockfile = true
 
     skip_credentials_validation = true
@@ -120,48 +121,48 @@ terraform {
 }
 ```
 
-- Ключі доступу беруться з `AWS_ACCESS_KEY_ID` і `AWS_SECRET_ACCESS_KEY`. Ключ створюється вручну, а не OpenTofu, щоб секрет не потрапив у стан.
-- `use_lockfile = true` блокує стан файлом поруч із ним, другий одночасний запуск отримує помилку.
-- `-lock=false` не використовується.
+- Access keys are taken from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The key is created by hand, not by OpenTofu, so that the secret does not end up in the state.
+- `use_lockfile = true` locks the state with a file next to it; a second concurrent run gets an error.
+- `-lock=false` is not used.
 
-## Версії та копія
+## Versions and copy
 
 - Database copies: retention by prefix is in `../modules/storage/retention.tf`; the group `<name>-backup-writer` may only upload. Its access key is created by hand. Not verified on Nebius: that `storage.uploader` cannot delete and that a bucket policy accepts a group of another project.
-- Попередні версії стану зберігаються 90 днів: правило `noncurrent_version_expiration` у модулі storage.
-- Для копії стану модуль storage створює бакет `<name>-state-replica` в іншому регіоні ЄС і в окремому проєкті.
-- Копіює `nebius_storage_v1_transfer` (`../modules/storage/replication.tf`), доки заданий `state_replication`.
+- Previous state versions are kept for 90 days: the `noncurrent_version_expiration` rule in the storage module.
+- For a copy of the state, the storage module creates the `<name>-state-replica` bucket in another EU region and in a separate project.
+- `nebius_storage_v1_transfer` (`../modules/storage/replication.tf`) does the copying while `state_replication` is set.
 
-## Копіювання стану
+## State replication
 
-1. Перший `apply` без `state_replication` створює бакети та обліковий запис `<name>-state-transfer` з правами читати основний бакет і писати в репліку.
-2. Вручну створити для нього ключ доступу. Джерело й призначення можуть мати той самий ключ.
-3. Другий `apply`: ідентифікатори ключів у `state_replication`, секрети лише змінною `TF_VAR_state_replication_secrets`.
+1. The first `apply` without `state_replication` creates the buckets and the `<name>-state-transfer` service account with rights to read the main bucket and write to the replica.
+2. Create an access key for it by hand. The source and the destination may use the same key.
+3. The second `apply`: the key identifiers in `state_replication`, the secrets only through the `TF_VAR_state_replication_secrets` variable.
 
-- Секретні ключі передаються write-only полями й не записуються в стан і план; ідентифікатори ключів у стані є.
-- Після заміни ключа збільшити `secrets_version`, інакше зміна секрету не помітна.
-- Копіюється лише поточна версія кожного об'єкта; власні версії репліка накопичує з моменту налаштування.
-- Видалення не переносяться, тому в репліці може лишитися `.tflock`: після переходу на копію його треба прибрати (`tofu force-unlock`).
-- Інтервал копіювання типовий для Nebius (15 хвилин), стільки стану можна втратити.
+- Secret keys are passed through write-only fields and are not recorded in the state or the plan; the key identifiers are in the state.
+- After replacing a key, increase `secrets_version`, otherwise the secret change goes unnoticed.
+- Only the current version of each object is copied; the replica accumulates its own versions from the time replication is set up.
+- Deletions are not propagated, so a `.tflock` may remain in the replica: after switching to the copy it has to be removed (`tofu force-unlock`).
+- The copy interval is the Nebius default (15 minutes); that much of the state can be lost.
 
-## Перший запуск
+## First run
 
-Бакет стану не може зберігати стан до того, як його створено.
+The state bucket cannot store state before it is created.
 
-1. Застосувати `cluster` з локальним станом, уже з увімкненим шифруванням.
-2. Для цього на перший `apply` покласти в каталог потрібного середовища незакомічений `backend_override.tf` (вміст нижче). Сам `versions.tf` не міняти. Потім видалити файл і виконати `tofu init -migrate-state -backend-config=<файл>`.
+1. Apply `cluster` with local state, with encryption already enabled.
+2. For this, before the first `apply`, put an uncommitted `backend_override.tf` (contents below) into the directory of the environment. Do not change `versions.tf` itself. Then delete the file and run `tofu init -migrate-state -backend-config=<file>`.
 
    ```hcl
    terraform {
      backend "local" {}
    }
    ```
-3. Переконатися, що об'єкт з'явився в бакеті, і видалити локальні файли стану.
+3. Make sure the object has appeared in the bucket, and delete the local state files.
 
-## Відновлення
+## Recovery
 
-- Зіпсований стан: повернути попередню версію об'єкта в бакеті.
-- Втрачений регіон: направити `backend` на копію в іншому регіоні (`-backend-config` з бакетом репліки, `tofu init -reconfigure`).
+- Corrupted state: restore the previous version of the object in the bucket.
+- Lost region: point `backend` at the copy in the other region (`-backend-config` with the replica bucket, `tofu init -reconfigure`).
 
-## Не перевірено
+## Not verified
 
-Шифрування й читання зашифрованого стану `cluster` з `services` перевірено локально на `terraform_data` з локальним станом. Без хмарного облікового запису не перевірено: сам `apply` середовищ, права ролей на рівні бакета, копіювання стану, блокування `use_lockfile` в Object Storage Nebius (потрібні умовні записи S3), сумісність контрольних сум S3 з OpenTofu та перенесення локального стану в бакет.
+Encryption, and reading the encrypted `cluster` state from `services`, were verified locally on `terraform_data` with local state. Not verified without a cloud account: the `apply` of the environments itself, role rights at bucket level, state replication, `use_lockfile` locking in Nebius Object Storage (it needs S3 conditional writes), compatibility of S3 checksums with OpenTofu, and moving the local state into the bucket.

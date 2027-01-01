@@ -1,18 +1,18 @@
-# Сервіс недоступний
+# Service unavailable
 
-Алерт `service.up`: сервіс із мітки `service` понад 10 хвилин не має доступних реплік, первинного екземпляра бази або жодної живої цілі збору метрик. Правило: [platform.yaml](../../observability/alerts/platform.yaml).
+The `service.up` alert: for more than 10 minutes the service from the `service` label has had no available replicas, no primary database instance, or not a single live metrics scrape target. Rule: [platform.yaml](../../observability/alerts/platform.yaml).
 
-## Чого ще немає
+## What is still missing
 
-`make local` ставить лише Cilium і local-path. Prometheus, kube-state-metrics і Alertmanager не розгорнуті, тому алерт поки нікому не надходить. Argo CD, KEDA й оператор PostgreSQL описані чартами, але не встановлюються. Команди нижче на кластері з цими сервісами не перевірялися.
+`make local` installs only Cilium and local-path. Prometheus, kube-state-metrics and Alertmanager are not deployed, so the alert does not reach anyone yet. Argo CD, KEDA and the PostgreSQL operator are described by charts but are not installed. The commands below have not been verified on a cluster with these services.
 
-## Коли реагувати
+## When to respond
 
-У робочий час одразу, уночі збій чекає до ранку. Маршрути описані в [Alertmanager](../../platform/monitoring/alertmanager/README.md), але він ще не розгорнутий.
+Immediately during working hours; at night an outage waits until morning. The routes are described in [Alertmanager](../../platform/monitoring/alertmanager/README.md), but it is not yet deployed.
 
-## Доступ у local
+## Access in local
 
-З кореня репозиторію. Значення `NS` і `SERVICE` взяти з міток алерту `namespace` і `service`.
+From the repository root. Take the `NS` and `SERVICE` values from the alert labels `namespace` and `service`.
 
 ```bash
 export KUBECONFIG="$PWD/.local/ai-platform-local/kubeconfig"
@@ -23,47 +23,47 @@ mise exec -- kubectl -n "$NS" get deployments,statefulsets,poddisruptionbudgets,
 mise exec -- kubectl -n "$NS" get events --sort-by=.lastTimestamp
 ```
 
-Мітка `service` є назвою Deployment, StatefulSet, бази (`Cluster` CloudNativePG) або завдання збору метрик (`job`). За списком визначити, що це.
+The `service` label is the name of a Deployment, a StatefulSet, a database (CloudNativePG `Cluster`) or a metrics scrape job (`job`). Use the list to determine which it is.
 
-## Deployment або StatefulSet
+## Deployment or StatefulSet
 
-Для StatefulSet замість `deployment/` писати `statefulset/`.
+For a StatefulSet, write `statefulset/` instead of `deployment/`.
 
 ```bash
 mise exec -- kubectl -n "$NS" describe deployment/"$SERVICE"
 mise exec -- kubectl -n "$NS" logs deployment/"$SERVICE" --tail=100
 ```
 
-- `Pending`: бракує вузла, ресурсів або тому.
-- `ImagePullBackOff`: образу немає або пакет приватний ([packages.md](packages.md)).
-- `CrashLoopBackOff`: дивитися журнал попереднього запуску.
-- Подів немає зовсім: у подіях простору чи ReplicaSet є `FailedCreate`, або Argo CD не синхронізує реліз. Однією з причин є [політика образів](../../policies/images/) (`Deny`). Kyverno у `platform/` ще немає.
+- `Pending`: a node, resources or a volume are missing.
+- `ImagePullBackOff`: the image does not exist or the package is private ([packages.md](packages.md)).
+- `CrashLoopBackOff`: look at the log of the previous run.
+- No pods at all: the namespace or ReplicaSet events contain `FailedCreate`, or Argo CD is not syncing the release. One possible reason is the [image policy](../../policies/images/) (`Deny`). Kyverno is not yet in `platform/`.
 
-Назву пода взяти зі списку вище:
+Take the pod name from the list above:
 
 ```bash
-POD=<под>
+POD=<pod>
 mise exec -- kubectl -n "$NS" describe pod/"$POD"
 mise exec -- kubectl -n "$NS" logs pod/"$POD" --previous --tail=100
 mise exec -- kubectl -n "$NS" describe replicasets
 ```
 
-Якщо сервер моделі не стартує через ваги:
+If the model server does not start because of the weights:
 
 ```bash
 mise exec -- kubectl -n "$NS" logs deployment/"$SERVICE" -c check-weights
 ```
 
-Якщо причина тимчасова, перезапустити:
+If the cause is temporary, restart:
 
 ```bash
 mise exec -- kubectl -n "$NS" rollout restart deployment/"$SERVICE"
 mise exec -- kubectl -n "$NS" rollout status deployment/"$SERVICE" --timeout=10m
 ```
 
-## База PostgreSQL
+## PostgreSQL database
 
-Лише коли оператор встановлений. Бази лежать у просторі `postgres`.
+Only when the operator is installed. The databases are in the `postgres` namespace.
 
 ```bash
 mise exec -- kubectl -n postgres get clusters.postgresql.cnpg.io
@@ -72,22 +72,22 @@ mise exec -- kubectl -n postgres get pods,persistentvolumeclaims -l cnpg.io/clus
 mise exec -- kubectl -n postgres logs -l app.kubernetes.io/name=cloudnative-pg --tail=100
 ```
 
-`Cluster` і PVC не видаляти: разом із ними зникають дані.
+Do not delete the `Cluster` or the PVC: the data disappears with them.
 
-## Поди готові, а алерт лишається
+## Pods are ready but the alert remains
 
-Тоді не відповідає ціль збору метрик (`up == 0`). Перевірити порт метрик і мережеві правила сервісу: `mise exec -- kubectl -n "$NS" get networkpolicies`.
+Then the metrics scrape target is not responding (`up == 0`). Check the metrics port and the network rules of the service: `mise exec -- kubectl -n "$NS" get networkpolicies`.
 
-## Після зміни релізу
+## After a release change
 
-Якщо збій почався після зміни в Git, повернути її комітом `git revert` через pull request. Коли Argo CD встановлений, стан синхронізації видно так: `mise exec -- kubectl -n argocd get applications`.
+If the failure started after a change in Git, revert it with a `git revert` commit through a pull request. When Argo CD is installed, the sync status is shown by: `mise exec -- kubectl -n argocd get applications`.
 
-Ручна зміна в кластері дозволена лише під час аварії та переноситься в Git протягом доби. Argo CD із `selfHeal` може її скасувати.
+A manual change in the cluster is allowed only during an incident and is moved to Git within a day. Argo CD with `selfHeal` may undo it.
 
 ## OpenBao
 
-OpenBao ще не розгорнутий. Під час відновлення з копії потрібен ключ розпечатування: у prod де він лежить, описано в рядку R6 [secrets.md](../secrets.md). Без ключа копія марна.
+OpenBao is not yet deployed. Restoring from a backup requires the unseal key: where it is kept in prod is described in row R6 of [secrets.md](../secrets.md). Without the key the backup is useless.
 
-## Закриття
+## Closing
 
-Алерт закривається через 5 хвилин після відновлення. Перевірити, що репліки готові, і записати причину в задачі. Не копіювати туди журнали з текстами запитів і документів.
+The alert closes 5 minutes after recovery. Check that the replicas are ready and record the cause in the ticket. Do not copy logs containing request or document texts into it.
