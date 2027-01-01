@@ -170,6 +170,14 @@ class StrictTest(EnvoyTest):
         self.assertRefused('{"a":[' + "1," * 1_000_000 + "1]}")
         self.assertAllowed('{"a":[' + "1," * 900_000 + "1]}")
 
+    def test_bounded_key_bytes(self):
+        def keys(count):
+            return "{%s}" % ",".join('"%061440d":1' % i for i in range(count))
+
+        self.assertAllowed(keys(136))
+        self.assertRefused(keys(137))
+        self.assertRefused('{"a":[%s]}' % ",".join(keys(1) for _ in range(137)))
+
     def test_compressed_bodies(self):
         for value in ("gzip", "br", "zstd", "deflate", "GZIP", "identity, gzip", "gzip, identity", ""):
             self.assertRefused("{}", status=415, words="Compressed", headers={"Content-Encoding": value})
@@ -222,6 +230,13 @@ class LargeBodyTest(EnvoyTest):
         body = json.dumps({"model": "general", "messages": [{"role": "user", "content": [part]}]})
         self.timed("base64", body.encode(), self.assertAllowed)
         self.timed("base64 with a duplicate", (body[:-1] + ',"model":"code"}').encode(), self.assertRepeated)
+
+    def test_many_long_keys_do_not_exhaust_memory(self):
+        # Without a bound on key bytes the second such request got Envoy killed at its memory limit.
+        body = ("{" + ",".join('"%0190d":1' % i for i in range(999_000)) + "}").encode()
+        for _ in range(3):
+            self.timed("long keys", body, self.assertRefused)
+        self.assertAllowed("{}")
 
     def test_many_escapes(self):
         line = "x = \\\"\u0456\\\"\\n" + "a" * 20

@@ -66,7 +66,7 @@ Agent Router v1.3.0 rewrites only the first occurrence of a key, so a repeated `
 | --- | --- |
 | a key repeated in one object, at any depth, compared after decoding escapes | 400 |
 | a body that is not one strict JSON object (also a BOM, UTF-16, trailing data or an empty `POST`) | 400 |
-| more than 128 nested levels, 1,000,000 values or a key over 64 KiB | 400 |
+| more than 128 nested levels, 1,000,000 values, a key over 64 KiB or 8 MiB of keys in total | 400 |
 | `Content-Encoding` other than `identity` | 415 |
 | an error inside the script | 400 |
 

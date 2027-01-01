@@ -1,5 +1,7 @@
 -- Refuses a body that repeats a JSON key: Agent Router rewrites only the first occurrence (005 T023).
 local MAX_DEPTH, MAX_VALUES, MAX_KEY = 128, 1000000, 65536
+-- Total of all keys of one body: Lua holds them beside the body, and unbounded they get Envoy killed for memory.
+local MAX_KEYS = 8388608
 -- The body is read in windows, so a large body is not copied into one Lua string.
 local WINDOW = 1048576
 local ESCAPES = {['"']='"', ["\\"]="\\", ["/"]="/", b="\b", f="\f", n="\n", r="\r", t="\t"}
@@ -164,11 +166,13 @@ local function scan(body)
   end
 
   -- One entry per open container: the set of its keys, or false for an array.
-  local open, depth, values = {}, 0, 0
+  local open, depth, values, key_bytes = {}, 0, 0, 0
 
   local function key()
     if peek() ~= '"' then invalid() end
     local name = str(true)
+    key_bytes = key_bytes + #name
+    if key_bytes > MAX_KEYS then invalid() end
     if open[depth][name] then error(REPEATED, 0) end
     open[depth][name] = true
     if peek() ~= ":" then invalid() end
