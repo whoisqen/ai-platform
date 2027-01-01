@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Thinking mode and effort set by the gateway on every request, without a cluster (005 T041, T053)."""
 
+import subprocess
 import unittest
 
 import yaml
@@ -40,6 +41,30 @@ class ReasoningModeTest(unittest.TestCase):
     def test_reasoning_is_always_max(self):
         for headers in [{}, {EFFORT: "low"}, {REASONING: "off"}]:
             self.assertEqual(self.kwargs("reasoning", headers), {"thinking": True, "reasoning_effort": "max"})
+
+    def test_any_deepseek_replica_serves_both_modes(self):
+        rules = [r for r in gateway.rules(self.docs) if r["matches"][0]["headers"][0]["value"] in ["code", "reasoning"]]
+        # Every effort variant goes to the same backend, and none of them changes how a replica is picked.
+        self.assertEqual({min(r["backendRefs"], key=lambda b: b.get("priority", 0))["name"] for r in rules}, {"deepseek"})
+        balancers = {name: p["loadBalancer"] for name, p in policies(self.docs).items() if name in ["code", "reasoning"]}
+        self.assertEqual(balancers["code"], balancers["reasoning"])
+        hashed = {h["name"] for h in balancers["code"]["consistentHash"]["headers"]}
+        self.assertFalse(hashed & {EFFORT, REASONING, gateway.MODEL_HEADER})
+        result = subprocess.run(["helm", "template", "deepseek", str(gateway.REPO / "serving/chart"), "--namespace", "models",
+                                 "-f", str(gateway.REPO / "serving/catalog/prod/deepseek.yaml")],
+                                capture_output=True, encoding="utf-8", check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        server = [d for d in yaml.safe_load_all(result.stdout) if d]
+        (deployment,) = gateway.kind(server, "Deployment")
+        (service,) = gateway.kind(server, "Service")
+        (backend,) = [d for d in gateway.kind(self.docs, "Backend") if d["metadata"]["name"] == "deepseek"]
+        self.assertEqual(backend["spec"]["endpoints"][0]["fqdn"]["hostname"],
+                         f'{service["metadata"]["name"]}.models.svc.cluster.local')
+        self.assertEqual(service["spec"]["selector"], deployment["spec"]["selector"]["matchLabels"])
+        # The server has no thinking default of its own: the mode comes with each request.
+        (container,) = deployment["spec"]["template"]["spec"]["containers"]
+        settings = [*container["args"], *(e["name"] for e in container["env"])]
+        self.assertNotRegex(" ".join(settings).lower(), "thinking|reasoning.effort|chat.template")
 
     def test_general_thinks_only_on_request(self):
         for model in ["general", "qwen-closed"]:
