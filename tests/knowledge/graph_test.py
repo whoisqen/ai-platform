@@ -109,7 +109,7 @@ class Graph(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if not IMAGE:
-            raise RuntimeError("NEO4J_TEST_IMAGE is not set; run make test-knowledge")
+            raise RuntimeError("NEO4J_TEST_IMAGE is not set; run make test-graph")
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
         cls.work = pathlib.Path(temporary.name)

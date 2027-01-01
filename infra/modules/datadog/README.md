@@ -77,7 +77,7 @@ Cost alerts:
 
 `index.lag`, `index.mismatch`:
 
-- the indexer has no chart and nothing scrapes it yet, so the monitors are blind and the metric names are unverified.
+- the indexer has no chart and nothing scrapes it yet, so the monitors are blind and the metric names are unverified; missing data does not notify.
 
 Загалом:
 
