@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Checks that a gateway trace keeps the model, prompt and index versions and no message text (008 US4)."""
 
+import json
 import pathlib
 import shutil
 import subprocess
@@ -85,6 +86,24 @@ class TraceRenderTest(unittest.TestCase):
         docs = [doc for doc in yaml.safe_load_all(out) if doc]
         self.assertEqual(self.env_of(docs), settings()["env"])
         self.assertEqual(len(self.egress(docs)), 1)
+
+    def test_an_override_cannot_turn_message_capture_on(self):
+        # Without the semantic convention the router falls back to openinference, which records message text.
+        env = settings()["env"]
+        semconv, capture = "AI_GATEWAY_TRACING_SEMCONV", "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT"
+        cases = {
+            "no semconv": [e for e in env if e["name"] != semconv],
+            "no capture switch": [e for e in env if e["name"] != capture],
+            "capture on": [{**e, "value": "true"} if e["name"] == capture else e for e in env],
+            "later duplicate": env + [{"name": semconv, "value": "openinference"}],
+        }
+        for label, override in cases.items():
+            with self.subTest(label):
+                args = ["helm", "template", "gateway", str(CHART), "-n", "envoy-gateway-system",
+                        "-f", str(GATEWAY / "routes.yaml"), "--set-json", "tracing=" + json.dumps({"enabled": True, "env": override})]
+                out = subprocess.run(args, capture_output=True, encoding="utf-8")
+                self.assertNotEqual(out.returncode, 0)
+                self.assertIn("message content", out.stderr)
 
     def test_enabled_sets_the_exporter_and_opens_langfuse_only(self):
         docs = self.render("true")
