@@ -23,4 +23,4 @@ No profile enables it: the Secret and the clients do not exist in a cluster. A l
 
 ## Check
 
-`make test-neo4j` (needs `kyverno` on the path) checks the manifests and applies the image, pod and secret policies. `make test-knowledge` (needs Docker) runs the image with the same restrictions.
+`make test-neo4j` (needs `kyverno` on the path) checks the manifests and applies the image, pod and secret policies. `make test-graph` (needs Docker) runs the image with the same restrictions.

@@ -40,7 +40,7 @@
 - [x] T013 [US2] Перевіряти схеми маніфестів і рендер чартів для всіх профілів у `.github/workflows/manifests.yml`
 - [ ] T014 [US2] Піднімати профіль `ci` зі зміненими компонентами в `.github/workflows/cluster-ci.yml`
 - [x] T015 [US2] Збирати образ pull request у тимчасовий реєстр і підписувати тимчасовим ключем у `scripts/ci/image.sh`
-- [ ] T016 [US2] Передавати в Argo CD SHA перевіреного коміту в `scripts/ci/deploy.sh`
+- [x] T016 [US2] Передавати в Argo CD SHA перевіреного коміту в `scripts/ci/deploy.sh`
 - [ ] T017 [US2] Додати `make dev`: збірка в локальний реєстр, підпис ключем, який створюється один раз у `.local/`, розгортання поточної гілки, у `scripts/local/dev.sh`
 - [x] T018 [US2] Описати захист main і обов'язкові перевірки кодом у `infra/modules/github/`
 

@@ -1,0 +1,5 @@
+{"results":[
+ {"id":"100","status":"current","title":"Підтримка","parentId":null,"version":{"number":3,"createdAt":"2026-12-01T10:00:00.000Z"}},
+ {"id":"101","status":"current","title":"Повернення коштів","parentId":"100","parentType":"page","version":{"number":7,"createdAt":"2026-12-02T10:00:00.000Z"}},
+ {"id":"102","status":"current","title":"Зарплати","parentId":"100","parentType":"page","version":{"number":1,"createdAt":"2026-12-02T10:00:00.000Z"}}
+],"_links":{"next":"/wiki/api/v2/spaces/42/pages?cursor=two"}}

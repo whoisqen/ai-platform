@@ -1,0 +1,7 @@
+{"key":"SUP-1","fields":{"summary":"Помилка експорту","updated":"2026-12-01T12:00:00.000+0200","status":{"name":"Open"},"project":{"key":"SUP"},
+ "description":{"type":"doc","version":1,"content":[{"type":"paragraph","content":[{"type":"text","text":"Експорт падає "},{"type":"text","text":"з кодом EXP-101."}]}]},
+ "comment":{"total":3,"comments":[
+  {"body":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Відомо, виправляємо."}]}]}},
+  {"visibility":{"type":"role","value":"Administrators"},"body":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"ЛИШЕ АДМІНАМ"}]}]}},
+  {"jsdPublic":false,"body":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"ВНУТРІШНІЙ"}]}]}}
+ ]}}}

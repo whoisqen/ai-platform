@@ -47,6 +47,7 @@ ALLOWED = [
     ("prometheus", "keda", 8080),
     ("prometheus", "simulator", 8000),
     ("loki", "loki", 9095),
+    ("prometheus", "loki", 3100),
     *[(name, "dns", 53) for name in ("prometheus", "grafana", "loki", "alertmanager")],
 ]
 
@@ -62,9 +63,9 @@ FORBIDDEN = [
     ("kube-state-metrics", "loki", 3100),
     ("stranger", "kube-state-metrics", 8080),
     ("stranger", "keda", 8080),
-    # Not connected yet: Grafana has no Loki data source and Prometheus no Loki target (004 T006).
+    # Grafana has no Loki data source because of CVE-2026-111019; Prometheus gets the HTTP port only (004 T006).
     ("grafana", "loki", 3100),
-    ("prometheus", "loki", 3100),
+    ("prometheus", "loki", 9095),
     # Alertmanager is left out: templates/receivers-network.yaml opens public 443 for its receivers.
     *[(name, "internet", 443) for name in ("prometheus", "grafana", "loki", "kube-state-metrics")],
 ]

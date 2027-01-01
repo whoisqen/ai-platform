@@ -22,6 +22,18 @@ type Payload struct {
 	Stale        bool      `json:"stale"`
 	Model        string    `json:"model"`
 	ModelVersion string    `json:"model_version"`
+	// Uploader and ExpiresAt are set only on chunks of the temporary upload index.
+	Uploader  string `json:"uploader,omitempty"`
+	ExpiresAt int64  `json:"expires_at,omitempty"`
+	// DerivedFrom names the source documents of a summary.
+	DerivedFrom []Ref `json:"derived_from,omitempty"`
+}
+
+// Ref is one revision of a source document.
+type Ref struct {
+	Source      string `json:"source"`
+	Path        string `json:"path"`
+	Fingerprint string `json:"fingerprint"`
 }
 
 // Point is one indexed chunk.
@@ -53,6 +65,8 @@ type Stored struct {
 	Source string
 	Path   string
 	Groups []string
+	// DerivedFrom is set only on summaries.
+	DerivedFrom []Ref
 }
 
 // Index is the vector store. Every call is durable when it returns.

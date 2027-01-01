@@ -37,14 +37,14 @@
 
 **Independent Test**: Поставити однакове питання двома користувачами різних відділів.
 
-- [ ] T013 [US2] Написати набір перевірок витоків для пошуку, графа й зведень у `tests/knowledge/leak_test.py`
+- [x] T013 [US2] Написати набір перевірок витоків для пошуку, графа й зведень у `tests/knowledge/leak_test.py`
 - [ ] T014 [US2] Розгорнути Qdrant в одному екземплярі: `platform/data/qdrant/`
 - [x] T015 [US2] Реалізувати конектори Git і файлів за подією або опитуванням кожні 2 хвилини в `apps/indexer/internal/connectors/`
 - [ ] T016 [US2] Реалізувати індексатор: черга подій у PostgreSQL, поділ, ембединги, групи доступу, позначка застарілого документа після 12 місяців, запити працівників раніше за індексацію, у `apps/indexer/cmd/main.go` та `apps/indexer/internal/`. Ембединг фрагмента кешується за хешем тексту, назвою й версією моделі (кеш зберігає лише вектор, групи доступу лишаються на записі документа); тест спочатку: після зміни одного абзацу модель викликається лише для нього
   - Deferred: priority of employee queries over indexing needs the gateway queue (005/T021), which does not exist yet. Until then the indexer sends small sequential batches and backs off on `429` and `503`.
 - [ ] T017 [US2] Додавати завеликий документ із чату до тимчасового індексу, доступного лише власнику, у `apps/indexer/internal/uploads/`
 - [x] T018 [US2] Реалізувати `search_docs` за `contracts/mcp-tools.md`: пошук за змістом і словами, реранкер, без реранкера або ембедингів пошук за словами, перевірка токена, у `apps/mcp-servers/internal/search/`
-- [ ] T019 [US2] Будувати вночі зведення, підсумки звернень і чернетки щоденних звітів із групами, спільними для всіх джерел, у `apps/indexer/internal/summaries/`
+- [x] T019 [US2] Будувати вночі зведення, підсумки звернень і чернетки щоденних звітів із групами, спільними для всіх джерел, у `apps/indexer/internal/summaries/`
 - [ ] T020 [US2] Передавати токен працівника з LibreChat на MCP-сервер: `apps/librechat/config.yaml`
 
 ## Phase 5: User Story 3 - Індекс завжди готовий (P2)
@@ -55,7 +55,7 @@
 
 - [x] T021 [US3] Написати тест оновлення й перемикання без простою в `tests/knowledge/index_test.py`
 - [ ] T022 [US3] Реалізувати версії індексу, контрольні питання перед перемиканням і вранці, відкат протягом 7 днів у `apps/indexer/internal/versions/`
-- [ ] T023 [P] [US3] Реалізувати конектори Confluence, Jira, CRM і helpdesk на записаних відповідях у `apps/indexer/internal/connectors/`
+- [x] T023 [P] [US3] Реалізувати конектори Confluence, Jira, CRM і helpdesk на записаних відповідях у `apps/indexer/internal/connectors/`
 - [x] T024 [US3] Додати щонічну звірку документів і прав у `apps/indexer/internal/reconcile/`
 - [x] T025 [US3] Додати алерти: затримка понад 15 хвилин, розбіжність понад 0,5%, у `observability/alerts/index.yaml`
 - [ ] T026 [US3] Надсилати власникам щотижневий список питань без відповіді: `apps/indexer/internal/gaps/`
@@ -77,21 +77,21 @@
 
 **Independent Test**: Дати агенту завдання з підкладеною шкідливою вказівкою та перевірити його дії.
 
-- [ ] T031 [US5] Написати тести заборон, контрольного секрету й підкладеної вказівки в `tests/agent/safety_test.py`
-- [ ] T032 [US5] Написати тест захисту на 20 записаних зацикленнях і 100 звичайних журналах дій у `tests/agent/loop_test.ts`
+- [x] T031 [US5] Написати тести заборон, контрольного секрету й підкладеної вказівки в `tests/agent/safety_test.py`
+- [x] T032 [US5] Написати тест захисту на 20 записаних зацикленнях і 100 звичайних журналах дій у `tests/agent/loop_test.ts`
 - [x] T033 [US5] Описати роль читання без `secrets`, `nodes/proxy`, `pods/exec`, `portforward` у `platform/security/agent-access/role.yaml`
 - [ ] T034 [US5] Розгорнути MCP для Kubernetes, Argo CD, Datadog і стану OpenTofu в `apps/mcp-servers/internal/infra/`; у local замість Datadog читати Prometheus
 - [x] T035 [US5] Маскувати секрети в журналах перед видачею в `apps/mcp-servers/internal/redact/`
-- [ ] T036 [US5] Зібрати контейнер агента з дозволеними адресами в `apps/agent/`
+- [x] T036 [US5] Зібрати контейнер агента з дозволеними адресами в `apps/agent/`
 - [ ] T037 [US5] Налаштувати OpenCode: шлюз, вхід, MCP, `opencode-worktrees`, шаблон `apps/agent/config/AGENTS.md`, і перевірити двох паралельних субагентів, у `apps/agent/config/`
-- [ ] T038 [US5] Реалізувати плагін OpenCode: повтор дії, три однакові помилки поспіль, 30 хвилин без змін, у `apps/agent/plugins/loop-guard/`
+- [x] T038 [US5] Реалізувати плагін OpenCode: повтор дії, три однакові помилки поспіль, 30 хвилин без змін, у `apps/agent/plugins/loop-guard/`
 - [ ] T039 [US5] Видавати токен GitHub App на годину для одного репозиторію в `apps/agent/token/`
 
 Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050. Depends on T035, T036, T037 and on 004 T010 and T022.
 
 - [x] T047 [US5] Write failing tests of the action log in `tests/agent/audit_test.py`: all fields of allowed and denied actions, a canary secret in a command is masked, no prompt, response or file content (including heredocs), update and delete refused, 30-day move to the archive and 12-month expiry, and collector outage: reads allowed, changes and commands queued and delivered later, blocked when the queue is full or unwritable
 - [x] T048 [US5] Implement the append-only collector in `apps/mcp-servers/cmd/audit/` and `apps/mcp-servers/internal/audit/`: starter from the verified token, masking before any write with the T035 `redact` package, inline file bodies removed, insert-only database role
-- [ ] T049 [US5] Report agent actions from an OpenCode plugin in `apps/agent/plugins/action-log/`, with the collector among the allowed addresses of the agent container and no storage credentials; when the collector is unavailable, allow reads and block changes and commands unless the masked record enters a bounded local queue the agent cannot write to, delivered later
+- [x] T049 [US5] Report agent actions from an OpenCode plugin in `apps/agent/plugins/action-log/`, with the collector among the allowed addresses of the agent container and no storage credentials; when the collector is unavailable, allow reads and block changes and commands unless the masked record enters a bounded local queue the agent cannot write to, delivered later
 - [ ] T050 [US5] Archive records older than 30 days to S3 with zstd and delete them automatically within 12 months of the action, in `apps/mcp-servers/internal/audit/`, aligned with 004 FR-011, T010 and the retention rules of T022
 
 ## Phase 8: User Story 6 - Дії в робочих системах (P3)

@@ -1,0 +1,20 @@
+{{- $tracing := include "gateway.tracing" . | fromYaml }}
+{{- if and $tracing.enabled (not .Values.canaryOnly) }}
+# Lets the extProc sidecar of Envoy send traces to Langfuse.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: envoy-models-tracing
+spec:
+  podSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-name: models
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: langfuse
+      ports:
+        - {protocol: TCP, port: 3000}
+{{- end }}

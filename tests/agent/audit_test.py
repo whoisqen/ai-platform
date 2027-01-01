@@ -218,6 +218,15 @@ class Relay(unittest.TestCase):
         self.assertNotIn(CANARY, json.dumps(records))
         self.assertNotIn(SECRET, json.dumps(records))
 
+    def test_mcp_tools_name_their_object(self):
+        # OpenCode names an MCP tool "<server>_<tool>".
+        calls = [("infra_infra_logs", {"environment": "local", "service": "gateway", "since": "1h"}),
+                 ("infra_infra_state", {"environment": "local", "kind": "pod", "name": "gateway-1"}),
+                 ("search_search_docs", {"query": CANARY, "limit": 5})]
+        steps = [{"hook": "before", "tool": tool, "call": f"c{i}", "args": args} for i, (tool, args) in enumerate(calls)]
+        self.assertEqual(run_plugin(self.relay(), self.issuer.token("alice"), steps), ["ok"] * len(steps))
+        self.assertEqual([r["target"] for r in Collector.records], ["local/gateway", "local/pod/gateway-1", ""])
+
     def test_token_of_another_group_is_refused(self):
         relay = self.relay()
         self.assertEqual(post(relay + "/v1/events", event("c1", "bash", "ls"), self.issuer.token("bob", ["sales"])), 403)

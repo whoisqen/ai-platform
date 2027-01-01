@@ -34,9 +34,9 @@ func Register(server *mcp.Server, searcher *Searcher) {
 			}
 			ctx, cancel := auth.BindToRequest(ctx)
 			defer cancel()
-			// The ID only chooses the index version; groups still filter it.
+			// The ID only chooses the index version; the token's subject and groups still filter it.
 			conversation := request.Extra.Header.Get("x-conversation-id")
-			response, err := searcher.forConversation(conversation).Search(ctx, identity.Groups, in.Query, in.Limit)
+			response, err := searcher.forConversation(conversation).Search(ctx, identity.Subject, identity.Groups, in.Query, in.Limit)
 			return nil, response, err
 		})
 }
