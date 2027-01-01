@@ -1,26 +1,26 @@
-# Застаріла копія
+# Stale backup
 
-Алерт `backup.job_last_success`: понад 12 годин немає успішного запуску CronJob копії. Копії мають створюватися кожні 6 годин. Правило: [backup.yaml](../../observability/alerts/backup.yaml).
+The `backup.job_last_success` alert: no successful run of a backup CronJob for more than 12 hours. Backups must be created every 6 hours. Rule: [backup.yaml](../../observability/alerts/backup.yaml).
 
 ## Limits
 
 The CronJobs exist in Git: `<database>-backup` (six-hourly), `-backup-daily` and `-backup-weekly` from [platform/data/postgres](../../platform/data/postgres/README.md) once a database is listed, and `openbao-backup` from [platform/data/backup](../../platform/data/backup/README.md). No backup CronJob is deployed in `local` yet: there is no application for `platform/data/backup` and no database is listed, so the alert is expected there without a `cronjob` label. The rule watches job success only, not the object in storage, and excludes the daily and weekly tiers. The commands below have not been run against a cluster with backups; restore verification (004 T023) does not exist yet.
 
-## Два випадки
+## Two cases
 
-- **Є мітка `cronjob`**: CronJob існує (або існував щойно), але успіху понад 12 годин немає.
-- **Мітки `cronjob` немає**: Prometheus не бачить жодного CronJob копії. Його не створено, видалено, перейменовано (у назві немає `backup`) або не працює kube-state-metrics. Якщо `get cronjobs -A` показує CronJob копії, шукати причину в назві чи kube-state-metrics, а не в самій копії.
+- **The `cronjob` label is present**: the CronJob exists (or existed just now), but there has been no success for more than 12 hours.
+- **There is no `cronjob` label**: Prometheus sees no backup CronJob at all. It was not created, was deleted or renamed (the name does not contain `backup`), or kube-state-metrics is not working. If `get cronjobs -A` shows a backup CronJob, look for the cause in the name or in kube-state-metrics, not in the backup itself.
 
-## Діагностика
+## Diagnosis
 
-З кореня репозиторію. У `local`:
+From the repository root. In `local`:
 
 ```bash
 export KUBECONFIG="$PWD/.local/ai-platform-local/kubeconfig"
 mise exec -- kubectl get cronjobs -A
 ```
 
-Далі для CronJob із міток `namespace` і `cronjob`:
+Then for the CronJob from the `namespace` and `cronjob` labels:
 
 ```bash
 NS=<namespace>
@@ -31,11 +31,11 @@ mise exec -- kubectl -n "$NS" get events --sort-by=.lastTimestamp
 mise exec -- kubectl -n "$NS" logs job/<job> --all-containers --tail=100
 ```
 
-Перевірити: чи не стоїть `suspend: true`, чи доступна база й сховище, чи не заповнений диск, чи не відхилила мережева політика з'єднання.
+Check: that `suspend: true` is not set, that the database and the storage are reachable, that the disk is not full, and that a network policy has not rejected the connection.
 
-## Дія
+## Action
 
-Після усунення причини запустити копію, не чекаючи розкладу:
+After removing the cause, run the backup without waiting for the schedule:
 
 ```bash
 JOB="$CRONJOB-manual-$(date +%s)"
@@ -43,19 +43,19 @@ mise exec -- kubectl -n "$NS" create job "$JOB" --from=cronjob/"$CRONJOB"
 mise exec -- kubectl -n "$NS" wait --for=condition=complete job/"$JOB" --timeout=30m
 ```
 
-Невдале завдання `wait` чекатиме всі 30 хвилин, тому в іншому терміналі (з тими самими `KUBECONFIG`, `NS`, `JOB`) дивитися:
+For a failed Job, `wait` will wait the full 30 minutes, so in another terminal (with the same `KUBECONFIG`, `NS`, `JOB`) watch:
 
 ```bash
 mise exec -- kubectl -n "$NS" get job/"$JOB"
 mise exec -- kubectl -n "$NS" logs job/"$JOB" --all-containers --tail=100
 ```
 
-Якщо CronJob зник, повернути його з Git, а не створювати вручну. Наявні копії не видаляти: старі прибирає правило зберігання сховища.
+If the CronJob has disappeared, restore it from Git rather than creating it by hand. Do not delete existing backups: the storage retention rule removes old ones.
 
-## Копія OpenBao й ключ
+## OpenBao backup and key
 
-Копія OpenBao без ключа розпечатування марна. Де лежить ключ prod, описано в рядку R6 [secrets.md](../secrets.md); копію й ключ тримають дві різні людини. Ключ не копіювати в задачі, журнали чи кластер перевірки.
+An OpenBao backup without the unseal key is useless. Where the prod key is kept is described in row R6 of [secrets.md](../secrets.md); the backup and the key are held by two different people. Do not copy the key into tickets, logs or the verification cluster.
 
-## Закриття
+## Closing
 
-Переконатися, що завдання завершилося успішно, а алерт зник: успіх ручного запуску може не оновити час останнього успіху CronJob (не перевірено), тоді алерт закриє наступний запуск за розкладом. Успішне завдання не доводить, що копію можна відновити: чинною вона є лише після перевірки відновлення.
+Make sure the Job completed successfully and the alert is gone: a successful manual run may not update the CronJob's last success time (not verified), in which case the next scheduled run closes the alert. A successful Job does not prove that the backup can be restored: it counts as valid only after a restore verification.

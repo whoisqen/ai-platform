@@ -1,4 +1,4 @@
 # infra
 
-OpenTofu: усе, що створюється в хмарі.
-Багаторазові модулі лежать у `modules/`, значення середовищ у `envs/`.
+OpenTofu: everything that is created in the cloud.
+Reusable modules are in `modules/`, environment values are in `envs/`.

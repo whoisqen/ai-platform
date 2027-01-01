@@ -1,35 +1,35 @@
-# Публічний доступ до пакетів
+# Public access to packages
 
-Новий пакет у GitHub Packages приватний. Кожен пакет один раз перемикається на публічний доступ вручну: REST API GitHub не має методу для зміни видимості.
+A new package in GitHub Packages is private. Each package is switched to public access by hand once: the GitHub REST API has no method for changing visibility.
 
-**Увага:** публічний пакет не можна знову зробити приватним. Перед перемиканням переконайтеся, що в образі немає секретів, реальних документів і значень prod.
+**Warning:** a public package cannot be made private again. Before switching, make sure the image contains no secrets, real documents or prod values.
 
-## Коли
+## When
 
-Після першої успішної публікації нового образу пайплайном `images-changed` з гілки `main`. Наступні версії того самого образу лишаються публічними.
+After the first successful publication of a new image by the `images-changed` pipeline from the `main` branch. Later versions of the same image stay public.
 
-## Кроки
+## Steps
 
-Потрібні права адміністратора пакета (власник репозиторію).
+Package administrator rights are required (the repository owner).
 
-1. Відкрити <https://github.com/whoisqen?tab=packages> і вибрати пакет `ai-platform/<назва>`.
-2. Перевірити, що пакет пов'язаний із репозиторієм `whoisqen/ai-platform`.
-3. Праворуч відкрити **Package settings**.
-4. У розділі **Danger Zone** натиснути **Change visibility**, вибрати **Public**, ввести назву пакета й підтвердити.
+1. Open <https://github.com/whoisqen?tab=packages> and select the `ai-platform/<name>` package.
+2. Check that the package is linked to the `whoisqen/ai-platform` repository.
+3. Open **Package settings** on the right.
+4. In the **Danger Zone** section, click **Change visibility**, select **Public**, type the package name and confirm.
 
-## Перевірка
+## Check
 
-Завантаження має проходити без входу в GitHub. Команди виконуються з кореня репозиторію:
+The pull must succeed without logging in to GitHub. Commands are run from the repository root:
 
 ```bash
-DOCKER_CONFIG="$(mktemp -d)" docker pull ghcr.io/whoisqen/ai-platform/<назва>:main
-mise exec -- tests/images/verify_test.sh ghcr.io/whoisqen/ai-platform/<назва>:main
+DOCKER_CONFIG="$(mktemp -d)" docker pull ghcr.io/whoisqen/ai-platform/<name>:main
+mise exec -- tests/images/verify_test.sh ghcr.io/whoisqen/ai-platform/<name>:main
 ```
 
-Друга команда також перевіряє amd64 і arm64, підпис і SBOM. Їй потрібна програма `jq`. Без аргументів вона перевіряє всі образи репозиторію.
+The second command also checks amd64 and arm64, the signature and the SBOM. It needs the `jq` program. Without arguments it checks all images of the repository.
 
-## Якщо не вийшло
+## If it did not work
 
-- `denied` або `unauthorized` під час завантаження: пакет досі приватний.
-- Пакета немає в списку: перевірити в Actions, чи пройшло завдання `publish`. Щоб зібрати всі образи повторно, запустити `images-changed` вручну з гілки `main`.
-- `denied` у завданні `publish` для наявного пакета: у **Package settings** → **Manage Actions access** додати репозиторій `whoisqen/ai-platform` з роллю **Write**.
+- `denied` or `unauthorized` during the pull: the package is still private.
+- The package is not in the list: check in Actions whether the `publish` job passed. To rebuild all images, run `images-changed` by hand from the `main` branch.
+- `denied` in the `publish` job for an existing package: in **Package settings** → **Manage Actions access**, add the `whoisqen/ai-platform` repository with the **Write** role.

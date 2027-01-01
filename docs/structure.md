@@ -144,6 +144,7 @@ ai-platform-config/
 │   │   ├── local/                         # 003
 │   │   │   └── services/                  # 003
 │   │   ├── prod/                          # 001
+│   │   │   ├── apply.sh                   # 001 · timed manual apply
 │   │   │   ├── cluster/
 │   │   │   ├── keycloak-bootstrap/    # 003
 │   │   │   ├── services/
@@ -471,7 +472,8 @@ ai-platform-config/
 ├── tests/                                 # автоматичні перевірки за темами
 │   ├── access/                            # 003
 │   │   ├── admin_access_test.sh           # 003
-│   │   └── groups_test.py                 # 003
+│   │   ├── groups_test.py                 # 003
+│   │   └── threat_model_test.py           # 003
 │   ├── agent/                             # 007
 │   │   ├── loop_test.ts                   # 007
 │   │   ├── audit_test.py                  # 007
@@ -490,14 +492,18 @@ ai-platform-config/
 │   │   └── demo_test.py                   # 007 · offline part of make demo
 │   ├── ci/                                # 002
 │   │   ├── infra_apply_test.sh                # 002
+│   │   ├── restore_check_test.sh              # 004
 │   │   ├── fork_secrets_test.py               # 002
 │   │   ├── manifests_test.py                  # 002
 │   │   └── fixtures/                          # 002
 │   ├── cluster/                           # 001
+│   │   ├── infra_timed_apply_test.sh      # 001
 │   │   └── local_test.sh                  # 001
 │   ├── cost/                              # 009
 │   │   └── no_block_test.py               # 009
 │   ├── disaster/                          # 009
+│   │   ├── README.md                      # 009
+│   │   ├── full_script_test.py            # 009
 │   │   └── full_test.sh                   # 009
 │   ├── e2e/                               # 002
 │   │   └── demo_test.sh                   # 002

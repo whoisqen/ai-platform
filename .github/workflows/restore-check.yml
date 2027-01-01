@@ -1,0 +1,32 @@
+name: restore-check
+
+# Weekly restore check in a temporary Nebius cluster (004 T023). The cluster and the in-cluster job do not exist yet, so an enabled run fails.
+on:
+  schedule:
+    - cron: "23 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-check
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    # disabled until a person creates the environment limited to main and sets the repository variable
+    if: github.ref == 'refs/heads/main' && vars.RESTORE_CHECK == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # no required reviewers, the weekly run must not wait for a person
+    environment: restore-check
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # the log is public: only success or failure; cluster creation must come with an always() destroy step
+      - name: Restore check
+        run: scripts/backup/restore-check.sh prod

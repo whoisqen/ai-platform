@@ -5,7 +5,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 .PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling
+CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling test-disaster
 DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-graph test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
@@ -160,6 +160,14 @@ test-chaos:
 test-chaos-script:
 	python3 -B tests/chaos/component_stop_script_test.py
 
+# Deletes the local cluster and restores it from Git and the S3 copy; settings are in tests/disaster/README.md.
+test-disaster:
+	mise exec -- tests/disaster/full_test.sh
+
+# Offline: checks of the same script; no live cluster is touched.
+test-disaster-script:
+	python3 -B tests/disaster/full_script_test.py
+
 # Локальні Git-сховище та реєстр; кластер не потрібен.
 test-local-services:
 	mise exec -- bash scripts/local/local_services_test.sh
@@ -252,6 +260,10 @@ test-drift:
 test-netbird-backup:
 	bash tests/backup/netbird_backup_test.sh
 
+# Offline: copies of every kind restored with the runbook commands; needs PostgreSQL server binaries. AIP_LIVE=1: see the script.
+test-restore:
+	bash tests/backup/restore_test.sh
+
 # Offline: retention periods of backup copies; needs helm. AIP_CONTAINER=1 adds container checks.
 test-retention:
 	bash tests/backup/retention_test.sh
@@ -286,6 +298,10 @@ test-admin-rights:
 
 test-admin-runbook:
 	python3 -B tests/access/admin_runbook_test.py
+
+# Offline: docs/threat-model.md names only existing paths and targets.
+test-threat-model:
+	python3 -B tests/access/threat_model_test.py
 
 test-priorities:
 	python3 -m venv $(ACCESS_VENV)
@@ -599,6 +615,10 @@ test-infra-envs:
 test-infra-apply:
 	tests/ci/infra_apply_test.sh
 
+# The local apply script of the prod states with a stub OpenTofu; runs in infra.yml.
+test-infra-timed-apply:
+	tests/cluster/infra_timed_apply_test.sh
+
 test-talos-prod:
 	./tests/cluster/talos_prod_test.sh
 
@@ -688,3 +708,21 @@ test-no-prompts:
 	python3 -m venv $(NO_PROMPTS_VENV)
 	$(NO_PROMPTS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(NO_PROMPTS_VENV)/bin/python -B tests/observability/no_prompts_test.py
+
+# Needs promtool on PATH; AIP_LIVE=1 adds the panel queries against Prometheus of the demo cluster.
+test-gateway-dashboard:
+	tests/observability/gateway_dashboard_test.sh
+
+# Needs kyverno on PATH; AIP_LIVE=1 adds probes from test pods on the local cluster.
+test-network-policies:
+	python3 -m venv $(NETWORK_VENV)
+	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	PATH="$(CURDIR)/$(NETWORK_VENV)/bin:$$PATH" tests/network/policies_test.sh
+
+# Offline; AIP_LIVE=1 logs in to the local cluster with KUBECONFIG and TALOSCONFIG.
+test-admin-access:
+	tests/access/admin_access_test.sh
+
+# Offline: restore-check.sh with stub tools and the weekly workflow; the restore itself is 004 T018.
+test-restore-check:
+	bash tests/ci/restore_check_test.sh

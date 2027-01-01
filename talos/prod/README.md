@@ -1,70 +1,70 @@
-# Вузли prod
+# Prod nodes
 
-Конфігурація Talos 1.14.9 для Nebius: системні вузли (control plane і системні поди) та пули GPU. Нічого з цього не запускалося на справжньому Nebius.
+Talos 1.14.9 configuration for Nebius: system nodes (control plane and system pods) and GPU pools. None of this has been run on real Nebius.
 
-| Файл | Що в ньому |
+| File | Contents |
 | --- | --- |
-| `gpu-schematic.yaml` | розширення образу GPU для Image Factory |
-| `all-nodes.yaml` | спільна файлова система ваг у `/var/mnt/weights` |
-| `controlplane.yaml` | без вбудованого CNI та kube-proxy, поди на системних вузлах |
-| `gpu-worker.yaml` | модулі NVIDIA, `providerID`, назва сервера, taint |
-| `generate.sh` | збирає конфігурацію вузлів із цих файлів |
+| `gpu-schematic.yaml` | GPU image extensions for Image Factory |
+| `all-nodes.yaml` | shared weights filesystem at `/var/mnt/weights` |
+| `controlplane.yaml` | without the built-in CNI and kube-proxy, pods on system nodes |
+| `gpu-worker.yaml` | NVIDIA modules, `providerID`, server name, taint |
+| `generate.sh` | assembles the node configuration from these files |
 
 The pool name is the one from the model catalog (`shared`, `closed`, `code`, `deepseek`). `shared` and `shared-preemptible` also get `nvidia.com/device-plugin.config: shared`, which turns on time-slicing.
 
-Перевірка без хмари: `./tests/cluster/talos_prod_test.sh`.
+Check without the cloud: `./tests/cluster/talos_prod_test.sh`.
 
-## Образи
+## Images
 
-| Вузли | Schematic ID | Installer |
+| Nodes | Schematic ID | Installer |
 | --- | --- | --- |
-| системні, без розширень | `376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba` | digest у `generate.sh` |
-| GPU | `7a0d3c7cf37e464c7b709f895e3bf758f8596a6ccf2b7fe89c4a95ed50e2845e` | digest у `generate.sh` |
+| system, without extensions | `376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba` | digest in `generate.sh` |
+| GPU | `7a0d3c7cf37e464c7b709f895e3bf758f8596a6ccf2b7fe89c4a95ed50e2845e` | digest in `generate.sh` |
 
-ID schematic є sha256 файла `gpu-schematic.yaml`, тому в ньому немає коментарів. Версії розширень визначає версія Talos; для v1.14.9 це:
+The schematic ID is the sha256 of the `gpu-schematic.yaml` file, so the file has no comments. The extension versions are determined by the Talos version; for v1.14.9 they are:
 
-| Розширення | Версія | Digest |
+| Extension | Version | Digest |
 | --- | --- | --- |
 | `nvidia-open-gpu-kernel-modules-production` | `595.112.07-v1.14.9` | `sha256:2b6da2158946fe7215ba98446eda5c81283028b8631620367b1706a4562ff396` |
 | `nvidia-container-toolkit-production` | `595.112.07-v1.19.1` | `sha256:68c9e2a1a813336866a10099b6dc5bed80f9af087886aff9459de6c762c48d42` |
 | `nvidia-fabricmanager-production` | `595.112.07` | `sha256:3c173f3558c1fd0df1affb43a3a13f944a3c4e55edbb061a62128a1c5316b475` |
 
-- Відкриті модулі ядра обрано тому, що вони підтримують Ada, Hopper і Blackwell, а для Blackwell (B300, RTX PRO 6000) потрібні саме вони.
-- Fabric Manager потрібен для NVSwitch (H100, H200, B300 з 8 GPU). Чи не заважає він на L40S або сервері з 1 GPU і чи не керує NVSwitch гіпервізор, не перевірено.
-- Оновлюючи Talos, змінити версію й обидва digest у `generate.sh` та цю таблицю.
+- Open kernel modules were chosen because they support Ada, Hopper and Blackwell, and Blackwell (B300, RTX PRO 6000) requires exactly them.
+- Fabric Manager is needed for NVSwitch (H100, H200, B300 with 8 GPUs). Whether it interferes on L40S or a server with 1 GPU, and whether the hypervisor manages NVSwitch, is not verified.
+- When upgrading Talos, change the version and both digests in `generate.sh`, and this table.
 
-Під час зміни Talos digest installer отримується так:
+When changing Talos, the installer digest is obtained like this:
 
 ```bash
 curl -sSIL -H 'Accept: application/vnd.oci.image.index.v1+json' \
-  https://factory.talos.dev/v2/nocloud-installer/<schematic>/manifests/<версія>
+  https://factory.talos.dev/v2/nocloud-installer/<schematic>/manifests/<version>
 ```
 
-## Завантаження образу в Nebius
+## Uploading the image to Nebius
 
-Nebius приймає образ у режимі BIOS у форматі qcow2. Для GPU schematic перевірено образ `nocloud-amd64.raw.zst`: у нього GRUB у MBR і розділ BIOS. Сам `qcow2` і образ без розширень не завантажувалися й не перевірялися. Кроки повторюються для обох schematic, в тому самому регіоні, що й сервери.
+Nebius accepts an image in BIOS mode in qcow2 format. For the GPU schematic the `nocloud-amd64.raw.zst` image was checked: it has GRUB in the MBR and a BIOS partition. The `qcow2` itself and the image without extensions were not downloaded or checked. The steps are repeated for both schematics, in the same region as the servers.
 
 ```bash
 curl -fL -o talos.qcow2 https://factory.talos.dev/image/<schematic>/v1.14.9/nocloud-amd64.qcow2
-sha256sum talos.qcow2   # записати в приватному репозиторії
-aws s3 cp talos.qcow2 s3://<бакет>/talos.qcow2 --endpoint-url https://storage.<регіон>.nebius.cloud
-nebius compute image create --name <назва> --parent-id <проєкт> \
-  --source-storage-bucket-name <бакет> --source-storage-object-name talos.qcow2
+sha256sum talos.qcow2   # record it in the private repository
+aws s3 cp talos.qcow2 s3://<bucket>/talos.qcow2 --endpoint-url https://storage.<region>.nebius.cloud
+nebius compute image create --name <name> --parent-id <project> \
+  --source-storage-bucket-name <bucket> --source-storage-object-name talos.qcow2
 ```
 
-ID образу без розширень іде в `talos_image_id` середовища, ID образу GPU в `nebius.imageID` конфігурації autoscaler.
+The ID of the image without extensions goes into `talos_image_id` of the environment, the ID of the GPU image into `nebius.imageID` of the autoscaler configuration.
 
-## Перший запуск
+## First run
 
-1. Згенерувати конфігурацію в каталог поза Git. Адреса кластера: перша адреса з `system_node_addresses`, бо балансувальника немає.
+1. Generate the configuration into a directory outside Git. The cluster address is the first address in `system_node_addresses`, because there is no load balancer.
 
    ```bash
    ./talos/prod/generate.sh https://10.10.1.11:6443 .local/talos/prod shared:h200
    ```
 
-2. Зберегти `secrets.yaml` разом з іншими кореневими ключами: без нього не можна додати вузол.
-3. Застосувати стан `cluster` ([infra/envs](../../infra/envs/README.md)), передавши `TF_VAR_system_user_data="$(cat .local/talos/prod/controlplane.yaml)"`. Уся конфігурація разом із ключами потрапляє в зашифрований стан і в user data сервера.
-4. Через VPN один раз запустити etcd на першому вузлі й отримати kubeconfig:
+2. Keep `secrets.yaml` together with the other root keys: a node cannot be added without it.
+3. Apply the `cluster` state ([infra/envs](../../infra/envs/README.md)), passing `TF_VAR_system_user_data="$(cat .local/talos/prod/controlplane.yaml)"`. The whole configuration, including the keys, ends up in the encrypted state and in the server user data.
+4. Over the VPN, bootstrap etcd once on the first node and get the kubeconfig:
 
    ```bash
    export TALOSCONFIG=.local/talos/prod/talosconfig
@@ -74,13 +74,13 @@ ID образу без розширень іде в `talos_image_id` серед�
    talosctl kubeconfig .local/talos/prod/kubeconfig
    ```
 
-5. Встановити Cilium: до цього вузли не Ready. Далі [сховище](../../platform/data/storage/prod/README.md).
-6. Конфігурацію пулів (`<пул>.yaml`) передати адаптеру як `machineConfigFile`. `${PROVIDER_ID}` і `${NODE_NAME}` у ній підставляє адаптер.
+5. Install Cilium: the nodes are not Ready until then. Next, the [storage](../../platform/data/storage/prod/README.md).
+6. Pass the pool configuration (`<pool>.yaml`) to the adapter as `machineConfigFile`. The adapter substitutes `${PROVIDER_ID}` and `${NODE_NAME}` in it.
 
-## Не перевірено
+## Not verified
 
-- Чи читає Talos (платформа `nocloud`) user data сервера Nebius.
-- Назва диска `/dev/vda`.
-- DNS і NTP: група безпеки вузлів пропускає назовні лише TCP 443 і UDP 123, а Talos за замовчуванням звертається до публічних DNS на порту 53.
-- Монтування тому `weights` на справжньому сервері. Адаптер приєднує файлові системи з `nebius.filesystems` ([налаштування](../../apps/nebius-autoscaler/README.md)), `mountTag` має бути `weights`, як `tag` в `all-nodes.yaml`.
-- Вузли реєструються в публічному `discovery.talos.dev` (типова поведінка Talos, дані зашифровані).
+- Whether Talos (the `nocloud` platform) reads the user data of a Nebius server.
+- The disk name `/dev/vda`.
+- DNS and NTP: the node security group lets only TCP 443 and UDP 123 out, while Talos by default queries public DNS on port 53.
+- Mounting the `weights` volume on a real server. The adapter attaches filesystems from `nebius.filesystems` ([settings](../../apps/nebius-autoscaler/README.md)); `mountTag` must be `weights`, the same as `tag` in `all-nodes.yaml`.
+- Nodes register in the public `discovery.talos.dev` (default Talos behaviour, the data is encrypted).
