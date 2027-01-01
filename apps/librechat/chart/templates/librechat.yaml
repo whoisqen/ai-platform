@@ -100,6 +100,16 @@ spec:
             - name: GATEWAY_API_KEY
               valueFrom:
                 secretKeyRef: {name: {{ .Values.secretName | quote }}, key: gateway-api-key}
+            {{- if .Values.feedback.enabled }}
+            # These keys also turn on LibreChat's own tracing, see ../../README.md.
+            - {name: LANGFUSE_BASE_URL, value: {{ required "feedback.baseUrl is required" .Values.feedback.baseUrl | quote }}}
+            - name: LANGFUSE_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ required "feedback.secretName is required" .Values.feedback.secretName | quote }}, key: public-key}
+            - name: LANGFUSE_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.feedback.secretName | quote }}, key: secret-key}
+            {{- end }}
           startupProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 10

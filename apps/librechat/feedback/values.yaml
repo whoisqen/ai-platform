@@ -1,0 +1,7 @@
+# Add this file to the librechat release to send ratings to Langfuse; read ../README.md first.
+feedback:
+  enabled: true
+  # Must stay set: LibreChat falls back to the public Langfuse cloud without it.
+  baseUrl: http://langfuse-web.langfuse.svc.cluster.local:3000
+  # Secret created outside Git: public-key and secret-key of the Langfuse project.
+  secretName: librechat-langfuse
