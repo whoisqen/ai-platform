@@ -15,7 +15,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       # лише інструменти з install_args, решта mise.toml не довстановлюється
       MISE_AUTO_INSTALL: "false"
@@ -35,7 +35,7 @@ jobs:
         with:
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform cosign node
+          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform cosign node k6
 
       - name: Run pre-commit
         run: pre-commit run --all-files --show-diff-on-failure
@@ -92,6 +92,21 @@ jobs:
           case "$changed" in
             0) echo "policies, exceptions, image signing and tool versions unchanged, check skipped" ;;
             1) make test-policy-profiles ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
+      # the chart is downloaded from GitHub releases, so only on changes that affect it
+      - name: Verify Cluster Autoscaler chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/gpu/cluster-autoscaler tests/scaling/nodes_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Cluster Autoscaler is unchanged, check skipped" ;;
+            1) make test-nodes ;;
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 

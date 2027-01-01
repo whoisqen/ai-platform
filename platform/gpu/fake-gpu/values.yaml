@@ -1,0 +1,24 @@
+# Images of run-ai/fake-gpu-operator 0.2.1.
+images:
+  statusUpdater: ghcr.io/run-ai/fake-gpu-operator/status-updater:0.2.1@sha256:1095ef89150ec6b10661778028cc004e39172be8bae28116123941241e57a7b6
+  devicePlugin: ghcr.io/run-ai/fake-gpu-operator/device-plugin:0.2.1@sha256:ff14f2cf52d56d1b0f6fcb302d54159a634255222f7b88bfc9316abb1ad2d85a
+
+# A node joins a pool with the label named in nodePoolLabelKey.
+topology:
+  migStrategy: none
+  nodePoolLabelKey: run.ai/simulated-gpu-node-pool
+  nodePools:
+    # One 96 GiB card sliced into four: the fake plugin has no time-slicing, so each share is one device.
+    shared:
+      gpuProduct: NVIDIA-RTX-PRO-6000
+      gpuCount: 4
+      gpuMemory: 98304
+
+# Upstream defaults of the chart, not measured.
+resources:
+  statusUpdater:
+    requests: {cpu: 200m, memory: 200Mi}
+    limits: {cpu: 400m, memory: 400Mi}
+  devicePlugin:
+    requests: {cpu: 100m, memory: 100Mi}
+    limits: {cpu: 200m, memory: 200Mi}

@@ -197,7 +197,9 @@ ai-platform-config/
 │   │   │   ├── premerge.yaml              # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   └── night-shift/                   # 006
+│   │       ├── admission.yaml             # 006
 │   │       ├── audit.yaml                 # 006
+│   │       ├── rbac.yaml                  # 006
 │   │       └── template.yaml              # 006
 │   ├── data/                              # 001 · бази, диски, копії
 │   │   ├── backup/                        # 004
@@ -266,10 +268,13 @@ ai-platform-config/
 │   │   ├── night-routes.yaml              # 006
 │   │   ├── queue.yaml                     # 005
 │   │   ├── routes.yaml                    # 005
+│   │   ├── semantic-cache.yaml            # 005
 │   │   └── tracing.yaml                   # 008
 │   ├── indexer/                           # 007 · індексація документів і граф
 │   │   ├── cmd/                           # 007
-│   │   │   └── main.go                    # 007
+│   │   │   ├── main.go                    # 007
+│   │   │   ├── metrics.go                 # 007
+│   │   │   └── versions.go                # 007
 │   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── connectors/                # 007
@@ -350,12 +355,17 @@ ai-platform-config/
 │   ├── chart/                             # 005
 │   │   ├── Chart.yaml                     # 005
 │   │   ├── values.yaml                    # 005
+│   │   ├── files/                         # 006
+│   │   │   └── warmup.py                  # 006 · symlink to ../../warmup/warmup.py
 │   │   └── templates/                     # 005
 │   │       ├── deployment.yaml            # 005
 │   │       ├── network-policy.yaml        # 005
 │   │       ├── service.yaml               # 005
 │   │       └── scaledobject.yaml          # 006
 │   ├── warmup/                            # 006
+│   │   ├── README.md                      # 006
+│   │   ├── render.py                      # 006 · department prompts for the warm-up
+│   │   └── warmup.py                      # 006
 │   ├── weights/                           # 005
 │   ├── README.md                          # 005
 │   ├── prices.yaml                        # 006
@@ -390,7 +400,9 @@ ai-platform-config/
 │   │   ├── tests/                         # 004
 │   │   │   ├── alerts_test.py                 # 004
 │   │   │   ├── backup_test.yaml               # 004
+│   │   │   ├── cache_test.yaml                # 005
 │   │   │   ├── platform_test.yaml             # 004
+│   │   │   ├── index_test.yaml                # 007
 │   │   │   ├── models_test.yaml               # 006
 │   │   │   ├── requirements.txt               # 004
 │   │   │   ├── model_not_ready_test.yaml      # 006
@@ -409,6 +421,7 @@ ai-platform-config/
 │   │   └── restore-check.sh               # 004
 │   ├── checks/                            # 001 · перевірки репозиторію
 │   │   ├── gpu-budget.py                  # 005
+│   │   ├── disaster_runbook_test.py       # 009
 │   │   ├── infra_policy.py                # 001
 │   │   ├── infra_policy.rego              # 001
 │   │   ├── infra_policy_test.py           # 001
@@ -428,6 +441,7 @@ ai-platform-config/
 │   │   └── image.sh                       # 002
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
+│   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
@@ -436,6 +450,8 @@ ai-platform-config/
 │   │   ├── keys.sh                        # 003
 │   │   ├── purge.sh                       # 001
 │   │   ├── local_services_test.sh         # 002
+│   │   ├── realm.sh                       # 003
+│   │   ├── realm_test.sh                  # 003
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
 │   │   ├── up.sh                          # 001
@@ -463,6 +479,9 @@ ai-platform-config/
 │   │   ├── restore_test.sh                # 004
 │   │   └── retention_test.sh              # 004
 │   ├── chaos/                             # 009
+│   │   ├── README.md                      # 009
+│   │   ├── component_stop_script_test.py  # 009
+│   │   └── component_stop_test.sh         # 009
 │   ├── chat/                              # 007
 │   │   ├── actions_test.py                # 007
 │   │   └── chat_test.py                   # 007
@@ -480,17 +499,21 @@ ai-platform-config/
 │   ├── e2e/                               # 002
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
+│   │   ├── demand_test.py                 # 006
+│   │   ├── night_routes_test.py           # 006
 │   │   ├── fallback_test.py               # 005
 │   │   ├── reasoning_mode_test.py         # 005
 │   │   ├── render.py                      # 005
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
+│   │   ├── fake_gpu_test.py               # 005
 │   │   ├── example_app_test.sh            # 002
 │   │   ├── ingress_test.sh                # 002
 │   │   ├── keda_test.sh                   # 006
 │   │   ├── argocd_test.sh                 # 002
 │   │   ├── postgres_test.sh               # 003
+│   │   ├── neo4j_test.py                  # 007
 │   │   ├── external_secrets_test.sh       # 003
 │   │   ├── keycloak_test.sh               # 003
 │   │   ├── loki_test.sh                   # 004
@@ -499,13 +522,17 @@ ai-platform-config/
 │   │   ├── cluster_images_test.sh         # 001
 │   │   └── verify_test.sh                 # 001
 │   ├── knowledge/                         # 007
+│   │   ├── harness.py                     # 007 · shared fakes of the knowledge tests
 │   │   ├── graph_test.py                  # 007
 │   │   ├── index_test.py                  # 007
 │   │   └── leak_test.py                   # 007
 │   ├── load/                              # 009
 │   │   ├── README.md                      # 009
 │   │   ├── model.md                       # 009
-│   │   └── workday.js                     # 009
+│   │   ├── evaluate.py                    # 009
+│   │   ├── run.sh                         # 009
+│   │   ├── workday.js                     # 009
+│   │   └── workday_test.py                # 009
 │   ├── network/                           # 003
 │   │   ├── assistants_test.sh             # 007
 │   │   ├── monitoring_test.sh             # 004
@@ -547,11 +574,13 @@ ai-platform-config/
 │   │   ├── metrics_test.py                # 006
 │   │   ├── night_shift_test.py            # 006
 │   │   ├── nodes_test.sh                  # 006
+│   │   ├── scale_script_test.py           # 006 · offline run of scale_test.js
 │   │   ├── scale_test.js                  # 006
 │   │   └── schedule_test.py               # 006
 │   ├── secrets/                           # 003
 │   │   └── unseal_test.sh                 # 003
 │   └── serving/                           # 005
+│       ├── gpu_types_test.py              # 009
 │       └── gpu_sharing_test.sh            # 005
 ├── docs/                                  # документація
 │   ├── runbooks/                          # 001 · інструкції для чергового
@@ -561,9 +590,11 @@ ai-platform-config/
 │   │   ├── backup-stale.md                # 004
 │   │   ├── disaster-recovery.md           # 009
 │   │   ├── gpu-idle.md                    # 004
+│   │   ├── index-behind.md                # 007
 │   │   ├── gpu-pools.md                   # 006
 │   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001
+│   │   ├── model-cache.md                 # 005
 │   │   ├── model-not-ready.md             # 006
 │   │   ├── model-queue.md                 # 006
 │   │   ├── model-rollback.md              # 008

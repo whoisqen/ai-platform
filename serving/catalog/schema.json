@@ -19,7 +19,7 @@
       "required": ["min", "max"],
       "properties": {
         "min": {"type": "integer", "minimum": 0},
-        "max": {"type": "integer", "minimum": 1}
+        "max": {"type": "integer", "minimum": 1, "maximum": 4}
       }
     },
     "context": {
@@ -61,6 +61,17 @@
       }
     },
     "reasoningParser": {"enum": ["deepseek_v41", "qwen4"]},
+    "thinkingTokenBudget": {"type": "integer", "minimum": 1},
+    "repetitionDetection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minPatternSize", "maxPatternSize", "minCount"],
+      "properties": {
+        "minPatternSize": {"type": "integer", "minimum": 1},
+        "maxPatternSize": {"type": "integer", "minimum": 1},
+        "minCount": {"type": "integer", "minimum": 2}
+      }
+    },
     "schedulingPolicy": {"enum": ["priority"]},
     "cardMemoryGiB": {"type": "number", "exclusiveMinimum": 0},
     "gpu": {
@@ -81,6 +92,7 @@
       "items": {"enum": ["developers", "product", "support", "sales", "marketing", "hr", "accounting", "management", "gpu-operators", "platform-admins"]}
     }
   },
+  "dependentRequired": {"thinkingTokenBudget": ["reasoningParser"]},
   "if": {"required": ["engine"], "properties": {"engine": {"const": "vllm"}}},
   "then": {"required": ["gpu", "cache", "sourceRepo"]}
 }

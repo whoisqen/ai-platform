@@ -42,9 +42,9 @@ type Source struct {
 	Owner      string
 }
 
-// groupsFor returns the groups of the longest matching prefix; none means the document is not indexed.
+// GroupsFor returns the groups of the longest matching prefix; none means the document is not indexed.
 // A longer prefix that differs only in case is a typo, so it grants nothing instead of falling back.
-func (s Source) groupsFor(path string) []string {
+func (s Source) GroupsFor(path string) []string {
 	groups, longest, exact := s.Groups, -1, true
 	for prefix, mapped := range s.PathGroups {
 		if len(path) < len(prefix) || !strings.EqualFold(path[:len(prefix)], prefix) {
@@ -170,7 +170,7 @@ func (ix *Indexer) pollSource(ctx context.Context, source Source) error {
 	var changes []queue.Change
 	present := map[string]bool{}
 	for _, meta := range found.Documents {
-		groups := source.groupsFor(meta.Path)
+		groups := source.GroupsFor(meta.Path)
 		if len(groups) == 0 {
 			continue
 		}
@@ -192,7 +192,7 @@ func (ix *Indexer) pollSource(ctx context.Context, source Source) error {
 		changes = append(changes, queue.Change{Source: source.Name, Path: meta.Path, Target: target, Priority: priority})
 	}
 	for path := range known {
-		kept := len(source.groupsFor(path)) > 0 && slices.ContainsFunc(found.Unreadable, func(u string) bool {
+		kept := len(source.GroupsFor(path)) > 0 && slices.ContainsFunc(found.Unreadable, func(u string) bool {
 			return path == u || strings.HasSuffix(u, "/") && strings.HasPrefix(path, u)
 		})
 		if !present[path] && !kept {
@@ -238,7 +238,7 @@ func (ix *Indexer) revoke(ctx context.Context, source Source, known map[string]q
 	var changes []queue.Change
 	var failures []error
 	for path, state := range known {
-		groups := source.groupsFor(path)
+		groups := source.GroupsFor(path)
 		switch {
 		case len(groups) == 0:
 			changes = append(changes, queue.Change{Source: source.Name, Path: path, Target: gone, Priority: queue.Urgent})
@@ -330,7 +330,7 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State
 	if !ok {
 		return remove()
 	}
-	groups := source.groupsFor(event.Path)
+	groups := source.GroupsFor(event.Path)
 	if len(groups) == 0 {
 		return remove()
 	}
@@ -352,20 +352,14 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State
 		return state, false, ix.Index.DeleteExcept(ctx, docID, nil)
 	}
 
-	markdown, _ := connectors.Supported(event.Path)
+	ids, chunks := split(docID, event.Path, document.Content)
 	var (
 		points []index.Point
-		ids    []string
 		texts  []string
 	)
-	seen := map[string]int{}
-	for _, c := range chunk.Split(string(document.Content), markdown, maxRunes) {
-		input := c.Input()
-		hash := embed.Hash(input)
-		id := pointID(docID, hash, seen[hash])
-		seen[hash]++
-		ids, texts = append(ids, id), append(texts, input)
-		points = append(points, index.Point{ID: id, Payload: index.Payload{
+	for i, c := range chunks {
+		texts = append(texts, c.Input())
+		points = append(points, index.Point{ID: ids[i], Payload: index.Payload{
 			DocID: docID, Source: event.Source, Path: event.Path, Heading: c.Heading, Text: c.Body,
 			Groups: groups, Owner: source.Owner, ModifiedAt: document.ModifiedAt, Stale: ix.stale(document.ModifiedAt),
 			Model: ix.ModelName, ModelVersion: ix.ModelVersion,
@@ -413,6 +407,25 @@ func (ix *Indexer) apply(ctx context.Context, event queue.Event) (_ *queue.State
 		return nil, false, err
 	}
 	return state, false, nil
+}
+
+// split returns the chunks of a document and their point IDs.
+func split(docID, path string, content []byte) (ids []string, chunks []chunk.Chunk) {
+	markdown, _ := connectors.Supported(path)
+	chunks = chunk.Split(string(content), markdown, maxRunes)
+	seen := map[string]int{}
+	for _, c := range chunks {
+		hash := embed.Hash(c.Input())
+		ids = append(ids, pointID(docID, hash, seen[hash]))
+		seen[hash]++
+	}
+	return ids, chunks
+}
+
+// PointIDs are the chunk IDs the index must hold for a document.
+func PointIDs(docID, path string, content []byte) []string {
+	ids, _ := split(docID, path, content)
+	return ids
 }
 
 // pointID is a stable UUID for the n-th occurrence of a text in one document.

@@ -132,6 +132,74 @@ class LocalTest(unittest.TestCase):
         self.assertNotIn(("keycloak", 8080), egress(docs))
 
 
+class RequestLimitsTest(unittest.TestCase):
+    """005 T014: large requests and long answers, with and without the token check."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.renders = [gateway.render(), gateway.local()]
+
+    def client(self, docs):
+        (policy,) = gateway.kind(docs, "ClientTrafficPolicy")
+        return policy["spec"]
+
+    def test_requests_up_to_200_mib_are_accepted(self):
+        for docs in self.renders:
+            self.assertEqual(self.client(docs)["connection"]["bufferLimit"], "200Mi")
+
+    def test_long_answers_are_not_cut_off(self):
+        for docs in self.renders:
+            for rule in gateway.rules(docs):
+                self.assertEqual(rule["timeouts"]["request"], "3600s")
+            # An answer that is not streamed sends nothing while it is generated.
+            self.assertEqual(self.client(docs)["timeout"]["http"]["streamIdleTimeout"], "3600s")
+        external = [d for d in gateway.kind(self.renders[1], "HTTPRoute") if d["metadata"]["name"] == "models-external"]
+        self.assertEqual(external[0]["spec"]["rules"][0]["timeouts"]["request"], "3600s")
+
+    def test_buffering_containers_can_hold_the_largest_request(self):
+        for docs in self.renders:
+            (proxy,) = gateway.kind(docs, "EnvoyProxy")
+            (config,) = gateway.kind(docs, "GatewayConfig")
+            envoy = proxy["spec"]["provider"]["kubernetes"]["envoyDeployment"]["container"]["resources"]
+            for resources in [envoy, config["spec"]["extProc"]["kubernetes"]["resources"]]:
+                self.assertEqual(resources["limits"]["memory"], "1Gi")
+
+
+class DirectAccessTest(unittest.TestCase):
+    """Model servers accept requests from the gateway Envoy only; reads files, needs no helm (005 T010)."""
+
+    ENVOY = {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "envoy-gateway-system"}},
+             "podSelector": {"matchLabels": {"gateway.envoyproxy.io/owning-gateway-name": "models"}}}
+
+    def servers(self):
+        """Local model server applications by catalog entry name."""
+        found = {}
+        for path in sorted((gateway.REPO / "clusters/local/apps").glob("*.yaml")):
+            source = yaml.safe_load(path.read_text())["spec"].get("source", {})
+            if source.get("path") == "serving/chart":
+                entry = pathlib.PurePosixPath(source["helm"]["valueFiles"][-1]).stem
+                found[entry] = source["helm"].get("valuesObject", {})
+        return found
+
+    def test_every_routed_local_model_has_a_server_application(self):
+        routes = yaml.safe_load(gateway.ROUTES.read_text())["routes"]
+        self.assertLessEqual({r["model"] for r in routes}, set(self.servers()))
+
+    def test_only_the_gateway_may_call_a_local_model_server(self):
+        servers = self.servers()
+        self.assertTrue(servers)
+        for name, values in servers.items():
+            self.assertEqual(values.get("network", {}).get("ingressFrom"), [self.ENVOY], name)
+
+    def test_chart_and_catalog_open_no_ingress_by_themselves(self):
+        chart = yaml.safe_load((gateway.REPO / "serving/chart/values.yaml").read_text())
+        self.assertEqual(chart["network"]["ingressFrom"], [])
+        entries = sorted((gateway.REPO / "serving/catalog").glob("*/*.yaml"))
+        for path in entries:
+            if path.parent.name in ("local", "prod"):
+                self.assertNotIn("network", yaml.safe_load(path.read_text()), path.name)
+
+
 def egress(docs):
     found = []
     for policy in gateway.kind(docs, "NetworkPolicy"):
@@ -184,9 +252,11 @@ class SchemaTest(unittest.TestCase):
                     schema["properties"]["metadata"] = {"type": "object"}
                     file = f"{crd['spec']['names']['kind'].lower()}-{crd['spec']['group']}-{version['name']}.json"
                     (work / file).write_text(json.dumps(schema))
-            (work / "render.yaml").write_text(yaml.safe_dump_all(gateway.render()))
-            run("kubeconform", "-strict", "-schema-location", "default", "-schema-location",
-                str(work / "{{.ResourceKind}}-{{.Group}}-{{.ResourceAPIVersion}}.json"), str(work / "render.yaml"))
+            # The second render has the semantic cache on (005 T047).
+            for i, options in enumerate([(), ("--set", "semanticCache.enabled=true")]):
+                (work / f"render-{i}.yaml").write_text(yaml.safe_dump_all(gateway.render(*options)))
+                run("kubeconform", "-strict", "-schema-location", "default", "-schema-location",
+                    str(work / "{{.ResourceKind}}-{{.Group}}-{{.ResourceAPIVersion}}.json"), str(work / f"render-{i}.yaml"))
 
 
 def run(*args):

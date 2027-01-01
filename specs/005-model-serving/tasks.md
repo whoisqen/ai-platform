@@ -24,7 +24,7 @@
 - [x] T004 [US1] Створити схему за `contracts/model-catalog.md`, приклади помилок і перевірку параметрів vLLM на рендері чарту в `serving/catalog/schema.json` і `serving/catalog/tests/`
 - [x] T005 [US1] Створити чарт для vLLM, llama.cpp і симулятора в `serving/chart/`
 - [x] T006 [US1] Завантажувати ваги окремим завданням, звіряти суми файлів і ставити позначку версії, яку перевіряє под, у `serving/weights/`
-- [ ] T007 [US1] Задати формат KV-кешу, вікно, резерв, ліміти зображень, відео й аудіо та спекулятивну генерацію в `serving/catalog/` і `serving/chart/`; винесення в RAM вимкнене
+- [x] T007 [US1] Задати формат KV-кешу, вікно, резерв, ліміти зображень, відео й аудіо та спекулятивну генерацію в `serving/catalog/` і `serving/chart/`; винесення в RAM вимкнене
 - [ ] T008 [US1] Додати записи моделей у `serving/catalog/prod/` і `serving/catalog/local/`, зокрема симулятора, і набори `clusters/{local,local-lite,ci}/`
 - [x] T009 [P] [US1] Перевіряти ліцензію та схему в `.github/workflows/models.yml`
 
@@ -37,8 +37,8 @@
 - [ ] T010 [US2] Написати тести прав, вибору моделі, скасування й заборони прямого звернення до моделі в `tests/gateway/routing_test.py`
 - [ ] T011 [US2] Перевірити в Agent Router чергу за відділом і `cache_salt`, записати в `research.md`, розгорнути дві репліки в `apps/gateway/`
 - [x] T012 [US2] Перевіряти токен і групи на шлюзі: `apps/gateway/auth.yaml`
-- [ ] T013 [US2] Налаштувати маршрути відділів у `apps/gateway/routes.yaml`
-- [ ] T014 [US2] Встановити ліміт запиту 200 МБ і час очікування для довгих відповідей у `apps/gateway/limits.yaml`
+- [x] T013 [US2] Налаштувати маршрути відділів у `apps/gateway/routes.yaml`
+- [x] T014 [US2] Встановити ліміт запиту 200 МБ і час очікування для довгих відповідей у `apps/gateway/limits.yaml`
 
 ## Phase 5: User Story 3 - Чотири моделі на одній картці (P2)
 
@@ -48,7 +48,7 @@
 
 - [ ] T015 [US3] Написати тест розміщення на fake-gpu-operator у `tests/serving/gpu_sharing_test.sh`
 - [x] T016 [US3] Описати NVIDIA GPU Operator із драйверами від Talos і time-slicing загального пулу в `platform/gpu/gpu-operator/`
-- [ ] T017 [US3] Заборонити дві репліки Qwen на одній картці в `serving/chart/templates/deployment.yaml`
+- [x] T017 [US3] Заборонити дві репліки Qwen на одній картці в `serving/chart/templates/deployment.yaml`
 - [x] T018 [US3] Перевіряти суму пам'яті моделей у `scripts/checks/gpu-budget.py`
 
 ## Phase 6: User Story 4 - Запасна модель і кеш розмов (P2)
@@ -64,8 +64,8 @@
 - [ ] T023 [US4] Додавати ключ кешу відділу на шлюзі в `apps/gateway/cache-salt.yaml`
 - [ ] T024 [US4] Додати метрики кешу, цілі 80% для агента й 40% для чату та алерт у `observability/alerts/cache.yaml`
 - [x] T025 [US4] Описати порядок промпту: незмінна частина спочатку, дата й ім'я в кінці, у `serving/prompt-order.md`
-- [ ] T026 [US4] Завершувати поточні запити перед зупинкою репліки в `serving/chart/templates/deployment.yaml`
-- [ ] T027 [US4] Увімкнути виявлення повторів і межу міркувань у `serving/catalog/`
+- [x] T026 [US4] Завершувати поточні запити перед зупинкою репліки в `serving/chart/templates/deployment.yaml`
+- [x] T027 [US4] Увімкнути виявлення повторів і межу міркувань у `serving/catalog/`
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
@@ -112,9 +112,9 @@
 
 **Independent Test**: Ask a paraphrased question twice from one department and once from another.
 
-- [ ] T044 [US6] Evaluate vLLM Semantic Router, including compatibility with Agent Router, separation, exclusions, TTL and invalidation; record the decision in `research.md`
-- [ ] T045 [P] [US6] Build a false-hit test set of similar questions with different correct answers in `tests/quality/sets/semantic-cache.jsonl`, and set the acceptance thresholds
-- [ ] T046 [US6] Write tests of exclusions, department separation, TTL, invalidation on reindex and the disabled default in `tests/gateway/semantic_cache_test.py`
+- [x] T044 [US6] Evaluate vLLM Semantic Router, including compatibility with Agent Router, separation, exclusions, TTL and invalidation; record the decision in `research.md`
+- [x] T045 [P] [US6] Build a false-hit test set of similar questions with different correct answers in `tests/quality/sets/semantic-cache.jsonl`, and set the acceptance thresholds
+- [x] T046 [US6] Write tests of exclusions, department separation, TTL, invalidation on reindex and the disabled default in `tests/gateway/semantic_cache_test.py`
 - [ ] T047 [US6] Add the semantic cache, disabled by default, in `apps/gateway/semantic-cache.yaml`, and list the file in `docs/structure.md`
 - [ ] T048 [US6] Invalidate semantic cache entries when the document index is rebuilt, in `apps/gateway/semantic-cache.yaml`
 - [ ] T049 [US6] Measure hit rate, saved tokens and false hits and record the enabling decision in `docs/verification/semantic-cache.md`

@@ -21,7 +21,8 @@ import canary
 CANARY_FILE = "apps/gateway/canary.yaml"
 STABLE_APP_FILE = "clusters/local/apps/local-simulator.yaml"
 INTERVAL = 15
-API_ERRORS = (OSError, KeyError, http.client.HTTPException)
+# A garbled reply is transient; a plain ValueError is a wrong file in Git and must stop the script.
+API_ERRORS = (OSError, KeyError, http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError)
 
 
 def pull_request_files(read):
@@ -139,7 +140,11 @@ class Repository:
         return request(self.base + path, self.token, method, body)
 
     def read(self, path):
-        return base64.b64decode(self._call(f"/contents/{path}?ref=main")["content"]).decode()
+        content = base64.b64decode(self._call(f"/contents/{path}?ref=main")["content"])
+        try:
+            return content.decode()
+        except UnicodeDecodeError:
+            raise ValueError(f"{path}: not UTF-8") from None
 
     def open_pull_request(self, branch, title, files):
         """Safe to repeat with the same branch: whatever an earlier attempt did is kept."""
@@ -161,7 +166,7 @@ class Repository:
     def merged(self, number):
         try:
             return bool(self._call(f"/pulls/{number}")["merged"])
-        except OSError:
+        except API_ERRORS:
             return False
 
 

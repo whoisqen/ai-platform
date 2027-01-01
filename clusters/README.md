@@ -6,7 +6,7 @@ A profile sets the number of nodes and the set of components. Profiles differ in
 
 `make local` (parameter `PROFILE`) creates the clusters of `local`, `local-lite` and `ci` from the configuration in `talos/local/` and `talos/ci/`.
 
-Each profile has `root.yaml` and `apps/`, one Argo CD `Application` per service. The order is described in [waves.md](../platform/delivery/argocd/waves.md). `local/users.yaml` holds invented test users for `local`, not applied anywhere yet, with its test `local/users_test.py`.
+Each profile has `root.yaml` and `apps/`, one Argo CD `Application` per service. The order is described in [waves.md](../platform/delivery/argocd/waves.md). `local/users.yaml` holds invented test users for `local`, not applied anywhere yet, with its test `local/users_test.py`. `gateway-admission` installs `policies/gateway/` (which accounts may set Lua and `EnvoyProxy` in the gateway).
 
 | What | State |
 | --- | --- |

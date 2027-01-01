@@ -10,11 +10,27 @@ spec:
       app.kubernetes.io/name: keycloak
   policyTypes: [Ingress, Egress]
   ingress:
-    # Login page through the ingress, token and key requests from services.
+    # Token and key requests from services.
     - from:
         - namespaceSelector:
             matchExpressions:
-              - {key: kubernetes.io/metadata.name, operator: In, values: [ingress, argocd, monitoring]}
+              - {key: kubernetes.io/metadata.name, operator: In, values: [argocd, monitoring]}
+      ports:
+        - {protocol: TCP, port: 8080}
+    # Signing keys for apps/gateway and token refresh of apps/librechat.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: models
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: librechat
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat
       ports:
         - {protocol: TCP, port: 8080}
     - from:
@@ -47,6 +63,22 @@ spec:
       ports:
         - {protocol: TCP, port: 5432}
 ---
+# Login page through the Cilium gateway, whose traffic has the reserved identity ingress.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: keycloak-gateway
+  namespace: keycloak
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -72,6 +104,13 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: keycloak
+      ports:
+        - {protocol: TCP, port: 5432}
+    # Logical backup jobs (004 T020).
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres-backup
       ports:
         - {protocol: TCP, port: 5432}
     - from:

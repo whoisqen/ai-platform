@@ -1,0 +1,27 @@
+# Estimated GPU cost by department (004 T033). An estimate, not an invoice.
+groups:
+  - name: cost-estimate
+    interval: 1m
+    rules:
+      # ready replicas times the price of one replica: catalog gpu.count times the pool price in serving/prices.yaml
+      - record: gateway:deployment_cost_dollars:hourly
+        expr: |
+          sum by (deployment) (
+            kube_deployment_status_replicas_ready{namespace="models", deployment="deepseek"} * 43.20
+              or kube_deployment_status_replicas_ready{namespace="models", deployment!="deepseek"} * 1.80
+          )
+      # the backend is <namespace>/<name> and its name equals the model deployment; tokens without a department are kept
+      - record: gateway:department_tokens:rate1h
+        expr: |
+          label_replace(
+            sum by (gen_ai_backend, department) (rate(gen_ai_client_token_usage_sum{gen_ai_token_type=~"input|output"}[1h])),
+            "deployment", "$1", "gen_ai_backend", "[^/]+/(.+)"
+          )
+      # each pool's cost by its token share; a pool without tokens in the last hour is assigned to nobody
+      - record: gateway:department_cost_dollars:hourly
+        expr: |
+          gateway:department_tokens:rate1h{department!=""}
+            / on (deployment) group_left ()
+          (sum by (deployment) (gateway:department_tokens:rate1h) > 0)
+            * on (deployment) group_left ()
+          gateway:deployment_cost_dollars:hourly

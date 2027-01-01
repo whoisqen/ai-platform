@@ -25,3 +25,5 @@ kubeconform = "0.8.0"
 promtool = "3.17.0"
 # renovate-validate; Renovate requires 24.22.3 or newer
 node = "24.23.0"
+# load test (009)
+k6 = "2.4.0"

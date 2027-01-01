@@ -1,0 +1,21 @@
+# EnvoyProxy sets bootstrap, patches and images of the Envoy pods, so it is as powerful as Lua.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-envoyproxy
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [gateway.envoyproxy.io]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["envoyproxies"]
+  validations:
+    - expression: >-
+        (request.operation == 'UPDATE' && object.?spec == oldObject.?spec)
+        || (object.metadata.name in ['models', 'models-cache']
+        && object.metadata.namespace == 'envoy-gateway-system'
+        && request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller')
+      message: Only the models and models-cache EnvoyProxy of the gateway, applied by Argo CD, may be created or changed.

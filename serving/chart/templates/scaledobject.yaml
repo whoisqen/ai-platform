@@ -3,10 +3,100 @@
 {{- if eq .Values.engine "llamacpp" }}
 {{- fail "autoscaling: llamacpp has no vllm queue metric" }}
 {{- end }}
+{{- $max := int (required "replicas.max: required catalog field" .Values.replicas.max) }}
+{{- /* serving/schedule.yaml is passed as a values file; without it there are no cron triggers */}}
+{{- $schedule := default (dict) .Values.schedule }}
+{{- $pool := default (dict) (get (default (dict) $schedule.pools) (default "" .Values.pool)) }}
+{{- $floor := max (int .Values.replicas.min) (int (default 0 $pool.always)) (ternary 1 0 (default false .Values.canaryHold)) }}
+{{- $cooldown := int .Values.autoscaling.cooldownSeconds }}
 {{- /* a queue trigger cannot wake a model that has no pods to report the queue */}}
-{{- if lt (int .Values.replicas.min) 1 }}
-{{- fail "autoscaling: replicas.min must be at least 1" }}
+{{- if and (lt $floor 1) (not $pool.starts) }}
+{{- fail "autoscaling: replicas.min must be at least 1 without scheduled starts" }}
 {{- end }}
+{{- $crons := list }}
+{{- if $pool.starts }}
+{{- /* cron cannot exclude dates, so a month with a weekday holiday lists its working days; valid until calendar.to */}}
+{{- $holidayMonths := dict }}
+{{- range $holiday := $schedule.calendar.holidays }}
+{{- $date := toDate "2006-01-02" $holiday }}
+{{- if has (lower (date "Mon" $date)) $schedule.workdays }}
+{{- $month := int (date "1" $date) }}
+{{- $year := int (date "2006" $date) }}
+{{- $entry := default (dict "year" $year "days" (list)) (get $holidayMonths (toString $month)) }}
+{{- if ne (int $entry.year) $year }}
+{{- fail "schedule: the calendar has weekday holidays in the same month of two years" }}
+{{- end }}
+{{- $_ := set $entry "days" (append $entry.days $holiday) }}
+{{- $_ := set $holidayMonths (toString $month) $entry }}
+{{- end }}
+{{- end }}
+{{- $daySets := list }}
+{{- $plain := list }}
+{{- range $month := untilStep 1 13 1 }}
+{{- $entry := get $holidayMonths (toString $month) }}
+{{- if $entry }}
+{{- $days := list }}
+{{- range $number := untilStep 1 32 1 }}
+{{- $text := printf "%d-%02d-%02d" (int $entry.year) $month $number }}
+{{- $date := toDate "2006-01-02" $text }}
+{{- if and (eq (date "2006-01-02" $date) $text) (has (lower (date "Mon" $date)) $schedule.workdays) (not (has $text $entry.days)) }}
+{{- $days = append $days $number }}
+{{- end }}
+{{- end }}
+{{- $daySets = append $daySets (printf "%s %d *" (join "," $days) $month) }}
+{{- else }}
+{{- $plain = append $plain $month }}
+{{- end }}
+{{- end }}
+{{- if $plain }}
+{{- $daySets = append $daySets (printf "* %s %s" (join "," $plain) (join "," $schedule.workdays)) }}
+{{- end }}
+{{- range $index, $step := $pool.starts }}
+{{- $until := $schedule.dayEnd }}
+{{- $last := eq (add1 $index) (len $pool.starts) }}
+{{- if not $last }}
+{{- $until = (index $pool.starts (add1 $index)).at }}
+{{- end }}
+{{- $from := splitList ":" $step.at }}
+{{- $to := splitList ":" $until }}
+{{- $start := add (mul (atoi (index $from 0)) 60) (atoi (index $from 1)) }}
+{{- $end := add (mul (atoi (index $to 0)) 60) (atoi (index $to 1)) }}
+{{- /* the cooldown keeps the last replica until dayEnd, so the window of a pool that stops closes earlier */}}
+{{- if and $last (lt $floor 1) }}
+{{- $end = sub $end (div $cooldown 60) }}
+{{- if le $end $start }}
+{{- fail "autoscaling: cooldownSeconds is longer than the last window of the day" }}
+{{- end }}
+{{- end }}
+{{- if gt (int $step.replicas) $max }}
+{{- fail (printf "schedule: %d replicas at %s exceed replicas.max %d" (int $step.replicas) $step.at $max) }}
+{{- end }}
+{{- if gt (int $step.replicas) 0 }}
+{{- range $days := $daySets }}
+{{- $crons = append $crons (dict
+  "timezone" $schedule.timezone
+  "start" (printf "%d %d %s" (mod $start 60) (div $start 60) $days)
+  "end" (printf "%d %d %s" (mod $end 60) (div $end 60) $days)
+  "desiredReplicas" (toString (int $step.replicas))) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* the same limit the server gets, see deployment.yaml */}}
+{{- $slots := int .Values.autoscaling.slotsPerReplica }}
+{{- range $index, $arg := .Values.extraArgs }}
+{{- $parts := splitList "=" (toString $arg) }}
+{{- if eq (replace "_" "-" (first $parts)) "--max-num-seqs" }}
+{{- if gt (len $parts) 1 }}
+{{- $slots = int (index $parts 1) }}
+{{- else }}
+{{- $slots = int (index $.Values.extraArgs (add1 $index)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* a scheduled model has a cron floor, so a missing series counts as zero and cannot block scale-down */}}
+{{- $ignoreNull := ternary "true" "false" (gt (len $crons) 0) }}
+{{- $labels := printf "{namespace=%q,model_name=%q}" .Release.Namespace $name }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -17,21 +107,64 @@ metadata:
 spec:
   scaleTargetRef:
     name: {{ $name }}
-  minReplicaCount: {{ int .Values.replicas.min }}
-  maxReplicaCount: {{ int (required "replicas.max: required catalog field" .Values.replicas.max) }}
+  minReplicaCount: {{ $floor }}
+  maxReplicaCount: {{ $max }}
   pollingInterval: {{ int .Values.autoscaling.pollingSeconds }}
+  # applies to the step down to zero only
+  cooldownPeriod: {{ $cooldown }}
   advanced:
     horizontalPodAutoscalerConfig:
       behavior:
         scaleDown:
           stabilizationWindowSeconds: {{ int .Values.autoscaling.scaleDownSeconds }}
   triggers:
+    # waiting requests, busy slots and KV cache; no fallback, so without Prometheus KEDA keeps the current count
     - type: prometheus
       metricType: AverageValue
       metadata:
         serverAddress: {{ .Values.autoscaling.prometheusAddress }}
-        query: {{ printf "sum(vllm:num_requests_waiting{namespace=%q,model_name=%q})" .Release.Namespace $name | quote }}
+        query: {{ printf "sum(vllm:num_requests_waiting%s)" $labels | quote }}
         threshold: {{ .Values.autoscaling.waitingPerReplica | quote }}
-        # a missing series is an error, so KEDA keeps the current replica count
-        ignoreNullValues: "false"
+        # without a schedule a missing series is an error, so KEDA keeps the current replica count
+        ignoreNullValues: {{ $ignoreNull | quote }}
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.autoscaling.prometheusAddress }}
+        query: {{ printf "sum(vllm:num_requests_running%s)" $labels | quote }}
+        threshold: {{ round (mulf $slots .Values.autoscaling.busyRatio) 2 | quote }}
+        ignoreNullValues: {{ $ignoreNull | quote }}
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.autoscaling.prometheusAddress }}
+        query: {{ printf "sum(vllm:kv_cache_usage_perc%s)" $labels | quote }}
+        threshold: {{ .Values.autoscaling.kvCacheRatio | quote }}
+        # the sum over all replicas cannot exceed the maximum, so cached blocks alone do not keep a model awake
+        activationThreshold: {{ $max | quote }}
+        ignoreNullValues: {{ $ignoreNull | quote }}
+    {{- with get (default (dict) .Values.demand) $name }}
+    # requests counted at the gateway (apps/gateway/metrics.yaml) wake a stopped model and keep it awake
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ $.Values.autoscaling.prometheusAddress }}
+        query: {{ .query | quote }}
+        # high enough never to add a second replica
+        threshold: "1000000000"
+        activationThreshold: "0"
+        ignoreNullValues: {{ $ignoreNull | quote }}
+    {{- end }}
+    {{- range $crons }}
+    - type: cron
+      metadata:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+    {{- if .Values.autoscaling.nightShift }}
+    # any number of night shift markers asks for one replica, so a second launch adds no server
+    - type: kubernetes-workload
+      metadata:
+        podSelector: {{ printf "ai-platform/night-shift-pool=%s" (required "pool: required catalog field" .Values.pool) | quote }}
+        value: "1000"
+    {{- end }}
 {{- end }}

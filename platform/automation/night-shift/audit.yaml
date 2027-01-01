@@ -1,0 +1,35 @@
+# Who started a night shift and why (006 T024): one new ConfigMap per launch, nobody in the form's groups can edit it.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: night-shift-audit
+  namespace: night-shift
+spec:
+  serviceAccountName: night-shift-run
+  templates:
+    - name: record
+      inputs:
+        parameters:
+          - {name: reason}
+          - {name: pools}
+          - {name: until}
+          - {name: cost}
+      resource:
+        action: create
+        # the creator labels are set by the Argo server from the login token, not by the form
+        manifest: |
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            generateName: night-shift-audit-
+            namespace: night-shift
+            labels:
+              app.kubernetes.io/name: night-shift
+              app.kubernetes.io/component: audit
+          data:
+            submitter: '{{workflow.labels.json}}'
+            reason: {{inputs.parameters.reason}}
+            pools: "{{inputs.parameters.pools}}"
+            until: "{{inputs.parameters.until}}"
+            cost: "{{inputs.parameters.cost}}"
+            workflow: "{{workflow.name}}"

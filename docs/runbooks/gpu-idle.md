@@ -1,6 +1,6 @@
 # GPU працює без навантаження
 
-Алерт `gpu.idle_at_night`: завантаження картки з міток `gpu` та `instance` 30 хвилин дорівнює 0 у час до 07:00, після 19:00 або у вихідний (Europe/Kyiv). Це єдиний алерт, який будить уночі: картка коштує грошей. Правило: [platform.yaml](../../observability/alerts/platform.yaml).
+Алерт `gpu.idle_at_night`: завантаження картки з міток `gpu` та `instance` 30 хвилин дорівнює 0 у час до 07:00, після 19:00 або у вихідний (Europe/Kyiv). Уночі будить цей алерт і `cost.pool_off_schedule` ([cost.md](cost.md#pool-running-outside-the-schedule)): картка коштує грошей. Правило: [platform.yaml](../../observability/alerts/platform.yaml).
 
 ## Чого ще немає
 

@@ -9,7 +9,7 @@
 
 {{- /* прапорці, якими чарт гарантує межі каталогу й приватність */}}
 {{- $managed := dict
-  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens" "--reasoning-parser" "--reasoning-config" "--scheduling-policy")
+  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens" "--reasoning-parser" "--reasoning-config" "--scheduling-policy" "--shutdown-timeout")
   "llamacpp" (list "--model" "-m" "--alias" "-a" "--ctx-size" "-c" "--parallel" "-np" "--host" "--port" "--verbose" "--log-verbose" "-v" "--verbosity" "--log-verbosity" "-lv" "--log-prompts-dir" "--cache-ram" "-cram" "--ctx-checkpoints" "-ctxcp" "--swa-checkpoints" "--threads" "-t")
   "simulator" (list "--model" "--served-model-name" "--port" "--max-model-len" "--config" "--log-http")
 }}
@@ -30,6 +30,7 @@
 {{- $args := list }}
 {{- $uid := 65534 }}
 {{- $health := "/health" }}
+{{- $audioMB := 0 }}
 {{- if eq $engine "vllm" }}
 {{- $gpu := required "gpu: обов'язкове поле для vllm" .Values.gpu }}
 {{- if not .Values.weights.claimName }}
@@ -51,12 +52,19 @@
   "--gpu-memory-utilization" (toString $fraction)
   "--tensor-parallel-size" (toString (int $gpu.count))
   "--no-enable-log-requests"
+  "--shutdown-timeout" (toString (int .Values.drainSeconds))
 }}
 {{- with .Values.cache }}
 {{- if .offload }}
 {{- fail "cache.offload: moving the KV cache to RAM is disabled" }}
 {{- end }}
 {{- $args = concat $args (list "--kv-cache-dtype" .format) }}
+{{- end }}
+{{- if has "audio" (.Values.inputs | default list) }}
+{{- $audioMB = int (required "limits.audioMB: required for audio input" (.Values.limits | default dict).audioMB) }}
+{{- if lt $audioMB 1 }}
+{{- fail "limits.audioMB: must be at least 1 for audio input" }}
+{{- end }}
 {{- end }}
 {{- /* max_new_tokens in the generation config caps the output of every request */}}
 {{- with $context.output }}
@@ -71,8 +79,9 @@
 {{- if has "video" $inputs }}
 {{- $_ := set $counts "video" (int (required "limits.videos: required for video input" .videos)) }}
 {{- end }}
+{{- /* one clip per request; its size is bounded by the environment variable below */}}
 {{- if has "audio" $inputs }}
-{{- fail "inputs: the chart has no vllm audio limit" }}
+{{- $_ := set $counts "audio" 1 }}
 {{- end }}
 {{- $args = concat $args (list "--limit-mm-per-prompt" (toJson $counts)) }}
 {{- /* a sampling default for server-side video decoding */}}
@@ -117,6 +126,18 @@
 }}
 {{- end }}
 {{- $args = concat $args .Values.extraArgs }}
+{{- /* the busy-slot trigger counts on this limit; an extraArgs value wins and the trigger reads it */}}
+{{- if and .Values.autoscaling.enabled (ne $engine "llamacpp") }}
+{{- $set := false }}
+{{- range $arg := .Values.extraArgs }}
+{{- if eq (replace "_" "-" (first (splitList "=" (toString $arg)))) "--max-num-seqs" }}
+{{- $set = true }}
+{{- end }}
+{{- end }}
+{{- if not $set }}
+{{- $args = concat $args (list "--max-num-seqs" (toString (int .Values.autoscaling.slotsPerReplica))) }}
+{{- end }}
+{{- end }}
 
 {{- $weights := and (ne $engine "simulator") .Values.weights.claimName }}
 {{- $resources := deepCopy (get .Values.resources $engine) }}
@@ -148,6 +169,8 @@ spec:
         ai-platform/pool: {{ required "pool: обов'язкове поле запису каталогу" .Values.pool }}
     spec:
       automountServiceAccountToken: false
+      # 005 T026: the endpoint delay, the drain and a margin for the process to exit
+      terminationGracePeriodSeconds: {{ add .Values.drainSeconds 30 }}
       # змінні Service збігаються з VLLM_* і LLAMA_*
       enableServiceLinks: false
       {{- with .Values.runtimeClassName }}
@@ -160,6 +183,16 @@ spec:
       {{- with .Values.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.gpu }}
+      # 005 T017: shared nodes have one time-sliced card, so two replicas on one node would share it
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- toYaml $selector | nindent 18 }}
       {{- end }}
       securityContext:
         runAsNonRoot: true
@@ -206,6 +239,9 @@ spec:
             - {name: VLLM_NO_USAGE_STATS, value: "1"}
             - {name: DO_NOT_TRACK, value: "1"}
             {{- end }}
+            {{- if $audioMB }}
+            - {name: VLLM_MAX_AUDIO_CLIP_FILESIZE_MB, value: {{ $audioMB | quote }}}
+            {{- end }}
             {{- if eq $engine "simulator" }}
             # без POD_IP симулятор не стартує з --enable-kvcache
             - {name: POD_IP, valueFrom: {fieldRef: {fieldPath: status.podIP}}}
@@ -213,7 +249,22 @@ spec:
           ports:
             - {name: http, containerPort: 8000}
           startupProbe:
+            {{- if and (eq $engine "vllm") $context.output }}
+            # serving/warmup: no traffic before the control request succeeds
+            exec:
+              command:
+                - python3
+                - -c
+                - {{ .Files.Get "files/warmup.py" | required "files/warmup.py is missing" | quote }}
+                - http://127.0.0.1:8000
+                - {{ $name | quote }}
+                {{- with .Values.warmupPrompts }}
+                - {{ toJson . | quote }}
+                {{- end }}
+            timeoutSeconds: 300
+            {{- else }}
             httpGet: {path: {{ $health }}, port: http}
+            {{- end }}
             periodSeconds: 10
             failureThreshold: {{ int .Values.startupFailureThreshold }}
           readinessProbe:
@@ -223,6 +274,10 @@ spec:
             httpGet: {path: /health, port: http}
             periodSeconds: 10
             failureThreshold: 6
+          lifecycle:
+            # requests keep arriving until the endpoint is removed from the Service and the gateway
+            preStop:
+              sleep: {seconds: 10}
           resources:
             {{- toYaml $resources | nindent 12 }}
           securityContext:

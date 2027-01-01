@@ -38,6 +38,9 @@ resources:
 # minimum of one replica for the previous release during canary; it does not stop a rolling update of the same release
 canaryHold: false
 
+# time a stopping replica has to finish its answers (vllm --shutdown-timeout)
+drainSeconds: 900
+
 shmSizeLimit: 8Gi
 # 10 секунд на спробу: 360 спроб дають годину на завантаження ваг
 startupFailureThreshold: 360
@@ -45,15 +48,34 @@ runtimeClassName: ""
 nodeSelector: {}
 tolerations: []
 
-# KEDA ScaledObject on the request queue; needs KEDA, Prometheus and replicas.min >= 1
+# department system prompts that fill the KV cache before traffic; printed by serving/warmup/render.py
+warmupPrompts: []
+
+# KEDA ScaledObject on the schedule and the request queue; needs KEDA, Prometheus and replicas.min >= 1 or scheduled starts
 autoscaling:
   enabled: false
   prometheusAddress: http://prometheus.monitoring.svc:9090
   # waiting requests per replica that the queue is allowed to hold
   waitingPerReplica: 2
+  # concurrent requests of one server (--max-num-seqs); assumption until measured
+  slotsPerReplica: 64
+  # 006 US2.1: a replica is added when this share of the slots is busy
+  busyRatio: 0.7
+  # assumption: the same share of the KV cache
+  kvCacheRatio: 0.7
   # KEDA polling and HPA scale-down stabilization; the defaults of both projects
   pollingSeconds: 30
   scaleDownSeconds: 300
+  # 006 US2.3: a replica stops after 30 minutes without requests outside the schedule
+  cooldownSeconds: 1800
+  # keep one replica while a "Night shift" marker pod of the pool exists (006 T023)
+  nightShift: false
+
+# filled by serving/schedule.yaml passed as a values file
+schedule: {}
+
+# filled by apps/gateway/metrics.yaml passed as a values file
+demand: {}
 
 # порожній список забороняє весь вхідний трафік
 network:

@@ -16,6 +16,8 @@ import (
 type Files struct {
 	Root     string
 	MaxBytes int64
+	// Match selects other files than the documents the index supports.
+	Match func(string) bool
 }
 
 func fileMeta(name string, info fs.FileInfo) Meta {
@@ -57,7 +59,7 @@ func (f *Files) List(ctx context.Context) (Listing, error) {
 			}
 			return nil
 		}
-		if !entry.Type().IsRegular() || !visible(name) {
+		if !entry.Type().IsRegular() || !visible(name, f.Match) {
 			return nil
 		}
 		info, err := entry.Info()
@@ -83,7 +85,7 @@ func (f *Files) Read(_ context.Context, name string) (Document, error) {
 		return Document{}, fmt.Errorf("open source directory: %w", err)
 	}
 	defer root.Close()
-	if !fs.ValidPath(name) || !visible(name) {
+	if !fs.ValidPath(name) || !visible(name, f.Match) {
 		return Document{}, ErrNotFound
 	}
 	parts := strings.Split(name, "/")

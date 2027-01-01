@@ -1,0 +1,31 @@
+rule_files:
+  - ../index.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # lag above 15 minutes fires, exactly 15 minutes does not
+  - interval: 1m
+    input_series:
+      - series: 'indexer_lag_seconds{namespace="knowledge", job="indexer"}'
+        values: '900x10 901x10'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="index.lag",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="index.lag",alertstate="firing"}) or vector(0)'
+        eval_time: 11m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # mismatch above 0.5% fires, exactly 0.5% does not
+  - interval: 1m
+    input_series:
+      - series: 'indexer_reconcile_mismatch_ratio{namespace="knowledge", job="indexer"}'
+        values: '0.005x10 0.0051x10'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="index.mismatch",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="index.mismatch",alertstate="firing"}) or vector(0)'
+        eval_time: 11m
+        exp_samples: [{labels: '{}', value: 1}]

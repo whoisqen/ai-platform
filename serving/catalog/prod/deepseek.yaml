@@ -19,6 +19,10 @@ gpu: {count: 8, memoryGiB: 90}
 # vLLM v0.36.0: the gateway sends priority and thinking_token_budget
 reasoningParser: deepseek_v41
 schedulingPolicy: priority
+# Reasoning tokens of one request on the reasoning route; unmeasured assumption.
+thinkingTokenBudget: 32768
+# Sent by the gateway with each request; vLLM then ends with finish_reason "repetition". Sizes are unmeasured assumptions.
+repetitionDetection: {minPatternSize: 10, maxPatternSize: 100, minCount: 5}
 inputs: [text]
 fallback: qwen-shared
 groups: [developers]

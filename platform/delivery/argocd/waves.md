@@ -11,7 +11,7 @@
 | 5 | `local-chat`, `local-simulator`, `local-simulator-next`, `example` | Застосунки |
 | 6 | `gateway` | Лише після контролера: інакше под Envoy стартує без `extProc` |
 | 7 | `kyverno`, `postgres`, `model-canary` | Платформні сервіси після наскрізного шляху: їхній збій його не блокує; `postgres` створює простір імен для секретів |
-| 8 | `external-secrets` | Стежить за простором імен `postgres` |
+| 8 | `external-secrets`, `gateway-admission` | `external-secrets` стежить за простором імен `postgres`; `gateway-admission` needs the CRDs of `kyverno` |
 | 9 | `openbao` | Мережеві правила відкривають його лише для подів External Secrets |
 | 10 | `loki`, `grafana` | Спостережуваність; `grafana` читає `prometheus` |
 

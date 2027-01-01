@@ -24,6 +24,7 @@
         "/^apps/.+/compose\\.yaml$/",
         "/^(apps|platform|serving)/.+/values[^/]*\\.yaml$/",
         "/^platform/automation/.+\\.yaml$/",
+        "/^platform/data/neo4j/templates/statefulset\\.yaml$/",
         "/^clusters/.+\\.yaml$/",
         "/^\\.github/workflows/[^/]+\\.ya?ml$/"
       ],
@@ -88,6 +89,13 @@
       "managerFilePatterns": ["/^platform/gpu/keda/values\\.yaml$/"],
       "matchStrings": ["webhooks:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
       "depNameTemplate": "ghcr.io/kedacore/keda-admission-webhooks",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/gpu/cluster-autoscaler/values\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "registry.k8s.io/autoscaling/cluster-autoscaler",
       "datasourceTemplate": "docker"
     },
     {
@@ -303,8 +311,18 @@
       "separateMajorMinor": false
     },
     {
+      "matchPackageNames": ["docker.io/library/neo4j"],
+      "groupName": "neo4j",
+      "separateMajorMinor": false
+    },
+    {
       "matchFileNames": ["platform/data/qdrant/**"],
       "groupName": "qdrant",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/gpu/cluster-autoscaler/**"],
+      "groupName": "cluster-autoscaler",
       "separateMajorMinor": false
     },
     {

@@ -53,11 +53,11 @@
 
 **Independent Test**: Змінити документ, перебудувати індекс і безперервно надсилати запити.
 
-- [ ] T021 [US3] Написати тест оновлення й перемикання без простою в `tests/knowledge/index_test.py`
+- [x] T021 [US3] Написати тест оновлення й перемикання без простою в `tests/knowledge/index_test.py`
 - [ ] T022 [US3] Реалізувати версії індексу, контрольні питання перед перемиканням і вранці, відкат протягом 7 днів у `apps/indexer/internal/versions/`
 - [ ] T023 [P] [US3] Реалізувати конектори Confluence, Jira, CRM і helpdesk на записаних відповідях у `apps/indexer/internal/connectors/`
-- [ ] T024 [US3] Додати щонічну звірку документів і прав у `apps/indexer/internal/reconcile/`
-- [ ] T025 [US3] Додати алерти: затримка понад 15 хвилин, розбіжність понад 0,5%, у `observability/alerts/index.yaml`
+- [x] T024 [US3] Додати щонічну звірку документів і прав у `apps/indexer/internal/reconcile/`
+- [x] T025 [US3] Додати алерти: затримка понад 15 хвилин, розбіжність понад 0,5%, у `observability/alerts/index.yaml`
 - [ ] T026 [US3] Надсилати власникам щотижневий список питань без відповіді: `apps/indexer/internal/gaps/`
 
 ## Phase 6: User Story 4 - Граф зв'язків (P3)
@@ -66,10 +66,10 @@
 
 **Independent Test**: На демонстраційних репозиторіях порівняти відповідь із відомим списком.
 
-- [ ] T027 [US4] Написати тести відомих залежностей і закритих вузлів у `tests/knowledge/graph_test.py`
+- [x] T027 [US4] Написати тести відомих залежностей і закритих вузлів у `tests/knowledge/graph_test.py`
 - [ ] T028 [US4] Розгорнути Neo4j у `platform/data/neo4j/`
-- [ ] T029 [US4] Будувати технічні зв'язки з коду й бізнес-зв'язки з полів CRM, helpdesk і Jira без LLM у `apps/indexer/internal/graph/`
-- [ ] T030 [US4] Реалізувати `query_graph` із фільтром груп у `apps/mcp-servers/internal/graph/`
+- [x] T029 [US4] Будувати технічні зв'язки з коду й бізнес-зв'язки з полів CRM, helpdesk і Jira без LLM у `apps/indexer/internal/graph/`
+- [x] T030 [US4] Реалізувати `query_graph` із фільтром груп у `apps/mcp-servers/internal/graph/`
 
 ## Phase 7: User Story 5 - Агент для коду (P1)
 

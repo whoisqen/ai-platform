@@ -1,0 +1,15 @@
+# Department metric label (004 T032), taken from the groups claim of the verified token only.
+department:
+  header: x-department
+  # One department per request: the first match wins, closed departments come first as in auth.yaml.
+  groups: [hr, accounting, management, developers, product, support, sales, marketing]
+  # Roles, not departments: a member of only these has no department label.
+  ignored: [platform-admins, gpu-operators]
+# Requests that wake a model with no replicas (006 T013), counted at the gateway; serving/chart reads it as a values file.
+demand:
+  deepseek:
+    # successful requests of the last 2 minutes by client model name, also those the fallback answered
+    query: >-
+      sum(clamp_min(gen_ai_server_request_duration_seconds_count{namespace="envoy-gateway-system",gen_ai_original_model=~"code|reasoning",error_type=""}
+      - (gen_ai_server_request_duration_seconds_count{namespace="envoy-gateway-system",gen_ai_original_model=~"code|reasoning",error_type=""} offset 2m
+      or gen_ai_server_request_duration_seconds_count{namespace="envoy-gateway-system",gen_ai_original_model=~"code|reasoning",error_type=""} * 0), 0))
