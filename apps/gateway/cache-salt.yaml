@@ -1,4 +1,8 @@
-# vLLM cache_salt per model name; only models served to a single department can have one (005 T023).
+# vLLM cache_salt per model name, for models served to a single department (005 T023).
 salts:
   code: developers
   reasoning: developers
+# Models served to several departments: the salt is the department of the token (metrics.yaml).
+departmentModels: [general, qwen-closed]
+# Prefix of the salt of a caller with roles only, followed by the model name.
+noDepartment: no-department

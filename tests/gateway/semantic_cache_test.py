@@ -233,7 +233,7 @@ class ExclusionTest(Enabled):
 
     def test_a_marked_request_is_rewritten_like_any_general_one(self):
         sent = {"cache_salt": "x", "priority": -100, "chat_template_kwargs": {"enable_thinking": True}}
-        _, plain = gateway.upstream(self.docs, "general", body=sent)
+        _, plain = gateway.upstream(self.docs, "general", client_headers=gateway.department_headers(["support"]), body=sent)
         _, cached = gateway.upstream(self.docs, "general", client_headers=marked("support"), body=sent)
         # The router knows the public name and rewrites it to the model server's one.
         self.assertEqual(cached, {**plain, "model": "general"})

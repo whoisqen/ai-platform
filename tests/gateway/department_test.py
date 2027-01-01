@@ -105,9 +105,19 @@ class DepartmentTest(unittest.TestCase):
         canary = gateway.REPO / "apps" / "gateway" / "canary.yaml"
         self.assertFalse(policies(gateway.render("-f", str(canary))))
 
-    def test_header_does_not_select_a_route_or_grant_access(self):
+    def test_header_selects_only_the_cache_salt_and_grants_no_access(self):
+        def plain(rule):
+            """Servers and modes of a rule, without the salt."""
+            return [(ref["name"], [f for f in ref["bodyMutation"]["set"] if f["path"] != "cache_salt"]) for ref in rule["backendRefs"]]
+
+        found = {}
         for rule in gateway.rules(self.docs):
-            self.assertNotIn(HEADER, [h["name"] for h in rule["matches"][0]["headers"]])
+            headers = {h["name"]: h["value"] for h in rule["matches"][0]["headers"]}
+            department = headers.pop(HEADER, None)
+            found.setdefault(tuple(sorted(headers.items())), {})[department] = plain(rule)
+        for match, departments in found.items():
+            for department, servers in departments.items():
+                self.assertEqual(servers, departments[None], (match, department))
         (policy,) = gateway.kind(self.docs, "SecurityPolicy")
         self.assertNotIn(HEADER, yaml.safe_dump(policy))
 

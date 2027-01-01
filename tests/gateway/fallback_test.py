@@ -78,10 +78,13 @@ class PolicyTest(unittest.TestCase):
     def test_each_rule_has_exactly_one_policy(self):
         names = {r["name"]: model_of(r) for r in gateway.rules(self.docs)}
         self.assertEqual(len(names), len(gateway.rules(self.docs)))
+        sections = {r["metadata"]["name"]: [rule["name"] for rule in r["spec"]["rules"]]
+                    for r in gateway.kind(self.docs, "AIGatewayRoute")}
         targeted = []
         for doc in gateway.kind(self.docs, "BackendTrafficPolicy"):
             for ref in doc["spec"]["targetRefs"]:
-                self.assertEqual((ref["group"], ref["kind"], ref["name"]), ("gateway.networking.k8s.io", "HTTPRoute", "models"))
+                self.assertEqual((ref["group"], ref["kind"]), ("gateway.networking.k8s.io", "HTTPRoute"))
+                self.assertIn(ref["sectionName"], sections[ref["name"]])
                 self.assertEqual(doc["metadata"]["name"], "models-" + names[ref["sectionName"]])
                 targeted.append(ref["sectionName"])
         self.assertEqual(sorted(targeted), sorted(names))
@@ -100,6 +103,10 @@ class PolicyTest(unittest.TestCase):
             self.assertEqual(len(rule["backendRefs"]), 1)
 
 
+SHARED = ["developers", "product", "support", "sales", "marketing"]
+CLOSED = ["hr", "accounting", "management"]
+
+
 class CacheSaltTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -111,10 +118,42 @@ class CacheSaltTest(unittest.TestCase):
                 _, body = gateway.upstream(self.docs, model, body={"cache_salt": "hr"}, attempt=attempt)
                 self.assertEqual(body["cache_salt"], "developers", (model, attempt))
 
-    def test_a_client_cannot_borrow_a_salt_on_shared_routes(self):
-        for model in ["general", "qwen-closed"]:
-            _, body = gateway.upstream(self.docs, model, body={"cache_salt": "developers"})
-            self.assertNotIn("cache_salt", body, model)
+    def salt(self, model, groups, attempt=0, mode=None, docs=None):
+        headers = {**gateway.department_headers(groups), **(mode or {})}
+        _, body = gateway.upstream(docs or self.docs, model, headers, {"cache_salt": "developers"}, attempt=attempt)
+        return body.get("cache_salt")
+
+    def test_each_department_gets_its_own_salt_on_shared_models(self):
+        for model, groups, attempts in [("general", SHARED, [0]), ("qwen-closed", CLOSED, [0, 1])]:
+            for group in groups:
+                for mode in [{}, {"x-reasoning": "on"}]:
+                    for attempt in attempts:
+                        self.assertEqual(self.salt(model, [group], attempt, mode), group, (model, group, mode, attempt))
+
+    def test_a_role_without_a_department_has_a_separate_salt(self):
+        self.assertEqual(self.salt("general", ["platform-admins"]), "no-department-general")
+
+    def test_a_second_group_follows_the_department_order(self):
+        self.assertEqual(self.salt("general", ["support", "developers"]), "developers")
+
+    def test_no_request_to_a_model_goes_without_a_salt(self):
+        for docs in [self.docs, gateway.render("--set", "semanticCache.enabled=true")]:
+            for rule in gateway.rules(docs):
+                for ref in rule["backendRefs"]:
+                    paths = [field["path"] for field in ref["bodyMutation"]["set"]]
+                    self.assertIn("cache_salt", paths, (rule.get("name"), ref["name"]))
+
+    def test_a_marked_request_keeps_the_salt_of_its_department(self):
+        docs = gateway.render("--set", "semanticCache.enabled=true")
+        headers = {"x-semantic-cache": "eligible", "x-authz-tenant-id": "support"}
+        for mode in [{}, {"x-reasoning": "on"}]:
+            for attempt in range(1 if mode else 2):
+                _, body = gateway.upstream(docs, "general", {**headers, "x-department": "support", **mode}, attempt=attempt)
+                self.assertEqual(body["cache_salt"], "support", (mode, attempt))
+
+    def test_every_route_fits_the_rule_limit_of_the_crd(self):
+        for route in gateway.kind(self.docs, "AIGatewayRoute"):
+            self.assertLessEqual(len(route["spec"]["rules"]), 15, route["metadata"]["name"])
 
 
 def burst(url, model, count, token=None, timeout=600):

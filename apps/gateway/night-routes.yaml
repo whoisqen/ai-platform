@@ -1,5 +1,3 @@
 # Pools that are off outside their hours (006 T014): Envoy uses the backend only when no replica of the own pool is healthy.
 models: [qwen-closed]
 backend: qwen-shared
-# keeps the prefix cache of the closed departments apart from other users of the shared pool
-cacheSalt: closed-departments

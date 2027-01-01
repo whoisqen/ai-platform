@@ -23,11 +23,6 @@ class NightRoutesFileTest(unittest.TestCase):
         self.assertFalse(set(night["models"]) & set(load("fallback.yaml")["models"]))
         self.assertIn(night["backend"], load("routes.yaml")["departments"]["backends"])
 
-    def test_closed_departments_do_not_share_a_cache_with_others(self):
-        salt = load("night-routes.yaml")["cacheSalt"]
-        self.assertTrue(salt)
-        self.assertNotIn(salt, load("cache-salt.yaml")["salts"].values())
-
     def test_the_chart_reads_the_file(self):
         link = gateway.CHART / "night-routes.yaml"
         self.assertEqual(link.resolve(), pathlib.Path(GATEWAY / "night-routes.yaml"))
@@ -44,13 +39,14 @@ class NightRoutesRenderTest(unittest.TestCase):
             own = gateway.upstream(self.docs, "qwen-closed", headers, {"cache_salt": "developers"})
             other = gateway.upstream(self.docs, "qwen-closed", headers, {"cache_salt": "developers"}, attempt=1)
             self.assertEqual((own[0], other[0]), ("qwen-closed", "qwen-shared"))
-            self.assertNotIn("cache_salt", own[1])
-            self.assertEqual(other[1]["cache_salt"], load("night-routes.yaml")["cacheSalt"])
             self.assertEqual(other[1]["chat_template_kwargs"], own[1]["chat_template_kwargs"])
 
-    def test_the_shared_route_keeps_its_cache(self):
-        _, body = gateway.upstream(self.docs, "general", body={"cache_salt": load("night-routes.yaml")["cacheSalt"]})
-        self.assertNotIn("cache_salt", body)
+    def test_each_closed_department_keeps_its_salt_on_the_shared_pool(self):
+        for department in ["hr", "accounting", "management"]:
+            headers = gateway.department_headers([department])
+            for attempt in [0, 1]:
+                _, body = gateway.upstream(self.docs, "qwen-closed", headers, attempt=attempt)
+                self.assertEqual(body["cache_salt"], department, attempt)
 
 
 if __name__ == "__main__":

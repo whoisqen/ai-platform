@@ -34,7 +34,7 @@
 
 **Independent Test**: Надіслати запит із токеном відділу й отримати відповідь моделі.
 
-- [ ] T010 [US2] Написати тести прав, вибору моделі, скасування й заборони прямого звернення до моделі в `tests/gateway/routing_test.py`
+- [x] T010 [US2] Написати тести прав, вибору моделі, скасування й заборони прямого звернення до моделі в `tests/gateway/routing_test.py`
 - [ ] T011 [US2] Перевірити в Agent Router чергу за відділом і `cache_salt`, записати в `research.md`, розгорнути дві репліки в `apps/gateway/`
 - [x] T012 [US2] Перевіряти токен і групи на шлюзі: `apps/gateway/auth.yaml`
 - [x] T013 [US2] Налаштувати маршрути відділів у `apps/gateway/routes.yaml`
@@ -61,7 +61,7 @@
 - [x] T020 [US4] Налаштувати запасні моделі в `apps/gateway/fallback.yaml`
 - [ ] T021 [US4] Налаштувати справедливу чергу між відділами й пріоритет чату при збої картки в `apps/gateway/queue.yaml`
 - [ ] T022 [US4] Закріплювати розмову за реплікою в `apps/gateway/affinity.yaml`
-- [ ] T023 [US4] Додавати ключ кешу відділу на шлюзі в `apps/gateway/cache-salt.yaml`
+- [x] T023 [US4] Додавати ключ кешу відділу на шлюзі в `apps/gateway/cache-salt.yaml`
 - [ ] T024 [US4] Додати метрики кешу, цілі 80% для агента й 40% для чату та алерт у `observability/alerts/cache.yaml`
 - [x] T025 [US4] Описати порядок промпту: незмінна частина спочатку, дата й ім'я в кінці, у `serving/prompt-order.md`
 - [x] T026 [US4] Завершувати поточні запити перед зупинкою репліки в `serving/chart/templates/deployment.yaml`

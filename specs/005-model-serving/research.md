@@ -119,6 +119,16 @@
 
 **Why own code**: Agent Router v1.3.0 rewrites only the first occurrence of a key, and no declarative setting of it or of Envoy Gateway that rejects repeated keys was found. Limits and measurements are in [the gateway README](../../apps/gateway/README.md).
 
+### Department cache salt (T023, T010)
+
+**Decision**: The shared models `general` and `qwen-closed` have one rule per department, matching `x-department`, with the department name as `cache_salt`. The Lua filter that adds the header runs after the Agent Router processor, and Envoy selects the route again.
+
+**Rationale**: Agent Router rewrites the body from the copy it took before Lua runs, so Lua cannot write the salt; the rewrite of the finally selected route does apply.
+
+**Verified offline** (`tests/gateway/routing_test.py`): the rendered chart in `aigw run` v1.3.0 with Envoy 1.40.2 and a fake model server, including closing the upstream request when the client leaves. Limits of the test are in [the gateway README](../../apps/gateway/README.md#cache-salt-by-department).
+
+**Alternatives considered**: A salt written by Lua (overwritten by Agent Router); a header sent by the client and checked against the token (the chat would have to know the department).
+
 ### Semantic cache: evaluation of vLLM Semantic Router (T044)
 
 Evaluated on 2026-12-31 by reading the sources of [vLLM Semantic Router v0.5.0](https://github.com/vllm-project/semantic-router/tree/v0.5.0) (commit `c7973f0a`, Apache-2.0), [Envoy Gateway v1.10.1](https://github.com/envoyproxy/gateway/tree/v1.10.1) and [Agent Router v1.3.0](https://github.com/envoyproxy/ai-gateway/tree/v1.3.0). Nothing was run.

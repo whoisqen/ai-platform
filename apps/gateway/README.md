@@ -55,7 +55,7 @@ Limitations:
 - The policy must stay attached to the Gateway: Envoy builds the filter chain before Agent Router knows the model, so the catch-all route needs the filter too.
 - Several groups: the first match in the `groups` list of `metrics.yaml` wins, closed departments first.
 - `platform-admins` and `gpu-operators` are roles: a member of only these has no department.
-- A retried request, including a fallback from `deepseek` to `qwen-shared`, has no department: Agent Router v1.3.0 drops headers added after its router filter. Read from the sources, not observed.
+- A retried request, including a fallback from `deepseek` to `qwen-shared`, has no department label (its cache salt stays): Agent Router v1.3.0 drops headers added after its router filter. Read from the sources, not observed.
 
 Not verified on a live cluster: the filter and the metric label.
 
@@ -87,9 +87,9 @@ Rendered only with the token check. One `BackendTrafficPolicy` per model name.
 | File | Effect |
 | --- | --- |
 | `fallback.yaml` | `code` and `reasoning` move from `deepseek` to `qwen-shared` (thinking on) on connect failure, 502 or 503; never the other way |
-| `night-routes.yaml` | `qwen-closed` moves to `qwen-shared` when its pool is not serving, with the separate `cache_salt: closed-departments` |
+| `night-routes.yaml` | `qwen-closed` moves to `qwen-shared` when its pool is not serving; the department salt stays |
 | `affinity.yaml` | consistent hash on the `x-conversation-id` request header |
-| `cache-salt.yaml` | `cache_salt: developers` on `code` and `reasoning`; removed from requests to shared models |
+| `cache-salt.yaml` | `cache_salt: developers` on `code` and `reasoning`; the department of the token on `general` and `qwen-closed` ([below](#cache-salt-by-department)) |
 | `limits.yaml` | `reasoning`: concurrent requests (the rest wait); `request`: body up to 200 MiB and 3600 s for a whole answer; values are assumptions |
 | `chart/catalog/` | links to `serving/catalog/prod/`: `repetition_detection` of the server on every request and its `thinking_token_budget` on `reasoning` |
 | `queue.yaml` | sets the vLLM `priority` of every request, `code` first; the `X-Vllm-Priority` client header is removed |
@@ -102,11 +102,23 @@ The model servers provide the rest, set in `serving/catalog/prod/` (checked by r
 
 Limitations:
 
-- `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`. The `x-department` header of the label below is set after the route is chosen, so it cannot select a salt as it is; no other path is implemented or tested.
+- `platform-admins` alone has no department and uses the salt `no-department-general`, shared by all such callers. A failure of the department script would put everyone into that salt (`no-department-qwen-closed` on the closed route).
 - The fields set by the gateway rely on the filter of [Repeated JSON keys](#repeated-json-keys); without it a client's repeated key overrides them.
 - The concurrency limit counts upstream connections per Envoy replica and is approximate: with two replicas up to twice `maxConcurrent` requests of `reasoning` can run. Waiting counts against the request timeout, so a long queue ends in a timeout error.
 - A request is held in memory, so only a few of the largest size fit the 1 GiB limit at once. A request above the retry buffer of Envoy is not expected to be repeated on the fallback model. Neither is verified on a live cluster.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
+
+## Cache salt by department
+
+`general` and `qwen-closed` serve several departments, so each department has its own route rules (005 T023, FR-005). They match the `x-department` header of the [label below](#department-label) and set `cache_salt` to the department name, also on the night replacement and on the semantic cache rules.
+
+- The header is added by Lua after Agent Router has read the model name; Envoy then chooses the route again. A client value is removed on arrival.
+- The department is the first match in the `groups` list of `metrics.yaml`, so an employee of two departments uses one of their two caches.
+- The chart refuses to render if a group of a shared model is neither a department nor an ignored role in `metrics.yaml`.
+- An `AIGatewayRoute` holds at most 15 rules: `models` has the developer routes, `models-general` and `models-qwen-closed` the department ones.
+- The warmup of `serving/warmup/` sends no salt on shared models, so it does not fill the department caches.
+
+`make test-gateway` proves this with Docker in Agent Router standalone mode: the rendered chart, real tokens and a fake model server (`tests/gateway/routing_test.py`), which also checks that closing the client connection closes the upstream request. Limits of that test: Envoy Gateway v1.10.0 instead of the controller of the cluster (the same Envoy 1.40.2), Lua switched on by editing the binary, and no `BackendTrafficPolicy`, so retry, fallback and affinity are not covered. Not verified: a live cluster, and that vLLM stops generating when the connection closes.
 
 ## Traces
 
@@ -144,7 +156,7 @@ Before enabling: deploy the routers (chart, pinned images, signature policy, ing
 
 ## Pools that are off
 
-`qwen-closed` requests go to `qwen-shared` when the closed pool has no healthy replica, at night or during an outage. The same retry and passive health check as the `deepseek` fallback apply, so connect failures and repeated 502 or 503 also move requests. Department members keep the same access rules, and their requests carry one common `closed-departments` salt: `hr`, `accounting` and `management` share a cache with each other, not with other users of the shared pool.
+`qwen-closed` requests go to `qwen-shared` when the closed pool has no healthy replica, at night or during an outage. The same retry and passive health check as the `deepseek` fallback apply, so connect failures and repeated 502 or 503 also move requests. Department members keep the same access rules and their own cache salt.
 
 - `deepseek` uses `fallback.yaml` day and night. There is no code pool (`qwen-code`) in the catalog yet, so it has no daytime replacement by that pool and no route of its own.
 - `local` renders no department routes. Not verified on a live cluster, including the switch with zero endpoints.
