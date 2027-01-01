@@ -141,7 +141,7 @@ KEYCLOAK = {to("keycloak", 8080, **{"app.kubernetes.io/name": "keycloak"})}
 CACHE_PORTS = range(8081, 8086)
 CACHE = {to(OWN, port, **{OWNER: "models-cache"}) for port in CACHE_PORTS}
 
-# The model test jobs may always connect (008 T003); the chat only with the token check (007 T004).
+# The model test jobs may always connect (008 T003); the chat with the token check (007 T004) or the local opt-in (007 T006).
 TESTS = {to("model-tests", 8080, **{"ai-platform/job": "model-tests"})}
 CHAT = {to("librechat", 8080, **{"app.kubernetes.io/name": "librechat"})}
 
@@ -157,7 +157,7 @@ for file, want in [("gateway.yaml", prod),
         names.append(("NetworkPolicy", "envoy-models-cache"))
     expect(f"{file} renders other network policies", network_policies(docs) != sorted(names), False)
     spec = policies(docs)["envoy-models"]
-    opens(f"gateway ({file})", spec, "ingress", OWN, TESTS if file == "gateway-local.yaml" else TESTS | CHAT)
+    opens(f"gateway ({file})", spec, "ingress", OWN, TESTS | CHAT)
     opens(f"gateway ({file})", spec, "egress", OWN, want)
 
 # Both other ends of the gateway egress: the login service and the control plane.

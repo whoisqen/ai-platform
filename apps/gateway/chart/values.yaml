@@ -7,6 +7,9 @@ auth:
   enabled: true
   issuer: ""
 
+# Admits the chat while the token check is off; only for a profile whose routes have no department models.
+chatWithoutAuth: false
+
 # External access is configured only for local.
 external:
   enabled: false

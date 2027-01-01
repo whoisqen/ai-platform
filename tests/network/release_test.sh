@@ -59,9 +59,11 @@ def ingress_peers(*values):
 tests = caller("model-tests", "ai-platform/job", "model-tests")
 chat = caller("librechat", "app.kubernetes.io/name", "librechat")
 assert ingress_peers() == [tests, chat], "the gateway must admit exactly the model-tests jobs and the chat"
-assert ingress_peers("-f", "apps/gateway/chart/values-local.yaml") == [tests], \
-    "without the token check the gateway must admit exactly the model-tests jobs"
-print("PASS: the gateway admits the model-tests jobs and, with the token check, the chat")
+assert ingress_peers("--set", "auth.enabled=false") == [tests], \
+    "without the token check or the opt-in the gateway must admit exactly the model-tests jobs"
+assert ingress_peers("-f", "apps/gateway/chart/values-local.yaml") == [tests, chat], \
+    "local opts the chat in without the token check"
+print("PASS: the gateway admits the model-tests jobs and the chat only with the token check or the opt-in")
 
 prometheus = pathlib.Path("platform/monitoring/prometheus/network-policy.yaml").read_text(encoding="utf-8")
 (policy,) = [d for d in yaml.safe_load_all(prometheus) if d and d["metadata"]["name"] == "prometheus"]
