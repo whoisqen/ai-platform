@@ -108,6 +108,14 @@ prometheus:
               port: 8000
           relabel_configs:
             - {target_label: namespace, replacement: models}
+        # no target where the chart of platform/gpu/cluster-autoscaler is not installed
+        - job_name: cluster-autoscaler
+          dns_sd_configs:
+            - names: [cluster-autoscaler.cluster-autoscaler.svc.cluster.local]
+              type: A
+              port: 8085
+          relabel_configs:
+            - {target_label: namespace, replacement: cluster-autoscaler}
         # Agent Router sidecar of the gateway Envoy pods; the job name is an exception, the Deployment name is generated
         - job_name: model-gateway
           scrape_interval: 15s

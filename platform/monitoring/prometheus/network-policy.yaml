@@ -68,6 +68,15 @@ spec:
               app: keda-operator
       ports:
         - {protocol: TCP, port: 8080}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cluster-autoscaler
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cluster-autoscaler
+      ports:
+        - {protocol: TCP, port: 8085}
     # gateway Envoy pods: metrics of the Agent Router sidecar
     - to:
         - namespaceSelector:

@@ -549,6 +549,7 @@ ai-platform-config/
 │   │   ├── monitoring_test.sh             # 004
 │   │   ├── policies_test.sh               # 003
 │   │   ├── release_test.sh                # 008
+│   │   ├── scaling_flows.py               # 006 · directions of the scaling services
 │   │   ├── scaling_test.sh                # 006
 │   │   └── serving_test.sh                # 005
 │   ├── observability/                     # 004

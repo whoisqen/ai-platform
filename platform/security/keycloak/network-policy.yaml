@@ -33,6 +33,16 @@ spec:
               app.kubernetes.io/name: librechat
       ports:
         - {protocol: TCP, port: 8080}
+    # Argo server of the night shift: token exchange and signing keys (006 T021).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: night-shift
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: argo-workflows-server
+      ports:
+        - {protocol: TCP, port: 8080}
     - from:
         - namespaceSelector:
             matchLabels:

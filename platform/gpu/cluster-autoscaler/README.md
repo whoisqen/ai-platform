@@ -22,7 +22,7 @@ Two settings are needed only for simulated nodes: `enable-csi-node-aware-schedul
 
 ## Production: not ready
 
-- The adapter is not deployed: `apps/nebius-autoscaler` has no chart and no published image digest. It must run in this namespace as the Service `nebius-autoscaler:8086` with the Secret `nebius-autoscaler-server-tls`, the flags `--tls-cert`, `--tls-key`, `--tls-client-ca=ca.crt`, and the label `app.kubernetes.io/name: nebius-autoscaler`. Its ingress policy does not exist yet.
+- The adapter is not deployed: `apps/nebius-autoscaler` has no chart and no published image digest. It must run in this namespace as the Service `nebius-autoscaler:8086` with the Secret `nebius-autoscaler-server-tls`, the flags `--tls-cert`, `--tls-key`, `--tls-client-ca=ca.crt`, and the label `app.kubernetes.io/name: nebius-autoscaler`. The chart renders its ingress policy (only the autoscaler, TCP 8086); its egress to the Nebius API is not opened.
 - Certificates need cert-manager (`platform/network/ingress`). The autoscaler reads its client certificate at start, so it needs a restart before the certificate expires (90 days, renewed 30 days early).
 - The adapter's `provisionTimeout` defaults to 15 minutes and overrides `max-node-provision-time`; its pool configuration must set 5 minutes.
 - The adapter cannot order preemptible servers: `PoolConfig` has no such field, so a `-preemptible` pool would get regular servers.
@@ -35,6 +35,7 @@ Two settings are needed only for simulated nodes: `enable-csi-node-aware-schedul
 
 ## Verification
 
+- `make test-scaling-network`: allowed and forbidden directions in the policy files; `AIP_STANDINS=1 tests/network/scaling_test.sh` enforces them on a throwaway cluster.
 - `make test-priorities`: matching order, without a cluster.
 - `make test-nodes`: chart render, image digests and policy, without a cluster.
 - `AIP_LIVE=1 make test-nodes` on a cluster with the chart installed: scale-up, fallback to a regular server, removal. Takes about 25 minutes. Install:

@@ -32,7 +32,6 @@ Port 6443 is not restricted by address. An issuer at an address outside the `key
 - The Secret `argo-sso`: nothing in the repository creates it. The Keycloak client ID is `night-shift`.
 - The Keycloak issuer and redirect URL of each profile.
 - Images pinned by digest: `values.yaml` sets none, and the [image policy](../../../policies/images/public-images.yaml) refuses a pod without one.
-- Access to Keycloak: its [network policy](../../security/keycloak/network-policy.yaml) does not admit the `night-shift` namespace.
 - Access from the gateway: its traffic has the Cilium identity `ingress`, which the `ingress` namespace rule above does not match; see [ingress](../../network/ingress/README.md).
 - PKCE: the client requires `S256` (`infra/modules/keycloak`), but the [SSO code of Argo v4.1.8](https://github.com/argoproj/argo-workflows/blob/v4.1.8/server/auth/sso/sso.go) sends no code challenge, so login is expected to fail. This needs a decision before T021 can be finished.
 - A live login check.
@@ -41,4 +40,4 @@ Port 6443 is not restricted by address. An issuer at an address outside the `key
 
 ## Verification
 
-`make test-night-shift` checks the login and restriction values and the links of this file. It does not render the chart or check these network policies.
+`make test-night-shift` checks the login and restriction values and the links of this file. It does not render the chart. The directions above and the Keycloak side are checked by `make test-scaling-network`.
