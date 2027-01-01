@@ -34,7 +34,8 @@ Port 6443 is not restricted by address. An issuer at an address outside the `key
 - Images pinned by digest: `values.yaml` sets none, and the [image policy](../../../policies/images/public-images.yaml) refuses a pod without one.
 - Access to Keycloak: its [network policy](../../security/keycloak/network-policy.yaml) does not admit the `night-shift` namespace.
 - Access from the gateway: its traffic has the Cilium identity `ingress`, which the `ingress` namespace rule above does not match; see [ingress](../../network/ingress/README.md).
-- A live login check. It should also show that login works with the client's required PKCE (`S256`, `infra/modules/keycloak`), which is not verified.
+- PKCE: the client requires `S256` (`infra/modules/keycloak`), but the [SSO code of Argo v4.1.8](https://github.com/argoproj/argo-workflows/blob/v4.1.8/server/auth/sso/sso.go) sends no code challenge, so login is expected to fail. This needs a decision before T021 can be finished.
+- A live login check.
 
 [admission.yaml](../night-shift/admission.yaml) must be applied before anyone gets access to the server.
 
