@@ -342,6 +342,14 @@ test-agent-token:
 	out="$$(gofmt -l apps/agent/token)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/agent/token test -race ./...
 
+TRACE_VENV := .local/venv-trace
+
+# The chart render part is skipped when helm is not installed.
+test-trace:
+	python3 -m venv $(TRACE_VENV)
+	$(TRACE_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(TRACE_VENV)/bin/python -B tests/release/trace_test.py
+
 MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
 SCHEDULE_VENV := .local/venv-schedule
