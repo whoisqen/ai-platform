@@ -54,7 +54,6 @@ mise exec -- infra/envs/prod/apply.sh services
 
 Test without cloud: `make test-infra-timed-apply`.
 
-## Шифрування
 ## Encryption
 
 OpenTofu itself encrypts the state and the plan before they are sent to S3. This is required because the Talos configuration and the cloud-init of the VPN server end up in the state.
