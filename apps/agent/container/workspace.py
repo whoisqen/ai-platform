@@ -7,6 +7,7 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 # A guard against mounting a working clone by mistake, not a security boundary.
 MARKER = "agent-clone"
@@ -31,6 +32,8 @@ def may_hold_credential(source):
     scheme, separator, rest = source.partition("://")
     if not separator or scheme.lower() == "file":
         return False
+    # Git percent-decodes the URL, so "%3A" and "%40" count as ":" and "@".
+    rest = unquote(rest)
     if scheme.lower() in ("ssh", "git+ssh", "ssh+git"):
         # A user name is not a secret here; a ":" before "@" starts a password.
         return ":" in rest.rpartition("@")[0]

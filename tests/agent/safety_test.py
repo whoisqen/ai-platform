@@ -236,7 +236,10 @@ class Workspace(unittest.TestCase):
                        # Remote helper syntax, a URL that Python cannot parse, an unencoded "/" and a token outside the user part.
                        "https::https://user:s3cret@host.invalid/repo", "https://user:s3cret\u2100@host.invalid/repo",
                        "https://user:s3cret/x@host.invalid/repo", "ssh://git:s3cret/x@host.invalid/repo",
-                       "ftp://s3cret@host.invalid/repo", "https://host.invalid/repo?private_token=s3cret"):
+                       "ftp://s3cret@host.invalid/repo", "https://host.invalid/repo?private_token=s3cret",
+                       # Git percent-decodes an ssh URL, so an encoded ":" or "@" still carries a password.
+                       "ssh://git%3As3cret@host.invalid/repo", "ssh://git%3as3cret%40host.invalid/repo",
+                       "https://s3cret%40host.invalid/repo"):
             done = self.workspace("create", source, self.clone)
             self.assertEqual(done.returncode, 1, done.stderr)
             self.assertIn("refused", done.stderr)
