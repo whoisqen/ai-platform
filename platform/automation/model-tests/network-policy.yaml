@@ -25,6 +25,14 @@ spec:
             matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
       ports:
         - {protocol: TCP, port: 8080}
+    # Knowledge questions call search_docs with the role's token.
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: mcp}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: mcp-search}
+      ports:
+        - {protocol: TCP, port: 8080}
 ---
 # GitHub and PyPI have no fixed addresses, so they are allowed by name; DNS goes through the Cilium proxy for that.
 apiVersion: cilium.io/v2

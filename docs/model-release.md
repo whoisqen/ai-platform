@@ -32,6 +32,9 @@ The gateway reads the `x-conversation-id` header. The share of 10% is the conver
 - A conversation that is already open moves to the new version when the share becomes 10 (if it falls in the share) or 100. The requirement that a conversation never changes version (FR-004) holds only within one step.
 - The chat sends `x-conversation-id` to the gateway and to the search server (not checked on a running chat); the prompt version is not switched per conversation.
 - Gateway metrics per release are not scraped, so the rollback queries have no defaults.
-- The client of the full assistant path and the command that deploys a candidate do not exist yet.
+- The command that deploys a candidate does not exist yet.
+- The client of the assistant path (`tests/quality/assistant.py`) tests only a model change: a prompt or search change fails the run. It has never run against a real model, search deployment or cluster.
+- How the client's role tokens are issued is not decided. In prod the gateway also refuses a candidate model name that `apps/gateway/auth.yaml` does not list.
+- The network policy of the test job has no egress rule for a judge endpoint, so the judge is not reachable from the cluster yet.
 - Argo Workflows is not installed by the repository yet (stage 006).
 - Nothing here has run on a live cluster or with a real model.

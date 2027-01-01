@@ -11,6 +11,8 @@ from jsonschema import Draft202012Validator
 import grading
 import judge
 import run
+# Runs with make test-release without a Makefile line of its own.
+from assistant_test import AssistantTest, AssistantWiringTest  # noqa: F401
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
