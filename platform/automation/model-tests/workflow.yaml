@@ -1,5 +1,6 @@
 # Quality and speed tests of the current and the new version (008 T006); needs Argo Workflows from stage 006.
-# The client and judge modules are parameters: the assistant path they call is not in the repository yet.
+# The default client and judge are tests/quality/assistant.py; it tests only a model change.
+# Their URLs and role tokens come from a secret created outside Git; how tokens are issued is not decided.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -37,9 +38,9 @@ spec:
   arguments:
     parameters:
       - {name: repository, value: whoisqen/ai-platform}
-      - {name: client}
-      - {name: candidate-client}
-      - {name: judge}
+      - {name: client, value: "assistant:current"}
+      - {name: candidate-client, value: "assistant:candidate"}
+      - {name: judge, value: "assistant:ask"}
       - {name: judge-model, value: google/gemma-4-31B-it}
       - {name: judge-version, value: 842da3794eaa0b77d5f08bae87a17459d91ff475}
       - {name: change}
@@ -62,6 +63,9 @@ spec:
       script:
         image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
         command: [python3]
+        # GATEWAY_URL, SEARCH_URL, JUDGE_URL and TOKEN_<ROLE>.
+        envFrom:
+          - secretRef: {name: model-tests-assistant, optional: true}
         env:
           # Parameters arrive as data, never as part of the source.
           - {name: CLIENT, value: "{{workflow.parameters.client}}"}
@@ -99,7 +103,8 @@ spec:
           (name,) = os.listdir("/work")
           os.chdir(os.path.join("/work", name))
           subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
-                          "-r", "tests/quality/requirements.txt"], check=True)
+                          "-r", "tests/quality/requirements.txt"],
+                         env={k: v for k, v in os.environ.items() if not k.startswith("TOKEN_")}, check=True)
           os.environ["PYTHONPATH"] = "/tmp/deps"
           def run(label, client, side):
               command = [sys.executable, "-B", "tests/quality/run.py", "--client", client, "--run-id", label + "-" + os.environ["WORKFLOW_NAME"],

@@ -34,9 +34,9 @@ spec:
   arguments:
     parameters:
       - {name: repository, value: whoisqen/ai-platform}
-      - {name: client}
-      - {name: candidate-client}
-      - {name: judge}
+      - {name: client, value: "assistant:current"}
+      - {name: candidate-client, value: "assistant:candidate"}
+      - {name: judge, value: "assistant:ask"}
       - {name: judge-model, value: google/gemma-4-31B-it}
       - {name: judge-version, value: 842da3794eaa0b77d5f08bae87a17459d91ff475}
       - {name: change}
