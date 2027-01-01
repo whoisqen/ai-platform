@@ -1,0 +1,22 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.database.name }}
+  namespace: {{ .Values.database.namespace }}
+  # Removing the release must not delete the database.
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: 1
+  imageName: "{{ .Values.database.image }}"
+  enablePDB: false
+  bootstrap:
+    initdb:
+      database: langfuse
+      owner: langfuse
+      secret:
+        name: {{ .Values.langfuse.postgresql.auth.existingSecret }}
+  storage:
+    size: {{ .Values.database.size }}
+  resources: {{- toYaml .Values.database.resources | nindent 4 }}

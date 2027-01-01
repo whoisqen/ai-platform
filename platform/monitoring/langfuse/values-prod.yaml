@@ -1,0 +1,7 @@
+# Invented addresses; the real ones live in the private configuration.
+s3Network:
+  cidrs: [192.0.2.10/32]
+  port: 443
+langfuse:
+  s3:
+    endpoint: https://s3.example.test

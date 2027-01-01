@@ -1,0 +1,7 @@
+# The SeaweedFS next to the local cluster (scripts/local/s3.sh); profile local uses the 10.5.0.0/24 network.
+s3Network:
+  cidrs: [10.5.0.232/32]
+  port: 8333
+langfuse:
+  s3:
+    endpoint: http://10.5.0.232:8333

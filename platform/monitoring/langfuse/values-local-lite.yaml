@@ -1,0 +1,7 @@
+# Same local network as values-local.yaml; no Application installs Langfuse in this profile.
+s3Network:
+  cidrs: [10.5.0.232/32]
+  port: 8333
+langfuse:
+  s3:
+    endpoint: http://10.5.0.232:8333
