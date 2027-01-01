@@ -16,7 +16,7 @@ The cluster agent reads cluster objects for the Kubernetes state check. It write
 
 ## Exceptions it needs
 
-The node agent runs as root and mounts three paths of the node: `/proc`, `/sys/fs/cgroup` and `/etc/os-release` (no `/var/run`, no runtime socket, no `/etc/passwd`). `require-non-root` and `disallow-privileges` (hostPath) reject it, and Pod Security admission of Talos needs namespace `datadog` labelled `privileged`. The exception belongs to `clusters/prod/policies.yaml` (003, T028). Capabilities are all dropped; whether the agent works without them is not verified.
+The node agent runs as root and mounts three paths of the node: `/proc`, `/sys/fs/cgroup` and `/etc/os-release` (no `/var/run`, no runtime socket, no `/etc/passwd`). `require-non-root` and `disallow-privileges` (hostPath) reject it, and Pod Security admission of Talos needs namespace `datadog` labelled `privileged`. The exception belongs to `clusters/prod/policies.yaml` (003, T028). Capabilities are all dropped; whether the agent works without them is not verified. The cluster agent image starts as root, so the values run it as its `dd-agent` user (100); it was only started in a container without an API server, not on a cluster.
 
 Kubelet certificates are not verified (`tlsVerify: false`), because Talos serving certificates are self-signed here.
 
