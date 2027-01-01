@@ -1,24 +1,24 @@
-# Типові помилки локального запуску
+# Common errors of the local run
 
-Команди виконуються з кореня репозиторію. Заголовки нижче містять частину повідомлення, яке друкує скрипт.
+Commands are run from the repository root. The headings below contain part of the message that the script prints.
 
-## Спочатку
+## First
 
 ```bash
 make doctor
 ```
 
-`make doctor` перевіряє інструменти, Docker, вільну пам'ять і диск та називає кожну проблему рядком `FAIL:`. `make local` запускає цю перевірку сам.
+`make doctor` checks the tools, Docker, free memory and disk, and names each problem with a `FAIL:` line. `make local` runs this check itself.
 
-Профіль задає `PROFILE` (`local`, `local-lite`, `ci`). Команди видалення запускаються з тим самим `PROFILE`, що й створення:
+`PROFILE` sets the profile (`local`, `local-lite`, `ci`). The removal commands are run with the same `PROFILE` as the creation:
 
 ```bash
 make local-down PROFILE=ci
 ```
 
-Кластери `local` і `local-lite` називаються `ai-platform-local`, кластер `ci` називається `ai-platform-ci`. Стан і ключі лежать у `.local/<назва кластера>/`.
+The `local` and `local-lite` clusters are called `ai-platform-local`, the `ci` cluster is called `ai-platform-ci`. State and keys are in `.local/<cluster name>/`.
 
-Повторний `make local` продовжує перерваний запуск і не перестворює вузли, якщо вони всі є.
+A repeated `make local` continues an interrupted run and does not recreate the nodes if all of them exist.
 
 A cluster created before the ingress gateway appeared has to be recreated, because the port and the registry mirror are set only when the nodes are created (caches are kept):
 
@@ -70,31 +70,31 @@ The store was initialized before the role `local-accounts` existed. Recreate its
 
 `make local` applies the realm only when Keycloak is installed. Check `kubectl -n keycloak get pods`, then run `make local` again. Port `8080` is changed with `AIP_KEYCLOAK_PORT`.
 
-## Інструменти
+## Tools
 
 ### `is not installed`
 
-Встановити названу програму. Docker, make і mise ставляться вручну, решту інструментів ставить mise:
+Install the named program. Docker, make, and mise are installed by hand; mise installs the other tools:
 
 ```bash
 mise install
 ```
 
-Якщо mise відмовляється читати `mise.toml` як недовірений, переглянути файл і виконати `mise trust`.
+If mise refuses to read `mise.toml` as untrusted, review the file and run `mise trust`.
 
 ### `mise.toml needs`
 
-Версія інструмента не та, що в `mise.toml`. Виконати `mise install` і запускати через `make`, який сам викликає `mise exec`.
+The tool version is not the one in `mise.toml`. Run `mise install` and run through `make`, which calls `mise exec` itself.
 
-## Ресурси
+## Resources
 
-### `Docker daemon does not answer` або `Docker is not running`
+### `Docker daemon does not answer` or `Docker is not running`
 
-Запустити Docker і перевірити, що `docker info` працює без `sudo`.
+Start Docker and check that `docker info` works without `sudo`.
 
 ### `not enough memory`
 
-Закрити важкі програми й перевірити `free -h`. Поріг враховує запас для наступних етапів; виміри є в [local-resources.md](../local-resources.md). Поріг можна змінити на свій ризик:
+Close heavy programs and check `free -h`. The threshold includes a margin for the next stages; measurements are in [local-resources.md](../local-resources.md). The threshold can be changed at your own risk:
 
 ```bash
 AIP_MIN_MEMORY_GB=8 make local
@@ -102,43 +102,43 @@ AIP_MIN_MEMORY_GB=8 make local
 
 ### `not enough disk`
 
-Перевірити диск із даними Docker:
+Check the disk that holds the Docker data:
 
 ```bash
 docker info --format '{{.DockerRootDir}}'
 docker system df
 ```
 
-Кеші цього проєкту видаляє `make local-purge` (разом із кластером `local`; наступний запуск знову все завантажить). Чужі образи, контейнери й томи не видаляти навмання. Поріг змінює `AIP_MIN_DISK_GB`.
+`make local-purge` removes the caches of this project (together with the `local` cluster; the next run downloads everything again). Do not delete other people's images, containers and volumes at random. `AIP_MIN_DISK_GB` changes the threshold.
 
-Якщо місце закінчилося вже під час завантаження образів, звільнити диск і повторити `make local`.
+If space ran out while images were already being downloaded, free the disk and repeat `make local`.
 
-## Мережа
+## Network
 
 ### `no DNS server answers`
 
-Вузли не отримують відповіді від DNS-серверів комп'ютера. Задати робочі адреси:
+The nodes get no answer from the computer's DNS servers. Set working addresses:
 
 ```bash
-AIP_DNS="<адреса> <адреса>" make local
+AIP_DNS="<address> <address>" make local
 ```
 
 ### `cannot create network`
 
-Підмережу `10.5.0.0/24` уже займає інша мережа Docker. Найчастіше це кластер іншого профілю, бо всі профілі беруть одну підмережу. Видалити його своїм профілем:
+The `10.5.0.0/24` subnet is already taken by another Docker network. Most often it is the cluster of another profile, because all profiles use the same subnet. Delete it with its own profile:
 
 ```bash
 make local-down PROFILE=ci
 make local-down
 ```
 
-Після перерваного `make test-cluster` лишається кластер `ai-platform-test`:
+An interrupted `make test-cluster` leaves the `ai-platform-test` cluster:
 
 ```bash
 AIP_CLUSTER=ai-platform-test make local-down
 ```
 
-Мережу, яка не належить проєкту, не видаляти без згоди її власника (`docker network ls`).
+Do not delete a network that does not belong to the project without its owner's consent (`docker network ls`).
 
 ### `has no gateway port`
 
@@ -165,13 +165,13 @@ curl --cacert .local/local-ca.crt --connect-to keycloak.localhost:8443:127.0.0.1
 
 ### `exists with other settings`
 
-Мережа з назвою кластера вже є, але з іншою підмережею або міткою. Перевірити її:
+A network with the cluster name already exists, but with a different subnet or label. Check it:
 
 ```bash
 docker network inspect ai-platform-local
 ```
 
-Якщо вона належить проєкту, видалити її разом із кластером тим самим `PROFILE` і повторити `make local`:
+If it belongs to the project, delete it together with the cluster using the same `PROFILE` and repeat `make local`:
 
 ```bash
 make local-down
@@ -180,50 +180,50 @@ make local
 
 ### `is unreachable`
 
-Репозиторій чарта недоступний. Уже завантажений чарт лежить у `.local/cache/`, тому повторний запуск із ним працює. Для першого запуску потрібна мережа.
+The chart repository is unavailable. A chart already downloaded is in `.local/cache/`, so a repeated run works with it. The first run needs the network.
 
-Кеші реєстрів мають лише те, що вже завантажувалось. Тому перший запуск потребує доступу до docker.io, ghcr.io, quay.io і registry.k8s.io.
+The registry caches hold only what has already been downloaded. So the first run needs access to docker.io, ghcr.io, quay.io and registry.k8s.io.
 
-## Створення кластера
+## Cluster creation
 
 ### `talosctl cluster create failed`
 
-Скрипт друкує кінець журналу. Повний журнал:
+The script prints the end of the log. The full log:
 
 ```bash
 less .local/ai-platform-local/create.log
 docker ps -a --filter label=talos.cluster.name=ai-platform-local
 ```
 
-`make local-down` видаляє цей журнал разом із кластером, тому спершу прочитати його.
+`make local-down` deletes this log together with the cluster, so read it first.
 
-### `Kubernetes API is not ready after 15 minutes` або `not all nodes registered`
+### `Kubernetes API is not ready after 15 minutes` or `not all nodes registered`
 
-Перевірити вузли та їхні журнали, потім повторити `make local`:
+Check the nodes and their logs, then repeat `make local`:
 
 ```bash
 docker ps -a --filter label=talos.cluster.name=ai-platform-local
 docker logs --tail 50 ai-platform-local-controlplane-1
 ```
 
-Якщо повторний запуск падає так само, створити кластер заново (кеші зберігаються):
+If the repeated run fails the same way, create the cluster again (caches are kept):
 
 ```bash
 make local-down
 make local
 ```
 
-Стан подів, коли API вже відповідає:
+Pod status once the API is responding:
 
 ```bash
 KUBECONFIG=.local/ai-platform-local/kubeconfig mise exec -- kubectl get pods -A
 ```
 
-## Видалення
+## Removal
 
 ### `cannot remove network`
 
-До мережі кластера під'єднано сторонній контейнер. Знайти його, від'єднати й повторити `make local-down`:
+A foreign container is attached to the cluster network. Find it, disconnect it and repeat `make local-down`:
 
 ```bash
 docker network inspect ai-platform-local
@@ -231,7 +231,7 @@ docker network inspect ai-platform-local
 
 ### `a cache volume is still in use`
 
-Том кешу ще тримає контейнер. Так буває, коли `make local-purge PROFILE=ci` запущено під час роботи кластера `local`: кеші реєстрів мають лише `local` і `local-lite`, а томи спільні. Спершу видалити кластер `local`, потім повторити очищення:
+A container still holds a cache volume. This happens when `make local-purge PROFILE=ci` is run while the `local` cluster is running: only `local` and `local-lite` have registry caches, and the volumes are shared. Delete the `local` cluster first, then repeat the purge:
 
 ```bash
 make local-down

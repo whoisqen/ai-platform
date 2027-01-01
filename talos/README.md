@@ -1,4 +1,4 @@
 # talos
 
-Конфігурація вузлів Talos Linux.
-Окремі набори для профілів `local`, `ci` і `prod`.
+Talos Linux node configuration.
+Separate sets for the `local`, `ci` and `prod` profiles.

@@ -1,20 +1,20 @@
-# GPU працює без навантаження
+# GPU running without load
 
-Алерт `gpu.idle_at_night`: завантаження картки з міток `gpu` та `instance` 30 хвилин дорівнює 0 у час до 07:00, після 19:00 або у вихідний (Europe/Kyiv). Уночі будить цей алерт і `cost.pool_off_schedule` ([cost.md](cost.md#pool-running-outside-the-schedule)): картка коштує грошей. Правило: [platform.yaml](../../observability/alerts/platform.yaml).
+The `gpu.idle_at_night` alert: the utilization of the card from the `gpu` and `instance` labels has been 0 for 30 minutes before 07:00, after 19:00 or on a day off (Europe/Kyiv). At night this alert and `cost.pool_off_schedule` ([cost.md](cost.md#pool-running-outside-the-schedule)) wake people up: the card costs money. Rule: [platform.yaml](../../observability/alerts/platform.yaml).
 
-## Чого ще немає
+## What is still missing
 
-У репозиторії немає GPU-вузлів у local, експортера метрик GPU, KEDA в кластері, правил `ScaledObject` і записів каталогу моделей у профілях. Чарти Prometheus, Alertmanager і GPU Operator є, але не розгорнуті. Тому алерт поки нікому не надходить, а команди нижче на кластері з GPU не перевірялися.
+The repository has no GPU nodes in local, no GPU metrics exporter, no KEDA in the cluster, no `ScaledObject` rules and no model catalog entries in the profiles. The Prometheus, Alertmanager and GPU Operator charts exist but are not deployed. So the alert does not reach anyone yet, and the commands below have not been verified on a cluster with a GPU.
 
-## Чи алерт справжній
+## Whether the alert is real
 
-- Пул `shared` за [schedule.yaml](../../serving/schedule.yaml) працює завжди. Якщо картка з нього, алерт хибний: картці бракує мітки `pool="shared"` у метриках (relabel, не підтв.). Модель не вимикати, виправити збір метрик.
-- Правило не знає свят, а календар свят є в `schedule.yaml`.
-- `instance` є адресою джерела метрик і може не збігатися з назвою вузла (не підтв.).
+- The `shared` pool always runs according to [schedule.yaml](../../serving/schedule.yaml). If the card is from it, the alert is false: the card lacks the `pool="shared"` label in the metrics (relabel, unconfirmed). Do not switch the model off; fix the metric collection.
+- The rule knows no holidays, while `schedule.yaml` has a holiday calendar.
+- `instance` is the address of the metrics source and may not match the node name (unconfirmed).
 
-## Хто займає картку
+## Who is occupying the card
 
-`KUBECONFIG` має вказувати на кластер із GPU. У `local` GPU немає.
+`KUBECONFIG` must point to a cluster with GPUs. There is no GPU in `local`.
 
 ```bash
 mise exec -- kubectl get nodes
@@ -23,23 +23,23 @@ mise exec -- kubectl get pods -A -o json | mise exec -- jq -r '.items[] | select
 mise exec -- kubectl get deployments -A -l app.kubernetes.io/name=model-server
 ```
 
-## Що працює на вузлі з алерту
+## What runs on the node from the alert
 
-Відповідність `instance` вузлу не підтверджена. Відкинути порт і порівняти адресу з адресами вузлів або подів (так знаходиться под експортера та його вузол):
+The mapping of `instance` to a node is not confirmed. Drop the port and compare the address with node or pod addresses (this is how the exporter pod and its node are found):
 
 ```bash
-ADDRESS=<адреса з instance без порту>
+ADDRESS=<address from instance without the port>
 mise exec -- kubectl get nodes -o wide
 mise exec -- kubectl get pods -A -o wide --field-selector status.podIP="$ADDRESS"
-NODE=<вузол>
+NODE=<node>
 mise exec -- kubectl get pods -A -o wide --field-selector spec.nodeName="$NODE"
 ```
 
-Якщо на вузлі немає подів із GPU, модель уже зупинена, а платний вузол лишився: проблема в зменшенні пулу. Autoscaler ще не розгорнутий, порядок ручного видалення вузла не описаний: передати власнику інфраструктури.
+If the node has no pods with a GPU, the model is already stopped and the paid node remains: the problem is in scaling the pool down. The autoscaler is not yet deployed and there is no documented procedure for deleting a node by hand: pass it to the infrastructure owner.
 
-## Якщо на вузлі є модель
+## If there is a model on the node
 
-`NS` і `NAME` взяти з виводу:
+Take `NS` and `NAME` from the output:
 
 ```bash
 NS=<namespace>
@@ -48,13 +48,13 @@ mise exec -- kubectl -n "$NS" get deployment/"$NAME" -o wide
 mise exec -- kubectl -n "$NS" get horizontalpodautoscalers
 ```
 
-## Дія
+## Action
 
-1. Переконатися, що нічне навантаження не очікується (наприклад, пакетне завдання, яке ще не почало рахувати).
-2. Якщо модель мала зупинитися за розкладом, виправити розклад або `replicas.min` у записі каталогу через pull request. Розклад перевіряє `make test-schedule`.
-3. Якщо под із GPU не належить жодній моделі з Git, з'ясувати, хто його створив, перш ніж щось зупиняти.
-4. Ручна зупинка репліки дозволена лише під час аварії: `mise exec -- kubectl -n "$NS" scale deployment/"$NAME" --replicas=0`. Це тимчасовий захід, який autoscaler або Argo CD можуть скасувати; зміну перенести в Git протягом доби. Зупинка репліки сама не прибирає платний вузол: перевірити, що кількість вузлів зменшилася.
+1. Make sure no night-time load is expected (for example, a batch job that has not started computing yet).
+2. If the model should have stopped on schedule, fix the schedule or `replicas.min` in the catalog entry through a pull request. `make test-schedule` checks the schedule.
+3. If a pod with a GPU does not belong to any model from Git, find out who created it before stopping anything.
+4. Stopping a replica by hand is allowed only during an incident: `mise exec -- kubectl -n "$NS" scale deployment/"$NAME" --replicas=0`. This is a temporary measure that the autoscaler or Argo CD may undo; move the change to Git within a day. Stopping a replica does not by itself remove the paid node: check that the number of nodes has decreased.
 
-## Закриття
+## Closing
 
-Алерт закривається, коли картка отримує навантаження, зникає з метрик або настає робочий час. Записати причину в задачі.
+The alert closes when the card gets load, disappears from the metrics or working hours begin. Record the cause in the ticket.

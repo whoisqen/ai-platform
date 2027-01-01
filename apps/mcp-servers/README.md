@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc`, `search`, `graph` і `actions` (лише на імітаціях). Програма `audit` веде журнал дій агента (не є MCP-сервером).
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Tools exist in `calc`, `search`, `graph`, `actions` (imitations only) and `infra`. Програма `audit` веде журнал дій агента (не є MCP-сервером).
 
 ## Перевірка токена
 
@@ -64,6 +64,18 @@ The imitations of Jira, CRM and helpdesk live in memory, together with the draft
 
 Not verified: LibreChat 0.8.7 with this dialog, and a cluster. `make test-actions` runs the server with a test issuer.
 
+## Employee consent (OAuth)
+
+`internal/oauth` (T042) is the per-employee consent to `jira`, `crm` and `helpdesk`: authorization code with PKCE (S256). `Start` returns the address for the verified subject, `Callback` handles the return, `Client` calls the system's API as that employee, `Forget` deletes the stored token. A state is random, single-use, lives 10 minutes and works only for the subject that started it; an employee has at most 5 pending. The token is added inside the package, only to requests under the system's API address, without following redirects. Tokens, codes and provider replies are not logged or returned.
+
+No program uses it yet: `actions` still writes to imitations. Open before it can:
+
+- Provider addresses, client ids, scopes and secrets of the real systems (configuration, none invented).
+- Where tokens are kept (`Store` has no implementation) and how they are encrypted.
+- How the callback learns who the browser's employee is (`Callback` requires such a function). Without it a consent link sent to another person would bind their account.
+- How the link reaches the employee from the chat, and the `consent_required` code, which `contracts/mcp-tools.md` does not list.
+- Pending consents are in memory: one replica. `Forget` does not revoke the token at the provider.
+
 ## calc tools
 
 Code does the arithmetic, not the model. Fractions are exact; a result that does not terminate is rounded to 12 places and has `exact: false`.
@@ -113,6 +125,33 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 | `.xlsx` 1900 sheets under 64 KiB, 4 MB of styles | 592 MB | 4 s |
 | `.xlsx` with shared strings at the tag limit | 704 MB | 9 s |
 | CSV 99 MB, 3.2 million rows | 24 MB | 12 s |
+
+## infra tools
+
+Read only: every request to a backend is a GET. Groups `developers` and `platform-admins` (server check).
+
+| Tool | Arguments | Response |
+| --- | --- | --- |
+| `infra_state` | `environment`, `kind`, optional `name` | Kubernetes resources of `agent-read` (`platform/security/agent-access/role.yaml`), Argo CD `applications`, OpenTofu `resources` |
+| `infra_logs` | `environment`, `service`, optional `since` (1h, 24h at most) | Last 200 lines per container of at most 5 pods labelled `app.kubernetes.io/name=<service>`, masked by `redact` |
+| `infra_metrics` | `environment`, `service`, optional `since` | Datadog, or Prometheus where no Datadog is configured: metrics and alerts |
+
+Only listed fields leave the server: no environment variables, commands, annotations, Helm values, state outputs or other state attributes. Masking is by pattern and best effort. Errors: `not_found`, `invalid_query`, `unavailable`. Each call is logged with the subject, tool, environment and target.
+
+`MCP_INFRA_CONFIG` names a JSON file; without it every call answers `not_found`. Credentials are files, sent over HTTPS only (plain HTTP is accepted on loopback or without a credential).
+
+```json
+{"environments": {"local": {
+  "kubernetes": {"url": "https://kubernetes.default.svc", "tokenFile": "...", "caFile": "..."},
+  "argocd": {"url": "https://argocd-server.argocd.svc", "tokenFile": "...", "caFile": "..."},
+  "prometheus": {"url": "http://prometheus.monitoring.svc:9090"},
+  "tofuStateFiles": ["/var/lib/infra/services.json"]
+}}}
+```
+
+Another environment uses `"datadog": {"url", "apiKeyFile", "appKeyFile", "cluster"}` instead of `prometheus`. `tofuStateFiles` are `tofu show -json` exports: the server holds no state keys, but an export contains secrets and needs the protection of the state itself.
+
+Not built: the manifests, service account and `ClusterRoleBinding`, a read-only Argo CD account, the job that exports the state, and network rules (Prometheus does not accept these pods). Not verified against real Kubernetes, Argo CD, Datadog or Prometheus; the Datadog tags `kube_app_name` and `service` are assumptions. Local Prometheus has no CPU or memory metrics.
 
 ## Masking secrets in logs
 

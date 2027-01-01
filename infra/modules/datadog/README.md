@@ -1,18 +1,18 @@
-# Монітори Datadog
+# Datadog monitors
 
-Ті самі алерти, що в [observability/alerts](../../../observability/alerts/), для prod (004 T015). Назви, пороги, тривалість і посилання на інструкції звіряє `tofu test` з файлами правил.
+The same alerts as in [observability/alerts](../../../observability/alerts/), for prod (004 T015). `tofu test` compares names, thresholds, durations and runbook links with the rule files.
 
-Модуль ще не підключений до `infra/envs/` і не застосовувався. Живий Datadog не бачив жодного з цих запитів. Ключі й сайт Datadog (ЄС) задає провайдер у середовищі.
+The module is not yet wired into `infra/envs/` and has not been applied. A live Datadog has not seen any of these queries. The provider takes the Datadog keys and site (EU) from the environment.
 
-Лише монітори метрик: журнали, трейси й тексти запитів модуль не читає та не надсилає. Що саме збирає агент, визначає 004 T008.
+Metric monitors only: the module does not read or send logs, traces or request texts. 004 T008 defines what exactly the agent collects.
 
-## Відповідність
+## Mapping
 
-| Алерт | Монітори | Метрика Datadog |
+| Alert | Monitors | Datadog metric |
 | --- | --- | --- |
-| `service.up` | три, з мітками `signal:deployment`, `statefulset`, `database-primary` | `kubernetes_state.deployment.replicas_available` і `replicas_desired`, `statefulset.replicas_ready` і `replicas_desired`, `pdb.pods_healthy` |
-| `backup.job_last_success` | один | `kubernetes_state.cronjob.duration_since_last_successful` |
-| `gpu.idle_at_night` | один і щоденний простій 07:00–19:30 у робочі дні | `dcgm.gpu_utilization` |
+| `service.up` | three, tagged `signal:deployment`, `statefulset`, `database-primary` | `kubernetes_state.deployment.replicas_available` and `replicas_desired`, `statefulset.replicas_ready` and `replicas_desired`, `pdb.pods_healthy` |
+| `backup.job_last_success` | one | `kubernetes_state.cronjob.duration_since_last_successful` |
+| `gpu.idle_at_night` | one, plus a daily downtime 07:00–19:30 on working days | `dcgm.gpu_utilization` |
 | `scale.model_not_ready` | one monitor and three downtimes outside 07:50-19:00 on working days | `kubernetes_state.deployment.replicas_ready` |
 | `model.waiting` | one | `vllm.num_requests.waiting` |
 | `model.cache_hit_ratio` | two, tagged `signal:agent` and `signal:chat` | `vllm.prefix_cache.hits` and `vllm.prefix_cache.queries` |
@@ -23,26 +23,26 @@
 | `cost.deepseek_day` | one | `pool_cost.deepseek_day_usd` |
 | `cost.pool_off_schedule` | one monitor and a downtime 07:00-19:30 on working days | `kubernetes_state.deployment.replicas_desired` |
 
-## Що відтворено не повністю
+## What is only partly reproduced
 
 `service.up`:
 
-- гілки `up == 0` немає: перевірки стану цілей залежать від налаштування агента (T008);
-- гілки готовності подів CNPG за `owner_kind="Cluster"` немає: Kubernetes State Metrics Core не дає такої мітки. Базу видно лише за PDB первинного екземпляра;
-- для StatefulSet рахуються ready репліки, а не available;
-- один збій може дати кілька алертів, бо сигнали не обʼєднуються;
-- зупинений сервіс (`desired = 0`) має не давати даних після ділення на нуль. Не перевірено.
+- there is no `up == 0` branch: target health checks depend on the agent configuration (T008);
+- there is no CNPG pod readiness branch by `owner_kind="Cluster"`: Kubernetes State Metrics Core does not provide such a tag. A database is visible only through the PDB of the primary instance;
+- for a StatefulSet, ready replicas are counted, not available ones;
+- one failure can raise several alerts, because the signals are not combined;
+- a stopped service (`desired = 0`) should give no data after division by zero. Not verified.
 
 `backup.job_last_success`:
 
-- CronJob без жодного успіху не видно, якщо інші звітують: `kube_cronjob_created` агент не збирає;
-- замість `absent()` стоїть сповіщення про відсутність даних. Воно працює по групах: видалений чи перейменований CronJob дасть сповіщення, навіть коли інші звітують. Чи спрацює воно, якщо даних не було жодного разу, не перевірено.
+- a CronJob without a single success is not visible if others report: the agent does not collect `kube_cronjob_created`;
+- a no-data notification stands in place of `absent()`. It works per group: a deleted or renamed CronJob raises a notification even when others report. Whether it fires if there has never been any data is not verified.
 
 `gpu.idle_at_night`:
 
-- інтеграція DCGM знає лише `DCGM_FI_DEV_GPU_UTIL`. Нову назву `DCGM_FI_DEV_GPU_UTIL_RATIO` (dcgm-exporter 4.10.0) агент не збере без додаткового налаштування (T008), і монітор буде сліпим;
-- мітку `pool` не підтверджено; замість `instance` тут `host`;
-- свят, як і правило Prometheus, монітор не знає.
+- the DCGM integration knows only `DCGM_FI_DEV_GPU_UTIL`. The agent will not collect the new name `DCGM_FI_DEV_GPU_UTIL_RATIO` (dcgm-exporter 4.10.0) without extra configuration (T008), and the monitor will be blind;
+- the `pool` tag is not confirmed; `host` is used here instead of `instance`;
+- like the Prometheus rule, the monitor knows no holidays.
 
 `scale.model_not_ready`:
 
@@ -79,9 +79,10 @@ Cost alerts:
 
 - the indexer has no chart and nothing scrapes it yet, so the monitors are blind and the metric names are unverified; missing data does not notify.
 
-Загалом:
+In general:
 
-- `keep_firing_for: 5m` немає: алерт закривається з першою справною точкою (US2.3).
+- there is no `keep_firing_for: 5m`: an alert closes at the first healthy point (US2.3).
+
 ## Day and night (US2.2)
 
 The split follows [platform/monitoring/alertmanager](../../../platform/monitoring/alertmanager/):
@@ -101,13 +102,13 @@ Unlike Alertmanager:
 
 Not verified on a live Datadog: the downtimes by monitor tags, their notification when they end, holiday dates already past at apply time, and the `@jira-...` handle, which needs the Jira integration set up in Datadog first.
 
-## Джерела назв
+## Name sources
 
-- [Метрики Kubernetes State Metrics Core, datadog-agent 7.87.0](https://github.com/DataDog/datadog-agent/blob/7.87.0/pkg/collector/corechecks/cluster/ksm/kubernetes_state_defaults.go) і [перетворення](https://github.com/DataDog/datadog-agent/blob/7.87.0/pkg/collector/corechecks/cluster/ksm/kubernetes_state_transformers.go)
-- [Мітки метрик, integrations-core dcgm-6.0.1](https://github.com/DataDog/integrations-core/blob/dcgm-6.0.1/kubernetes_state_core/metadata.csv)
-- [Метрики DCGM, integrations-core dcgm-6.0.1](https://github.com/DataDog/integrations-core/blob/dcgm-6.0.1/dcgm/datadog_checks/dcgm/metrics.py)
+- [Kubernetes State Metrics Core metrics, datadog-agent 7.87.0](https://github.com/DataDog/datadog-agent/blob/7.87.0/pkg/collector/corechecks/cluster/ksm/kubernetes_state_defaults.go) and [transformations](https://github.com/DataDog/datadog-agent/blob/7.87.0/pkg/collector/corechecks/cluster/ksm/kubernetes_state_transformers.go)
+- [Metric tags, integrations-core dcgm-6.0.1](https://github.com/DataDog/integrations-core/blob/dcgm-6.0.1/kubernetes_state_core/metadata.csv)
+- [DCGM metrics, integrations-core dcgm-6.0.1](https://github.com/DataDog/integrations-core/blob/dcgm-6.0.1/dcgm/datadog_checks/dcgm/metrics.py)
 
-## Перевірка
+## Check
 
 The module needs `notification_targets` and `jira_targets`.
 
