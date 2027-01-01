@@ -34,7 +34,7 @@
       priority: {{ $priority }}
       {{- end }}
       {{- if $ref.kwargs }}
-      {{- $salt := index $salts $rule.model }}
+      {{- $salt := default (index $salts $rule.model) $ref.salt }}
       {{- $record := $files.Get (printf "catalog/%s.yaml" ($ref.server | default $ref.backend)) | fromYaml }}
       {{- if not $record.repetitionDetection }}
       {{- fail (printf "catalog: no entry with repetitionDetection for the server %s" $ref.backend) }}

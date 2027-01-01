@@ -87,3 +87,13 @@
 **Owner decision**: When the collector is unavailable, reads continue; changes and commands need a record in a bounded local queue, otherwise they are blocked. Stopping everything would halt work on a short outage; continuing without records would leave gaps.
 
 **Unverified**: Where the queue runs so that the agent cannot write to it, for example a separate process next to the agent container, and how it reuses the Go `redact` package.
+
+## Coding agent works only in a dedicated clone
+
+**Owner decision**: The coding agent works only in a clone made for it, never in the developer's working clone. Nothing from that clone is run on the developer's computer without review, Git commands included.
+
+**Rationale**: A read-only file mount under `.git` detaches when the host replaces the file, so the agent can then write it.
+
+**Own code**: `apps/agent/container/workspace.py`, because Compose can only require that a file exists: it cannot clone without shared objects or refuse links in place of the checked files.
+
+**Unverified**: The container behaviour, including the refusal by `docker compose up` on a clone without the marker.

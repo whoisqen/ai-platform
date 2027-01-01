@@ -101,7 +101,7 @@ func (b *backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			results = append(results, map[string]any{"index": i, "relevance_score": float64(i)})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"results": results})
-	case "/collections/docs/points/query":
+	case "/collections/docs/points/query", "/collections/docs-next/points/query":
 		if b.qdrantStatus != 0 {
 			w.WriteHeader(b.qdrantStatus)
 			return
@@ -110,7 +110,11 @@ func (b *backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&q)
 		b.queries = append(b.queries, q)
 		var points []map[string]any
-		for _, p := range b.points {
+		stored := b.points
+		if strings.Contains(r.URL.Path, "docs-next") {
+			stored = []payload{fragment("docs", "support/next.md", "support", "next index")}
+		}
+		for _, p := range stored {
 			allowed := q.Filter.allows(p)
 			if len(q.Prefetch) > 0 {
 				allowed = allowed && slices.ContainsFunc(q.Prefetch, func(x branch) bool { return x.Filter.allows(p) })
@@ -151,16 +155,19 @@ func newBackend(t *testing.T) (*backend, *Searcher) {
 	return b, searcher
 }
 
-type bearer string
+type bearer struct{ token, conversation string }
 
 func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+string(b))
+	r.Header.Set("Authorization", "Bearer "+b.token)
+	if b.conversation != "" {
+		r.Header.Set("x-conversation-id", b.conversation)
+	}
 	return http.DefaultTransport.RoundTrip(r)
 }
 
 // connect runs the search server behind real token verification and returns a session per group.
-func connect(t *testing.T, searcher *Searcher) func(group string) *mcp.ClientSession {
+func connect(t *testing.T, searcher *Searcher) func(group string, conversation ...string) *mcp.ClientSession {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -183,7 +190,7 @@ func connect(t *testing.T, searcher *Searcher) func(group string) *mcp.ClientSes
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func(group string) *mcp.ClientSession {
+	return func(group string, conversation ...string) *mcp.ClientSession {
 		claims, _ := json.Marshal(map[string]any{"iss": issuer.URL, "aud": "mcp", "sub": "u-" + group,
 			"exp": time.Now().Add(time.Minute).Unix(), "groups": []string{group}})
 		signed, err := signer.Sign(claims)
@@ -196,7 +203,7 @@ func connect(t *testing.T, searcher *Searcher) func(group string) *mcp.ClientSes
 		}
 		client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 		session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{
-			Endpoint: web.URL, HTTPClient: &http.Client{Transport: bearer(token)}, DisableStandaloneSSE: true,
+			Endpoint: web.URL, HTTPClient: &http.Client{Transport: bearer{token, strings.Join(conversation, "")}}, DisableStandaloneSSE: true,
 		}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -383,6 +390,38 @@ func TestConfig(t *testing.T) {
 	} {
 		if _, err := New(c); err == nil {
 			t.Errorf("accepted %+v", c)
+		}
+	}
+}
+
+// 008 T010: the same rule as the gateway route chooses the index of a conversation.
+func TestCanaryPicksTheIndexByConversation(t *testing.T) {
+	const inside, outside = "6f1c2a8e-0b7d-4f43-9a51-2d9c4e7b1a00", "6f1c2a8e-0b7d-4f43-9a51-2d9c4e7b1aff"
+	for _, c := range []struct {
+		share        int
+		conversation string
+		next         bool
+	}{
+		{0, inside, false}, {10, inside, true}, {10, outside, false}, {10, "", false}, {100, outside, true}, {100, "", true},
+	} {
+		_, searcher := newBackend(t)
+		searcher.candidate, searcher.share = "docs-next", c.share
+		response, _, isError := call(t, connect(t, searcher)("support", c.conversation), map[string]any{"query": "reset"})
+		if got := slices.Equal(texts(response), []string{"next index"}); isError || got != c.next {
+			t.Errorf("share %d, conversation %q: fragments %v", c.share, c.conversation, texts(response))
+		}
+	}
+}
+
+func TestCanaryConfig(t *testing.T) {
+	for _, c := range []Config{{CanaryShare: "10"}, {CanaryShare: "50", CandidateCollection: "docs-next"}, {CanaryShare: "ten", CandidateCollection: "docs-next"}} {
+		if _, err := New(c); err == nil {
+			t.Errorf("accepted %+v", c)
+		}
+	}
+	for _, share := range []string{"", "0", "10", "100"} {
+		if _, err := New(Config{CanaryShare: share, CandidateCollection: "docs-next"}); err != nil {
+			t.Errorf("share %q: %v", share, err)
 		}
 	}
 }
