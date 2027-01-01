@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling test-disaster
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-gateway-unique-keys test-graph test-knowledge
+DOCKER_TESTS := test-local-services test-local-s3 test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-gateway-unique-keys test-graph test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -46,6 +46,10 @@ test-chat-secrets:
 # Stubs of the cluster, OpenTofu and the Keycloak API.
 test-realm:
 	bash scripts/local/realm_test.sh
+
+# Only the S3 container, as a user who is not the owner of the image files; needs Docker.
+test-local-s3:
+	bash scripts/local/s3_test.sh
 
 # Cluster arguments per profile; no Docker needed.
 test-local-up:

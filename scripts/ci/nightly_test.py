@@ -42,6 +42,11 @@ class NightlyTest(unittest.TestCase):
         self.assertLessEqual({"talosctl", "kubectl", "helm"}, set(tools))
         self.assertIn("cache: false", self.text)
 
+    def test_checkout_is_not_shallow(self):
+        # make local pushes HEAD to the local Git storage, which rejects a shallow clone
+        step = re.search(r"- name: Checkout\n(?:        .*\n)+", self.text).group(0)
+        self.assertRegex(step, r"(?m)^          fetch-depth: 0$")
+
     def test_job_and_first_run_have_timeouts(self):
         self.assertRegex(self.text, r"(?m)^    timeout-minutes: \d+$")
         # SC-001: first run within 30 minutes, repeated within 10

@@ -461,6 +461,7 @@ ai-platform-config/
 │   │   ├── realm_test.sh                  # 003
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
+│   │   ├── s3_test.sh                     # 004
 │   │   ├── up.sh                          # 001
 │   │   └── up_test.sh                     # 002
 │   ├── models/                            # 008 · випуск моделей
