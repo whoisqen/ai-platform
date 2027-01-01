@@ -1,9 +1,11 @@
 -- Refuses a body that repeats a JSON key: Agent Router rewrites only the first occurrence (005 T023).
 local MAX_DEPTH, MAX_VALUES, MAX_KEY = 128, 1000000, 65536
+-- Totals of one body: Lua holds the keys beside the body, and unbounded they get Envoy killed for memory.
+local MAX_KEYS, MAX_KEY_BYTES = 100000, 8388608
 -- The body is read in windows, so a large body is not copied into one Lua string.
 local WINDOW = 1048576
 local ESCAPES = {['"']='"', ["\\"]="\\", ["/"]="/", b="\b", f="\f", n="\n", r="\r", t="\t"}
-local REPEATED = {}
+local REPEATED, TOO_MANY = {}, {}
 
 local function invalid() error("json", 0) end
 
@@ -164,11 +166,13 @@ local function scan(body)
   end
 
   -- One entry per open container: the set of its keys, or false for an array.
-  local open, depth, values = {}, 0, 0
+  local open, depth, values, keys, key_bytes = {}, 0, 0, 0, 0
 
   local function key()
     if peek() ~= '"' then invalid() end
     local name = str(true)
+    keys, key_bytes = keys + 1, key_bytes + #name
+    if keys > MAX_KEYS or key_bytes > MAX_KEY_BYTES then error(TOO_MANY, 0) end
     if open[depth][name] then error(REPEATED, 0) end
     open[depth][name] = true
     if peek() ~= ":" then invalid() end
@@ -179,7 +183,7 @@ local function scan(body)
   while true do
     local c, complete = peek(), true
     values = values + 1
-    if values > MAX_VALUES then invalid() end
+    if values > MAX_VALUES then error(TOO_MANY, 0) end
     if c == "{" or c == "[" then
       pos = pos + 1
       depth = depth + 1
@@ -232,8 +236,9 @@ end
 function envoy_on_request(handle)
   local ok, status, message = pcall(check, handle)
   if not ok then
-    local repeated = status == REPEATED
-    message = repeated and "The request repeats a key in a JSON object." or "The request body must be one JSON object."
+    message = "The request body must be one JSON object."
+    if status == REPEATED then message = "The request repeats a key in a JSON object." end
+    if status == TOO_MANY then message = "The request has too many JSON keys or values." end
     status = "400"
   end
   if status then

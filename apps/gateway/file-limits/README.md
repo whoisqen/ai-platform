@@ -10,7 +10,7 @@ The part of [file-limits.md](../../../specs/007-assistants-knowledge/contracts/f
 | Archives and executables | LibreChat by type; gateway by file name and data type (415) |
 | 200 000 tokens, history compression | LibreChat |
 
-Not checked anywhere: the duration of a video, pages inside a PDF, the 400 000 characters of all documents together, splitting of audio and packages, the knowledge base limits for owners. The gateway accepts requests up to 200 MiB (`../limits.yaml`), so files near 100 MB reach these checks. The memory and time the filter needs for such a request are not measured.
+Not checked anywhere: the duration of a video, pages inside a PDF, the 400 000 characters of all documents together, splitting of audio and packages, the knowledge base limits for owners. The gateway accepts requests up to 200 MiB (`../limits.yaml`), so files near 100 MB reach these checks. The filter copies and parses the whole body: with the 1 GiB limit of the gateway, repeated requests of one message of 150 MiB or more got Envoy killed for memory, and 100 MiB peaked at 990 MiB. Do not enable it before this is fixed. Its time is not measured.
 
 The filter is off until `../file-limits/values.yaml` is added to the value files of the gateway Application; no profile does that yet. Lua policies are already enabled in `platform/network/agent-router/values.yaml` (who may create them: its README). The script shares the `models` policy of `../chart/templates/lua.yaml` with the department label.
 

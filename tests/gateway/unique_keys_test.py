@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Repeated JSON keys (005 T023): apps/gateway/unique-keys.lua in a real Envoy. Needs docker and PyYAML."""
 
+import concurrent.futures
 import http.client
 import json
 import subprocess
@@ -16,6 +17,8 @@ PATH = "/v1/chat/completions"
 MIB = 1024 * 1024
 # The script reads the body in windows of this size.
 WINDOW = MIB
+# Totals of one body.
+MAX_KEYS = 100_000
 # Fields Agent Router rewrites or removes, and the one it routes by.
 REWRITTEN = ["cache_salt", "priority", "thinking_token_budget", "repetition_detection", "chat_template_kwargs",
              "reasoning_effort", "chat_template", "model"]
@@ -33,10 +36,10 @@ def start_envoy(test, lua, *later):
     listener = config["static_resources"]["listeners"][0]
     listener["per_connection_buffer_limit_bytes"] = 210 * MIB
     listener["filter_chains"][0]["filters"][0]["typed_config"]["http_filters"][1:1] = [lua_filter(s) for s in later]
-    # The same memory limit as the gateway in chart/values.yaml.
+    # The memory limit and worker count of the gateway chart, without swap.
     container = subprocess.run(
         ["docker", "run", "-d", "--rm", "-p", "127.0.0.1::8080", "--read-only", "--cap-drop", "ALL", "--memory", "1g",
-         image, "--config-yaml", json.dumps(config), "--log-level", "warn"],
+         "--memory-swap", "1g", image, "--config-yaml", json.dumps(config), "--concurrency", "2", "--log-level", "warn"],
         capture_output=True, encoding="utf-8", check=True,
     ).stdout.strip()
     test.addClassCleanup(subprocess.run, ["docker", "stop", container], capture_output=True, check=False)
@@ -61,6 +64,15 @@ def send(address, body, method="POST", headers=(), chunked=False):
         return response.status, response.read().decode()
     finally:
         connection.close()
+
+
+def keys_object(count, width):
+    """An object with `count` distinct keys of `width` digits."""
+    return b"{" + b",".join(b'"%0*d":0' % (width, i) for i in range(count)) + b"}"
+
+
+def with_large_string(obj):
+    return b'{"pad":"' + b"a" * (190 * MIB) + b'",' + obj[1:]
 
 
 def at_boundary(before, after):
@@ -170,6 +182,14 @@ class StrictTest(EnvoyTest):
         self.assertRefused('{"a":[' + "1," * 1_000_000 + "1]}")
         self.assertAllowed('{"a":[' + "1," * 900_000 + "1]}")
 
+    def test_bounded_key_bytes(self):
+        def keys(count):
+            return "{%s}" % ",".join('"%061440d":1' % i for i in range(count))
+
+        self.assertAllowed(keys(136))
+        self.assertRefused(keys(137))
+        self.assertRefused('{"a":[%s]}' % ",".join(keys(1) for _ in range(137)))
+
     def test_compressed_bodies(self):
         for value in ("gzip", "br", "zstd", "deflate", "GZIP", "identity, gzip", "gzip, identity", ""):
             self.assertRefused("{}", status=415, words="Compressed", headers={"Content-Encoding": value})
@@ -223,12 +243,58 @@ class LargeBodyTest(EnvoyTest):
         self.timed("base64", body.encode(), self.assertAllowed)
         self.timed("base64 with a duplicate", (body[:-1] + ',"model":"code"}').encode(), self.assertRepeated)
 
+    def test_many_long_keys_do_not_exhaust_memory(self):
+        # Without a bound on key bytes the second such request got Envoy killed at its memory limit.
+        body = ("{" + ",".join('"%0190d":1' % i for i in range(999_000)) + "}").encode()
+        for _ in range(3):
+            self.timed("long keys", body, self.assertRefused)
+        self.assertAllowed("{}")
+
     def test_many_escapes(self):
         line = "x = \\\"\u0456\\\"\\n" + "a" * 20
         body = '{"content":"' + line * (50 * MIB // len(line.encode())) + '"}'
         self.timed("dense escapes", body.encode(), self.assertAllowed)
         body = json.dumps({"content": "\u0456" * (8 * MIB)})
         self.timed("unicode escapes", body.encode(), self.assertAllowed)
+
+
+class MemoryTest(EnvoyTest):
+    """No body may get Envoy killed at the memory limit of the gateway, however often it comes."""
+
+    def assertSurvives(self, body, expected):
+        for attempt in range(4):
+            self.assertEqual(send(self.address, body)[0], expected, attempt)
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            for attempt in range(3):
+                got = [status for status, _ in pool.map(send, [self.address] * 2, [body] * 2)]
+                self.assertEqual(got, [expected] * 2, attempt)
+        self.assertAllowed("{}")
+
+    def test_many_long_keys(self):
+        self.assertSurvives(keys_object(999_000, 190), 400)
+
+    def test_large_string_and_many_short_keys(self):
+        self.assertSurvives(with_large_string(keys_object(999_000, 7)), 400)
+
+    def test_keys_are_counted_across_objects(self):
+        def split(count):
+            # Ten outer keys add to the inner ones.
+            inner = keys_object((count - 10) // 10, 6)
+            return b"{" + b",".join(b'"%d":' % i + inner for i in range(10)) + b"}"
+
+        self.assertAllowed(split(MAX_KEYS))
+        self.assertRefused(split(MAX_KEYS + 10), words="too many")
+        self.assertRefused(keys_object(MAX_KEYS + 1, 6), words="too many")
+
+    def test_heaviest_allowed_keys(self):
+        # Both totals reached at once, beside a string as large as a body may be.
+        self.assertSurvives(with_large_string(keys_object(MAX_KEYS - 1, 8 * MIB // MAX_KEYS)), 200)
+
+    def test_heaviest_allowed_values(self):
+        # Every value that is not a key: empty containers, then long distinct numbers.
+        self.assertSurvives(b'{"a":[' + b",".join([b"{}"] * 999_000) + b"]}", 200)
+        self.assertSurvives(b'{"a":[' + b",".join(b"1%0199d" % i for i in range(999_000)) + b"]}", 200)
+        self.assertSurvives(b'{"a":[' + b",".join([b'{"a":0}'] * (MAX_KEYS - 1)) + b"]}", 200)
 
 
 class ChainTest(EnvoyTest):
