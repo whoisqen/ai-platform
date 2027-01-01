@@ -1,6 +1,6 @@
 # mcp-servers
 
-MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Інструменти поки мають `calc`, `search`, `graph` і `actions` (лише на імітаціях). Програма `audit` веде журнал дій агента (не є MCP-сервером).
+MCP-сервери етапу 007: `search`, `graph`, `actions`, `calc`, `infra`. Кожен є окремою програмою в `cmd/`. Tools exist in `calc`, `search`, `graph`, `actions` (imitations only) and `infra`. Програма `audit` веде журнал дій агента (не є MCP-сервером).
 
 ## Перевірка токена
 
