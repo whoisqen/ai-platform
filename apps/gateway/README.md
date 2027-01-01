@@ -43,7 +43,7 @@ In `local` the check is off (there is no token flow yet): only the models of `ro
 Limitations:
 
 - `general` cannot pick the closed pool by group: `claimToHeaders` of Envoy Gateway does not support the array claim `groups`. Closed departments call `qwen-closed`.
-- With the check on, the only cluster clients of the gateway are the `librechat` pods (`librechat` namespace) on 8080; with it off there are none.
+- With the check on, the only cluster clients of the gateway are the `librechat` pods (`librechat` namespace) on 8080; with it off there are none, apart from the release test jobs while the canary release (`canary.yaml`) is installed.
 - Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
 
 ## Department label
