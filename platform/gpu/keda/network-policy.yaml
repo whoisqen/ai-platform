@@ -1,5 +1,5 @@
 # API server ports (6443) are not restricted by address: Cilium cannot select nodes with ipBlock.
-# Prometheus is not installed yet: the monitoring namespace and the prometheus label are assumptions.
+# Both ends of every direction are checked by tests/network/scaling_test.sh.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -1,6 +1,14 @@
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
 metadata:
+  name: models-cache
+  namespace: envoy-gateway-system
+spec:
+  concurrency: 2
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
   name: models
   namespace: envoy-gateway-system
 spec:

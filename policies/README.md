@@ -6,4 +6,4 @@ A profile adds image policy exceptions in `clusters/<profile>/image-policies.yam
 
 `make test-policy-profiles` signs images in a temporary registry and checks every profile (Docker, cosign and kyverno).
 
-`gateway/` allows `spec.lua` only in the `models` `EnvoyExtensionPolicy`, and `EnvoyProxy` objects only as `models`, both applied by Argo CD; the `gateway-admission` application of every profile installs it.
+`gateway/` allows `spec.lua` only in the `models` `EnvoyExtensionPolicy`, and `EnvoyProxy` objects only as `models` or `models-cache` (the semantic cache gateway, 005 T047), all applied by Argo CD; the `gateway-admission` application of every profile installs it.

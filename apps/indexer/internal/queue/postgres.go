@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS indexer_events (
 	last_error text,
 	UNIQUE (source, path)
 );
+ALTER TABLE indexer_events ADD COLUMN IF NOT EXISTS queued_at timestamptz NOT NULL DEFAULT now();
 CREATE TABLE IF NOT EXISTS indexer_documents (
 	source text NOT NULL,
 	path text NOT NULL,
@@ -118,6 +119,16 @@ func (p *Postgres) Enqueue(ctx context.Context, changes []Change) error {
 		return fmt.Errorf("enqueue events: %w", err)
 	}
 	return nil
+}
+
+// Lag reads the age of the oldest event.
+func (p *Postgres) Lag(ctx context.Context) (time.Duration, error) {
+	var seconds float64
+	err := p.pool.QueryRow(ctx, "SELECT COALESCE(EXTRACT(EPOCH FROM now() - min(queued_at)), 0)::double precision FROM indexer_events").Scan(&seconds)
+	if err != nil {
+		return 0, fmt.Errorf("read queue age: %w", err)
+	}
+	return time.Duration(seconds * float64(time.Second)), nil
 }
 
 const claim = `

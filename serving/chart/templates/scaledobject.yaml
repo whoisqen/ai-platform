@@ -143,9 +143,28 @@ spec:
         # the sum over all replicas cannot exceed the maximum, so cached blocks alone do not keep a model awake
         activationThreshold: {{ $max | quote }}
         ignoreNullValues: {{ $ignoreNull | quote }}
+    {{- with get (default (dict) .Values.demand) $name }}
+    # requests counted at the gateway (apps/gateway/metrics.yaml) wake a stopped model and keep it awake
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ $.Values.autoscaling.prometheusAddress }}
+        query: {{ .query | quote }}
+        # high enough never to add a second replica
+        threshold: "1000000000"
+        activationThreshold: "0"
+        ignoreNullValues: {{ $ignoreNull | quote }}
+    {{- end }}
     {{- range $crons }}
     - type: cron
       metadata:
         {{- toYaml . | nindent 8 }}
+    {{- end }}
+    {{- if .Values.autoscaling.nightShift }}
+    # any number of night shift markers asks for one replica, so a second launch adds no server
+    - type: kubernetes-workload
+      metadata:
+        podSelector: {{ printf "ai-platform/night-shift-pool=%s" (required "pool: required catalog field" .Values.pool) | quote }}
+        value: "1000"
     {{- end }}
 {{- end }}

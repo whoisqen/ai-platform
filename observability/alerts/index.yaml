@@ -1,0 +1,21 @@
+# Knowledge index alerts (007 T025); the metrics come from apps/indexer.
+groups:
+  - name: index
+    interval: 1m
+    rules:
+      - alert: index.lag
+        expr: max by (namespace) (indexer_lag_seconds) > 900
+        labels:
+          service: indexer
+        annotations:
+          summary: "The search index is more than 15 minutes behind its sources"
+          description: "Changes, deletions or revoked access have not reached the index. Not yet scraped on a cluster: unverified."
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/index-behind.md
+      - alert: index.mismatch
+        expr: max by (namespace) (indexer_reconcile_mismatch_ratio) > 0.005
+        labels:
+          service: indexer
+        annotations:
+          summary: "Nightly reconciliation found more than 0.5% of documents out of step"
+          description: "The index differed from documents or access rights before repair. Not yet scraped on a cluster: unverified."
+          runbook_url: https://github.com/whoisqen/ai-platform/blob/main/docs/runbooks/index-behind.md

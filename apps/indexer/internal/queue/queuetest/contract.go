@@ -162,6 +162,32 @@ func Contract(t *testing.T, open func(t *testing.T) queue.Store) {
 		}
 	})
 
+	t.Run("oldest pending event", func(t *testing.T) {
+		s := open(t)
+		age := func() time.Duration {
+			t.Helper()
+			got, err := s.Lag(ctx)
+			must(t, err)
+			return got
+		}
+		if got := age(); got != 0 {
+			t.Fatalf("empty queue lags %v", got)
+		}
+		must(t, s.Enqueue(ctx, []queue.Change{{Source: "docs", Path: "a.md", Target: "1", Priority: queue.Normal}}))
+		time.Sleep(50 * time.Millisecond)
+		// A newer change of the same document does not make the wait shorter.
+		must(t, s.Enqueue(ctx, []queue.Change{{Source: "docs", Path: "a.md", Target: "2", Priority: queue.Urgent}}))
+		if got := age(); got < 50*time.Millisecond || got > time.Minute {
+			t.Fatalf("lag %v", got)
+		}
+		event, err := s.Claim(ctx, time.Minute, queue.Normal)
+		must(t, err)
+		must(t, s.Done(ctx, *event, nil))
+		if got := age(); got != 0 {
+			t.Fatalf("finished queue lags %v", got)
+		}
+	})
+
 	t.Run("vector cache is keyed by model and version", func(t *testing.T) {
 		s := open(t)
 		must(t, s.SaveVectors(ctx, "m", "1", map[string][]float32{"h": {1.5, -2}}))

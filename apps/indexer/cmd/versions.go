@@ -1,0 +1,90 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/versions"
+)
+
+const (
+	versionsUsage = "usage: indexer versions switch <collection> | check | rollback [--accept-wider-access]"
+	acceptWider   = "--accept-wider-access"
+)
+
+func loadQuestions(file string) ([]versions.Question, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("read control questions: %w", err)
+	}
+	var questions []versions.Question
+	if err := json.Unmarshal(data, &questions); err != nil {
+		return nil, fmt.Errorf("parse control questions: %w", err)
+	}
+	for _, q := range questions {
+		if q.Text == "" || len(q.Groups) == 0 || q.Source == "" || q.Path == "" {
+			return nil, errors.New("a control question needs question, groups, source and path")
+		}
+	}
+	return questions, nil
+}
+
+// runVersions switches, checks or rolls back the alias that search reads.
+func runVersions(ctx context.Context, log *slog.Logger, args []string) error {
+	accepted := len(args) > 1 && args[len(args)-1] == acceptWider && args[0] != "check"
+	if accepted {
+		args = args[:len(args)-1]
+	}
+	switching := len(args) == 2 && args[0] == "switch"
+	if !switching && !(len(args) == 1 && (args[0] == "check" || args[0] == "rollback")) {
+		return errors.New(versionsUsage)
+	}
+	var missing []error
+	need := func(name, fallback string) string {
+		value, err := env(name, fallback)
+		missing = append(missing, err)
+		return value
+	}
+	database := need("DATABASE_URL", "")
+	qdrant := &versions.Qdrant{
+		URL: need("QDRANT_URL", ""), APIKey: os.Getenv("QDRANT_API_KEY"),
+		EmbeddingsURL: need("EMBEDDINGS_URL", ""), EmbeddingsKey: os.Getenv("EMBEDDINGS_API_KEY"),
+	}
+	alias := need("QDRANT_ALIAS", "documents")
+	file := need("VERSIONS_QUESTIONS", "")
+	if err := errors.Join(missing...); err != nil {
+		return err
+	}
+	questions, err := loadQuestions(file)
+	if err != nil {
+		return err
+	}
+	pool, err := pgxpool.New(ctx, database)
+	if err != nil {
+		return errors.New("invalid DATABASE_URL")
+	}
+	defer pool.Close()
+	records, err := versions.NewPostgres(ctx, pool)
+	if err != nil {
+		return err
+	}
+	manager := &versions.Manager{Alias: alias, Aliases: qdrant, Records: records, Retriever: qdrant, Contents: qdrant, AcceptWider: accepted, Questions: questions, Now: time.Now}
+	switch args[0] {
+	case "switch":
+		score, err := manager.Switch(ctx, args[1])
+		if err == nil {
+			log.Info("switched", "alias", alias, "collection", args[1], "score", score)
+		}
+		return err
+	case "rollback":
+		return manager.Rollback(ctx)
+	}
+	return manager.Check(ctx)
+}

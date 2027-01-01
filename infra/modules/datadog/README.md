@@ -16,6 +16,7 @@
 | `scale.model_not_ready` | one monitor and three downtimes outside 07:50-19:00 on working days | `kubernetes_state.deployment.replicas_ready` |
 | `model.waiting` | one | `vllm.num_requests.waiting` |
 | `model.cache_hit_ratio` | two, tagged `signal:agent` and `signal:chat` | `vllm.prefix_cache.hits` and `vllm.prefix_cache.queries` |
+| `index.lag`, `index.mismatch` | one each | `indexer.lag_seconds`, `indexer.reconcile_mismatch_ratio` |
 | `scale.second_replica_not_ready` | one monitor and three downtimes outside 10:00-17:00 on working days | `kubernetes_state.deployment.replicas_ready` |
 | `cost.budget_50`, `cost.budget_80`, `cost.budget_100` | one each | `pool_cost.month_usd` |
 | `cost.forecast` | one | `pool_cost.month_forecast_usd` |
@@ -73,6 +74,10 @@ Cost alerts:
 - the night-shift KEDA exception is missing, so a night shift notifies;
 - it alerts per Deployment, not per model; wildcards in the `IN` filter are not verified;
 - the downtime hides `qwen-closed` and `qwen-code` running 07:00-07:30, and any pool running in working hours on a holiday.
+
+`index.lag`, `index.mismatch`:
+
+- the indexer has no chart and nothing scrapes it yet, so the monitors are blind and the metric names are unverified.
 
 Загалом:
 

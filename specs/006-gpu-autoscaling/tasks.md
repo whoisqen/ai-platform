@@ -26,7 +26,7 @@
 - [x] T006 [US1] Написати тести розкладу, свят, літнього часу й заборони трафіку до прогріву в `tests/scaling/schedule_test.py`
 - [x] T007 [US1] Описати робочі години й свята в `serving/schedule.yaml`
 - [x] T008 [US1] Створити розклад KEDA для пулів у `serving/chart/templates/scaledobject.yaml`. While `canaryHold` is set on a release (008 T015), its minimum is one replica, also in night schedules
-- [ ] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
+- [x] T009 [US1] Створити завдання прогріву кешу й контрольного запиту в `serving/warmup/`
 - [x] T010 [US1] Додати алерт про неготову модель у `observability/alerts/models.yaml`
 - [x] T028 [US1] Alert on a workday when DeepSeek has fewer than two ready replicas from 10:00 to 17:00, in `observability/alerts/models.yaml`
 
@@ -36,9 +36,9 @@
 
 **Independent Test**: Подати навантаження на симулятор: 0 → N → 0 без втрачених запитів.
 
-- [ ] T011 [US2] Написати тест навантаження 0 → N → 0, роботи без Datadog і нічних запитів до закритого пулу, DeepSeek і `qwen-code` у `tests/scaling/scale_test.js`
+- [x] T011 [US2] Написати тест навантаження 0 → N → 0, роботи без Datadog і нічних запитів до закритого пулу, DeepSeek і `qwen-code` у `tests/scaling/scale_test.js`
 - [x] T012 [US2] Додати правила черги, зайнятих місць, KV-кешу й поведінку без Prometheus у `serving/chart/templates/scaledobject.yaml`. While `canaryHold` is set on a release (008 T015), its minimum is one replica, also in night schedules
-- [ ] T013 [US2] Рахувати запити до вимкненої моделі на шлюзі в `apps/gateway/metrics.yaml`
+- [x] T013 [US2] Рахувати запити до вимкненої моделі на шлюзі в `apps/gateway/metrics.yaml`
 - [ ] T014 [US2] Якщо в закритому пулі або пулі коду немає готових реплік, направляти їхні запити на `qwen-shared`; уночі ця модель є запасною й для DeepSeek; у `apps/gateway/night-routes.yaml`
 - [x] T015 [US2] Задати межі: 4 репліки Qwen на пул і 4 DeepSeek у `serving/catalog/`
 
@@ -59,15 +59,15 @@
 
 **Independent Test**: Запустити форму від імені `gpu-operators` і перевірити вимкнення після вказаного часу.
 
-- [ ] T020 [US4] Написати тести прав і завершення зміни в `tests/scaling/night_shift_test.py`
+- [x] T020 [US4] Написати тести прав і завершення зміни в `tests/scaling/night_shift_test.py`
 - [ ] T021 [US4] Встановити Argo Workflows із входом через Keycloak у `platform/automation/argo-workflows/`
 - [ ] T022 [US4] Створити форму з вибором пулів, часу й ціною в `platform/automation/night-shift/template.yaml`
 - [ ] T023 [US4] Утримувати пули ввімкненими через под-мітку й правило KEDA в `platform/automation/night-shift/`
-- [ ] T024 [US4] Записувати, хто й навіщо запустив зміну, у `platform/automation/night-shift/audit.yaml`
+- [x] T024 [US4] Записувати, хто й навіщо запустив зміну, у `platform/automation/night-shift/audit.yaml`
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T025 Описати ручне ввімкнення пулу в `docs/runbooks/gpu-pools.md`
+- [x] T025 Описати ручне ввімкнення пулу в `docs/runbooks/gpu-pools.md`
 
 ## Phase 8: Перевірка на Nebius
 

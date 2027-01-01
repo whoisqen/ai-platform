@@ -14,6 +14,7 @@ results:
     result: pass
     resources:
       - envoy-gateway-system/models
+      - envoy-gateway-system/models-cache
   - policy: restrict-envoyproxy
     isValidatingPolicy: true
     kind: EnvoyProxy

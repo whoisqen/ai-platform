@@ -95,6 +95,21 @@ jobs:
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
+      # the chart is downloaded from GitHub releases, so only on changes that affect it
+      - name: Verify Cluster Autoscaler chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/gpu/cluster-autoscaler tests/scaling/nodes_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Cluster Autoscaler is unchanged, check skipped" ;;
+            1) make test-nodes ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
       # чарт із kedacore.github.io, тому лише коли змінено KEDA, її тест, політику образів або версії інструментів
       - name: Verify KEDA chart
         env:

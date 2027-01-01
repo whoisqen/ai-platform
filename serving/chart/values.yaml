@@ -48,6 +48,9 @@ runtimeClassName: ""
 nodeSelector: {}
 tolerations: []
 
+# department system prompts that fill the KV cache before traffic; printed by serving/warmup/render.py
+warmupPrompts: []
+
 # KEDA ScaledObject on the schedule and the request queue; needs KEDA, Prometheus and replicas.min >= 1 or scheduled starts
 autoscaling:
   enabled: false
@@ -65,9 +68,14 @@ autoscaling:
   scaleDownSeconds: 300
   # 006 US2.3: a replica stops after 30 minutes without requests outside the schedule
   cooldownSeconds: 1800
+  # keep one replica while a "Night shift" marker pod of the pool exists (006 T023)
+  nightShift: false
 
 # filled by serving/schedule.yaml passed as a values file
 schedule: {}
+
+# filled by apps/gateway/metrics.yaml passed as a values file
+demand: {}
 
 # порожній список забороняє весь вхідний трафік
 network:

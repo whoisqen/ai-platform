@@ -24,6 +24,10 @@ Question sets, grading rules, the judge and the test result format of stage 008.
 
 Every set has the 20 questions required by the spec (FR-002). This is still less than the scope in `specs/008-model-release/plan.md`: there are no sets for `product`, `marketing`, `hr`, `accounting` and `management`, `development` has only the code set, and 100 code tasks and 150 questions are not reached.
 
+## Semantic cache set
+
+`sets/semantic-cache.jsonl` (stage 005, T045) is not a release set. The first line holds the acceptance thresholds, fixed before any measurement: no false hit, and at least 30% of the paraphrases answered from the cache. Each further line is a pair: a cached question and its answer, a later question and its correct answer, and `expect`. A `miss` pair has a similar question with a different answer (`trap` names the difference); a `hit` pair is a paraphrase. Pairs are in English and in Ukrainian, because the upstream negation guard covers English only. Saved tokens are reported, without a threshold. All data is made up.
+
 ## Names in the result
 
 `run_id`, versions, the judge's model, version and prompt version, roles, sets, `question_id` and `metric` are 1 to 64 characters: Latin letters, digits, `.`, `_`, `-`; the first character is a letter or a digit. Values with `/` or `:` are rejected; the only exception is `judge.model`, which may carry a repository owner (`owner/name`).

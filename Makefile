@@ -5,9 +5,9 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 .PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster test-demo test-load test-chaos
+CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling
 DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-knowledge
-NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog
+NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
 INFRA_TESTS := $(filter test-infra%,$(TEST_TARGETS))
@@ -139,6 +139,14 @@ test-load:
 test-load-script:
 	python3 -B tests/load/workday_test.py
 
+# Loads a running platform (BASE_URL, PROMETHEUS_URL), so it is not part of test or checks-test; see tests/scaling/README.md.
+test-scaling:
+	mise exec -- k6 run tests/scaling/scale_test.js
+
+# Offline: scale_test.js with short stages against a local stub; k6 comes from PATH.
+test-scaling-script:
+	python3 -B tests/scaling/scale_script_test.py
+
 # Deletes one pod of the running local cluster under load; COMPONENT and timings are in tests/chaos/README.md.
 test-chaos:
 	mise exec -- tests/chaos/component_stop_test.sh
@@ -217,7 +225,10 @@ test-gateway:
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/routing_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/reasoning_mode_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/semantic_cache_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/department_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/demand_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/night_routes_test.py
 
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
@@ -242,6 +253,14 @@ test-network:
 	python3 -m venv $(NETWORK_VENV)
 	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(NETWORK_VENV)/bin/python -B tests/network/default_deny_test.py
+
+SCALING_NETWORK_VENV := .local/venv-scaling-network
+
+# Offline directions of the scaling services (006 T005); the model policy needs helm, live probes need AIP_LIVE=1.
+test-scaling-network:
+	python3 -m venv $(SCALING_NETWORK_VENV)
+	$(SCALING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	AIP_LIVE= PATH="$(CURDIR)/$(SCALING_NETWORK_VENV)/bin:$$PATH" bash tests/network/scaling_test.sh
 
 ACCESS_VENV := .local/venv-access
 
@@ -329,6 +348,7 @@ test-trace:
 MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
 SCHEDULE_VENV := .local/venv-schedule
+NIGHT_SHIFT_VENV := .local/venv-night-shift
 ALERTS_VENV := .local/venv-alerts
 RELEASE_VENV := .local/venv-release
 
@@ -396,6 +416,16 @@ test-schedule:
 	$(SCHEDULE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(SCHEDULE_VENV)/bin/python -B tests/scaling/schedule_test.py
 
+# Downloads the chart from GitHub releases; AIP_LIVE=1 adds KWOK checks on the local cluster.
+test-nodes:
+	tests/scaling/nodes_test.sh
+
+# Needs helm on PATH.
+test-night-shift:
+	python3 -m venv $(NIGHT_SHIFT_VENV)
+	$(NIGHT_SHIFT_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(NIGHT_SHIFT_VENV)/bin/python -B tests/scaling/night_shift_test.py
+
 # promtool бере з PATH.
 test-alerts:
 	python3 -m venv $(ALERTS_VENV)
@@ -455,7 +485,7 @@ test-neo4j:
 NEO4J_TEST_IMAGE := docker.io/library/neo4j:5.26.35-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
 
 # Builds the graph with the indexer and reads it through the graph server; stops only what it started.
-test-knowledge:
+test-knowledge: test-leaks
 	NEO4J_TEST_IMAGE="$(NEO4J_TEST_IMAGE)" python3 -B tests/knowledge/graph_test.py
 
 CHAT_VENV := .local/venv-chat
@@ -487,6 +517,11 @@ test-mcp-servers:
 # AIP_CONTAINER=1 adds PostgreSQL in Docker, the collector and the archive job.
 test-agent-audit:
 	python3 -B tests/agent/audit_test.py
+
+# Offline: real servers against fakes; needs Go and openssl. index_test.py runs only with INDEXER_TEST_DATABASE_URL.
+test-leaks:
+	python3 -B tests/knowledge/leak_test.py
+	python3 -B tests/knowledge/index_test.py
 
 # Builds the actions server and drives its drafts and confirmations against the imitations.
 test-actions:

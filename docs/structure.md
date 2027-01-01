@@ -197,7 +197,9 @@ ai-platform-config/
 │   │   │   ├── premerge.yaml              # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   └── night-shift/                   # 006
+│   │       ├── admission.yaml             # 006
 │   │       ├── audit.yaml                 # 006
+│   │       ├── rbac.yaml                  # 006
 │   │       └── template.yaml              # 006
 │   ├── data/                              # 001 · бази, диски, копії
 │   │   ├── backup/                        # 004
@@ -262,10 +264,13 @@ ai-platform-config/
 │   │   ├── night-routes.yaml              # 006
 │   │   ├── queue.yaml                     # 005
 │   │   ├── routes.yaml                    # 005
+│   │   ├── semantic-cache.yaml            # 005
 │   │   └── tracing.yaml                   # 008
 │   ├── indexer/                           # 007 · індексація документів і граф
 │   │   ├── cmd/                           # 007
-│   │   │   └── main.go                    # 007
+│   │   │   ├── main.go                    # 007
+│   │   │   ├── metrics.go                 # 007
+│   │   │   └── versions.go                # 007
 │   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
 │   │       ├── connectors/                # 007
@@ -354,6 +359,9 @@ ai-platform-config/
 │   │       ├── service.yaml               # 005
 │   │       └── scaledobject.yaml          # 006
 │   ├── warmup/                            # 006
+│   │   ├── README.md                      # 006
+│   │   ├── render.py                      # 006 · department prompts for the warm-up
+│   │   └── warmup.py                      # 006
 │   ├── weights/                           # 005
 │   ├── README.md                          # 005
 │   ├── prices.yaml                        # 006
@@ -390,6 +398,7 @@ ai-platform-config/
 │   │   │   ├── backup_test.yaml               # 004
 │   │   │   ├── cache_test.yaml                # 005
 │   │   │   ├── platform_test.yaml             # 004
+│   │   │   ├── index_test.yaml                # 007
 │   │   │   ├── models_test.yaml               # 006
 │   │   │   ├── requirements.txt               # 004
 │   │   │   ├── model_not_ready_test.yaml      # 006
@@ -486,6 +495,8 @@ ai-platform-config/
 │   ├── e2e/                               # 002
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
+│   │   ├── demand_test.py                 # 006
+│   │   ├── night_routes_test.py           # 006
 │   │   ├── fallback_test.py               # 005
 │   │   ├── reasoning_mode_test.py         # 005
 │   │   ├── render.py                      # 005
@@ -507,6 +518,7 @@ ai-platform-config/
 │   │   ├── cluster_images_test.sh         # 001
 │   │   └── verify_test.sh                 # 001
 │   ├── knowledge/                         # 007
+│   │   ├── harness.py                     # 007 · shared fakes of the knowledge tests
 │   │   ├── graph_test.py                  # 007
 │   │   ├── index_test.py                  # 007
 │   │   └── leak_test.py                   # 007
@@ -558,6 +570,7 @@ ai-platform-config/
 │   │   ├── metrics_test.py                # 006
 │   │   ├── night_shift_test.py            # 006
 │   │   ├── nodes_test.sh                  # 006
+│   │   ├── scale_script_test.py           # 006 · offline run of scale_test.js
 │   │   ├── scale_test.js                  # 006
 │   │   └── schedule_test.py               # 006
 │   ├── secrets/                           # 003
@@ -573,6 +586,7 @@ ai-platform-config/
 │   │   ├── backup-stale.md                # 004
 │   │   ├── disaster-recovery.md           # 009
 │   │   ├── gpu-idle.md                    # 004
+│   │   ├── index-behind.md                # 007
 │   │   ├── gpu-pools.md                   # 006
 │   │   ├── infra-apply.md                 # 002
 │   │   ├── local.md                       # 001

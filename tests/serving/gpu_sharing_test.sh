@@ -29,6 +29,7 @@ context: {window: 8000}
 cache: {format: auto, offload: false}
 gpu: {count: 1, memoryGiB: 6}
 inputs: [$([ "$name" = whisper ] && echo audio || echo text)]
+$([ "$name" != whisper ] || echo "limits: {audioMB: 25}")
 YAML
 done
 cp "$root/serving/catalog/prod/qwen-shared.yaml" "$work/qwen-shared.yaml"
