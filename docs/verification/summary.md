@@ -10,8 +10,8 @@ GitHub keeps run logs for a limited time, so a link older than that shows only t
 
 | Group | met | not met | not measured |
 | --- | --- | --- | --- |
-| Local | 7 | 6 | 27 |
-| Prod code | 16 | 0 | 1 |
+| Local | 6 | 6 | 28 |
+| Prod code | 14 | 0 | 3 |
 | Nebius | 0 | 0 | 26 |
 
 ## 001 Cluster foundation
@@ -19,7 +19,7 @@ GitHub keeps run logs for a limited time, so a link older than that shows only t
 | Criterion | Target | Group | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | 001 SC-001 | First `make local` within 30 minutes, repeated within 10 | Local | not met | The latest [nightly 53120781804](https://github.com/whoisqen/ai-platform/actions/runs/53120781804) on `0b095fa` failed in `make local` (S3 bucket creation). An earlier [nightly 52491222994](https://github.com/whoisqen/ai-platform/actions/runs/52491222994) on `038ba05` took 2 min 18 s and 7 s. |
-| 001 SC-002 | Profile `ci` fits a GitHub runner | Local | met | [cluster-ci 53196630513](https://github.com/whoisqen/ai-platform/actions/runs/53196630513) (`de47442`) created the cluster on `ubuntu-24.04`, built the changed images and delivered the commit. |
+| 001 SC-002 | Profile `ci` fits a GitHub runner | Local | met | [cluster-ci 53196630513](https://github.com/whoisqen/ai-platform/actions/runs/53196630513) (`de47442`) created the cluster on `ubuntu-24.04`, built the changed images and delivered the commit; sizes are in the `ci` rows of [local-resources.md](../local-resources.md). |
 | 001 SC-003 | No image is built during `make local` | Local | not met | [up.sh](../../scripts/local/up.sh) builds `local-model` for profiles other than `ci` when neither the registry nor Docker has it. |
 | 001 SC-004 | Memory and disk recorded for every profile | Local | not met | [local-resources.md](../local-resources.md) says `local-lite` is not measured. |
 | 001 SC-005 | OpenTofu module and adapter tests pass without a cloud account | Prod code | met | [infra 53206213908](https://github.com/whoisqen/ai-platform/actions/runs/53206213908) for the modules, [checks 53206213915](https://github.com/whoisqen/ai-platform/actions/runs/53206213915) for the adapter, both on `7337ce3`. |
@@ -35,7 +35,7 @@ GitHub keeps run logs for a limited time, so a link older than that shows only t
 | --- | --- | --- | --- | --- |
 | 002 SC-001 | Rollback within 10 minutes | Local | not measured | [delivery.md](../delivery.md): the live measurement has not been run. |
 | 002 SC-002 | A manual change is reverted within 5 minutes | Local | not measured | CI runs the drift test without a live cluster. |
-| 002 SC-003 | All four image policy cases checked automatically | Local | met | [checks 52867198259](https://github.com/whoisqen/ai-platform/actions/runs/52867198259) (`d0812ef`) ran the signature test with signed and unsigned images and the profile test. These steps run only when policies or tools change. |
+| 002 SC-003 | All four image policy cases checked automatically | Local | met | [checks 52867198259](https://github.com/whoisqen/ai-platform/actions/runs/52867198259) (`d0812ef`) ran the signature and profile tests (they run only when policies or tools change); [checks 53206213915](https://github.com/whoisqen/ai-platform/actions/runs/53206213915) (`7337ce3`) ran the [public image cases](../../policies/images/tests/public/kyverno-test.yaml). |
 | 002 SC-004 | Pull request check within 20 minutes | Local | not met | The `checks` job of [checks 53202486581](https://github.com/whoisqen/ai-platform/actions/runs/53202486581) (`b266fd5`) took 20 min 18 s. |
 | 002 SC-005 | `prod` manifests pass schemas and policies | Prod code | met | [manifests 53206214115](https://github.com/whoisqen/ai-platform/actions/runs/53206214115) on `7337ce3`. |
 | 002 SC-006 | Protection of `main` is described in code | Prod code | met | [infra 53206213908](https://github.com/whoisqen/ai-platform/actions/runs/53206213908) tested [the GitHub module](../../infra/modules/github/tests/github.tftest.hcl). Applying it is not covered. |
@@ -97,7 +97,7 @@ GitHub keeps run logs for a limited time, so a link older than that shows only t
 | 006 SC-002 | KWOK adds and removes nodes in a separate test | Local | not measured | No recorded run of the KWOK part. |
 | 006 SC-003 | The form turns pools on and off at the given time | Local | not measured | Only offline rendering of the night shift. |
 | 006 SC-004 | Schedule tested a year ahead | Prod code | met | [checks 53206213915](https://github.com/whoisqen/ai-platform/actions/runs/53206213915) ran [schedule_test.py](../../tests/scaling/schedule_test.py). |
-| 006 SC-005 | Replica limits match the catalog | Prod code | met | [checks 53206213915](https://github.com/whoisqen/ai-platform/actions/runs/53206213915) ran the same tests, which compare the rendered limits. |
+| 006 SC-005 | Replica limits match the catalog | Prod code | not measured | Tests compare rendered limits with the catalog for DeepSeek and the local simulator only, not for every pool. |
 | 006 SC-006 | Models ready by 08:00 for five working days | Nebius | not measured | Needs Nebius; no report. |
 | 006 SC-007 | An empty server is removed within 15 minutes | Nebius | not measured | Needs Nebius; no report. |
 
@@ -120,11 +120,11 @@ GitHub keeps run logs for a limited time, so a link older than that shows only t
 
 | Criterion | Target | Group | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| 008 SC-001 | A degraded version fails the check | Local | met | [checks 53206213915](https://github.com/whoisqen/ai-platform/actions/runs/53206213915) ran [compare_test.py](../../scripts/models/compare_test.py) on recorded result files, not on a live model. |
+| 008 SC-001 | A degraded version fails the check | Local | not measured | [compare_test.py](../../scripts/models/compare_test.py) blocks constructed degraded result fixtures; no model version was run. |
 | 008 SC-002 | Canary share between 8% and 12% | Local | not measured | The split is computed from rendered routes, not measured on a running gateway. |
 | 008 SC-003 | Automatic rollback within 2 minutes | Local | not measured | No timed run. |
 | 008 SC-004 | Thresholds and process are tested | Prod code | met | [checks 53206213915](https://github.com/whoisqen/ai-platform/actions/runs/53206213915) ran the release tests. |
-| 008 SC-008 | No run without approval, after a new commit or for a fork | Prod code | met | [checks 53206213915](https://github.com/whoisqen/ai-platform/actions/runs/53206213915) ran [premerge_test.py](../../tests/release/premerge_test.py) with a stubbed GitHub API. |
+| 008 SC-008 | No run without approval, after a new commit or for a fork | Prod code | not measured | [premerge_test.py](../../tests/release/premerge_test.py) uses a stubbed GitHub API and evaluation, not the simulator. |
 | 008 SC-005 | A degraded real model gets no employee requests | Nebius | not measured | Needs Nebius; no report. |
 | 008 SC-006 | Full release of a new Qwen version without downtime | Nebius | not measured | Needs Nebius; no report. |
 | 008 SC-007 | The judge agrees with human grades on at least 90% of 50 answers | Nebius | not measured | Needs Nebius; no report. |
