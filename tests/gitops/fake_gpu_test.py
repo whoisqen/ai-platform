@@ -73,6 +73,14 @@ class FakeGpuTest(unittest.TestCase):
         ports = [port["port"] for rule in spec["egress"] for port in rule["ports"]]
         self.assertEqual(sorted(ports), [53, 53, 6443], json.dumps(spec))
 
+    def test_the_live_job_runs_when_its_cluster_pins_or_command_change(self):
+        # The job takes the cluster pins from up.sh and the test command from the Makefile.
+        workflow = yaml.safe_load((REPO / ".github/workflows/checks.yml").read_text(encoding="utf-8"))
+        (detect,) = [s for s in workflow["jobs"]["fake-gpu"]["steps"] if s.get("id") == "changes"]
+        (line,) = [line for line in detect["run"].splitlines() if "git diff --quiet" in line]
+        watched = line.split(" -- ")[1].split(" || ")[0].split()
+        self.assertLessEqual({"scripts/local/up.sh", "Makefile"}, set(watched))
+
 
 if __name__ == "__main__":
     unittest.main()

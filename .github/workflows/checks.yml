@@ -341,7 +341,7 @@ jobs:
           base=HEAD^1
           if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
           changed=0
-          git diff --quiet "$base" HEAD -- platform/gpu/fake-gpu platform/gpu/gpu-operator/values.yaml serving/chart serving/catalog/prod/qwen-shared.yaml tests/serving/gpu_sharing_test.sh .github/workflows/checks.yml mise.toml mise.lock || changed=$?
+          git diff --quiet "$base" HEAD -- platform/gpu/fake-gpu platform/gpu/gpu-operator/values.yaml serving/chart serving/catalog/prod/qwen-shared.yaml tests/serving/gpu_sharing_test.sh .github/workflows/checks.yml scripts/local/up.sh Makefile mise.toml mise.lock || changed=$?
           case "$changed" in
             0) echo "fake GPU, serving chart, its test and tool versions unchanged, check skipped" ;;
             1) echo "run=true" >>"$GITHUB_OUTPUT" ;;
