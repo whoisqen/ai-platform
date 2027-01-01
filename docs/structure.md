@@ -645,6 +645,7 @@ ai-platform-config/
 │   ├── postmortem-template.md             # 004
 │   ├── secrets.md                         # 003
 │   ├── structure.md                       # 001
+│   ├── task-status.md                     # 009 · what each unticked task still needs
 │   └── threat-model.md                    # 003
 ├── .gitignore
 ├── .pre-commit-config.yaml
