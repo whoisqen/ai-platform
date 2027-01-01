@@ -64,7 +64,7 @@ local answers with a recorded transcript: `python3 -I -B apps/librechat/chart/fi
 
 ## Profiles
 
-Only `local` installs the chart (`clusters/local/apps/librechat.yaml`), at `https://assistant.localhost:8443`; `scripts/local/chat-secrets.sh` creates its Secrets. The gateway admits the chat there without a token check (`chatWithoutAuth`). Not run on a cluster.
+Only `local` installs the chart (`clusters/local/apps/librechat.yaml`), at `https://assistant.localhost:8443`; `scripts/local/chat-secrets.sh` creates its Secrets. The gateway admits the chat there without a token check (`chatWithoutAuth`).
 
 The chart needs:
 
