@@ -5,7 +5,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 .PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster test-demo test-load test-chaos
+CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-disaster
 DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
@@ -146,6 +146,14 @@ test-chaos:
 # Offline: the same script with a fake kubectl and a fake load.
 test-chaos-script:
 	python3 -B tests/chaos/component_stop_script_test.py
+
+# Deletes the local cluster and restores it from Git and the S3 copy; settings are in tests/disaster/README.md.
+test-disaster:
+	mise exec -- tests/disaster/full_test.sh
+
+# Offline: checks of the same script; no live cluster is touched.
+test-disaster-script:
+	python3 -B tests/disaster/full_script_test.py
 
 # Локальні Git-сховище та реєстр; кластер не потрібен.
 test-local-services:

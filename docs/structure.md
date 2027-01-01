@@ -492,6 +492,8 @@ ai-platform-config/
 │   ├── cost/                              # 009
 │   │   └── no_block_test.py               # 009
 │   ├── disaster/                          # 009
+│   │   ├── README.md                      # 009
+│   │   ├── full_script_test.py            # 009
 │   │   └── full_test.sh                   # 009
 │   ├── e2e/                               # 002
 │   │   └── demo_test.sh                   # 002
