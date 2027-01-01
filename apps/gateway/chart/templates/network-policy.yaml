@@ -10,7 +10,7 @@ spec:
       gateway.envoyproxy.io/owning-gateway-name: models
   policyTypes: [Ingress, Egress]
   ingress:
-    # Quality and pre-merge jobs (platform/automation/model-tests) are the only admitted in-cluster callers.
+    # In-cluster callers: quality and pre-merge jobs (platform/automation/model-tests) and the chat.
     - from:
         - namespaceSelector:
             matchLabels:
@@ -18,6 +18,13 @@ spec:
           podSelector:
             matchLabels:
               ai-platform/job: model-tests
+        # Department chat (apps/librechat).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: librechat
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat
       ports:
         - {protocol: TCP, port: 8080}
   egress:

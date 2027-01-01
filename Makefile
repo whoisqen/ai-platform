@@ -39,6 +39,10 @@ test-local-pins:
 test-bootstrap-secrets:
 	bash scripts/local/bootstrap_secrets_test.sh
 
+# Stubs of the cluster and OpenTofu.
+test-chat-secrets:
+	bash scripts/local/chat_secrets_test.sh
+
 # Stubs of the cluster, OpenTofu and the Keycloak API.
 test-realm:
 	bash scripts/local/realm_test.sh

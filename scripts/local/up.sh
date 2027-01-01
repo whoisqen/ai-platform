@@ -398,6 +398,10 @@ if [[ $profile != ci ]]; then
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" generate
     stage Keycloak realm
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/realm.sh"
+    if [[ $profile == local ]]; then
+      stage chat secrets
+      PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/chat-secrets.sh"
+    fi
     stage addresses and test accounts
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" summary
   fi
