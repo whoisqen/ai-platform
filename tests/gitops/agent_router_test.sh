@@ -173,9 +173,10 @@ for rule in route["spec"]["rules"]:
     check(endpoint["port"] == svc["spec"]["ports"][0]["port"], f"{model}: Service port")
 check(models == ["local-chat", "local-simulator"], f"route models: {models}")
 
-# Envoy: one replica, ClusterIP with a fixed name.
+# Envoy: two replicas (005 T011), ClusterIP with a fixed name.
 proxy = one(gateway, "EnvoyProxy")["spec"]["provider"]["kubernetes"]
-check(proxy["envoyDeployment"]["replicas"] == 1, "expected one Envoy replica")
+check(proxy["envoyDeployment"]["replicas"] == 2, "expected two Envoy replicas")
+check(proxy["envoyPDB"] == {"minAvailable": 1}, "expected a disruption budget of one")
 envoy_service = proxy["envoyService"]
 check(envoy_service["type"] == "ClusterIP", "the Envoy Service must be ClusterIP")
 listener = one(gateway, "Gateway")["spec"]["listeners"][0]
