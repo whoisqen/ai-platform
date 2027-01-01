@@ -180,12 +180,12 @@ class FullTest(unittest.TestCase):
             '{"local/keycloak-db":"old-db","local/keycloak-admin":"old-admin",'
             '"local/user-test-developers":"old-dev","local/user-test-hr":"old-hr"}')
 
-    def run_script(self, confirm="ai-platform-local", **extra):
+    def run_script(self, confirm="ai-platform-local", flags=(), **extra):
         env = {"PATH": f"{self.bin}:{os.environ['PATH']}", "FAKE_DIR": str(self.root),
                "HOME": str(self.root), **extra}
         if confirm is not None:
             env["AIP_DISASTER_CONFIRM"] = confirm
-        result = subprocess.run(["bash", str(self.repo / "tests/disaster/full_test.sh")],
+        result = subprocess.run(["bash", *flags, str(self.repo / "tests/disaster/full_test.sh")],
                                 env=env, capture_output=True, text=True, timeout=60)
         events = self.root / "events"
         self.events = events.read_text().splitlines() if events.exists() else []
@@ -301,6 +301,13 @@ class FullTest(unittest.TestCase):
         for value in ("old-admin", "old-db", "old-hr", "reader-secret", "token-openbao"):
             self.assertNotIn(value, result.stdout + result.stderr + self.report)
         self.assertEqual(list((self.repo / ".local/disaster").rglob("*.snap")), [])
+
+    def test_shell_tracing_does_not_print_secrets(self):
+        result = self.run_script(flags=("-x",))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        key = base64.b64encode(b"k" * 32).decode()
+        for value in (key, "old-admin", "old-db", "reader-secret", "token-openbao"):
+            self.assertFalse(value in result.stdout + result.stderr, "a secret reached the trace")
 
     def test_a_failed_recreation_is_reported(self):
         result = self.run_script(FAKE_UP_STATUS="1")

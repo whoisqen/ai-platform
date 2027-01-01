@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Deletes the local cluster keeping S3, restores it from Git and the copy, and times every step (009 US2, SC-002).
 set -euo pipefail
+# an inherited trace would print the unseal key, tokens and passwords
+set +x
 umask 077
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
