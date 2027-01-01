@@ -97,7 +97,7 @@ Limitations:
 - Prompt and index versions: the `x-prompt-version` and `x-index-version` request headers, mapped in `platform/network/agent-router/values.yaml`. No client sends them yet, and the gateway does not check their values.
 - `x-conversation-id` becomes `session.id`, the key a rating can be matched on (008 T019).
 - Message content capture is off. In the Agent Router v1.3.0 source this also keeps error response bodies out of traces; not checked at runtime, and to be rechecked on upgrade.
-- Client-controlled text still reaches traces with capture off: `stop` sequences, the request model name, the `conversation` id of `/v1/responses`, the embeddings `encoding_format` and the three headers above are copied as sent. Settle this before enabling.
+- Client-controlled text still reaches traces with capture off: `stop` sequences, the request model name, the `conversation` id of `/v1/responses`, the embeddings `encoding_format`, the three headers above and the W3C `tracestate` header (sent with a valid `traceparent`) are copied as sent. So is a client-chosen request id: vLLM 0.36.0 builds the response id (`gen_ai.response.id`) from the `request_id` body field or the `X-Request-Id` header. Settle this before enabling.
 - The chart refuses to render tracing unless `env` selects `gen_ai` and turns message content capture off.
 - Enabling needs `enabled: true` in `tracing.yaml`, the Secret `langfuse-gateway` in `envoy-gateway-system` and Langfuse ingress from the Envoy pods.
 
