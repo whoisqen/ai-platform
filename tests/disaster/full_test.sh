@@ -168,7 +168,7 @@ record_paths() {
   echo local/dr-control
   echo local/keycloak-db
   echo local/keycloak-admin
-  for name in $(sed -n 's/^  - username: //p' "$repo/clusters/local/users.yaml"); do echo "local/user-$name"; done
+  sed -n 's/^  - username: //p' "$repo/clusters/local/users.yaml" | while read -r name; do echo "local/user-$name"; done
 }
 
 secret_digest() { # token path
