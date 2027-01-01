@@ -427,6 +427,7 @@ ai-platform-config/
 │   ├── checks/                            # 001 · перевірки репозиторію
 │   │   ├── gpu-budget.py                  # 005
 │   │   ├── disaster_runbook_test.py       # 009
+│   │   ├── stage_summary_test.py          # 009
 │   │   ├── infra_policy.py                # 001
 │   │   ├── infra_policy.rego              # 001
 │   │   ├── infra_policy_test.py           # 001
