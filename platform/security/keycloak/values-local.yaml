@@ -1,3 +1,15 @@
-# Local: plain HTTP on localhost through port-forward, no proxy.
-hostname: http://localhost:8080
-proxyHeaders: ""
+# Local: HTTPS through the platform gateway; the port is part of the token issuer.
+hostname: https://keycloak.localhost:8443
+proxyHeaders: xforwarded
+route:
+  hostname: keycloak.localhost
+
+# Assumptions for a 15 GiB computer, not measured.
+resources:
+  requests: {cpu: 100m, memory: 512Mi}
+  limits: {cpu: "2", memory: 1Gi}
+database:
+  size: 1Gi
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "1", memory: 256Mi}

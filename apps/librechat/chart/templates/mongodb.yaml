@@ -38,7 +38,7 @@ spec:
       containers:
         - name: mongodb
           image: {{ .Values.images.mongodb | quote }}
-          args: [mongod, --bind_ip_all]
+          args: {{ concat (list "mongod" "--bind_ip_all") .Values.mongodbArgs | toJson }}
           ports:
             - {name: mongodb, containerPort: 27017}
           env:

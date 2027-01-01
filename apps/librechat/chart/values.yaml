@@ -11,6 +11,13 @@ issuer: https://keycloak.invalid/realms/platform
 issuerEgress:
   cidrs: []
   port: 443
+# Hostname of the HTTPRoute on the platform gateway; empty means no route.
+route:
+  hostname: ""
+# ConfigMap with ca.crt of a private issuer certificate; empty means public roots only.
+extraCA: ""
+# Extra arguments of mongod.
+mongodbArgs: []
 # The model gateway.
 gatewayUrl: http://models.envoy-gateway-system.svc:8080/v1
 

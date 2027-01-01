@@ -125,7 +125,17 @@ platform_secrets() {
       --from-literal=token-url=$keycloak/token \
       --from-literal=api-url=$keycloak/userinfo \
       --from-literal=jwks-url=$keycloak/certs >/dev/null
-  [[ $profile != local ]] || qdrant_secret
+  if [[ $profile == local ]]; then
+    qdrant_secret
+    # the platform gateway accepts routes only from labelled namespaces
+    gateway_namespace keycloak
+    gateway_namespace librechat
+  fi
+}
+
+gateway_namespace() {
+  kubectl create namespace "$1" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl label namespace "$1" ai-platform/gateway-access=true --overwrite >/dev/null
 }
 
 # random API keys of the vector index, created once and kept only in the cluster
@@ -388,6 +398,10 @@ if [[ $profile != ci ]]; then
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" generate
     stage Keycloak realm
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/realm.sh"
+    if [[ $profile == local ]]; then
+      stage chat secrets
+      PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/chat-secrets.sh"
+    fi
     stage addresses and test accounts
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" summary
   fi

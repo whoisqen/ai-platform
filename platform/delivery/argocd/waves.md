@@ -14,7 +14,9 @@
 | 8 | `external-secrets`, `gateway-admission` | `external-secrets` стежить за простором імен `postgres`; `gateway-admission` needs the CRDs of `kyverno` |
 | 9 | `openbao` | Мережеві правила відкривають його лише для подів External Secrets |
 | 10 | `loki`, `grafana` | Спостережуваність; `grafana` читає `prometheus` |
-| 11 | `qdrant` | Vector index of spec 007, only in `local`; last, so its failure holds back nothing |
+| 11 | `qdrant` | Vector index of spec 007, only in `local`; its failure holds back only the chat demo |
+| 12 | `keycloak` | Sign-in of the chat demo, only in `local`; needs `postgres` and `ingress` |
+| 14 | `librechat` | Department chat, only in `local`; needs `keycloak` and the model gateway |
 
 ## Applications of other profiles
 
