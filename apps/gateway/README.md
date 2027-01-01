@@ -1,6 +1,6 @@
 # Model gateway
 
-A single Envoy replica managed by Agent Router (`platform/network/agent-router/`). The route is chosen by the `model` field of the request; the list is in `routes.yaml`. Namespace and release: `envoy-gateway-system`, `gateway`.
+Two Envoy replicas managed by Agent Router (`platform/network/agent-router/`). The route is chosen by the `model` field of the request; the list is in `routes.yaml`. Namespace and release: `envoy-gateway-system`, `gateway`.
 
 ```bash
 helm template gateway apps/gateway/chart -n envoy-gateway-system -f apps/gateway/chart/values-local.yaml -f apps/gateway/routes.yaml
@@ -100,7 +100,7 @@ Limitations:
 
 - `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`. The `x-department` header of the label below is set after the route is chosen, so it cannot select a salt as it is; no other path is implemented or tested.
 - The fields set by the gateway rely on the filter of [Repeated JSON keys](#repeated-json-keys); without it a client's repeated key overrides them.
-- The concurrency limit counts upstream connections per Envoy replica and is approximate. Waiting counts against the request timeout, so a long queue ends in a timeout error.
+- The concurrency limit counts upstream connections per Envoy replica and is approximate: with two replicas up to twice `maxConcurrent` requests of `reasoning` can run. Waiting counts against the request timeout, so a long queue ends in a timeout error.
 - A request is held in memory, so only a few of the largest size fit the 1 GiB limit at once. A request above the retry buffer of Envoy is not expected to be repeated on the fallback model. Neither is verified on a live cluster.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
 
@@ -130,7 +130,7 @@ Off by default (`semantic-cache.yaml`, decision in [research.md](../../specs/005
 
 A request with `x-reasoning: on`, without the mark or without the department goes to the model directly, and the router does not cache requests with tools or tool results. If the router or the cache gateway fails, `models` retries the model directly.
 
-**Invalidation on reindex**: `indexRevision` in `semantic-cache.yaml` is part of every cache key. Change it, sync and check that the routers loaded it whenever the document index is rebuilt (a new embedding model, collection or source list). This is a manual step: the indexer emits no reindex event. Ordinary document updates do not change it; such entries live until their TTL.
+**Invalidation on reindex**: `indexRevision` in `semantic-cache.yaml` is part of every cache key. Change it, sync and check that the routers loaded it whenever the document index is rebuilt (a new embedding model, collection or source list). This is a manual step: the indexer emits no reindex event. `indexer versions switch` and `rollback` ([indexer](../indexer/README.md#index-versions)) also change the index that search reads: after either one set a value that was not used before. Ordinary document updates do not change it; such entries live until their TTL.
 
 The calling service sets both headers. It must send the mark only when the answer uses no access-restricted document and no personal data: the gateway cannot tell. A client with a valid token can set them too, which affects only the cache of its own department. The stage 007 chat does not send them yet, so every request bypasses the cache.
 
@@ -165,7 +165,7 @@ curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completion
 
 Verified live by the request from `tests/e2e/demo_test.sh` (host port 18443) for `local-chat` and `local-simulator`.
 
-Not there yet: two replicas, fair queueing between departments. The token check, the department routes and everything under "Resilience and load" are not verified on a live cluster.
+Two replicas run in every profile, on different nodes where possible, with a disruption budget of one; not verified on a live cluster. Not there yet: fair queueing between departments ([research.md](../../specs/005-model-serving/research.md), T011). The token check, the department routes and everything under "Resilience and load" are not verified on a live cluster.
 
 ## Layout
 

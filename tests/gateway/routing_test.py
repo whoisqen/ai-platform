@@ -200,6 +200,25 @@ class DirectAccessTest(unittest.TestCase):
                 self.assertNotIn("network", yaml.safe_load(path.read_text()), path.name)
 
 
+class ReplicaTest(unittest.TestCase):
+    """Two Envoy replicas of the model gateway, apart where possible (005 T011)."""
+
+    OWNER = {"gateway.envoyproxy.io/owning-gateway-name": "models"}
+
+    def test_every_profile_runs_two_replicas(self):
+        for docs in [gateway.render(), gateway.local()]:
+            (proxy,) = gateway.kind(docs, "EnvoyProxy")
+            kubernetes = proxy["spec"]["provider"]["kubernetes"]
+            self.assertEqual(kubernetes["envoyDeployment"]["replicas"], 2)
+            self.assertEqual(kubernetes["envoyPDB"], {"minAvailable": 1})
+            # Preferred, not required: a one node cluster still runs both.
+            affinity = kubernetes["envoyDeployment"]["pod"]["affinity"]["podAntiAffinity"]
+            (term,) = affinity["preferredDuringSchedulingIgnoredDuringExecution"]
+            self.assertNotIn("requiredDuringSchedulingIgnoredDuringExecution", affinity)
+            self.assertEqual(term["podAffinityTerm"], {
+                "topologyKey": "kubernetes.io/hostname", "labelSelector": {"matchLabels": self.OWNER}})
+
+
 def egress(docs):
     found = []
     for policy in gateway.kind(docs, "NetworkPolicy"):

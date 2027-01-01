@@ -4,6 +4,7 @@
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -329,6 +330,20 @@ class Audit(unittest.TestCase):
         self.assertEqual(record["data"]["submitter"], "{{workflow.labels.json}}")
         self.assertEqual(record["data"]["reason"], "why")
         self.assertEqual(set(record["data"]), {"submitter", "reason", "pools", "until", "cost", "workflow"})
+
+
+class Readmes(unittest.TestCase):
+    def test_argo_workflows_has_a_readme(self):
+        self.assertTrue((ARGO / "README.md").is_file())
+
+    def test_relative_links_resolve(self):
+        for readme in (NIGHT_SHIFT / "README.md", ARGO / "README.md"):
+            with self.subTest(str(readme.relative_to(ROOT))):
+                self.assertTrue(readme.is_file())
+                for link in re.findall(r"\]\(([^)\s]+)\)", readme.read_text(encoding="utf-8")):
+                    target = link.split("#")[0]
+                    if target and "://" not in target:
+                        self.assertTrue((readme.parent / target).exists(), link)
 
 
 if __name__ == "__main__":
