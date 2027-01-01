@@ -327,6 +327,11 @@ test-serving-network:
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	PATH="$(CURDIR)/$(ACCESS_VENV)/bin:$$PATH" tests/network/serving_test.sh
 
+test-assistants-network:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	PATH="$(CURDIR)/$(ACCESS_VENV)/bin:$$PATH" tests/network/assistants_test.sh
+
 test-gpu-sharing:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt

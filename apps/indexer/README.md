@@ -104,6 +104,10 @@ With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minut
 
 `doc_id` (`<source>/<path>`), `source`, `path`, `heading`, `text`, `groups`, `owner`, `modified_at`, `stale`, `model`, `model_version`. Search (T018) filters by `groups`. Each point has two named vectors: `dense` (the embedding, cosine) and `text` (sparse keyword terms of the heading and text, IDF applied by Qdrant). A collection created without them must be deleted; a new tokenizer version (`lexical.Version`) indexes every document again, so an index built before this change fills the new collection.
 
+## Network
+
+`network-policy.yaml` (namespace `indexer`, label `app.kubernetes.io/name: indexer`) allows only DNS, Qdrant and Neo4j, and no ingress. No chart applies it yet. PostgreSQL, the embedding model, Git sources and the metrics scrape are closed until they have a deployment or an address.
+
 ## Not done yet
 
 - No chart.

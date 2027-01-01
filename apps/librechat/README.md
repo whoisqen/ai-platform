@@ -39,13 +39,15 @@ No profile installs the chart. It needs:
 - `Secret` `librechat`: `creds-key`, `creds-iv`, `jwt-secret`, `jwt-refresh-secret`, `session-secret`, `oidc-client-secret`, `mongo-uri` (`mongodb://<user>:<password>@librechat-mongodb:27017/LibreChat?authSource=admin`) and `gateway-api-key` (any value until 005 T012).
 - `Secret` `librechat-mongodb`: `username`, `password`.
 - Deployments of `mcp-search` and `mcp-calc` in namespace `mcp`; there is no chart for them yet.
-- Network rules on the other side: the Keycloak ingress for namespace `librechat`, and the gateway ingress for these pods.
+- A way in for browsers: an HTTPRoute and a Cilium rule for the gateway identity on port 3080. Until then no cluster traffic reaches the chat.
+- The gateway with its token check on: only then does it accept these pods.
 - `issuerEgress.cidrs` in the profile: the addresses of the issuer, closed by default.
 - An HTTPS issuer address that both the browser and the pods can reach: LibreChat refuses HTTP issuers, so the local Keycloak at `http://localhost:8080` cannot be used as it is.
 
 ## Check
 
 - `make test-chat-config`: render, limits, token passing, policies, backup jobs.
+- `make test-assistants-network`: allowed and denied network directions.
 - `make test-restore-mongo` (needs Docker): dump and restore of MongoDB.
 
 Checked once in throwaway containers with read-only roots and no capabilities: LibreChat v0.8.7 loaded the rendered configuration, connected to MongoDB, answered `/health` and offered only the OpenID login.

@@ -165,12 +165,18 @@ KEYCLOAK = {to("keycloak", 8080, **{"app.kubernetes.io/name": "keycloak"})}
 CACHE_PORTS = range(8081, 8086)
 CACHE = {to(OWN, port, **{OWNER: "models-cache"}) for port in CACHE_PORTS}
 
+# With the token check only the chat may connect; without it no cluster pod may.
+CHAT = [{"from": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "librechat"}},
+                   "podSelector": {"matchLabels": {"app.kubernetes.io/name": "librechat"}}}],
+         "ports": [{"protocol": "TCP", "port": 8080}]}]
+
 prod = DNS | CONTROLLER | KEYCLOAK | {server(n) for n in ("deepseek", "qwen-closed", "qwen-shared")}
 for file, want in [("gateway.yaml", prod),
                    ("gateway-local.yaml", DNS | CONTROLLER | {server("local-chat"), server("local-simulator")}),
                    ("gateway-cache.yaml", prod | CACHE)]:
     spec = policies(load(WORK / file))["envoy-models"]
-    expect(f"cluster pods -> gateway ({file})", bool(spec["ingress"]), False)
+    expect(f"gateway ingress differs from its clients ({file})",
+           spec["ingress"] != ([] if file == "gateway-local.yaml" else CHAT), False)
     exactly(f"gateway ({file})", destinations(spec), want)
     expect(f"semantic cache gateway exists ({file})", "envoy-models-cache" in policies(load(WORK / file)),
            file == "gateway-cache.yaml")

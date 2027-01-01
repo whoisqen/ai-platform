@@ -144,6 +144,14 @@ The manifest needs a read-only files volume, a writable `/tmp` (`emptyDir`, 2 Gi
 | `MCP_CALC_FILES_DIR` | Каталог завантажених таблиць, лише для `calc` |
 | `MCP_ACTIONS_IMITATIONS` | `1` turns on the imitations, only for `actions` |
 
+## Network
+
+`network-policy.yaml` covers `search`, `graph` and `calc` in namespace `mcp` (pod label `app.kubernetes.io/name: mcp-<name>`). No chart applies it yet.
+
+- `search` and `calc` accept the chat on 8080; nothing reaches `graph`, which has no configured client.
+- All three reach DNS and Keycloak; `search` also Qdrant, `graph` also Neo4j.
+- Closed: the embedding and reranker endpoints of `search` (no address in this repository), and `actions`, `infra` and `audit`, which have no namespace or labels yet.
+
 ## Тести
 
 ```sh

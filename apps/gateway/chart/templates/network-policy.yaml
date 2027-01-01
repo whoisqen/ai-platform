@@ -1,5 +1,5 @@
 {{- if not .Values.canaryOnly }}
-# Envoy Gateway creates the Envoy pods in the controller namespace; other cluster pods cannot reach them.
+# Envoy Gateway creates the Envoy pods in the controller namespace; of other cluster pods only those named below reach them.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -9,7 +9,21 @@ spec:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-name: models
   policyTypes: [Ingress, Egress]
+  {{- if .Values.auth.enabled }}
+  # The chat is the only cluster client (007 T004), and only while the token check is on.
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: librechat
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat
+      ports:
+        - {protocol: TCP, port: {{ .Values.port }}}
+  {{- else }}
   ingress: []
+  {{- end }}
   egress:
     - to:
         - namespaceSelector:

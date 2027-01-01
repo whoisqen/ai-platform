@@ -74,6 +74,7 @@ apps/<назва>/
 ├── cmd/                  # точки входу
 ├── internal/             # код і модульні тести
 ├── chart/                # чарт сервісу
+├── network-policy.yaml   # directions of a service that has no chart yet
 ├── go.mod                # лише сервіси на Go
 ├── go.sum                # лише сервіси на Go
 ├── Dockerfile
