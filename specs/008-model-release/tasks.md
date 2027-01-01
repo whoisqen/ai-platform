@@ -61,7 +61,7 @@
 
 **Independent Test**: Знайти запис відповіді й перевірити три версії.
 
-- [ ] T017 [US4] Написати тест трьох версій і оцінки працівника в `tests/release/trace_test.py`
+- [x] T017 [US4] Написати тест трьох версій і оцінки працівника в `tests/release/trace_test.py`
 - [ ] T018 [US4] Записувати версії моделі, промпту й індексу в Langfuse: `apps/gateway/tracing.yaml`
 - [ ] T019 [US4] Передавати оцінку «погано» з LibreChat у Langfuse: `apps/librechat/feedback/`
 - [x] T020 [US4] Описати додавання питання до набору в `docs/runbooks/quality-feedback.md`
