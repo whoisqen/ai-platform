@@ -153,3 +153,37 @@ With a second hop the model gateway has no cache filter at all. A request reache
 **Not verified**: Anything on a live cluster; streaming and replayed answers through both gateways; whether the router keeps `chat_template_kwargs` and `priority` when it re-encodes a request; whether Agent Router adds anything to the cache gateway's Envoy; the chart and image of v0.5.0; its embedding model on Ukrainian and its download without internet access; whether the router keeps prompts out of its logs and metrics.
 
 **Open**: The router is not deployed by this repository (chart, pinned images, Kyverno signature policy, its ingress rule). Qwen accepts traffic only from the model gateway, so its catalog entry needs an ingress rule for `models-cache` before the cache is enabled. The stage 007 indexer emits no reindex event, so the index revision is raised by hand. The stage 007 chat does not send the mark yet.
+
+### Queue by department, `cache_salt` and two replicas (T011)
+
+Checked on 2026-12-31 by reading the sources of [Agent Router v1.3.0](https://github.com/envoyproxy/ai-gateway/tree/v1.3.0) (commit `d63bb19f`), [vLLM v0.36.0](https://github.com/vllm-project/vllm/tree/v0.36.0) (commit `770a0d5e`) and [Gateway API Inference Extension v1.6.2](https://github.com/kubernetes-sigs/gateway-api-inference-extension/tree/v1.6.2) (commit `50872e06`). Nothing was run against these sources.
+
+**Queue by department**: Agent Router has none.
+
+- No queue or fairness setting was found in its route API. `QuotaPolicy` is a token quota that refuses with 429, not a queue, and FR-007 excludes quotas.
+- The Envoy circuit breaker holds waiting requests (`maxPendingRequests`) with no notion of a department.
+- vLLM `priority` orders requests inside one replica by a number (lower first). It is not fair sharing between departments.
+- A route can point to an `InferencePool`, but such a rule takes exactly one backend and cannot mix it with `AIServiceBackend`, so the DeepSeek to Qwen fallback would not fit the same rule. Inference Extension v1.6.2 names a fairness header (`x-gateway-inference-fairness-id`); the endpoint picker that would act on it is a further component and was not evaluated.
+
+So FR-009 is not met by configuring Agent Router alone. The choice between an endpoint picker and a separate queue in front of the gateway belongs to T021.
+
+**`cache_salt`**: passes through. Agent Router does not interpret the field: for an OpenAI backend it edits the original request body, so other fields are kept, and `bodyMutation` sets or removes it. vLLM accepts a non-empty string of at most 128 characters without `@`, `/`, `\` or NUL.
+
+**Two replicas**: the model gateway runs two Envoy replicas, preferably on different nodes, with a disruption budget of one. Envoy limits are counted per replica, so twice the `reasoning` concurrency limit can now run (T053).
+
+**Not verified**: scheduling, rollout and conversation affinity with two replicas on a live cluster.
+
+### Thinking mode of Qwen4-35B-A3B (T050)
+
+Checked on 2026-12-31 by reading the sources of [vLLM v0.36.0](https://github.com/vllm-project/vllm/tree/v0.36.0) (commit `770a0d5e`), the pinned version. Nothing was run. The checkpoint files could not be read: Hugging Face is not reachable from the session that did this check.
+
+**On the server side** (`vllm/renderers/qwen4.py`, `vllm/parser/qwen4.py`, `vllm/config/model.py`):
+
+- For the architecture `Qwen4MoeForConditionalGeneration` vLLM selects the `qwen4` tokenizer mode by itself. The prompt is then built by the checkpoint's own encoder, and a Jinja chat template is refused.
+- A request switches the mode with `chat_template_kwargs`. The parser assumes thinking is on by default; the encoder's own default is in the checkpoint. `enable_thinking: false` turns it off; `thinking` is accepted as the same switch and wins over `enable_thinking`.
+- Inside `chat_template_kwargs`, `reasoning_effort` `off` or `none` also turns thinking off in the `qwen4` parser, and `none` reaches the encoder as `off`. The top-level request field accepts `none`, not `off`.
+- vLLM passes the encoder only the arguments its `apply_chat_template` declares by name. Any other is dropped without an error.
+
+**Gateway**: `routes.yaml` sends `enable_thinking: false` on `general` and `qwen-closed`, `true` with the `x-reasoning: on` header and on fallback from DeepSeek, and removes `reasoning_effort` from the body. These are the switches the server expects, so no change is made.
+
+**Not verified**: the architecture of the pinned checkpoint, and that its encoder declares `enable_thinking`. If it does not, the model keeps thinking while the parser assumes it does not, and the reasoning is returned as the answer. Before the first rollout, render a request with `enable_thinking: false` with the pinned tokenizer (vLLM `/tokenize` accepts `chat_template_kwargs`): the prompt is expected to end with an empty `<think></think>` block (an assumption about the unread encoder).

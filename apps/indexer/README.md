@@ -102,6 +102,8 @@ indexer versions check                # morning run; fails if the current versio
 indexer versions rollback             # within 7 days of the switch
 ```
 
+After `switch` or `rollback`, set an unused `indexRevision` for the gateway's [semantic cache](../gateway/README.md), even while the cache is off.
+
 **Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text. `rollback` and `switch` refuse a collection that holds a document the current one lacks, or lets more groups read it. After checking the difference a person may add `--accept-wider-access`, for example when the current version lost documents. The check compares documents and groups, not text removed inside a document. Without an alias, `switch` compares with the last recorded version; only the very first switch is not compared.
 
 | Variable | Meaning |
