@@ -113,6 +113,12 @@
 
 - `code` now targets DeepSeek, which supersedes `qwen-code` as its model. The `qwen-code` entry, the `code` pool and the `qwen-shared` fallback to it remain in the contract, schedule, alerts and Datadog; whether to retire the pool or keep it as a fallback is undecided.
 
+### Repeated JSON keys at the gateway (T023)
+
+**Decision**: A Lua script of our own in the `models` `EnvoyExtensionPolicy` refuses a request body that repeats a JSON key or exceeds its limits.
+
+**Why own code**: Agent Router v1.3.0 rewrites only the first occurrence of a key, and no declarative setting of it or of Envoy Gateway that rejects repeated keys was found. Limits and measurements are in [the gateway README](../../apps/gateway/README.md).
+
 ### Semantic cache: evaluation of vLLM Semantic Router (T044)
 
 Evaluated on 2026-12-31 by reading the sources of [vLLM Semantic Router v0.5.0](https://github.com/vllm-project/semantic-router/tree/v0.5.0) (commit `c7973f0a`, Apache-2.0), [Envoy Gateway v1.10.1](https://github.com/envoyproxy/gateway/tree/v1.10.1) and [Agent Router v1.3.0](https://github.com/envoyproxy/ai-gateway/tree/v1.3.0). Nothing was run.
