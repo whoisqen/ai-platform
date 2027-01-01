@@ -263,6 +263,10 @@ test-admin-rights:
 test-admin-runbook:
 	python3 -B tests/access/admin_runbook_test.py
 
+# Offline: docs/threat-model.md names only existing paths and targets.
+test-threat-model:
+	python3 -B tests/access/threat_model_test.py
+
 test-priorities:
 	python3 -m venv $(ACCESS_VENV)
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
@@ -540,6 +544,10 @@ test-infra-envs:
 test-infra-apply:
 	tests/ci/infra_apply_test.sh
 
+# The local apply script of the prod states with a stub OpenTofu; runs in infra.yml.
+test-infra-timed-apply:
+	tests/cluster/infra_timed_apply_test.sh
+
 test-talos-prod:
 	./tests/cluster/talos_prod_test.sh
 
@@ -643,3 +651,7 @@ test-network-policies:
 # Offline; AIP_LIVE=1 logs in to the local cluster with KUBECONFIG and TALOSCONFIG.
 test-admin-access:
 	tests/access/admin_access_test.sh
+
+# Offline: restore-check.sh with stub tools and the weekly workflow; the restore itself is 004 T018.
+test-restore-check:
+	bash tests/ci/restore_check_test.sh
