@@ -54,9 +54,48 @@ type sourceConfig struct {
 	Groups     []string            `json:"groups"`
 	PathGroups map[string][]string `json:"path_groups"`
 	Owner      string              `json:"owner"`
+	Space      string              `json:"space"`
+	Project    string              `json:"project"`
+	// TokenEnv and UserEnv name environment variables, so no secret is in the file.
+	TokenEnv string `json:"token_env"`
+	UserEnv  string `json:"user_env"`
 	// Service marks the code of one service, Records marks CRM, helpdesk or Jira exports; both build the graph.
 	Service string `json:"service"`
 	Records bool   `json:"records"`
+}
+
+var (
+	spaceID    = regexp.MustCompile(`^[0-9]+$`)
+	projectKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+)
+
+// remote builds a connector of a system reached over HTTP.
+func remote(c sourceConfig) (connectors.Connector, error) {
+	// Their paths are record ids, so access is set for the whole source.
+	if len(c.Groups) == 0 {
+		return nil, errors.New("needs groups; path_groups do not apply")
+	}
+	if err := connectors.CheckBaseURL(c.URL); err != nil {
+		return nil, err
+	}
+	api := connectors.API{BaseURL: c.URL, Token: os.Getenv(c.TokenEnv)}
+	if api.Token == "" {
+		return nil, errors.New("needs token_env naming a set variable")
+	}
+	if c.UserEnv != "" {
+		if api.User = os.Getenv(c.UserEnv); api.User == "" {
+			return nil, errors.New("user_env names an unset variable")
+		}
+	}
+	switch {
+	case c.Type == "confluence" && spaceID.MatchString(c.Space):
+		return &connectors.Confluence{API: api, Space: c.Space}, nil
+	case c.Type == "jira" && projectKey.MatchString(c.Project):
+		return &connectors.Jira{API: api, Project: c.Project}, nil
+	case c.Type == "crm" || c.Type == "helpdesk":
+		return &connectors.Records{API: api}, nil
+	}
+	return nil, errors.New("confluence needs a numeric space and jira a project key")
 }
 
 func loadSources(file, cacheDir string) ([]pipeline.Source, error) {
@@ -110,12 +149,18 @@ func loadConfig(file, cacheDir string) ([]pipeline.Source, []graph.Source, error
 		}
 		source := pipeline.Source{Name: c.Name, Groups: c.Groups, PathGroups: c.PathGroups, Owner: c.Owner}
 		switch {
+		case c.Type == "confluence" || c.Type == "jira" || c.Type == "crm" || c.Type == "helpdesk":
+			connector, err := remote(c)
+			if err != nil {
+				return nil, nil, fmt.Errorf("source %s: %w", c.Name, err)
+			}
+			source.Connector, source.Tickets = connector, c.Type == "helpdesk"
 		case c.Type == "files" && c.Root != "":
 			source.Connector = &connectors.Files{Root: c.Root}
 		case c.Type == "git" && c.URL != "" && c.Branch != "":
 			source.Connector = &connectors.Git{URL: c.URL, Branch: c.Branch, Dir: filepath.Join(cacheDir, c.Name+".git")}
 		default:
-			return nil, nil, fmt.Errorf("source %s: needs type files with root, or type git with url and branch", c.Name)
+			return nil, nil, fmt.Errorf("source %s: needs type files with root, git with url and branch, or confluence, jira, crm or helpdesk", c.Name)
 		}
 		sources = append(sources, source)
 		built, ok, err := graphSource(c, cacheDir)
@@ -135,6 +180,8 @@ func graphSource(c sourceConfig, cacheDir string) (graph.Source, bool, error) {
 		return graph.Source{}, false, nil
 	}
 	switch {
+	case c.Type != "files" && c.Type != "git":
+		return graph.Source{}, false, fmt.Errorf("source %s: only files and git sources build the graph", c.Name)
 	case c.Service != "" && c.Records:
 		return graph.Source{}, false, fmt.Errorf("source %s: set service or records, not both", c.Name)
 	// The graph has no per-path access, so one list covers the whole source.
@@ -206,9 +253,11 @@ func env(name, fallback string) (string, error) {
 	return "", fmt.Errorf("%s is required", name)
 }
 
-func untilNight(now time.Time) time.Duration {
+func untilNight(now time.Time) time.Duration { return untilHour(now, nightHour) }
+
+func untilHour(now time.Time, hour int) time.Duration {
 	now = now.UTC()
-	next := time.Date(now.Year(), now.Month(), now.Day(), nightHour, 0, 0, 0, time.UTC)
+	next := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, time.UTC)
 	if !next.After(now) {
 		next = next.AddDate(0, 0, 1)
 	}
@@ -256,6 +305,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return fmt.Errorf("create cache directory: %w", err)
 	}
 	sources, graphs, err := loadConfig(config, cacheDir)
+	if err != nil {
+		return err
+	}
+	summary, err := loadSummaryConfig(os.Getenv, collection)
 	if err != nil {
 		return err
 	}
@@ -350,6 +403,15 @@ func run(ctx context.Context, log *slog.Logger) error {
 		})
 	}
 	every("removed sources", indexer.PurgeRemoved)
+	if summary != nil {
+		var tickets []string
+		for _, source := range sources {
+			if source.Tickets {
+				tickets = append(tickets, source.Name)
+			}
+		}
+		workers.Go(func() { runSummaries(ctx, summary, indexer, qdrant, tickets, log) })
+	}
 	workers.Go(func() {
 		reconcileNightly(ctx, &reconcile.Reconciler{Indexer: indexer, Index: vectors, Now: time.Now}, measured, log)
 	})

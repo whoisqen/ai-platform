@@ -176,13 +176,33 @@ locals {
   }
 }
 
+# the routes of platform/monitoring/alertmanager: night pages always reach the on-call person
+locals {
+  night_signals = ["gpu", "pool-schedule"]
+  # these rules fire in working hours only, so they never need a ticket
+  day_signals = ["model", "second-replica"]
+
+  routed_monitors = merge(
+    {
+      for key, m in local.monitors : key => merge(m, {
+        route   = contains(local.night_signals, m.signal) ? "night-page" : "on-call"
+        targets = var.notification_targets
+      })
+    },
+    {
+      for key, m in local.monitors : "${key}_ticket" => merge(m, { route = "jira", targets = var.jira_targets })
+      if !contains(concat(local.night_signals, local.day_signals), m.signal)
+    },
+  )
+}
+
 resource "datadog_monitor" "this" {
-  for_each = local.monitors
+  for_each = local.routed_monitors
 
   name    = each.value.name
   type    = "query alert"
   query   = each.value.query
-  message = "${each.value.summary}\nRunbook: ${local.runbooks}/${each.value.runbook}\n${join(" ", var.notification_targets)}"
+  message = "${each.value.summary}\nRunbook: ${local.runbooks}/${each.value.runbook}\n${join(" ", each.value.targets)}"
 
   monitor_thresholds {
     critical = each.value.critical
@@ -194,7 +214,7 @@ resource "datadog_monitor" "this" {
 
   tags = concat(
     ["managed_by:opentofu", "alert:${each.value.name}", "signal:${each.value.signal}"],
-    contains(["gpu", "pool-schedule"], each.value.signal) ? ["night_page:true"] : [],
+    each.value.route == "night-page" ? ["night_page:true"] : ["route:${each.value.route}"],
   )
 }
 
@@ -284,6 +304,92 @@ resource "datadog_downtime_schedule" "pool_day" {
       rrule    = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
       start    = "2026-12-28T07:00:00"
       duration = "750m"
+    }
+  }
+
+  display_timezone  = "Europe/Kyiv"
+  notify_end_states = ["alert"]
+  notify_end_types  = ["expired"]
+}
+
+# time downtimes of US2.2: on-call copies are muted outside working hours, Jira copies during them
+locals {
+  on_call_off_hours = {
+    morning = { days = "MO,TU,WE,TH,FR", from = "2026-12-28", start = "00:00", duration = "420m" }
+    evening = { days = "MO,TU,WE,TH,FR", from = "2026-12-28", start = "19:00", duration = "300m" }
+    weekend = { days = "SA,SU", from = "2027-01-02", start = "00:00", duration = "1d" }
+  }
+
+  # the holidays of platform/monitoring/alertmanager; the tests compare the two lists
+  holidays = toset([
+    "2027-01-01", "2027-03-08", "2027-05-01", "2027-05-02", "2027-05-08", "2027-06-20",
+    "2027-06-28", "2027-07-15", "2027-08-24", "2027-10-01", "2027-12-25",
+  ])
+}
+
+resource "datadog_downtime_schedule" "on_call_off_hours" {
+  for_each = local.on_call_off_hours
+
+  scope = "*"
+
+  monitor_identifier {
+    monitor_tags = ["managed_by:opentofu", "route:on-call"]
+  }
+
+  recurring_schedule {
+    timezone = "Europe/Kyiv"
+
+    recurrence {
+      rrule    = "FREQ=WEEKLY;BYDAY=${each.value.days}"
+      start    = "${each.value.from}T${each.value.start}:00"
+      duration = each.value.duration
+    }
+  }
+
+  display_timezone  = "Europe/Kyiv"
+  notify_end_states = ["alert"]
+  notify_end_types  = ["expired"]
+}
+
+resource "datadog_downtime_schedule" "on_call_holidays" {
+  for_each = local.holidays
+
+  scope = "*"
+
+  monitor_identifier {
+    monitor_tags = ["managed_by:opentofu", "route:on-call"]
+  }
+
+  recurring_schedule {
+    timezone = "Europe/Kyiv"
+
+    recurrence {
+      rrule    = "FREQ=DAILY;COUNT=1"
+      start    = "${each.value}T00:00:00"
+      duration = "1d"
+    }
+  }
+
+  display_timezone  = "Europe/Kyiv"
+  notify_end_states = ["alert"]
+  notify_end_types  = ["expired"]
+}
+
+# on a weekday holiday a ticket therefore appears at 19:00, if the failure still lasts
+resource "datadog_downtime_schedule" "jira_working_hours" {
+  scope = "*"
+
+  monitor_identifier {
+    monitor_tags = ["managed_by:opentofu", "route:jira"]
+  }
+
+  recurring_schedule {
+    timezone = "Europe/Kyiv"
+
+    recurrence {
+      rrule    = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+      start    = "2026-12-28T07:00:00"
+      duration = "720m"
     }
   }
 

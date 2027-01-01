@@ -23,4 +23,49 @@ if AIP_GATEWAY_PORT='1,2:3' PROFILE=local bash "$up" cluster-args >/dev/null 2>&
   fail "a value that is not a port is accepted"
 fi
 echo "ok: a value that is not a port is rejected"
+
+# "up.sh secrets" with a stub kubectl that knows no Secret and records every call and its input files
+repo=$(dirname "$(dirname "$(dirname "$up")")")
+mkdir -p "$repo/.local"
+work=$(mktemp -d "$repo/.local/up-test.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+mkdir -p "$work/bin"
+cat >"$work/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$STUB_LOG"
+# drain piped input, so that the writer does not die of SIGPIPE
+[[ " $* " != *"/dev/stdin"* && " $* " != *" -f - "* ]] || cat >/dev/null
+for arg in "$@"; do
+  if [[ $arg == --from-file=*api-key=* ]]; then
+    file=${arg#--from-file=}
+    cat "${file#*=}" >"$STUB_DIR/${file%%=*}"
+  fi
+done
+[[ " $* " != *" get secret "* || " $* " == *" --ignore-not-found "* ]]
+STUB
+chmod +x "$work/bin/kubectl"
+
+secrets() { # profile
+  local state=$work/.local/$1
+  mkdir -p "$state" "$work/$1"
+  touch "$state/kubeconfig"
+  env PATH="$work/bin:$PATH" PROFILE="$1" AIP_DIR="$state" AIP_KEYS_DIR="$state/openbao" \
+    STUB_LOG="$work/$1/log" STUB_DIR="$work/$1" bash "$up" secrets >/dev/null || fail "$1: up.sh secrets failed"
+}
+
+secrets local
+grep -q -- '-n qdrant create secret generic qdrant-api-keys ' "$work/local/log" || fail "local: no Secret qdrant-api-keys"
+for key in api-key read-only-api-key; do
+  [[ $(cat "$work/local/$key" 2>/dev/null) =~ ^[0-9a-f]{64}$ ]] || fail "local: $key is not a random key"
+done
+[[ $(cat "$work/local/api-key") != "$(cat "$work/local/read-only-api-key")" ]] || fail "local: the two keys are equal"
+for key in api-key read-only-api-key; do
+  if grep -qF "$(cat "$work/local/$key")" "$work/local/log"; then fail "local: $key is on a command line"; fi
+done
+echo "ok: local gets random Qdrant keys outside the command line"
+for profile in local-lite ci; do
+  secrets "$profile"
+  if grep -q qdrant "$work/$profile/log"; then fail "$profile: has no Qdrant, but got its Secret"; fi
+done
+echo "ok: only local gets the Qdrant Secret"
 echo "PASS: up"

@@ -4,7 +4,7 @@ output "monitors" {
     for key, m in datadog_monitor.this : key => {
       id                  = m.id
       name                = m.name
-      signal              = local.monitors[key].signal
+      signal              = local.routed_monitors[key].signal
       query               = m.query
       message             = m.message
       critical            = m.monitor_thresholds[0].critical
@@ -22,4 +22,9 @@ output "gpu_downtime" {
     duration          = one(datadog_downtime_schedule.gpu_day.recurring_schedule.recurrence).duration
     notify_end_states = datadog_downtime_schedule.gpu_day.notify_end_states
   }
+}
+
+output "holiday_starts" {
+  description = "Start of each holiday mute of the on-call monitors."
+  value       = [for d in datadog_downtime_schedule.on_call_holidays : one(d.recurring_schedule.recurrence).start]
 }

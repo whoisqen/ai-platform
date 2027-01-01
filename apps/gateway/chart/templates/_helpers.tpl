@@ -11,6 +11,31 @@
 {{- end }}
 {{- end }}
 
+{{/* tracing.yaml with values overrides applied per key, so a lone enabled=true keeps env. */}}
+{{- define "gateway.tracing" -}}
+{{- $tracing := (.Files.Get "tracing.yaml" | fromYaml).tracing }}
+{{- range $key, $value := .Values.tracing }}
+{{- $_ := set $tracing $key $value }}
+{{- end }}
+{{- if $tracing.enabled }}
+{{- /* Every entry of these names must keep message text out, and each name must be present. */}}
+{{- $required := dict "AI_GATEWAY_TRACING_SEMCONV" "gen_ai" "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT" "false" }}
+{{- $seen := dict }}
+{{- range $item := $tracing.env }}
+{{- if hasKey $required $item.name }}
+{{- if ne (toString $item.value) (get $required $item.name) }}
+{{- fail (printf "tracing: %s must be %s to keep message content out of traces" $item.name (get $required $item.name)) }}
+{{- end }}
+{{- $_ := set $seen $item.name true }}
+{{- end }}
+{{- end }}
+{{- if ne (len $seen) (len $required) }}
+{{- fail "tracing: env must set the semantic convention and the capture switch that keep message content out of traces" }}
+{{- end }}
+{{- end }}
+{{- toYaml $tracing }}
+{{- end }}
+
 {{/* One rule of an AIGatewayRoute. */}}
 {{- define "gateway.rule" -}}
 {{- $rule := .rule }}

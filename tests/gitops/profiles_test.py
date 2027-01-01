@@ -18,6 +18,8 @@ GIT_STORAGE = "git://10.5.0.231/ai-platform.git"
 GITHUB = "https://github.com/whoisqen/ai-platform.git"
 # The canary release of spec 008 runs only in local.
 CANARY_APPS = {"local-simulator-next", "model-canary"}
+# The vector index of spec 007 runs only in local so far.
+KNOWLEDGE_APPS = {"qdrant"}
 LOCAL_ADDRESS = re.compile(r"\b10\.5\.0\.\d+")
 # Releases of serving/chart: the application and its catalog record have one name.
 MODEL_CHART = "serving/chart"
@@ -85,10 +87,21 @@ class ProfileTest(unittest.TestCase):
 
     def test_application_sets_follow_the_profile_table(self):
         self.assertLessEqual(CANARY_APPS, set(apps("local")))
-        local = set(apps("local")) - CANARY_APPS
+        self.assertLessEqual(KNOWLEDGE_APPS, set(apps("local")))
+        local = set(apps("local")) - CANARY_APPS - KNOWLEDGE_APPS
         self.assertEqual(set(apps("local-lite")), local - {"local-simulator"})
         self.assertEqual(set(apps("ci")), local - {"local-chat"})
         self.assertEqual(set(apps("prod")), PROD_SERVICES | catalog("prod"))
+
+    def test_local_runs_one_qdrant_after_the_platform_path(self):
+        app = apps("local")["qdrant"]
+        self.assertEqual(app["spec"]["source"]["path"], "platform/data/qdrant")
+        self.assertEqual(app["spec"]["destination"]["namespace"], "qdrant")
+        self.assertIn("CreateNamespace=true", app["spec"]["syncPolicy"]["syncOptions"])
+        # The root waits for each wave, so a failing index must not hold back any other application.
+        others = [int(wave(a)) for name, a in apps("local").items() if name != "qdrant"]
+        self.assertGreater(int(wave(app)), max(others))
+        self.assertEqual(load(ROOT / "platform" / "data" / "qdrant" / "values.yaml")["qdrant"]["replicaCount"], 1)
 
     def test_the_gateway_routes_only_to_deployed_models(self):
         shared = load(ROOT / "apps" / "gateway" / "routes.yaml")
