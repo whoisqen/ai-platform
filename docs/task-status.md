@@ -1,10 +1,10 @@
 # Task status
 
-Every task still unticked in `specs/*/tasks.md`, audited against `main` at `7337ce3` on 2027-01-02. Update a line when its task changes, and remove it when the task is ticked.
+Every task still unticked in `specs/*/tasks.md`, audited against `main` at `7337ce3` on 2027-01-02 and updated for the batch merged after it. Update a line when its task changes, and remove it when the task is ticked.
 
 Each line names the main thing still missing; a task that needs code may need a live run afterwards.
 
-Total: 103. code: 26, live local cluster: 43, GPU or cloud: 23, human decision: 11.
+Total: 98. code: 24, live local cluster: 39, GPU or cloud: 24, human decision: 11.
 
 009 T018 is not listed: it is ticked together with `docs/verification/summary.md`.
 
@@ -33,7 +33,7 @@ Total: 103. code: 26, live local cluster: 43, GPU or cloud: 23, human decision: 
 
 | Task | Needs | What is missing |
 | --- | --- | --- |
-| T013 | live local cluster | deploy Keycloak and PostgreSQL and verify them with the backup role; Keycloak work belongs to another session |
+| T013 | live local cluster | the local profile installs Keycloak behind the gateway; run it and verify it and PostgreSQL with the backup role |
 | T016 | live local cluster | run the live direction probes of tests/network/policies_test.sh |
 | T020 | live local cluster | run tests/access/admin_access_test.sh against the local API |
 | T024 | code | Talos does not accept Keycloak tokens yet, no application applies admin-access, and the audit log is not collected |
@@ -54,29 +54,24 @@ Total: 103. code: 26, live local cluster: 43, GPU or cloud: 23, human decision: 
 | T026 | live local cluster | measure memory and disk with the stage services and update docs/local-resources.md |
 | T027 | GPU or cloud | connect a real Datadog account and compare the alerts |
 | T028 | GPU or cloud | check the copies in the other region |
-| T035 | live local cluster | the CI check runs, but metric-names.txt is derived from sources; confirm it against the metrics of a running gateway |
 | T036 | live local cluster | run tests/observability/gateway_dashboard_test.sh with AIP_LIVE=1; only synthetic series have run |
 
 ## 005-model-serving
 
 | Task | Needs | What is missing |
 | --- | --- | --- |
-| T003 | live local cluster | run the live probes of tests/network/serving_test.sh |
 | T008 | human decision | choose the embedding, reranker and speech models, then add their catalog records |
 | T010 | code | tests/gateway/routing_test.py has no cancellation test |
-| T011 | live local cluster | show the two gateway replicas and the queue and cache_salt behaviour running; only renders are checked |
 | T019 | code | fair queue tests are missing; the 115-request test also needs a running gateway |
 | T021 | code | no fair queue between departments is implemented; the approach is still open |
-| T022 | live local cluster | verify that a conversation stays on one replica with two replicas running |
 | T023 | code | only developer routes get a cache salt; departments on general and qwen-closed share the prefix cache |
-| T024 | code | Prometheus does not scrape the vLLM servers, so the cache metrics and the alert have no data |
 | T029 | live local cluster | measure memory and disk with the stage services and update docs/local-resources.md |
 | T030 | GPU or cloud | run the 100-task quality check on a real model |
 | T031 | GPU or cloud | measure load and long context on a real GPU |
 | T032 | GPU or cloud | measure the memory of four models on a real card |
 | T036 | human decision | a person runs the Colab notebook on a T4 and records the results |
 | T040 | GPU or cloud | verify chat_template_kwargs and reasoning_effort with DeepSeek on real vLLM |
-| T041 | code | duplicated JSON keys in a request can still change the reasoning mode; open pull request 390 addresses it |
+| T041 | GPU or cloud | repeated keys are refused by the gateway; the routes and thinking modes are not verified on real model servers (needs T040 and T050) |
 | T047 | code | the semantic router has no chart or pinned images and Qwen does not admit the cache gateway |
 | T048 | code | the indexer emits no reindex event; invalidation is a manual revision change |
 | T049 | live local cluster | measure hit rate and false hits on a running cache, then decide on enabling it |
@@ -102,9 +97,9 @@ Total: 103. code: 26, live local cluster: 43, GPU or cloud: 23, human decision: 
 
 | Task | Needs | What is missing |
 | --- | --- | --- |
-| T004 | code | tests/network/assistants_test.sh does not exist |
+| T004 | code | the actions and infra MCP servers have no network rules |
 | T005 | code | several file limit rows are skipped as not enforced |
-| T006 | live local cluster | show LibreChat and MongoDB with token refresh and refusal running; LibreChat in the local profile belongs to another session |
+| T006 | live local cluster | the local profile installs LibreChat; show it running with Keycloak login, token refresh and refusal |
 | T008 | live local cluster | verify the limits and history compaction in a running chat |
 | T009 | code | the gateway file limit filter exists but no profile loads it |
 | T010 | code | consent is not recorded per recording, and only some recordings are deleted |

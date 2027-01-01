@@ -62,17 +62,19 @@ Not met by configuration:
 
 local answers with a recorded transcript: `python3 -I -B apps/librechat/chart/files/stt_recorded.py 127.0.0.1:8080`. Nothing deploys it as `librechat-stt` yet, and the network policy of the chart does not allow that address.
 
-## Before enabling
+## Profiles
 
-No profile installs the chart. It needs:
+Only `local` installs the chart (`clusters/local/apps/librechat.yaml`), at `https://assistant.localhost:8443`; `scripts/local/chat-secrets.sh` creates its Secrets. The gateway admits the chat there without a token check (`chatWithoutAuth`). Not run on a cluster.
 
-- `Secret` `librechat`: `creds-key`, `creds-iv`, `jwt-secret`, `jwt-refresh-secret`, `session-secret`, `oidc-client-secret`, `mongo-uri` (`mongodb://<user>:<password>@librechat-mongodb:27017/LibreChat?authSource=admin`) and `gateway-api-key` (any value until 005 T012).
+The chart needs:
+
+- `Secret` `librechat`: `creds-key`, `creds-iv`, `jwt-secret`, `jwt-refresh-secret`, `session-secret`, `oidc-client-secret`, `mongo-uri` (`mongodb://<user>:<password>@librechat-mongodb:27017/LibreChat?authSource=admin`) and `gateway-api-key` (any value while the gateway has no token check).
 - `Secret` `librechat-mongodb`: `username`, `password`.
 - Deployments of `mcp-search` and `mcp-calc` in namespace `mcp`; there is no chart for them yet.
-- A way in for browsers: an HTTPRoute and a Cilium rule for the gateway identity on port 3080. Until then no cluster traffic reaches the chat.
-- The gateway with its token check on: only then does it accept these pods.
-- `issuerEgress.cidrs` in the profile: the addresses of the issuer, closed by default.
-- An HTTPS issuer address that both the browser and the pods can reach: LibreChat refuses HTTP issuers, so the local Keycloak at `http://localhost:8080` cannot be used as it is.
+- A way in for browsers: `route.hostname` adds an HTTPRoute and a Cilium rule for the gateway identity on port 3080.
+- The gateway with its token check on, or `chatWithoutAuth` in `local`: only then does it accept these pods.
+- `issuerEgress.cidrs` for an issuer outside the cluster, closed by default.
+- An HTTPS issuer address that both the browser and the pods can reach: LibreChat refuses HTTP issuers.
 
 ## Check
 

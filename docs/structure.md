@@ -448,6 +448,8 @@ ai-platform-config/
 │   ├── local/                             # 001 · запуск на комп'ютері
 │   │   ├── bootstrap-secrets.sh           # 003
 │   │   ├── bootstrap_secrets_test.sh      # 003
+│   │   ├── chat-secrets.sh                # 007
+│   │   ├── chat_secrets_test.sh           # 007
 │   │   ├── demo.sh                        # 007
 │   │   ├── demo_scenario.py               # 007
 │   │   ├── dev.sh                         # 002
