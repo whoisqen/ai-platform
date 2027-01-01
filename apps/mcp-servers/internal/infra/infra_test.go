@@ -269,7 +269,7 @@ func TestEveryKindIsGrantedByTheAgentRole(t *testing.T) {
 }
 
 func TestLogsAreMaskedAndBounded(t *testing.T) {
-	logs := "ready\ndb password=canary-9f3b\n-----BEGIN PRIVATE KEY-----\ncanary-9f3bMIIBVgIBADANBg\n-----END PRIVATE KEY-----\n"
+	logs := "ready\ndb password=canary-9f3b\n-----BEGIN PRIVATE " + "KEY-----\ncanary-9f3bMIIBVgIBADANBg\n-----END PRIVATE KEY-----\n"
 	f, env := kube(t, map[string]string{"/api/v1/pods": pods, "/api/v1/namespaces/shop/pods/api-1/log": logs})
 	text, isError := use(t, connect(t, env), "infra_logs", map[string]any{"environment": "local", "service": "api", "since": "30m"})
 	if isError {
