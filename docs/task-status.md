@@ -4,7 +4,9 @@ Every task still unticked in `specs/*/tasks.md`, audited against `main` at `7337
 
 Each line names the main thing still missing; a task that needs code may need a live run afterwards.
 
-Total: 104. code: 26, live local cluster: 43, GPU or cloud: 23, human decision: 12.
+Total: 103. code: 26, live local cluster: 43, GPU or cloud: 23, human decision: 11.
+
+009 T018 is not listed: it is ticked together with `docs/verification/summary.md`.
 
 ## 001-cluster-foundation
 
@@ -149,7 +151,6 @@ Total: 104. code: 26, live local cluster: 43, GPU or cloud: 23, human decision: 
 | T015 | human decision | a person checks the README on a clean machine |
 | T016 | human decision | an engineer runs an alert drill |
 | T017 | human decision | a person records the demonstration |
-| T018 | human decision | compare the stage goals with measurements that do not exist yet and accept them |
 | T019 | code | update specs/ and README.md once the measurements exist |
 | T020 | GPU or cloud | move the platform to another location |
 | T021 | GPU or cloud | compare with a cloud model on 60 tasks |
