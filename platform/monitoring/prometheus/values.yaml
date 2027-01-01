@@ -91,6 +91,10 @@ prometheus:
           static_configs:
             - targets: ["kube-state-metrics.monitoring.svc:8080"]
               labels: {namespace: monitoring}
+        - job_name: loki
+          static_configs:
+            - targets: ["loki.monitoring.svc:3100"]
+              labels: {namespace: monitoring}
         - job_name: keda-operator
           static_configs:
             - targets: ["keda-operator.keda.svc:8080"]

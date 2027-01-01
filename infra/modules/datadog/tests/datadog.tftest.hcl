@@ -8,6 +8,7 @@ mock_provider "datadog" {
 
 variables {
   notification_targets = ["@test-oncall"]
+  jira_targets         = ["@jira-TEST"]
 }
 
 # apply only against the mock provider, so that the outputs are known
@@ -59,7 +60,7 @@ run "same_names_and_thresholds" {
   assert {
     condition = alltrue([
       for m in var.monitors :
-      strcontains(m.message, output.runbooks[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]) && strcontains(m.message, "@test-oncall")
+      strcontains(m.message, output.runbooks[join("/", compact([m.name, contains(["agent", "chat"], m.signal) ? m.signal : ""]))]) && (strcontains(m.message, "@test-oncall") != strcontains(m.message, "@jira-TEST"))
     ])
     error_message = "Every monitor has a link to the rule's runbook and a recipient."
   }
@@ -185,6 +186,98 @@ run "model_alert_only_on_working_days" {
     }
     error_message = "The model monitor is muted outside 07:50-19:00 on working days."
   }
+}
+
+# US2.2: the same split as the routes of platform/monitoring/alertmanager
+run "night_failures_become_tickets" {
+  command = plan
+
+  assert {
+    condition = toset([
+      for m in datadog_monitor.this : m.name if contains(m.tags, "route:jira")
+      ]) == setsubtract(toset([for m in datadog_monitor.this : m.name]), [
+      "gpu.idle_at_night", "cost.pool_off_schedule", "scale.model_not_ready", "scale.second_replica_not_ready",
+    ])
+    error_message = "Every alert that can fire at night without money being spent has a Jira copy."
+  }
+
+  assert {
+    condition = alltrue([
+      for m in datadog_monitor.this :
+      strcontains(m.message, "@jira-TEST") == contains(m.tags, "route:jira") &&
+      strcontains(m.message, "@test-oncall") != contains(m.tags, "route:jira")
+    ])
+    error_message = "A Jira copy notifies Jira only, every other monitor the on-call person only."
+  }
+
+  assert {
+    condition = alltrue([
+      for m in datadog_monitor.this : contains(m.tags, "night_page:true") != (contains(m.tags, "route:on-call") || contains(m.tags, "route:jira"))
+    ])
+    error_message = "Night pages have no route tag, so no working hours downtime mutes them."
+  }
+
+  assert {
+    condition = alltrue([
+      for key, m in datadog_monitor.this : m.query == datadog_monitor.this[trimsuffix(key, "_ticket")].query
+    ])
+    error_message = "A Jira copy watches the same query as its on-call monitor."
+  }
+
+  assert {
+    condition = { for name, d in datadog_downtime_schedule.on_call_off_hours :
+      name => "${d.recurring_schedule.recurrence[0].rrule} ${d.recurring_schedule.recurrence[0].start} ${d.recurring_schedule.recurrence[0].duration}"
+      } == {
+      morning = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR 2026-12-28T00:00:00 420m"
+      evening = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR 2026-12-28T19:00:00 300m"
+      weekend = "FREQ=WEEKLY;BYDAY=SA,SU 2027-01-02T00:00:00 1d"
+    }
+    error_message = "On-call monitors are muted outside 07:00-19:00 on working days."
+  }
+
+  assert {
+    condition = (
+      "${datadog_downtime_schedule.jira_working_hours.recurring_schedule.recurrence[0].rrule} ${datadog_downtime_schedule.jira_working_hours.recurring_schedule.recurrence[0].start} ${datadog_downtime_schedule.jira_working_hours.recurring_schedule.recurrence[0].duration}"
+      == "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR 2026-12-28T07:00:00 720m"
+    )
+    error_message = "Jira copies are muted during working hours."
+  }
+
+  assert {
+    condition = (
+      alltrue([for d in datadog_downtime_schedule.on_call_off_hours : toset(d.monitor_identifier.monitor_tags) == toset(["managed_by:opentofu", "route:on-call"])]) &&
+      alltrue([for d in datadog_downtime_schedule.on_call_holidays : toset(d.monitor_identifier.monitor_tags) == toset(["managed_by:opentofu", "route:on-call"])]) &&
+      toset(datadog_downtime_schedule.jira_working_hours.monitor_identifier.monitor_tags) == toset(["managed_by:opentofu", "route:jira"])
+    )
+    error_message = "Each downtime selects the monitors of one route."
+  }
+}
+
+run "holidays_match_alertmanager" {
+  command = plan
+
+  module {
+    source = "./tests/rules"
+  }
+
+  variables {
+    holiday_starts = run.monitors.holiday_starts
+  }
+
+  assert {
+    condition     = toset(var.holiday_starts) == toset([for d in output.holidays : "${d}T00:00:00"])
+    error_message = "The on-call holidays must be the holidays of Alertmanager."
+  }
+}
+
+run "rejects_jira_target_without_at" {
+  command = plan
+
+  variables {
+    jira_targets = ["jira-OPS"]
+  }
+
+  expect_failures = [var.jira_targets]
 }
 
 run "rejects_target_without_at" {

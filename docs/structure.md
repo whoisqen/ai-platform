@@ -502,6 +502,7 @@ ai-platform-config/
 │   ├── e2e/                               # 002
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
+│   │   ├── access_log_test.py             # 004
 │   │   ├── demand_test.py                 # 006
 │   │   ├── night_routes_test.py           # 006
 │   │   ├── fallback_test.py               # 005
@@ -545,6 +546,7 @@ ai-platform-config/
 │   │   └── serving_test.sh                # 005
 │   ├── observability/                     # 004
 │   │   ├── grafana_test.sh                # 004
+│   │   ├── loki_scrape_test.py            # 004
 │   │   ├── prometheus_test.sh             # 004
 │   │   ├── no_prompts_chat_test.py        # 007
 │   │   └── no_prompts_test.py             # 004
