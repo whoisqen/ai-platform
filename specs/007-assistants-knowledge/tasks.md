@@ -14,7 +14,7 @@
 
 - [x] T002 Реалізувати спільну перевірку токена у `apps/mcp-servers/internal/auth/` й окрему програму для кожного сервера у `apps/mcp-servers/cmd/{search,graph,actions,calc,infra}/main.go`
 - [x] T003 Додати образи `indexer` і `mcp-servers` у пайплайн збірки
-- [x] T004 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/assistants_test.sh`
+- [ ] T004 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/assistants_test.sh`
 
 ## Phase 3: User Story 1 - Чат відділу (P1)
 
