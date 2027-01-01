@@ -5,7 +5,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 .PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster test-demo test-load test-chaos
+CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling
 DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
@@ -139,6 +139,14 @@ test-load:
 test-load-script:
 	python3 -B tests/load/workday_test.py
 
+# Loads a running platform (BASE_URL, PROMETHEUS_URL), so it is not part of test or checks-test; see tests/scaling/README.md.
+test-scaling:
+	mise exec -- k6 run tests/scaling/scale_test.js
+
+# Offline: scale_test.js with short stages against a local stub; k6 comes from PATH.
+test-scaling-script:
+	python3 -B tests/scaling/scale_script_test.py
+
 # Deletes one pod of the running local cluster under load; COMPONENT and timings are in tests/chaos/README.md.
 test-chaos:
 	mise exec -- tests/chaos/component_stop_test.sh
@@ -219,6 +227,8 @@ test-gateway:
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/fallback_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/semantic_cache_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/department_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/demand_test.py
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/night_routes_test.py
 
 test-access-log:
 	python3 -m venv $(GATEWAY_VENV)
@@ -248,6 +258,14 @@ test-network:
 	python3 -m venv $(NETWORK_VENV)
 	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(NETWORK_VENV)/bin/python -B tests/network/default_deny_test.py
+
+SCALING_NETWORK_VENV := .local/venv-scaling-network
+
+# Offline directions of the scaling services (006 T005); the model policy needs helm, live probes need AIP_LIVE=1.
+test-scaling-network:
+	python3 -m venv $(SCALING_NETWORK_VENV)
+	$(SCALING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	AIP_LIVE= PATH="$(CURDIR)/$(SCALING_NETWORK_VENV)/bin:$$PATH" bash tests/network/scaling_test.sh
 
 ACCESS_VENV := .local/venv-access
 

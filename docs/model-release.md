@@ -30,7 +30,7 @@ The gateway reads the `x-conversation-id` header. The share of 10% is the conver
 - With token checks on (prod), the canary route carries no cache salt, priority or reasoning limit, so the chart refuses a share above 0 there.
 
 - A conversation that is already open moves to the new version when the share becomes 10 (if it falls in the share) or 100. The requirement that a conversation never changes version (FR-004) holds only within one step.
-- The chat does not send `x-conversation-id` yet; prompt and index versions are not switched per conversation.
+- The chat sends `x-conversation-id` to the gateway and to the search server (not checked on a running chat); the prompt version is not switched per conversation.
 - Gateway metrics per release are not scraped, so the rollback queries have no defaults.
 - The client of the full assistant path and the command that deploys a candidate do not exist yet.
 - Argo Workflows is not installed by the repository yet (stage 006).
