@@ -404,3 +404,14 @@ func TestLoadRefusesBadConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestStateShowsWhyAPodWasEvicted(t *testing.T) {
+	_, env := kube(t, map[string]string{"/api/v1/pods": `{"items":[{"metadata":{"name":"api-1","namespace":"shop"},
+	 "status":{"phase":"Failed","reason":"Evicted","message":"canary-9f3b"}}]}`})
+	text, isError := use(t, connect(t, env), "infra_state", map[string]any{"environment": "local", "kind": "pods"})
+	if isError {
+		t.Fatal(text)
+	}
+	want(t, text, "Failed", "Evicted")
+	never(t, text, canary)
+}

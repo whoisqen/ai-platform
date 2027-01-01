@@ -115,6 +115,7 @@ type kubeObject struct {
 	} `json:"spec"`
 	Status struct {
 		Phase             string `json:"phase"`
+		Reason            string `json:"reason"`
 		ReadyReplicas     *int   `json:"readyReplicas"`
 		NumberReady       *int   `json:"numberReady"`
 		DesiredScheduled  *int   `json:"desiredNumberScheduled"`
@@ -151,7 +152,7 @@ func (o kubeObject) item(kind string) Item {
 		return item
 	}
 	item.Type, item.Phase, item.Node = o.Spec.Type, o.Status.Phase, o.Spec.NodeName
-	item.Reason, item.Schedule = o.Reason, o.Spec.Schedule
+	item.Reason, item.Schedule = o.Status.Reason, o.Spec.Schedule
 	item.Replicas, item.Ready = o.Spec.Replicas, o.Status.ReadyReplicas
 	if kind == "daemonsets" {
 		item.Replicas, item.Ready = o.Status.DesiredScheduled, o.Status.NumberReady
