@@ -34,6 +34,20 @@ for name in ("model-release", "model-tests"):
     assert names <= {"api.github.com", "codeload.github.com", "pypi.org", "files.pythonhosted.org"}, f"{name}: unexpected host {names}"
     print(f"PASS: {name} network policy")
 
+# The ingress block of the gateway policy is static YAML, so it is read without helm.
+template = pathlib.Path("apps/gateway/chart/templates/network-policy.yaml").read_text(encoding="utf-8")
+assert template.count("kind: NetworkPolicy") == 1, "gateway: one policy expected"
+block = template[template.index("\n  ingress:") : template.index("\n  egress:")]
+assert "{{" not in block, "gateway: the ingress rules must not depend on values"
+assert yaml.safe_load(block)["ingress"] == [{
+    "from": [{
+        "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "model-tests"}},
+        "podSelector": {"matchLabels": {"ai-platform/job": "model-tests"}},
+    }],
+    "ports": [{"protocol": "TCP", "port": 8080}],
+}], "the gateway must admit exactly the model-tests jobs on TCP 8080"
+print("PASS: the gateway admits the model-tests jobs")
+
 prometheus = pathlib.Path("platform/monitoring/prometheus/network-policy.yaml").read_text(encoding="utf-8")
 (policy,) = [d for d in yaml.safe_load_all(prometheus) if d and d["metadata"]["name"] == "prometheus"]
 peers = [p for rule in policy["spec"]["ingress"] for p in rule["from"]]
