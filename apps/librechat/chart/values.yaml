@@ -20,6 +20,10 @@ secretName: librechat
 # Secret created outside Git: username and password of the database.
 mongodbSecretName: librechat-mongodb
 
+# Ratings to Langfuse, off until it is deployed; ../feedback/values.yaml turns it on.
+feedback:
+  enabled: false
+
 # The real configuration comes from ../config.yaml and ../assistants.yaml; this only lets the chart render alone.
 librechat:
   modelSpecs:

@@ -9,6 +9,7 @@ Department chat (007: T006, T008, T020): LibreChat v0.8.7 and its MongoDB. No ow
 | `audio.yaml` | Speech-to-text overlay, loaded after `config.yaml` |
 | `chart/files/` | Recorded transcription server for local |
 | `chart/` | Deployment, MongoDB StatefulSet, network policy |
+| `feedback/` | Values that send ratings to Langfuse (008 T019), off by default |
 
 ```bash
 python3 -B apps/librechat/render_assistants.py
@@ -28,6 +29,18 @@ LibreChat sends that access token to `search` and `calc`, so their `MCP_OIDC_AUD
 LibreChat enforces the number of files (10), their size (100 MB each, 128 MB together), the accepted types (archives and executables are not accepted) and the context size. It summarizes old messages at 80% of the context.
 
 Not enforced here: 400 000 characters for all documents of a message together (`fileTokenLimit` cuts each file), 50 scanned pages or images, one video of at most 5 minutes, splitting audio and packages.
+
+## Ratings in Langfuse
+
+Off by default, because Langfuse is not deployed (004 T009). LibreChat v0.8.7 sends ratings itself (`packages/api/src/langfuse/feedback.ts`), so there is no own code. To turn it on, add `-f apps/librechat/feedback/values.yaml` to the command above.
+
+- It needs a `Secret` `librechat-langfuse` with `public-key` and `secret-key`, created outside Git, and a Langfuse that admits these pods on 3000.
+- The address is `http://langfuse-web.langfuse.svc.cluster.local:3000`. Without one LibreChat uses `https://cloud.langfuse.com`, so the chart refuses to render, and data must not leave the platform.
+- A thumbs down becomes the boolean score `user-feedback` with value 0. The conversation id goes in the metadata, and the chosen tag or free text is the comment. Free text can quote a question or a document.
+- **Content capture risk:** the same keys also make LibreChat send its own traces, which can contain message content. Whether this can be suppressed while ratings stay on is not verified. Decide who may read the Langfuse project before turning it on.
+- A rating attaches to LibreChat's own trace. It links to the model, prompt and index versions only through the conversation id.
+
+Nothing ran against Langfuse: the behaviour above comes from the LibreChat source, and only the rendered settings are tested.
 
 ## Not met
 

@@ -12,6 +12,7 @@ Question sets, grading rules, the judge and the test result format of stage 008.
 | `calibrate.py` | runs a judge over them and reports agreement per criterion |
 | `retrieval.py` | whether search returned the expected document |
 | `run.py` | runs every set against one version and writes the result file |
+| `assistant.py` | client of the assistant path (search, then the model) and the judge call for `run.py` |
 | `result.schema.json` | format of one run's result |
 
 ## Sets
@@ -75,7 +76,28 @@ python3 tests/quality/calibrate.py --simulated
 PYTHONPATH=<directory> python3 tests/quality/calibrate.py --judge <module>:<function> --model <name> --version <version>
 ```
 
-`<function>` is `ask(messages) -> reply text` at temperature 0; the model client is not part of the repository. `--model` and `--version` are required with `--judge`, so the report cannot name a judge that was not run. The report has counts and answer ids only. The simulated judge says "yes" to everything and measures nothing. No real judge has been run.
+`<function>` is `ask(messages) -> reply text` at temperature 0, for example `assistant:ask`. `--model` and `--version` are required with `--judge`, so the report cannot name a judge that was not run. The report has counts and answer ids only. The simulated judge says "yes" to everything and measures nothing. No real judge has been run.
+
+## Assistant client
+
+`assistant:current` and `assistant:candidate` answer a question as `run.py` expects: for a knowledge question `search_docs` of the search server with the role's token, then the gateway with the fragments as data, both at temperature 0. The search query is the question without the set instruction. A retrieved document is the fragment's `path`, which assumes one indexer source with department directories (`support/`, `sales/`). `assistant:ask` calls the judge.
+
+They can vary only the model. The candidate refuses to run unless `CHANGE` is `model`, the prompt and index versions are equal and the model names differ. The instructions in `assistants/` are not sent.
+
+The run fails if search reports a mode other than `hybrid` (the server falls back to words when the embedding model or the reranker fails) or returns no fragments: either would lower the baseline and hide a worse candidate.
+
+| Variable | Meaning |
+| --- | --- |
+| `GATEWAY_URL`, `JUDGE_URL` | OpenAI-compatible base URL without `/v1/chat/completions` |
+| `SEARCH_URL` | MCP search server |
+| `CURRENT_MODEL`, `CANDIDATE_MODEL` | gateway model names |
+| `JUDGE_MODEL` | model name at the judge URL; no key is sent |
+| `TOKEN_SUPPORT`, `TOKEN_SALES`, `TOKEN_DEVELOPMENT` | bearer token of the role, for search and the gateway; required for roles with search |
+| `CHANGE`, `CURRENT_PROMPT`, `CANDIDATE_PROMPT`, `CURRENT_INDEX`, `CANDIDATE_INDEX` | set by the workflow |
+
+In the cluster the URLs and tokens come from the secret `model-tests-assistant` in `model-tests`, created outside Git. How the tokens are issued is not decided. Redirects and proxies are not used.
+
+The client has run only against a local fake server. The MCP request was also checked once by hand against the server code with a test token issuer and a fake index. It has never run against a real model, search deployment or cluster.
 
 ## Result and comparison
 
@@ -100,6 +122,7 @@ python3 tests/quality/grading_test.py
 python3 tests/quality/judge_test.py
 python3 tests/quality/sets_test.py
 python3 tests/quality/calibrate_test.py
+python3 tests/quality/assistant_test.py
 ```
 
 A new question is added together with its `good` and `bad` examples.

@@ -9,7 +9,17 @@ spec:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-name: models
   policyTypes: [Ingress, Egress]
-  ingress: []
+  ingress:
+    # Quality and pre-merge jobs (platform/automation/model-tests) are the only admitted in-cluster callers.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: model-tests
+          podSelector:
+            matchLabels:
+              ai-platform/job: model-tests
+      ports:
+        - {protocol: TCP, port: 8080}
   egress:
     - to:
         - namespaceSelector:

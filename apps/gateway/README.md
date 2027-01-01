@@ -21,6 +21,7 @@ network:
         matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
 ```
 
+- The gateway pods accept in-cluster connections only from pods labelled `ai-platform/job: model-tests` in namespace `model-tests`, on 8080 (`chart/templates/network-policy.yaml`). Other callers, LibreChat included, are still refused by this policy.
 - For access from outside: the Cilium Gateway `platform` and the `ai-platform/gateway-access: "true"` label on the `envoy-gateway-system` namespace.
 
 ## Access

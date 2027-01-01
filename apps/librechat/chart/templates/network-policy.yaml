@@ -7,3 +7,12 @@
       ports:
         - {protocol: TCP, port: {{ int $.Values.issuerEgress.port }}}
 {{- end }}
+{{- if .Values.feedback.enabled }}
+    # Ratings (../../feedback/); the namespace only, as no Langfuse pod label is established yet.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: langfuse
+      ports:
+        - {protocol: TCP, port: 3000}
+{{- end }}
