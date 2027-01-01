@@ -84,6 +84,8 @@ PYTHONPATH=<directory> python3 tests/quality/calibrate.py --judge <module>:<func
 
 They can vary only the model. The candidate refuses to run unless `CHANGE` is `model`, the prompt and index versions are equal and the model names differ. The instructions in `assistants/` are not sent.
 
+The run fails if search reports a mode other than `hybrid` (the server falls back to words when the embedding model or the reranker fails) or returns no fragments: either would lower the baseline and hide a worse candidate.
+
 | Variable | Meaning |
 | --- | --- |
 | `GATEWAY_URL`, `JUDGE_URL` | OpenAI-compatible base URL without `/v1/chat/completions` |

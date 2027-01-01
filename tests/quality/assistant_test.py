@@ -104,6 +104,16 @@ class AssistantTest(unittest.TestCase):
         self.reply("/search", events.encode(), kind="text/event-stream")
         self.assertEqual(self.ask_current()[1], ["support/ticket-priorities.md"])
 
+    def test_a_degraded_or_empty_search_ends_the_run(self):
+        # Either one lowers the current baseline, which would hide a worse candidate.
+        for mode, fragments in (("keywords", [FRAGMENT]), (None, [FRAGMENT]), ("hybrid", [])):
+            with self.subTest(mode=mode, fragments=len(fragments)):
+                self.server.requests.clear()
+                data = {"fragments": fragments, **({"mode": mode} if mode else {})}
+                self.reply("/search", {"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": data}})
+                self.assertIn("search:", self.failure(self.ask_current))
+                self.assertEqual([r[0] for r in self.server.requests], ["/search"])
+
     def test_no_search_for_a_task_and_no_token_needed_without_one(self):
         answer, sources, passages, _ = self.ask_current(search=False, role="development")
         self.assertEqual((answer, sources, passages), ("In 30 minutes.", [], []))

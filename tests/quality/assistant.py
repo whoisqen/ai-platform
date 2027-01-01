@@ -84,8 +84,14 @@ def _search(query, token):
         found = [(f["path"], f["text"]) for f in data["fragments"]]
         if not all(isinstance(value, str) for pair in found for value in pair):
             raise ValueError("not text")
+        mode = data.get("mode")
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
         raise AssistantError("search: the reply is not a search_docs result") from None
+    # A degraded or empty search in the current run would lower the baseline and hide a worse candidate.
+    if mode != "hybrid":
+        raise AssistantError("search: the server did not run a hybrid search")
+    if not found:
+        raise AssistantError("search: no fragments, check the index and the token groups")
     return found
 
 
