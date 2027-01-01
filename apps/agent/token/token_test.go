@@ -236,3 +236,19 @@ func TestBadKeyIsNotEchoed(t *testing.T) {
 	}
 	s.quiet(t, err)
 }
+
+func TestRevokesATokenOfAnUnreadableReply(t *testing.T) {
+	s := prepare(t)
+	s.fake.grant["expires_at"] = "soon"
+	err := s.run("acme/shop")
+	if err == nil {
+		t.Error("accepted")
+	}
+	s.quiet(t, err)
+	if s.fake.revoked != "Bearer "+secret {
+		t.Error("not revoked")
+	}
+	if _, err := os.Stat(s.out); err == nil {
+		t.Error("token written")
+	}
+}

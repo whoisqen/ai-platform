@@ -172,6 +172,10 @@ func (a *app) issue(ctx context.Context, repository string) (token, error) {
 	path = fmt.Sprintf("/app/installations/%d/access_tokens", installation.ID)
 	request := map[string]any{"repositories": []string{parts[2]}, "permissions": permissions}
 	if err := a.call(ctx, http.MethodPost, path, credential, request, http.StatusCreated, &issued); err != nil {
+		// A reply that fails to parse may still have delivered a token.
+		if issued.Value != "" {
+			err = errors.Join(err, a.revoke(ctx, issued.Value))
+		}
 		return token{}, err
 	}
 	if err := check(issued, repository, now); err != nil {
