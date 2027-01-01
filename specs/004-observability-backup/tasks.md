@@ -40,7 +40,7 @@
 - [x] T013 [US2] Описати правила алертів Prometheus у `observability/alerts/platform.yaml`
 - [x] T014 [US2] Налаштувати Alertmanager: у робочий час черговому, уночі лише GPU без потреби, решта задачею в Jira, групування за сервісом, тестовий отримувач у local, у `platform/monitoring/alertmanager/`
 - [x] T015 [US2] Описати ті самі алерти для Datadog у `infra/modules/datadog/`
-- [ ] T029 [US2] Обмежити сповіщення Datadog робочим часом і заводити задачу в Jira вночі (US2.2) у `infra/modules/datadog/`, до підключення модуля в `infra/envs/prod`
+- [x] T029 [US2] Обмежити сповіщення Datadog робочим часом і заводити задачу в Jira вночі (US2.2) у `infra/modules/datadog/`, до підключення модуля в `infra/envs/prod`
 - [x] T016 [US2] Написати інструкцію для кожного алерту в `docs/runbooks/`
 - [x] T017 [P] [US2] Перевіряти в CI, що кожен алерт має чинне посилання: `scripts/checks/runbooks.py`
 
