@@ -2,7 +2,7 @@
 
 Keeps the Qdrant search index in step with document sources (stage 007, T015 and T016) and builds the graph of links (T029).
 
-**The first version indexes Markdown (`.md`, `.markdown`) and plain text (`.txt`) only.** Other files are ignored: no PDF, Word, spreadsheets or scans.
+**The first version indexes Markdown (`.md`, `.markdown`) and plain text (`.txt`) only** in directories and Git. Other files are ignored: no PDF, Word, spreadsheets or scans. Confluence, Jira, CRM and helpdesk records are turned into Markdown (see Remote sources).
 
 ## How it works
 
@@ -25,6 +25,22 @@ Groups come from the source configuration only, never from document content. The
 
 A document not modified for more than 12 months is marked `stale`. For files this is the modification time, for Git the date of the last commit that touched the path.
 
+## Remote sources
+
+**Tested only against hand-written responses (`internal/connectors/testdata`), never against a real system.**
+
+| Type | Settings | Reads | Left out |
+| --- | --- | --- | --- |
+| `confluence` | `url`, `space` (numeric space id) | Cloud REST v2 pages, v1 read restrictions | Restricted pages and pages below them, pages under a folder or other non-page parent, archived pages |
+| `jira` | `url`, `project` | Cloud REST v3 `search/jql` and issue, with description and comments | Issues with a security level, comments with a visibility rule or internal to a service desk; comments beyond the first reply page |
+| `crm`, `helpdesk` | `url` | The imitation contract below; no product is chosen yet | Records with `restricted: true` |
+
+Each needs `groups` (no `path_groups`: paths are record ids) and `token_env`, the name of the variable with the token. With `user_env` basic authentication is used (Atlassian Cloud), otherwise a bearer token. `url` must be `https` (plain `http` only on localhost); redirects are not followed. Access inside a system is not mapped to groups: whatever is not left out is readable by every group of the source.
+
+A listing that fails or does not say that it is complete changes nothing. Confluence asks for the restrictions of every page on every poll, because changing them does not change the page version; a large space needs a longer interval.
+
+Imitation contract: `GET /api/records?cursor=` returns `{"records": [{"id", "updated_at", "title", "body", "fields", "restricted"}], "next_cursor": ""}` (empty cursor on the last page), `GET /api/records/{id}` returns one record or 404.
+
 ## Configuration
 
 | Variable | Meaning |
@@ -41,12 +57,28 @@ A document not modified for more than 12 months is marked `stale`. For files thi
 {"sources": [
   {"name": "docs", "type": "files", "root": "/data/docs",
    "path_groups": {"support/": ["support"], "sales/": ["sales"]}},
+  {"name": "tickets", "type": "helpdesk", "url": "https://helpdesk.example", "token_env": "HELPDESK_TOKEN",
+   "groups": ["support"]},
   {"name": "api", "type": "git", "url": "https://git.example/api.git", "branch": "main",
    "groups": ["developers"], "owner": "platform"}
 ]}
 ```
 
 Removing a source from the list removes its documents from the index. An empty list is refused. Git sources need the `git` command.
+
+## Temporary uploads
+
+`internal/uploads` indexes an oversized chat document into a collection of its own, for its owner only (the subject of a verified token). The chunks have no access groups, carry `uploader` and `expires_at` (24 hours), and are searched by `search_docs` when `QDRANT_UPLOADS_COLLECTION` is set. Vectors of uploads are not cached. Only Markdown and plain text, up to 100 MB. **It is not connected yet:** no endpoint receives files from the chat, so nothing calls it or its purge.
+
+## Summaries
+
+With `QDRANT_SUMMARIES_COLLECTION` set (not the documents collection) and `SUMMARY_URL`, `SUMMARY_MODEL` (and `SUMMARY_API_KEY`) pointing at an OpenAI-compatible chat endpoint, the indexer writes at 03:00 UTC:
+
+- a summary of each section (source and top directory),
+- a digest of the last day's tickets,
+- a draft of a daily report from the last day's changes. Drafts are only indexed, never sent.
+
+A summary has only the groups common to all its sources; without one the model is not called. Every 2 minutes summaries whose source changed, was deleted or lost all common groups are removed, and lost groups are taken off the rest. Digests and drafts expire after 7 days. `search_docs` reads them when it has the same `QDRANT_SUMMARIES_COLLECTION`. Keep the variable set while the collection exists, even without a model: without it nothing prunes. The quality of summaries with a real model is not checked. Set the variable on one indexer only: with several index versions, each would remove the summaries of the others, whose source revisions it does not know.
 
 ## Nightly reconciliation
 
@@ -83,7 +115,7 @@ A question is answered when its document is among the first 5 results of the hyb
 
 ## Graph of links (T029)
 
-With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minutes, without a model. `indexer graph-once` builds it a single time and needs only `INDEXER_CONFIG` and the `NEO4J_*` variables. A source takes part when it has one of these fields; both need `groups` (no `path_groups`).
+With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minutes, without a model. `indexer graph-once` builds it a single time and needs only `INDEXER_CONFIG` and the `NEO4J_*` variables. A source takes part when it has one of these fields; both need `groups` (no `path_groups`). Only `files` and `git` sources can set them.
 
 | Field | Meaning |
 | --- | --- |
@@ -91,7 +123,7 @@ With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minut
 | `"records": true` | The source holds `.json` exports from CRM, helpdesk or Jira |
 
 - **Technical links.** A service `calls` another when its code or configuration holds an `http`, `https` or `grpc` URL with the other service's name as host (`http://billing-api`, `http://billing-api.payments.svc.cluster.local`). Public domains, `host:port` values without a scheme, addresses assembled at run time and test files are not seen.
-- **Business links.** An export is `{"records": [{"kind", "id", "name", "owner", "service", "customer"}]}`, `kind` being `customer`, `ticket`, `issue` or `deal`. A record is `about` its service and `for` its customer. Connectors that produce this format from the real systems do not exist yet (T023).
+- **Business links.** An export is `{"records": [{"kind", "id", "name", "owner", "service", "customer"}]}`, `kind` being `customer`, `ticket`, `issue` or `deal`. A record is `about` its service and `for` its customer. The remote connectors (T023) do not produce this format yet.
 - **Access.** Nodes and links carry the groups of their source. A node declared by two sources keeps only the groups both have. Links to undeclared nodes are dropped.
 - **Failures.** Each build replaces the whole graph in one transaction. A source or file that cannot be read is left out, so revoked access never stays behind; it returns with the next successful build. A cancelled build writes nothing. If Neo4j is unreachable the old graph stays, with its old groups, until a write succeeds.
 

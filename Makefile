@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-gateway-unique-keys test-knowledge
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-gateway-unique-keys test-graph test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -125,8 +125,13 @@ local-purge:
 test-cluster:
 	mise exec -- bash tests/cluster/local_test.sh
 
-# Brings the local cluster up and runs the end-to-end demo check on it.
-demo: local test-demo
+# Brings the local cluster up, then shows chat, permissions and masking and checks the cluster with scaling.
+demo: local
+	mise exec -- scripts/local/demo.sh
+
+# The part of make demo that needs no cluster: Go, Python and openssl.
+test-demo-chat:
+	python3 -B tests/chat/demo_test.py
 
 test-demo:
 	mise exec -- tests/e2e/demo_test.sh
@@ -230,6 +235,11 @@ test-gateway:
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/demand_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/night_routes_test.py
 
+test-access-log:
+	python3 -m venv $(GATEWAY_VENV)
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/access_log_test.py
+
 # Downloads charts but must pass in checks-test, so it is not in NETWORK_TESTS; AIP_LIVE= keeps the live part off.
 DRIFT_VENV := .local/venv-drift
 
@@ -287,6 +297,11 @@ test-alert-routing:
 	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ACCESS_VENV)/bin/python -B tests/observability/alertmanager_routing_test.py
 
+test-loki-scrape:
+	python3 -m venv $(ACCESS_VENV)
+	$(ACCESS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ACCESS_VENV)/bin/python -B tests/observability/loki_scrape_test.py
+
 # Downloads the chart and amtool from github.com, so it is a network test.
 test-alertmanager:
 	python3 -m venv $(MONITORING_VENV)
@@ -341,6 +356,14 @@ test-autoscaler:
 	go -C apps/nebius-autoscaler vet ./...
 	out="$$(gofmt -l apps/nebius-autoscaler)" && if [ -n "$$out" ]; then echo "gofmt: unformatted files:"; echo "$$out"; exit 1; fi
 	go -C apps/nebius-autoscaler test -race ./...
+
+TRACE_VENV := .local/venv-trace
+
+# The chart render part is skipped when helm is not installed.
+test-trace:
+	python3 -m venv $(TRACE_VENV)
+	$(TRACE_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(TRACE_VENV)/bin/python -B tests/release/trace_test.py
 
 MODELS_VENV := .local/venv-models
 QUALITY_VENV := .local/venv-quality
@@ -482,8 +505,10 @@ test-neo4j:
 NEO4J_TEST_IMAGE := docker.io/library/neo4j:5.26.35-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
 
 # Builds the graph with the indexer and reads it through the graph server; stops only what it started.
-test-knowledge: test-leaks
+test-graph:
 	NEO4J_TEST_IMAGE="$(NEO4J_TEST_IMAGE)" python3 -B tests/knowledge/graph_test.py
+
+test-knowledge: test-leaks test-graph
 
 CHAT_VENV := .local/venv-chat
 
@@ -522,6 +547,15 @@ test-mcp-servers:
 # AIP_CONTAINER=1 adds PostgreSQL in Docker, the collector and the archive job.
 test-agent-audit:
 	python3 -B tests/agent/audit_test.py
+
+AGENT_VENV := .local/venv-agent
+
+# AIP_CONTAINER=1 adds the agent container with OpenCode in Docker.
+test-agent:
+	python3 -m venv $(AGENT_VENV)
+	$(AGENT_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(AGENT_VENV)/bin/python -B tests/agent/safety_test.py
+	node --test tests/agent/loop_test.ts
 
 # Offline: real servers against fakes; needs Go and openssl. index_test.py runs only with INDEXER_TEST_DATABASE_URL.
 test-leaks:

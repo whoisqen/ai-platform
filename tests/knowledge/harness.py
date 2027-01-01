@@ -67,9 +67,9 @@ class Issuer:
     def openssl(*args, data=None):
         return subprocess.run(["openssl", *args], input=data, capture_output=True, check=True).stdout
 
-    def token(self, groups, lifetime=600, audience=AUDIENCE):
+    def token(self, groups, lifetime=600, audience=AUDIENCE, subject="tester"):
         header = {"alg": "RS256", "kid": "test", "typ": "JWT"}
-        claims = {"iss": self.url, "aud": audience, "sub": "tester", "groups": groups, "exp": int(time.time()) + lifetime}
+        claims = {"iss": self.url, "aud": audience, "sub": subject, "groups": groups, "exp": int(time.time()) + lifetime}
         signed = ".".join(b64(json.dumps(part).encode()) for part in (header, claims))
         signature = self.openssl("dgst", "-sha256", "-sign", self.key, data=signed.encode())
         return f"{signed}.{b64(signature)}"
@@ -97,6 +97,9 @@ def matches(point, condition):
     if "has_id" in condition:
         return point["id"] in condition["has_id"]
     value = point["payload"].get(condition["key"])
+    if "range" in condition:
+        bounds = condition["range"]
+        return value is not None and value > bounds.get("gt", -math.inf) and value <= bounds.get("lte", math.inf)
     wanted = condition["match"]
     values = value if isinstance(value, list) else [value]
     return any(v in wanted["any"] for v in values) if "any" in wanted else wanted["value"] in values

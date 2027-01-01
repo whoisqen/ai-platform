@@ -18,7 +18,8 @@ func main() {
 		EmbeddingsModel: os.Getenv("EMBEDDINGS_MODEL"), EmbeddingsVersion: os.Getenv("EMBEDDINGS_MODEL_VERSION"),
 		RerankURL: os.Getenv("RERANK_URL"), RerankKey: os.Getenv("RERANK_API_KEY"), RerankModel: os.Getenv("RERANK_MODEL"),
 		CandidateCollection: os.Getenv("QDRANT_CANDIDATE_COLLECTION"), CanaryShare: os.Getenv("MCP_SEARCH_CANARY_SHARE"),
-		Links: os.Getenv("MCP_SEARCH_LINKS"),
+		Links: os.Getenv("MCP_SEARCH_LINKS"), Uploads: os.Getenv("QDRANT_UPLOADS_COLLECTION"),
+		Summaries: os.Getenv("QDRANT_SUMMARIES_COLLECTION"),
 	}
 	if config.QdrantURL == "" {
 		slog.Warn("QDRANT_URL is not set, search_docs is unavailable", "server", name)

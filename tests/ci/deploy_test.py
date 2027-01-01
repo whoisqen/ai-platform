@@ -17,7 +17,7 @@ COPIED = (".github", "apps", "clusters", "observability", "platform", "policies"
 KUBECTL = """#!/usr/bin/env bash
 echo "kubectl $*" >>"$STUB_LOG"
 [[ " $* " != *" -f - "* ]] || { cat; echo ---; } >>"$STUB_LOG.stdin"
-if [[ $* == *"get application"* ]]; then printf '%s' "Synced/${STUB_HEALTH:-Healthy}/$STUB_SHA"; fi
+if [[ $* == *"get application"* ]]; then printf '%s' "Synced/${STUB_HEALTH:-Healthy}/${STUB_REVISION:-$STUB_SHA}"; fi
 """
 RECORD = """#!/usr/bin/env bash
 echo "$(basename "$0") $*" >>"$STUB_LOG"
@@ -161,6 +161,11 @@ class DeployTest(unittest.TestCase):
         _, _, result = self.apply(STUB_HEALTH="Degraded")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("prometheus", result.stderr)
+
+    def test_apply_does_not_accept_another_synced_revision(self):
+        _, _, result = self.apply(STUB_REVISION="0" * 40)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("prometheus is not Synced and Healthy", result.stderr)
 
 
 class WorkflowTest(unittest.TestCase):

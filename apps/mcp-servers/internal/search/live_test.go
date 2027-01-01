@@ -24,7 +24,7 @@ func TestLiveQdrantSearch(t *testing.T) {
 	for _, embedDown := range []bool{false, true} {
 		models.embedDown = embedDown
 		for group, want := range map[string]string{"support": "support/export.md", "hr": "hr/salaries.md", "sales": ""} {
-			response, err := searcher.Search(context.Background(), []string{group}, "помилки експорту exp-101", 10)
+			response, err := searcher.Search(context.Background(), "tester", []string{group}, "помилки експорту exp-101", 10)
 			if err != nil {
 				t.Fatal(err)
 			}

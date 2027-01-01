@@ -17,7 +17,7 @@ Ingress on port 6333 from the `indexer` and `mcp-search` pods only, no egress. T
 
 ## State
 
-No profile enables it: the Secret and the clients do not exist in a cluster. A live installation is not verified. There are no backups: the index can be rebuilt from the sources.
+Only `local` enables it (`clusters/local/apps/qdrant.yaml`, wave 11), and `scripts/local/up.sh` creates `qdrant-api-keys` with random keys. Its clients are not deployed yet. A live installation is not verified, nor is its memory on the 3 GiB local nodes. There are no backups: the index can be rebuilt from the sources.
 
 ## Check
 

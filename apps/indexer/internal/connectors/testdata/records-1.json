@@ -1,0 +1,4 @@
+{"records":[
+ {"id":"T-1","updated_at":"2026-12-01T09:00:00Z","title":"Не працює вхід","body":"Клієнт не може увійти.","fields":{"status":"open","service":"auth"}},
+ {"id":"T-2","updated_at":"2026-12-01T09:00:00Z","title":"Приватне","body":"ПРИХОВАНО","restricted":true}
+],"next_cursor":"two"}

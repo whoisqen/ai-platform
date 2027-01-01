@@ -247,11 +247,15 @@ ai-platform-config/
 ├── apps/                                  # сервіси платформи з нашим кодом або конфігурацією
 │   ├── agent/                             # 007 · контейнер агента для коду
 │   │   ├── README.md                      # 007
+│   │   ├── Dockerfile                     # 007
+│   │   ├── smoke_test.sh                  # 007
+│   │   ├── container/                     # 007 · compose, egress proxy, sign-in and pinned packages
 │   │   ├── config/                        # 007
 │   │   │   └── AGENTS.md                  # 007
 │   │   ├── plugins/                       # 007
 │   │   │   └── loop-guard/                # 007
 │   │   │   └── action-log/                # 007
+│   │   │   └── token-refresh/             # 007
 │   │   └── token/                         # 007
 │   ├── gateway/                           # 005 · єдиний вхід до моделей
 │   │   ├── file-limits/                   # 007
@@ -272,6 +276,7 @@ ai-platform-config/
 │   │   ├── cmd/                           # 007
 │   │   │   ├── main.go                    # 007
 │   │   │   ├── metrics.go                 # 007
+│   │   │   ├── summaries.go               # 007
 │   │   │   └── versions.go                # 007
 │   │   ├── smoke_test.sh                  # 007
 │   │   └── internal/                      # 007
@@ -441,6 +446,7 @@ ai-platform-config/
 │   │   ├── bootstrap-secrets.sh           # 003
 │   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
+│   │   ├── demo_scenario.py               # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
 │   │   ├── down.sh                        # 001
@@ -482,7 +488,8 @@ ai-platform-config/
 │   │   └── component_stop_test.sh         # 009
 │   ├── chat/                              # 007
 │   │   ├── actions_test.py                # 007
-│   │   └── chat_test.py                   # 007
+│   │   ├── chat_test.py                   # 007
+│   │   └── demo_test.py                   # 007 · offline part of make demo
 │   ├── ci/                                # 002
 │   │   ├── infra_apply_test.sh                # 002
 │   │   ├── fork_secrets_test.py               # 002
@@ -497,6 +504,7 @@ ai-platform-config/
 │   ├── e2e/                               # 002
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
+│   │   ├── access_log_test.py             # 004
 │   │   ├── demand_test.py                 # 006
 │   │   ├── night_routes_test.py           # 006
 │   │   ├── fallback_test.py               # 005
@@ -541,6 +549,7 @@ ai-platform-config/
 │   │   └── serving_test.sh                # 005
 │   ├── observability/                     # 004
 │   │   ├── grafana_test.sh                # 004
+│   │   ├── loki_scrape_test.py            # 004
 │   │   ├── prometheus_test.sh             # 004
 │   │   ├── no_prompts_chat_test.py        # 007
 │   │   └── no_prompts_test.py             # 004

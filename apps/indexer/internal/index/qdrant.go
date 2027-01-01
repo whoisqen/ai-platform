@@ -58,6 +58,16 @@ func (q *Qdrant) DeleteExcept(ctx context.Context, docID string, keep []string) 
 	return nil
 }
 
+// DeleteExpired removes temporary chunks whose expiry has passed.
+func (q *Qdrant) DeleteExpired(ctx context.Context, now time.Time) error {
+	filter := map[string]any{"must": []any{map[string]any{"key": "expires_at", "range": map[string]any{"lte": now.Unix()}}}}
+	err := q.call(ctx, http.MethodPost, "/points/delete?wait=true", map[string]any{"filter": filter})
+	if err != nil && !errors.Is(err, errMissing) {
+		return fmt.Errorf("delete expired points: %w", err)
+	}
+	return nil
+}
+
 // SetGroups replaces the access groups of every chunk of the document.
 func (q *Qdrant) SetGroups(ctx context.Context, docID string, groups []string) error {
 	body := map[string]any{"payload": map[string]any{"groups": groups}, "filter": documentFilter(docID)}
@@ -73,7 +83,7 @@ func (q *Qdrant) Scan(ctx context.Context) ([]Stored, error) {
 	var out []Stored
 	var offset any
 	for {
-		body := map[string]any{"limit": 1000, "with_payload": []string{"doc_id", "source", "path", "groups"}}
+		body := map[string]any{"limit": 1000, "with_payload": []string{"doc_id", "source", "path", "groups", "derived_from"}}
 		if offset != nil {
 			body["offset"] = offset
 		}
@@ -94,7 +104,7 @@ func (q *Qdrant) Scan(ctx context.Context) ([]Stored, error) {
 			return nil, fmt.Errorf("scroll points: %w", err)
 		}
 		for _, p := range reply.Result.Points {
-			out = append(out, Stored{ID: p.ID, DocID: p.Payload.DocID, Source: p.Payload.Source, Path: p.Payload.Path, Groups: p.Payload.Groups})
+			out = append(out, Stored{ID: p.ID, DocID: p.Payload.DocID, Source: p.Payload.Source, Path: p.Payload.Path, Groups: p.Payload.Groups, DerivedFrom: p.Payload.DerivedFrom})
 		}
 		if offset = reply.Result.Next; offset == nil {
 			return out, nil
