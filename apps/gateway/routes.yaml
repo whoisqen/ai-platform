@@ -24,7 +24,7 @@ departments:
     - name: reasoning
       backend: deepseek
       chatTemplateKwargs: {thinking: true, reasoning_effort: max}
-    # vLLM accepts enable_thinking for Qwen4; the checkpoint encoder is not verified (005 T050).
+    # The Qwen4 checkpoint encoder switches on enable_thinking; it needs --trust-remote-code (005 T050).
     - name: general
       backend: qwen-shared
       chatTemplateKwargs: {enable_thinking: false}
