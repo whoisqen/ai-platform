@@ -24,11 +24,11 @@ ensure_namespace() { k get namespace "$1" >/dev/null 2>&1 || k create namespace 
 exists() { [[ -n $(k -n "$1" get secret "$2" --ignore-not-found -o name) ]]; }
 random() { openssl rand -hex "$1" | tr -d '\n'; }
 # manifests go through stdin, so no value is in an argument list
-secret() { # namespace name key value...
-  local namespace=$1 name=$2
-  shift 2
+secret() { # namespace name type key value...
+  local namespace=$1 name=$2 type=$3
+  shift 3
   {
-    printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: %s\n  namespace: %s\nstringData:\n' "$name" "$namespace"
+    printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: %s\n  namespace: %s\ntype: %s\nstringData:\n' "$name" "$namespace" "$type"
     while (($#)); do
       printf '  %s: "%s"\n' "$1" "$2"
       shift 2
@@ -39,7 +39,7 @@ secret() { # namespace name key value...
 ensure_namespace librechat
 
 if ! exists librechat librechat-mongodb; then
-  secret librechat librechat-mongodb username librechat password "$(random 16)"
+  secret librechat librechat-mongodb Opaque username librechat password "$(random 16)"
 fi
 if exists librechat librechat; then
   # a recreated realm has a new client secret
@@ -48,12 +48,27 @@ if exists librechat librechat; then
 else
   database=$(k -n librechat get secret librechat-mongodb -o 'jsonpath={.data.password}' | base64 -d)
   [[ -n $database ]] || die "cannot read the database password"
-  secret librechat librechat \
+  secret librechat librechat Opaque \
     creds-key "$(random 32)" creds-iv "$(random 16)" \
     jwt-secret "$(random 32)" jwt-refresh-secret "$(random 32)" session-secret "$(random 32)" \
     oidc-client-secret "$oidc" gateway-api-key "$(random 16)" \
     mongo-uri "mongodb://librechat:$database@librechat-mongodb:27017/LibreChat?authSource=admin"
 fi
+
+# indexer writes the vector index, search only reads it
+qdrant_key() { k -n qdrant get secret qdrant-api-keys -o "jsonpath={.data.$1}" | base64 -d; }
+write_key=$(qdrant_key api-key) && [[ -n $write_key ]] || die "cannot read the keys of Qdrant"
+read_key=$(qdrant_key read-only-api-key) && [[ -n $read_key ]] || die "cannot read the keys of Qdrant"
+for namespace in postgres indexer mcp; do ensure_namespace "$namespace"; done
+exists postgres indexer-db ||
+  secret postgres indexer-db kubernetes.io/basic-auth username indexer password "$(random 16)"
+if ! exists indexer indexer; then
+  database=$(k -n postgres get secret indexer-db -o 'jsonpath={.data.password}' | base64 -d)
+  [[ -n $database ]] || die "cannot read the password of indexer-db"
+  secret indexer indexer Opaque qdrant-api-key "$write_key" \
+    database-url "postgres://indexer:$database@indexer-db-rw.postgres.svc:5432/indexer?sslmode=require"
+fi
+exists mcp search || secret mcp search Opaque qdrant-api-key "$read_key"
 
 # the public certificate of the local CA, which the chat trusts for https://keycloak.localhost
 ca=$(k -n ingress get secret local-ca -o 'jsonpath={.data.ca\.crt}' | base64 -d) || die "cannot read the local CA"

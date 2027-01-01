@@ -28,15 +28,18 @@ shift 2
 case "$*" in
   "get namespace "* | "create namespace "*) ;;
   "-n ingress get secret local-ca"*) printf test-ca | base64 -w0 ;;
+  "-n qdrant get secret qdrant-api-keys -o jsonpath={.data.api-key}") printf write-key | base64 -w0 ;;
+  "-n qdrant get secret qdrant-api-keys -o jsonpath={.data.read-only-api-key}") printf read-key | base64 -w0 ;;
   "-n "*" get secret "*" --ignore-not-found -o name") [[ ! -e $STUB/objects/$2.$5 ]] || echo "secret/$5" ;;
-  "-n librechat get secret librechat-mongodb -o jsonpath="*) cat "$STUB/db-password" ;;
+  "-n librechat get secret librechat-mongodb -o jsonpath="*) cat "$STUB/librechat-mongodb.password" ;;
+  "-n postgres get secret indexer-db -o jsonpath="*) cat "$STUB/indexer-db.password" ;;
   *" patch secret librechat --type merge --patch-file /dev/stdin") cat >>"$STUB/patches" ;;
   "create -f -" | "apply --server-side --force-conflicts -f -")
     manifest=$(cat)
     name=$(awk '$1 == "name:" {print $2; exit}' <<<"$manifest")
     namespace=$(awk '$1 == "namespace:" {print $2; exit}' <<<"$manifest")
     : >"$STUB/objects/$namespace.$name"
-    [[ $name != librechat-mongodb ]] || sed -n 's/^  password: "\(.*\)"$/\1/p' <<<"$manifest" | tr -d '\n' | base64 -w0 >"$STUB/db-password"
+    sed -n 's/^  password: "\(.*\)"$/\1/p' <<<"$manifest" | tr -d '\n' | base64 -w0 >"$STUB/$name.password"
     printf '%s\n---\n' "$manifest" >>"$STUB/manifests" ;;
   *) echo "unexpected kubectl call: $*" >&2; exit 1 ;;
 esac
@@ -66,7 +69,15 @@ for want in 'name: librechat$' 'name: librechat-mongodb$' 'name: local-ca$' 'oid
 done
 password=$(sed -n 's/^  password: "\(.*\)"$/\1/p' "$work/manifests" | head -n 1)
 grep -q "librechat:$password@" "$work/manifests" || fail "the database password differs from the URI"
-if grep -qE 'stub-client-secret|[0-9a-f]{32}' "$work/argv" "$work/out"; then fail "a secret is in arguments or output"; fi
+for want in 'database-url: "postgres://indexer:[0-9a-f]{32}@indexer-db-rw\.postgres\.svc:5432/indexer\?sslmode=require"' \
+  'qdrant-api-key: "write-key"' 'qdrant-api-key: "read-key"' 'type: kubernetes\.io/basic-auth'; do
+  grep -Eq -- "$want" "$work/manifests" || fail "no $want"
+done
+# search must never get the write key
+if awk '/^---/ {doc = ""} {doc = doc $0 "\n"} /write-key/ && doc ~ /namespace: mcp/ {found = 1} END {exit !found}' "$work/manifests"; then
+  fail "the search server has the write key"
+fi
+if grep -qE 'stub-client-secret|write-key|read-key|[0-9a-f]{32}' "$work/argv" "$work/out"; then fail "a secret is in arguments or output"; fi
 
 : >"$work/manifests"
 run || fail "second run failed: $(cat "$work/out")"

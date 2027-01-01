@@ -272,6 +272,7 @@ ai-platform-config/
 │   │   ├── semantic-cache.yaml            # 005
 │   │   └── tracing.yaml                   # 008
 │   ├── indexer/                           # 007 · індексація документів і граф
+│   │   ├── chart/                         # 007 · local indexer, embeddings and database
 │   │   ├── cmd/                           # 007
 │   │   │   ├── main.go                    # 007
 │   │   │   ├── metrics.go                 # 007
@@ -288,6 +289,7 @@ ai-platform-config/
 │   │       ├── uploads/                   # 007
 │   │       └── versions/                  # 007
 │   ├── librechat/                         # 007 · чат
+│   │   ├── chart/                         # 007
 │   │   ├── feedback/                      # 008
 │   │   │   └── values.yaml                    # 008
 │   │   ├── assistants.yaml                # 007 · generated from assistants/
@@ -295,6 +297,7 @@ ai-platform-config/
 │   │   ├── config.yaml                    # 007
 │   │   └── render_assistants.py           # 007
 │   ├── mcp-servers/                       # 007 · інструменти для моделей
+│   │   ├── chart/                         # 007 · local search and calc
 │   │   ├── cmd/                           # 007
 │   │   │   ├── actions/                   # 007
 │   │   │   │   └── main.go                # 007
@@ -447,6 +450,9 @@ ai-platform-config/
 │   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
 │   │   ├── demo_scenario.py               # 007
+│   │   ├── chat-images.sh                 # 007
+│   │   ├── chat-secrets.sh                # 007
+│   │   ├── chat_secrets_test.sh           # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
 │   │   ├── down.sh                        # 001
@@ -536,7 +542,9 @@ ai-platform-config/
 │   │   ├── harness.py                     # 007 · shared fakes of the knowledge tests
 │   │   ├── graph_test.py                  # 007
 │   │   ├── index_test.py                  # 007
-│   │   └── leak_test.py                   # 007
+│   │   ├── leak_test.py                   # 007
+│   │   ├── local_profile_test.py          # 007
+│   │   └── local_search_test.py           # 007
 │   ├── load/                              # 009
 │   │   ├── README.md                      # 009
 │   │   ├── model.md                       # 009

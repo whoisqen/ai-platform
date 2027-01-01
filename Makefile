@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling test-disaster
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-graph test-knowledge
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-local-search test-gateway-file-limits test-graph test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -42,6 +42,18 @@ test-bootstrap-secrets:
 # Stubs of the cluster and OpenTofu.
 test-chat-secrets:
 	bash scripts/local/chat_secrets_test.sh
+
+# Render of the search and indexer charts; needs helm and kyverno.
+test-local-profile:
+	python3 -m venv .local/venv-profile
+	.local/venv-profile/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	.local/venv-profile/bin/python -B tests/knowledge/local_profile_test.py
+
+# Real Qdrant and PostgreSQL in Docker; stops only what it started.
+test-local-search:
+	python3 -m venv .local/venv-profile
+	.local/venv-profile/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	.local/venv-profile/bin/python -B tests/knowledge/local_search_test.py
 
 # Stubs of the cluster, OpenTofu and the Keycloak API.
 test-realm:
