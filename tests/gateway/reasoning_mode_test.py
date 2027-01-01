@@ -91,6 +91,17 @@ class ReasoningModeTest(unittest.TestCase):
                      if r["matches"][0]["headers"][0]["value"] == model for f in ref["bodyMutation"]["set"]]
             self.assertNotIn("thinking_token_budget", paths, model)
 
+    def test_deepseek_gets_only_values_the_pinned_server_renders(self):
+        # vLLM 0.36.0 renders low as 50, high and xhigh as 75, max as 100 (research.md, T040).
+        refs = [b for r in gateway.rules(self.docs) for b in r["backendRefs"] if b["name"] == "deepseek"]
+        self.assertTrue(refs)
+        for ref in refs:
+            (value,) = [f["value"] for f in ref["bodyMutation"]["set"] if f["path"] == "chat_template_kwargs"]
+            kwargs = json.loads(value)
+            self.assertEqual(sorted(kwargs), ["reasoning_effort", "thinking"])
+            self.assertIs(kwargs["thinking"], True)
+            self.assertIn(kwargs["reasoning_effort"], ["low", "high", "xhigh", "max"])
+
     def test_qwen_gets_only_the_switch_its_encoder_declares(self):
         # vLLM 0.36.0 drops any other argument without an error (research.md, T050).
         refs = [b for r in gateway.rules(self.docs) for b in r["backendRefs"] if b["name"].startswith("qwen-")]
