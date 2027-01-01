@@ -66,14 +66,17 @@ Agent Router v1.3.0 rewrites only the first occurrence of a key, so a repeated `
 | --- | --- |
 | a key repeated in one object, at any depth, compared after decoding escapes | 400 |
 | a body that is not one strict JSON object (also a BOM, UTF-16, trailing data or an empty `POST`) | 400 |
-| more than 128 nested levels, 1,000,000 values, a key over 64 KiB or 8 MiB of keys in total | 400 |
+| more than 128 nested levels or 1,000,000 values, or a key over 64 KiB | 400 |
+| more than 100,000 keys or 8 MiB of key text in the whole body | 400 |
 | `Content-Encoding` other than `identity` | 415 |
 | an error inside the script | 400 |
 
 - Only `GET`, `HEAD` and `OPTIONS` may come without a body.
 - Keys are case-sensitive: `Cache_salt` and `cache_salt` are two keys.
 - UTF-8 is checked in keys, not inside string values.
-- The scan blocks one of the two Envoy workers: about 3 s for a body of 199 MiB that is one base64 string, measured in the pinned Envoy image on a development machine, not under load.
+- The totals are far above a chat request: 128 tools with 100 parameters each take about 50,000 keys.
+- The scan blocks one of the two Envoy workers. For a body of 185 to 199 MiB it took about 3 s for one plain string and about 7 s when every second character starts an escape (newlines, quotes); a security review measured up to 11 s on escape-heavy text. Measured in the pinned Envoy image without load.
+- Memory, in that image with 1 GiB and two workers, after repeated requests of about 199 MiB, two at a time: up to 515 MiB with the script at its key totals, 417 to 446 MiB without them. `file-limits/` needs far more, see its README.
 - `make test-gateway-unique-keys` (needs Docker) runs the script in that image with a fixed reply instead of a model. Not verified: the policy in Envoy Gateway on a live cluster, including its validation of the script, the order relative to the Agent Router filters and the body that reaches a model server.
 
 ## Resilience and load
