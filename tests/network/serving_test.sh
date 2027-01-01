@@ -14,16 +14,23 @@ cleanup() {
 }
 trap cleanup EXIT
 
-helm template gateway "$root/apps/gateway/chart" -n envoy-gateway-system -f "$root/apps/gateway/routes.yaml" >"$work/gateway.yaml"
-helm template gateway "$root/apps/gateway/chart" -n envoy-gateway-system \
-  -f "$root/apps/gateway/chart/values-local.yaml" -f "$root/apps/gateway/routes.yaml" >"$work/gateway-local.yaml"
-for name in local-chat local-simulator; do
-  python3 - "$root/clusters/local/apps/$name.yaml" >"$work/$name.values" <<'PY'
+gateway() {
+  helm template gateway "$root/apps/gateway/chart" -n envoy-gateway-system -f "$root/apps/gateway/routes.yaml" "$@"
+}
+gateway >"$work/gateway.yaml"
+gateway -f "$root/apps/gateway/chart/values-local.yaml" >"$work/gateway-local.yaml"
+gateway --set semanticCache.enabled=true >"$work/gateway-cache.yaml"
+gateway -f "$root/apps/gateway/chart/values-local.yaml" -f "$root/apps/gateway/canary.yaml" >"$work/canary.yaml"
+# Each model as its application installs it: catalog record plus the values that name its clients.
+for application in local/local-chat local/local-simulator local/local-simulator-next prod/deepseek prod/qwen-closed prod/qwen-shared; do
+  profile=${application%/*}
+  name=${application#*/}
+  python3 - "$root/clusters/$profile/apps/$name.yaml" >"$work/$name.values" <<'PY'
 import sys
 import yaml
 print(yaml.safe_dump(yaml.safe_load(open(sys.argv[1]))["spec"]["source"]["helm"]["valuesObject"]))
 PY
-  helm template "$name" "$root/serving/chart" -n models -f "$root/serving/catalog/local/$name.yaml" \
+  helm template "$name" "$root/serving/chart" -n models -f "$root/serving/catalog/$profile/$name.yaml" \
     -f "$work/$name.values" >"$work/model-$name.yaml"
 done
 # Without an application that allows a peer, a prod record must accept nothing.
@@ -36,13 +43,14 @@ printf '%s\n' "$sums" >"$work/sums"
 helm template weights "$root/serving/weights" -n models -f "$root/serving/catalog/prod/qwen-shared.yaml" \
   --set "sha256=$(sha256sum "$work/sums" | cut -d' ' -f1)" --set-file "sums=$work/sums" >"$work/weights.yaml"
 
-python3 -B - "$work" <<'PY'
+python3 -B - "$work" "$root" <<'PY'
 import pathlib
 import sys
 
 import yaml
 
 WORK = pathlib.Path(sys.argv[1])
+ROOT = pathlib.Path(sys.argv[2])
 ENVOY = ("envoy-gateway-system", {"gateway.envoyproxy.io/owning-gateway-name": "models"})
 failures = []
 
@@ -114,17 +122,100 @@ for path in sorted(WORK.glob("closed-*.yaml")):
                allows(spec.get("ingress", []), "from", namespace, labels, 8000, "models"), False)
     expect(f"{name} -> anything", bool(spec.get("egress")), False)
 
-for file, backends in [("gateway.yaml", ["deepseek", "qwen-closed", "qwen-shared"]),
-                       ("gateway-local.yaml", ["local-chat", "local-simulator"])]:
-    policies = {d["metadata"]["name"]: d["spec"] for d in load(WORK / file) if d["kind"] == "NetworkPolicy"}
-    spec = policies["envoy-models"]
+OWNER = "gateway.envoyproxy.io/owning-gateway-name"
+OWN = "envoy-gateway-system"
+
+
+def policies(docs):
+    return {d["metadata"]["name"]: d["spec"] for d in docs if d["kind"] == "NetworkPolicy"}
+
+
+def destinations(spec):
+    """Every (namespace, pod labels, port) an egress list opens; a rule without peers or ports is refused."""
+    found = set()
+    for rule in spec["egress"]:
+        for peer in rule["to"]:
+            if set(peer) - {"namespaceSelector", "podSelector"}:
+                raise SystemExit(f"FAIL: unsupported egress peer {peer}")
+            selector = peer.get("namespaceSelector")
+            namespace = selector["matchLabels"]["kubernetes.io/metadata.name"] if selector else OWN
+            labels = tuple(sorted(peer["podSelector"]["matchLabels"].items()))
+            found |= {(namespace, labels, port["port"]) for port in rule["ports"]}
+    return found
+
+
+def to(namespace, port, **labels):
+    return namespace, tuple(sorted(labels.items())), port
+
+
+def server(name):
+    return "models", (("app.kubernetes.io/instance", name), ("app.kubernetes.io/name", "model-server")), 8000
+
+
+def exactly(what, got, want):
+    for item in sorted(want - got):
+        failures.append(f"FAIL: {what} -> {item}: denied, expected allowed")
+    for item in sorted(got - want):
+        failures.append(f"FAIL: {what} -> {item}: allowed, expected denied")
+
+
+DNS = {to("kube-system", 53, **{"k8s-app": "kube-dns"})}
+CONTROLLER = {to(OWN, 18000, **{"control-plane": "envoy-gateway"})}
+KEYCLOAK = {to("keycloak", 8080, **{"app.kubernetes.io/name": "keycloak"})}
+CACHE_PORTS = range(8081, 8086)
+CACHE = {to(OWN, port, **{OWNER: "models-cache"}) for port in CACHE_PORTS}
+
+prod = DNS | CONTROLLER | KEYCLOAK | {server(n) for n in ("deepseek", "qwen-closed", "qwen-shared")}
+for file, want in [("gateway.yaml", prod),
+                   ("gateway-local.yaml", DNS | CONTROLLER | {server("local-chat"), server("local-simulator")}),
+                   ("gateway-cache.yaml", prod | CACHE)]:
+    spec = policies(load(WORK / file))["envoy-models"]
     expect(f"cluster pods -> gateway ({file})", bool(spec["ingress"]), False)
-    for backend in backends:
-        labels = {"app.kubernetes.io/name": "model-server", "app.kubernetes.io/instance": backend}
-        expect(f"gateway -> {backend} ({file})", allows(spec["egress"], "to", "models", labels, 8000, "envoy-gateway-system"), True)
-        expect(f"gateway -> {backend}:9090 ({file})", allows(spec["egress"], "to", "models", labels, 9090, "envoy-gateway-system"), False)
-    for namespace, labels, port in [("default", {}, 8000), ("models", {"app": "other"}, 8000), ("monitoring", {}, 9090)]:
-        expect(f"gateway -> {namespace}:{port} ({file})", allows(spec["egress"], "to", namespace, labels, port, "envoy-gateway-system"), False)
+    exactly(f"gateway ({file})", destinations(spec), want)
+    expect(f"semantic cache gateway exists ({file})", "envoy-models-cache" in policies(load(WORK / file)),
+           file == "gateway-cache.yaml")
+
+# Both other ends of the gateway egress: the login service and the control plane.
+sys.path.insert(0, str(ROOT / "tests/network"))
+from default_deny_test import allows as platform_allows  # noqa: E402
+
+KEYCLOAK_POD = ("keycloak", {"app.kubernetes.io/name": "keycloak"}, "ingress")
+expect("gateway -> keycloak ingress", platform_allows(*KEYCLOAK_POD, *ENVOY, 8080), True)
+expect("another pod of the gateway namespace -> keycloak", platform_allows(*KEYCLOAK_POD, OWN, {}, 8080), False)
+controller = policies(load(ROOT / "platform/network/agent-router/network-policy.yaml"))["envoy-gateway"]["ingress"]
+proxy = {"app.kubernetes.io/name": "envoy", "app.kubernetes.io/component": "proxy", **ENVOY[1]}
+expect("gateway -> control plane ingress", allows(controller, "from", OWN, proxy, 18000, OWN), True)
+expect("a model server -> control plane",
+       allows(controller, "from", "models", {"app.kubernetes.io/name": "model-server"}, 18000, OWN), False)
+
+# Only the local profile lets the Cilium gateway in, and only on the listener port.
+for file, want in [("gateway.yaml", []), ("gateway-local.yaml", [
+        [{"fromEntities": ["ingress"], "toPorts": [{"ports": [{"port": "8080", "protocol": "TCP"}]}]}]])]:
+    got = [d["spec"]["ingress"] for d in load(WORK / file) if d["kind"] == "CiliumNetworkPolicy"]
+    expect(f"the Cilium gateway rule differs from the expected one ({file})", got != want, False)
+
+# The cache gateway takes only the model gateway and reaches only its routers and one model.
+cache = policies(load(WORK / "gateway-cache.yaml"))["envoy-models-cache"]
+for port in CACHE_PORTS:
+    expect(f"gateway -> cache:{port}", allows(cache["ingress"], "from", *ENVOY, port, OWN), True)
+    for namespace, labels in [("default", ENVOY[1]), (OWN, {}), ("librechat", {"app.kubernetes.io/name": "librechat"})]:
+        expect(f"{namespace} {labels} -> cache:{port}", allows(cache["ingress"], "from", namespace, labels, port, OWN), False)
+routers = {to("semantic-cache", 50051, **{"app.kubernetes.io/name": "semantic-router",
+              "app.kubernetes.io/instance": f"semantic-cache-router-{d}"})
+           for d in ("developers", "marketing", "product", "sales", "support")}
+exactly("cache gateway", destinations(cache), DNS | CONTROLLER | routers | {server("qwen-shared")})
+
+# The canary admits the release test jobs and adds only the candidate.
+canary = policies(load(WORK / "canary.yaml"))
+expect("the canary application renders other policies", sorted(canary) != ["envoy-models-canary"], False)
+expect("canary ingress differs from the release test jobs on 8080", canary["envoy-models-canary"]["ingress"] != [{
+    "from": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "model-tests"}},
+              "podSelector": {"matchLabels": {"ai-platform/job": "model-tests"}}}],
+    "ports": [{"protocol": "TCP", "port": 8080}]}], False)
+exactly("canary", destinations(canary["envoy-models-canary"]), {server("local-simulator-next")})
+tests = load(ROOT / "platform/automation/model-tests/network-policy.yaml")
+expect("release test jobs -> gateway egress",
+       allows(policies(tests)["model-tests"]["egress"], "to", *ENVOY, 8080, "model-tests"), True)
 
 weights = load(WORK / "weights.yaml")
 (closed,) = [d["spec"] for d in weights if d["kind"] == "NetworkPolicy"]
