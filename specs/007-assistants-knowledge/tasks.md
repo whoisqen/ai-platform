@@ -54,7 +54,7 @@
 **Independent Test**: Змінити документ, перебудувати індекс і безперервно надсилати запити.
 
 - [x] T021 [US3] Написати тест оновлення й перемикання без простою в `tests/knowledge/index_test.py`
-- [ ] T022 [US3] Реалізувати версії індексу, контрольні питання перед перемиканням і вранці, відкат протягом 7 днів у `apps/indexer/internal/versions/`
+- [x] T022 [US3] Реалізувати версії індексу, контрольні питання перед перемиканням і вранці, відкат протягом 7 днів у `apps/indexer/internal/versions/`
 - [x] T023 [P] [US3] Реалізувати конектори Confluence, Jira, CRM і helpdesk на записаних відповідях у `apps/indexer/internal/connectors/`
 - [x] T024 [US3] Додати щонічну звірку документів і прав у `apps/indexer/internal/reconcile/`
 - [x] T025 [US3] Додати алерти: затримка понад 15 хвилин, розбіжність понад 0,5%, у `observability/alerts/index.yaml`
