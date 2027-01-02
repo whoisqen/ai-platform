@@ -4,14 +4,14 @@ images:
   demoData: ""
   embeddings: ""
 
-# Placeholders: the embedding model and its address are not chosen.
+# Invented model and address; the real ones live in the private configuration.
 embeddings:
   deploy: false
   url: https://embeddings.example.test
-  model: embedding-model-not-chosen
+  model: example-embedding-model
   version: "0"
 
-# Placeholder; the real sources and their groups live in the private configuration.
+# Invented source; the real ones and their groups live in the private configuration.
 sources:
   - {name: documents, type: git, url: "https://git.example.test/documents.git", branch: main, groups: [developers], owner: platform}
 

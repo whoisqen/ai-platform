@@ -169,7 +169,7 @@ make test-indexer-postgres  # queue, cache and file names against PostgreSQL in 
 
 ## Prod values
 
-`chart/values-prod.yaml` pins the image by digest, leaves out the demo documents and the CPU embedding server, and takes the passwords from OpenBao through two `ExternalSecret`s: `indexer-db` in `postgres` reads `postgres/indexer-db` (`username` `indexer`, `password`), and `indexer` also reads `qdrant/qdrant-api-keys` and `neo4j/neo4j-auth`. Sources, the embedding model and its address are placeholders. Traffic to them stays closed until `egress.cidrs` is set; tokens of remote sources come from the `Secret` named in `sourceSecretName`.
+`chart/values-prod.yaml` pins the image by digest, leaves out the demo documents and the CPU embedding server, and takes the passwords from OpenBao through two `ExternalSecret`s: `indexer-db` in `postgres` reads `postgres/indexer-db` (`username` `indexer`, `password`), and `indexer` also reads `qdrant/qdrant-api-keys` and `neo4j/neo4j-auth`. Sources, the embedding model and its address are invented values. Traffic to them stays closed until `egress.cidrs` is set; tokens of remote sources come from the `Secret` named in `sourceSecretName`.
 
 ## Local chart
 

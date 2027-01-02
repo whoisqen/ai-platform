@@ -7,24 +7,24 @@ servers: [search, calc, graph, infra]
 oidc:
   issuer: https://sso.example.test/realms/platform
 
-# Placeholders: the embedding and reranker models and their addresses are not chosen.
+# Invented models and addresses; the real ones live in the private configuration.
 embeddings:
   url: https://embeddings.example.test
-  model: embedding-model-not-chosen
+  model: example-embedding-model
   version: "0"
 rerank:
   url: https://reranker.example.test
-  model: reranker-model-not-chosen
+  model: example-reranker-model
 
 neo4j:
   url: http://neo4j.neo4j.svc:7474
 
 infraEnvironment: prod
 
-# Placeholder: the relay has no credential yet.
+# Invented subject of the relay credential; the real one lives in the private configuration.
 audit:
   enabled: true
-  relaySubject: relay-subject-not-registered
+  relaySubject: example-relay-subject
 
 externalSecrets:
   enabled: true

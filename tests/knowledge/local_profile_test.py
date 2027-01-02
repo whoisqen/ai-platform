@@ -144,7 +144,7 @@ class ProdIndexerTest(Prod, unittest.TestCase):
     def test_sources_and_model_are_placeholders(self):
         sources = json.loads(find(self.docs, "ConfigMap", "indexer")["data"]["sources.json"])["sources"]
         self.assertEqual([(s["type"], s["url"]) for s in sources], [("git", "https://git.example.test/documents.git")])
-        self.assertEqual(env(self.docs, "indexer")["EMBEDDINGS_MODEL"]["value"], "embedding-model-not-chosen")
+        self.assertEqual(env(self.docs, "indexer")["EMBEDDINGS_MODEL"]["value"], "example-embedding-model")
 
     def test_source_tokens_come_from_a_named_secret_only(self):
         self.assertNotIn("envFrom", pod(self.docs, "indexer")["containers"][0])
@@ -198,7 +198,7 @@ class ProdMcpTest(Prod, unittest.TestCase):
         for name in ("EMBEDDINGS_URL", "EMBEDDINGS_MODEL", "EMBEDDINGS_MODEL_VERSION"):
             self.assertEqual(search[name], indexer[name])
         self.assertEqual(search["RERANK_URL"]["value"], "https://reranker.example.test")
-        self.assertEqual(search["RERANK_MODEL"]["value"], "reranker-model-not-chosen")
+        self.assertEqual(search["RERANK_MODEL"]["value"], "example-reranker-model")
 
     def test_graph_reads_neo4j(self):
         values = env(self.docs, "mcp-graph")
@@ -228,7 +228,7 @@ class ProdMcpTest(Prod, unittest.TestCase):
     def test_the_collector_writes_and_a_job_of_the_owner_migrates(self):
         values = env(self.docs, "mcp-audit")
         self.assertEqual(values["AUDIT_DATABASE_URL"]["valueFrom"]["secretKeyRef"], {"name": "audit", "key": "database-url"})
-        self.assertEqual(values["AUDIT_RELAY_SUBJECT"]["value"], "relay-subject-not-registered")
+        self.assertEqual(values["AUDIT_RELAY_SUBJECT"]["value"], "example-relay-subject")
         self.assertEqual(values["MCP_OIDC_AUDIENCE"]["value"], "agent-api")
         self.assertEqual(pod(self.docs, "mcp-audit")["containers"][0]["command"], ["/usr/local/bin/audit", "collector"])
         job = find(self.docs, "Job", "mcp-audit-migrate")
