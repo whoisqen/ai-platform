@@ -325,6 +325,19 @@ ai-platform-config/
 │   │       ├── redact/                    # 007
 │   │       ├── release/                   # 008
 │   │       └── search/                    # 007
+│   ├── queue/                             # 005 · fair queue between departments, in front of the gateway
+│   │   ├── chart/                         # 005
+│   │   ├── cmd/                           # 005
+│   │   │   └── main.go                    # 005
+│   │   ├── internal/                      # 005
+│   │   │   ├── fair/                      # 005 · scheduling and limits
+│   │   │   ├── identity/                  # 005 · department from the verified token
+│   │   │   └── proxy/                     # 005 · pass-through and metrics
+│   │   ├── Dockerfile                     # 005
+│   │   ├── README.md                      # 005
+│   │   ├── go.mod                         # 005
+│   │   ├── go.sum                         # 005
+│   │   └── smoke_test.sh                  # 005
 │   └── nebius-autoscaler/                 # 001 · адаптер для серверів із GPU
 │       ├── cmd/                           # 001
 │       │   └── main.go                    # 001

@@ -223,3 +223,16 @@ All four prompts ended with `<think>`, and the parser returned unfinished output
 **Finding for the owner**: `xhigh` is accepted but renders the same prompt as `high`, in vLLM and in the checkpoint's `chat_template.jinja`. A `code` client that asks for `xhigh` gets nothing more. vLLM also accepts an integer from 1 to 100; whether to send one instead is a decision against the spec, and it is not made here.
 
 **Not verified**: generation with the model weights, and the rewrite inside a running Envoy.
+
+### Fair queue between departments (T021)
+
+**Decision** (owner): A separate queue service in front of the gateway, not an endpoint picker.
+
+**Component**: Our own Go service, `apps/queue/`. No existing component found satisfies the whole requirement: a bounded queue shared fairly between departments, per-department limits, `code` priority, the department taken from a verified token, streaming pass-through and cancellation.
+
+| Candidate | Why not | Source of the statement |
+| --- | --- | --- |
+| Envoy circuit breaker and rate limits | Pending requests and limits with no turn taking between departments | T011 above |
+| HAProxy queue with `set-priority-class` | Orders waiting requests by class only, which gives strict tiers and no shares between departments | Web search, not run |
+| [admitq](https://pypi.org/project/admitq/) 0.1.0 | A Python ASGI middleware, not a service; its authors report no production traffic | Project page, not run |
+| [go-llmflow gateway](https://pkg.go.dev/github.com/go-llmflow/gateway) | Replaces a gateway and shares capacity through vLLM `priority` instead of a queue of its own | First part of the project page, not run |
