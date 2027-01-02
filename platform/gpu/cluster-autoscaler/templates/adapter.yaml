@@ -61,7 +61,8 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
-              drop: [ALL]
+              drop:
+                - ALL
           volumeMounts:
             - {name: pools, mountPath: /etc/nebius-autoscaler, readOnly: true}
             - {name: machine-configs, mountPath: /etc/machine-configs, readOnly: true}
