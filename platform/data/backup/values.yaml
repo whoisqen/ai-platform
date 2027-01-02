@@ -22,6 +22,8 @@ s3:
   secretName: backup-s3
   # Storage addresses differ per profile; empty means no traffic to storage.
   cidrs: []
+  # DNS name of the storage, opened by a Cilium policy; empty means none.
+  fqdn: ""
   port: 443
 
 # Logical copies of the chat database (007 T006), in the tiers of 004 T020.
@@ -33,3 +35,7 @@ mongodb:
   secretName: mongodb-backup
   # Assumption: not measured; one dump must fit.
   scratchSize: 5Gi
+
+# Secrets of the jobs through External Secrets; only prod has the store.
+externalSecrets:
+  enabled: false

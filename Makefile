@@ -781,3 +781,9 @@ test-prod-monitoring:
 	python3 -m venv $(ALERTS_VENV)
 	$(ALERTS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
 	$(ALERTS_VENV)/bin/python -B tests/observability/prod_monitoring_test.py
+
+# Offline: prod values of the backup jobs (004); needs helm.
+test-prod-backup:
+	python3 -m venv $(BACKUP_VENV)
+	$(BACKUP_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(BACKUP_VENV)/bin/python -B tests/gitops/backup_prod_test.py

@@ -8,13 +8,14 @@ CronJob `openbao-backup`, every 6 hours: log in with a 10-minute ServiceAccount 
 
 The namespace is not `openbao` on purpose: the job never has the unseal key, and a snapshot is useless without it (R6 in [secrets.md](../../../docs/secrets.md)).
 
-CronJobs `mongodb-backup`, `-daily` and `-weekly` (007, T006), off until `mongodb.enabled`: `mongodump` of the chat database to `6h/mongodb`, `daily/mongodb` and `weekly/mongodb`, so the retention rules of 004/T022 apply. They need `Secret` `mongodb-backup` with the key `uri` in namespace `backup`. `make test-restore-mongo` (needs Docker) dumps with the rendered script and restores into an empty server.
+CronJobs `mongodb-backup`, `-daily` and `-weekly` (007, T006), rendered with `mongodb.enabled` (on in `values-prod.yaml`): `mongodump` of the chat database to `6h/mongodb`, `daily/mongodb` and `weekly/mongodb`, so the retention rules of 004/T022 apply. They need `Secret` `mongodb-backup` with the key `uri` in namespace `backup`. `make test-restore-mongo` (needs Docker) dumps with the rendered script and restores into an empty server.
 
 ## Depends on
 
 - `Secret` `backup-s3` in namespace `backup` with `endpoint`, `bucket`, `access-key-id`, `secret-access-key` (S11). The key must be able to write and not delete.
 - With TLS (all profiles except local): `Secret` `openbao-ca` with `ca.crt` in namespace `backup`. `local`, `local-lite` and `ci` install with `values-local.yaml`.
-- `s3.cidrs` and `s3.port`: the address of the storage; empty means no traffic to it.
+- `s3.cidrs` or `s3.fqdn` and `s3.port`: the address of the storage; both empty means no traffic to it. `values-prod.yaml` holds the placeholder name `storage.example.invalid`.
+- In prod `ExternalSecret`s fill the Secrets from OpenBao through the `SecretStore` `openbao`: `backup-s3` and `mongodb-backup` in `backup`, and `backup-s3` and `keycloak-db-backup` in `postgres` for the [database dumps](../postgres/README.md). They live in this chart because the `postgres` Application syncs before External Secrets exists.
 - From [openbao](../../security/openbao/README.md): the policy and auth role `openbao-backup` and the ingress rule for these pods.
 
 Self-init runs only on empty storage. On an existing OpenBao its administrator (`openbao-admin`) writes the policy and role:

@@ -1,0 +1,56 @@
+{{- with .Values.s3.fqdn }}
+---
+# A NetworkPolicy cannot name a host, so the storage is opened by its DNS name.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: openbao-backup-storage
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao-backup
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: {{ $.Values.s3.fqdn | quote }}
+      toPorts:
+        - ports:
+            - {port: {{ $.Values.s3.port | toString | quote }}, protocol: TCP}
+{{- if $.Values.mongodb.enabled }}
+---
+# A NetworkPolicy cannot name a host, so the storage is opened by its DNS name.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mongodb-backup-storage
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: mongodb-backup
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: {{ $.Values.s3.fqdn | quote }}
+      toPorts:
+        - ports:
+            - {port: {{ $.Values.s3.port | toString | quote }}, protocol: TCP}
+{{- end }}
+{{- end }}

@@ -35,4 +35,6 @@ backup:
     secretName: backup-s3
     # Storage addresses differ per profile; empty means no traffic to storage.
     cidrs: []
+    # DNS name of the storage, opened by a Cilium policy; empty means none.
+    fqdn: ""
     port: 443

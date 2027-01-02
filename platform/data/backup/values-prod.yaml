@@ -1,0 +1,9 @@
+# Placeholder address: the real storage name belongs to the private configuration repository.
+s3:
+  fqdn: storage.example.invalid
+
+mongodb:
+  enabled: true
+
+externalSecrets:
+  enabled: true
