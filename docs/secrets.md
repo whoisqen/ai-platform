@@ -12,8 +12,8 @@
 - облікові записи й ключі сервісів і зовнішніх систем: S7, S9 (секрети сервера NetBird), S11, S13, S17, S19, S22;
 - перенесення в OpenBao вже згенерованого значення: S8 (очікується), S23;
 - доступи CI та приватної конфігурації: C1, C2, C3, C4;
-- in prod, every value listed in [OpenBao paths](#openbao-paths) is entered into OpenBao by a person (S1, S2, S3, S11 to S16, S22, S24, S25);
-- the Agent Router seeds S26, created as `Secret`s before the first sync.
+- in prod, every value listed in [OpenBao paths](#openbao-paths) is entered into OpenBao by a person (S1, S2, S3, S11 to S16, S22, S24, S25, S26);
+- the Agent Router seeds S27, created as `Secret`s before the first sync.
 
 Рядки R7, S5, S6, S10, S14, S18, S20 можуть потребувати ручного кроку, але спосіб створення не визначений. R5, D1, D2 генерують команди, які запускає людина. Рядки зі станом «Очікується» є непідтвердженими: задача має або підтвердити ручне створення, або автоматизувати його.
 
@@ -65,7 +65,7 @@
 | S21 | Ключі підпису токенів Keycloak. Витік дозволяє підробити токен будь-якої групи | Адміністратор; Keycloak (очікується) | База Keycloak (очікується, не перевірено) | Раз на рік або після інциденту | З копії PostgreSQL (не перевірено) або нові ключі | Очікується: 003/T013, 004/T020 |
 | S22 | `keycloak-admin-client`: секрет тимчасового службового запису `bootstrap` (повні права на сервер Keycloak). До першого `apply` | Адміністратор; людина створює `Secret` у просторі `keycloak` | OpenBao або кореневе сховище до видалення запису | Одноразовий: після `keycloak-bootstrap` видалити запис `bootstrap`, задати `adminClient.id: ""` у значеннях prod і застосувати, і лише тоді видалити `Secret` (інакше под не стартує) | Не потрібне: новий запис створює людина в консолі | Код: [модуль](../infra/modules/keycloak/README.md), 003/T013, T014 |
 | S23 | Секрет службового запису `opentofu` для CI (`KEYCLOAK_CLIENT_SECRET`), права лише на realm `platform` | Адміністратор; створює `infra/modules/keycloak-bootstrap/`, переносить людина | OpenBao; середовище CI; локальний зашифрований стан `keycloak-bootstrap` | Кожні 90 днів або після інциденту | Адміністратор перевипускає в консолі `master` | Код: [модуль](../infra/modules/keycloak/README.md), 003/T014 |
-| S26 | `ai-gateway-mcp-seed` and `ai-gateway-file-id-seed` in `envoy-gateway-system` (key `seed`, 64 hex characters). Needed before OpenBao: Agent Router is synced in wave 4, OpenBao in wave 9 | Administrator; a person | Kubernetes `Secret` | Once a year or after an incident | New value; what was encrypted with the old one stops working | Code: [agent-router](../platform/network/agent-router/README.md) |
+| S27 | `ai-gateway-mcp-seed` and `ai-gateway-file-id-seed` in `envoy-gateway-system` (key `seed`, 64 hex characters). Needed before OpenBao: Agent Router is synced in wave 4, OpenBao in wave 9 | Administrator; a person | Kubernetes `Secret` | Once a year or after an incident | New value; what was encrypted with the old one stops working | Code: [agent-router](../platform/network/agent-router/README.md) |
 | S4 | Права адміністратора на годину | Адміністратор; `platform/security/admin-access/` | Механізм не визначений | 1 година | Видати знову | План: 003/T024 |
 | S5 | TLS-сертифікати вхідного шлюзу та доступ до провайдера публічного DNS | Адміністратор; спосіб видачі не визначений | Не визначено | До закінчення строку дії, не рідше ніж раз на рік | Перевипустити (очікується) | Очікується: 002/T004, [001 research](../specs/001-cluster-foundation/research.md) |
 | S6 | Ключ і сертифікати взаємного TLS між autoscaler та адаптером (`tls.crt`, `tls.key`, `ca.crt`) | Адміністратор; хто випускає, не визначено | У prod файли в поді; походження не визначене | До закінчення строку дії, не рідше ніж раз на рік | Випустити знову (спосіб не визначений) | Код приймає файли: [адаптер](../apps/nebius-autoscaler/README.md). План: 006/T018 |
@@ -98,6 +98,7 @@ Every path is under the KV v2 mount `secret/`. The property names are the keys o
 | Namespace | Secret | Path | Properties | Row |
 | --- | --- | --- | --- | --- |
 | `postgres` | `keycloak-db` | `postgres/keycloak-db` | `username`, `password` | S1 |
+| `postgres` | `keycloak-db-backup` | `postgres/keycloak-db-backup` | `username` (`keycloak_backup`), `password` | S26 |
 | `postgres` | `langfuse-db` | `postgres/langfuse-db` | `username`, `password` | S12 |
 | `postgres` | `backup-s3` | `postgres/backup-s3` | `endpoint`, `bucket`, `access-key-id`, `secret-access-key` | S11 |
 | `keycloak` | `keycloak-db` | `postgres/keycloak-db` | `username`, `password` | S1 |

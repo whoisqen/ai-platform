@@ -42,6 +42,7 @@ ARCHIVES = {
 # (namespace, Secret) -> path under secret/ that fills it.
 SECRETS = {
     ("postgres", "keycloak-db"): "postgres/keycloak-db",
+    ("postgres", "keycloak-db-backup"): "postgres/keycloak-db-backup",
     ("postgres", "langfuse-db"): "postgres/langfuse-db",
     ("postgres", "backup-s3"): "postgres/backup-s3",
     ("keycloak", "keycloak-db"): "postgres/keycloak-db",
