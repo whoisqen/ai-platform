@@ -38,6 +38,7 @@
 | Модель | `serving/catalog/<профіль>/<назва>.yaml` | `serving/catalog/prod/qwen-shared.yaml` |
 | Асистент відділу | `assistants/<відділ>/` | `assistants/support/` |
 | Увімкнення сервісу в профілі | `clusters/<профіль>/apps/<назва>.yaml` | `clusters/local/apps/postgres.yaml` |
+| Example of the private prod values | `clusters/prod/private-example/<файл>` | `clusters/prod/private-example/keycloak.yaml` |
 | Правило кластера | `policies/<тема>/` | `policies/pods/` |
 | Панель, ціль або алерт | `observability/<вид>/` | `observability/alerts/cost.yaml` |
 | Роль агента | `.claude/agents/<роль>.md` і рядок у `docs/ownership.md` | `.claude/agents/code-reviewer.md` |
@@ -188,6 +189,7 @@ ai-platform-config/
 │   │   └── users_test.py                  # 003
 │   ├── local-lite/                        # 002
 │   ├── prod/                              # 002
+│   │   └── private-example/               # 002 · expected files of the private values repository
 │   └── README.md                          # 001
 ├── platform/                              # сторонні сервіси кластера
 │   ├── automation/                        # 006 · форми й фонові процеси
@@ -630,6 +632,7 @@ ai-platform-config/
 │   │   ├── model-queue.md                 # 006
 │   │   ├── model-rollback.md              # 008
 │   │   ├── packages.md                    # 001
+│   │   ├── private-values.md              # 002
 │   │   ├── quality-feedback.md            # 008
 │   │   ├── rollback.md                    # 002
 │   │   ├── service-unavailable.md         # 004
