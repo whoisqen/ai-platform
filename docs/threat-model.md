@@ -60,7 +60,7 @@ Scope: [spec 003](../specs/003-identity-security/spec.md) (identity, secrets, ne
 | FR-003 | Met in code | Pattern scanning cannot prove that no secret exists |
 | FR-004 | Met in code | Restart and the 2 minute target (SC-002) not measured in a cluster |
 | FR-005 | Not met | No profile applies the default deny. A pod that no policy selects can talk to anything |
-| FR-006 | Met in code | Egress of model pods is empty in the chart; SC-003 not probed live (003 T016 is open) |
+| FR-006 | Met in code | Egress of model pods is empty in the chart; `make test-network-policies` checks the forbidden directions on the manifests |
 | FR-007 | Partly | Code and runbook exist, never run; 003 T020 is open |
 | FR-008 | Not met | 003 T024 is open, see R2 |
 
@@ -86,4 +86,4 @@ Ordered by impact. None is accepted by a person yet.
 - Every cloud part: security rules, VPN installation and restore, emergency login (SC-004 plans run only against a mocked provider; SC-006 and SC-007 wait for 003 T026 and T027).
 - Images and dependencies were not scanned for vulnerabilities as part of this review.
 - Data handling inside applications (prompts in logs, leaks between departments) belongs to specs 004 and 007 and is not assessed here.
-- Review this document after 003 T013, T016, T020 and T024.
+- Review this document after 003 T013, T020 and T024.

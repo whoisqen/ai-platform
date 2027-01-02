@@ -4,7 +4,7 @@ Every task still unticked in `specs/*/tasks.md`, audited against `main` at `7337
 
 Each line names the main thing still missing; a task that needs code may need a live run afterwards.
 
-Total: 68. code: 26, live local cluster: 32, GPU or cloud: 5, human decision: 5.
+Total: 65. code: 26, live local cluster: 29, GPU or cloud: 5, human decision: 5.
 
 009 T018 is not listed: it is ticked together with `docs/verification/summary.md`.
 
@@ -27,7 +27,6 @@ Total: 68. code: 26, live local cluster: 32, GPU or cloud: 5, human decision: 5.
 | Task | Needs | What is missing |
 | --- | --- | --- |
 | T013 | live local cluster | deploy Keycloak and PostgreSQL and verify them with the backup role; Keycloak work belongs to another session |
-| T016 | live local cluster | run the live direction probes of tests/network/policies_test.sh |
 | T024 | code | Talos does not accept Keycloak tokens yet, no application applies admin-access, and the audit log is not collected |
 
 ## 004-observability-backup
@@ -38,9 +37,7 @@ Total: 68. code: 26, live local cluster: 32, GPU or cloud: 5, human decision: 5.
 | T006 | live local cluster | show Loki collecting the logs of a running local cluster |
 | T009 | code | platform/monitoring/langfuse/ does not exist |
 | T010 | code | only the log format exists: no collector, no S3 prefix, no 12-month rule |
-| T018 | live local cluster | restore one copy of each kind in a second cluster; only the offline restore has run |
 | T023 | GPU or cloud | the weekly Nebius restore cluster and the in-cluster restore job do not exist; restore-check.yml fails closed |
-| T036 | live local cluster | run tests/observability/gateway_dashboard_test.sh with AIP_LIVE=1; only synthetic series have run |
 
 ## 005-model-serving
 

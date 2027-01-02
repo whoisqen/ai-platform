@@ -47,7 +47,7 @@
 
 **Independent Test**: Спробувати з пода моделі відкрити адресу в інтернеті та чужий сервіс.
 
-- [ ] T016 [US3] Написати тести напрямків для тестових подів із мітками моделі та сервісу й приклади політик подів у `tests/network/policies_test.sh` і `policies/pods/tests/`
+- [x] T016 [US3] Write direction tests for test pods with model and service labels and examples of pod policies in `tests/network/policies_test.sh` and `policies/pods/tests/`. `make test-network-policies` checks the allowed and forbidden directions on the manifests, `make test-policies` the pod policies
 - [x] T017 [US3] Заборонити весь трафік за замовчуванням у `policies/network/default-deny.yaml`
 - [x] T018 [US3] Описати дозволені напрямки кожного сервісу поруч із його чартом у `platform/*/*/network-policy.yaml`
 - [x] T019 [P] [US3] Додати політики root, лімітів і привілеїв у `policies/pods/`
