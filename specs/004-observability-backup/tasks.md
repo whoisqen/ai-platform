@@ -23,7 +23,7 @@
 
 - [x] T004 [US1] Написати тест, що контрольна фраза, надіслана тестовому сервісу, не потрапляє в журнали й метрики, у `tests/observability/no_prompts_test.py`
 - [ ] T005 [US1] Розгорнути Prometheus і Grafana з входом через Keycloak у `platform/monitoring/prometheus/` та `platform/monitoring/grafana/`
-- [ ] T006 [US1] Розгорнути Loki для журналів local у `platform/monitoring/loki/`
+- [x] T006 [US1] Розгорнути Loki для журналів local у `platform/monitoring/loki/`
 - [x] T007 [US1] Описати панелі як код у `observability/dashboards/`
 - [x] T008 [US1] Описати агент Datadog і вимкнути збір текстів у `platform/monitoring/datadog/`
 - [ ] T009 [P] [US1] Розгорнути Langfuse з ClickHouse, Valkey і S3 у `platform/monitoring/langfuse/`; строк 30 днів задати через TTL ClickHouse і правило S3
