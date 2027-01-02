@@ -30,7 +30,7 @@ Secret `grafana-oidc` у просторі `monitoring` створюється п
 
 - клієнт `grafana` у `infra/modules/keycloak/` з redirect `<root-url>/login/generic_oauth`, полем `groups`, scope `offline_access` і токеном доступу на 15 хвилин (другий фактор задає Keycloak);
 - джерело Secret: External Secrets з OpenBao (003);
-- the gateway rule in `network-policy.yaml`; egress to Keycloak inside the cluster (`keycloak.keycloak.svc:8080`) is allowed, so `token-url`, `api-url` and `jwks-url` must use that address;
+- `prod` (`values-prod.yaml`) adds the route and the gateway rule (`templates/route.yaml`); egress to Keycloak inside the cluster (`keycloak.keycloak.svc:8080`) is allowed, so `token-url`, `api-url` and `jwks-url` must use that address;
 - профіль без HTTPS: `cookie_secure` у `values-<профіль>.yaml`.
 
 ## Права

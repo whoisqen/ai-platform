@@ -54,3 +54,13 @@ cert-manager:
     resources:
       requests: {cpu: 10m, memory: 64Mi}
       limits: {cpu: 200m, memory: 256Mi}
+
+# Public issuer of the gateway certificate; only prod turns it on. spec is the ClusterIssuer spec.
+issuer:
+  enabled: false
+  name: public-acme
+  spec: {}
+
+# Names of that certificate, one per route.
+certificate:
+  hosts: []

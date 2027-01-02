@@ -26,7 +26,11 @@ Cilium Gateway API з одним HTTPS-слухачем `platform` і cert-manag
 kubectl -n ingress get secret local-ca -o jsonpath='{.data.ca\.crt}' | base64 -d >.local/local-ca.crt
 ```
 
-Роздача CA подам ще не налаштована. Поза `local` секрет `gateway-tls` створюється поза Git; видавець і спосіб зовнішнього доступу не визначені.
+Роздача CA подам ще не налаштована.
+
+In `prod` (`values-prod.yaml`) `ClusterIssuer` `public-acme` fills `gateway-tls` through ACME with a DNS-01 challenge: the nodes have private addresses, so no HTTP challenge can reach them. Names come from `certificate.hosts`, one per `HTTPRoute`. The whole issuer is the value `issuer.spec`; a values file that replaces it with another type also sets `acme: null`.
+
+The default solver is Cloudflare and needs `Secret` `acme-dns-token` (key `token`) in namespace `ingress`, created outside Git with a token that may only edit the records of the platform zone. The gateway names resolve to the private addresses of the system nodes in the DNS of the VPN clients.
 
 ## Підключення сервісу
 
@@ -39,9 +43,9 @@ kubectl -n ingress get secret local-ca -o jsonpath='{.data.ca\.crt}' | base64 -d
 
 ## Права й мережа
 
-- cert-manager та його політики ставляться лише в `local`, доки не вибрано публічного видавця. Його ролі не додаються до вбудованих `view`, `edit`, `admin`.
+- cert-manager та його політики ставляться в `local` і `prod`. Його ролі не додаються до вбудованих `view`, `edit`, `admin`.
 - cert-manager за стандартним RBAC чарта читає й змінює `Secret` в усіх просторах. Це свідоме відхилення від найменших прав.
-- Дозволені DNS і порт 6443, для вебхука вхід на 10250. Вихід до зовнішнього ACME не відкритий.
+- Дозволені DNS і порт 6443, для вебхука вхід на 10250. In `prod` cert-manager also has port 443 to public addresses for ACME, the DNS provider and DNS over HTTPS.
 
 ## Перевірка
 

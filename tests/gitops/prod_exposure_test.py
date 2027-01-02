@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Prod exposure and identity: storage policy, gateway address and bootstrap runbook (offline, no cluster)."""
+"""Prod exposure and identity: storage policy, gateway address, issuer, routes and bootstrap runbook (offline, no cluster)."""
 
 import hashlib
+import json
 import pathlib
 import re
 import shutil
@@ -19,6 +20,14 @@ ARCHIVES = {
     "cilium-1.20.6.tgz": (
         ["cilium", "--repo", "https://helm.cilium.io/", "--version", "1.20.6"],
         "f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a",
+    ),
+    "cert-manager-v1.22.0.tgz": (
+        ["cert-manager", "--repo", "https://charts.jetstack.io", "--version", "v1.22.0"],
+        "32282a777ad6a5719960dc9792877520bfa209dd5344e27f642860f28bd19301",
+    ),
+    "grafana-15.7.1.tgz": (
+        ["grafana", "--repo", "https://grafana-community.github.io/helm-charts", "--version", "15.7.1"],
+        "828f6c8c34d18193ebe5af4a5132329463617bd7e1f357e70f65c9b704d6abf9",
     ),
     "csi-mounted-fs-path-0.1.10.tgz": (
         ["oci://cr.eu-north1.nebius.cloud/mk8s/helm/csi-mounted-fs-path", "--version", "0.1.10"],
@@ -93,6 +102,104 @@ class CiliumTest(unittest.TestCase):
         # port 443 is privileged
         self.assertEqual(config["envoy-keep-cap-netbindservice"], "true")
         self.assertEqual(capabilities, base | {"NET_BIND_SERVICE"})
+
+
+def keycloak(*values):
+    return render("platform/security/keycloak", "keycloak", "keycloak", ("values.yaml", *values))
+
+
+def grafana(*values):
+    return render(
+        "platform/monitoring/grafana", "grafana", "monitoring", ("values.yaml", *values), ["grafana-15.7.1.tgz"]
+    )
+
+
+def ingress(*values, extra=()):
+    # the prod Application turns cert-manager on
+    return render(
+        "platform/network/ingress", "ingress", "ingress", ("values.yaml", *values), ["cert-manager-v1.22.0.tgz"],
+        ("--set", "cert-manager.enabled=true", *extra),
+    )
+
+
+class IssuerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = ingress("values-prod.yaml")
+
+    def test_certificate_fills_the_gateway_secret(self):
+        issuer = of_kind(self.docs, "ClusterIssuer")["public-acme"]["spec"]
+        self.assertTrue(issuer["acme"]["server"].startswith("https://"))
+        # nodes have private addresses, so the HTTP challenge cannot reach them
+        self.assertTrue(all("dns01" in solver for solver in issuer["acme"]["solvers"]))
+        certificate = of_kind(self.docs, "Certificate")["gateway"]["spec"]
+        listener = of_kind(self.docs, "Gateway")["platform"]["spec"]["listeners"][0]
+        self.assertEqual(listener["port"], 443)
+        self.assertEqual(certificate["secretName"], listener["tls"]["certificateRefs"][0]["name"])
+        self.assertEqual(certificate["issuerRef"], {"name": "public-acme", "kind": "ClusterIssuer"})
+
+    def test_certificate_names_every_route(self):
+        names = set(of_kind(self.docs, "Certificate")["gateway"]["spec"]["dnsNames"])
+        routes = [
+            host
+            for docs in (keycloak("values-prod.yaml"), grafana("values-prod.yaml"))
+            for route in of_kind(docs, "HTTPRoute").values()
+            for host in route["spec"]["hostnames"]
+        ]
+        self.assertEqual(sorted(routes), sorted(names))
+        self.assertTrue(all(name.endswith(".example.test") for name in names), names)
+
+    def test_issuer_is_one_value(self):
+        spec = {"ca": {"secretName": "company-ca"}}
+        docs = ingress("values-prod.yaml", extra=("--set-json", "issuer.spec=" + json.dumps(spec)))
+        self.assertEqual(of_kind(docs, "ClusterIssuer")["public-acme"]["spec"]["ca"], spec["ca"])
+        self.assertNotIn("acme", of_kind(docs, "ClusterIssuer")["public-acme"]["spec"])
+
+    def test_cert_manager_can_reach_the_issuer(self):
+        policy = of_kind(self.docs, "NetworkPolicy")["cert-manager-acme"]["spec"]
+        labels = of_kind(self.docs, "Deployment")["cert-manager"]["spec"]["template"]["metadata"]["labels"]
+        self.assertLessEqual(policy["podSelector"]["matchLabels"].items(), labels.items())
+        self.assertEqual(policy["egress"][0]["ports"], [{"protocol": "TCP", "port": 443}])
+        self.assertIn("10.0.0.0/8", policy["egress"][0]["to"][0]["ipBlock"]["except"])
+        args = of_kind(self.docs, "Deployment")["cert-manager"]["spec"]["template"]["spec"]["containers"][0]["args"]
+        self.assertIn("--dns01-recursive-nameservers-only=true", args)
+        self.assertTrue(any(a.startswith("--dns01-recursive-nameservers=https://") for a in args), args)
+
+    def test_other_profiles_have_no_public_issuer(self):
+        for values in ((), ("values-local.yaml",)):
+            docs = ingress(*values)
+            self.assertFalse(of_kind(docs, "ClusterIssuer"))
+            self.assertNotIn("cert-manager-acme", of_kind(docs, "NetworkPolicy"))
+
+
+class RouteTest(unittest.TestCase):
+    def check(self, docs, service, port):
+        route = of_kind(docs, "HTTPRoute")[service]["spec"]
+        self.assertEqual(route["parentRefs"], [{"name": "platform", "namespace": "ingress", "sectionName": "https"}])
+        self.assertEqual(route["rules"][0]["backendRefs"], [{"name": service, "port": port}])
+        self.assertEqual(of_kind(docs, "Service")[service]["spec"]["ports"][0]["port"], port)
+        return route
+
+    def test_keycloak_route_matches_the_issuer_address(self):
+        docs = keycloak("values-prod.yaml")
+        route = self.check(docs, "keycloak", 8080)
+        env = of_kind(docs, "Deployment")["keycloak"]["spec"]["template"]["spec"]["containers"][0]["env"]
+        hostname = next(e["value"] for e in env if e["name"] == "KC_HOSTNAME")
+        self.assertEqual(hostname, f"https://{route['hostnames'][0]}")
+
+    def test_grafana_route_is_allowed_from_the_gateway(self):
+        docs = grafana("values-prod.yaml")
+        self.check(docs, "grafana", 80)
+        policy = of_kind(docs, "CiliumNetworkPolicy")["grafana-gateway"]["spec"]
+        labels = of_kind(docs, "Deployment")["grafana"]["spec"]["template"]["metadata"]["labels"]
+        self.assertLessEqual(policy["endpointSelector"]["matchLabels"].items(), labels.items())
+        self.assertEqual(policy["ingress"][0]["fromEntities"], ["ingress"])
+        self.assertEqual(policy["ingress"][0]["toPorts"][0]["ports"], [{"port": "3000", "protocol": "TCP"}])
+
+    def test_grafana_has_no_route_without_a_hostname(self):
+        docs = grafana()
+        self.assertFalse(of_kind(docs, "HTTPRoute"))
+        self.assertFalse(of_kind(docs, "CiliumNetworkPolicy"))
 
 
 class RunbookTest(unittest.TestCase):

@@ -1,4 +1,4 @@
-# Ingress from the gateway is not described yet, so it is denied.
+# Ingress from the gateway is allowed by templates/route.yaml, only where a route exists.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

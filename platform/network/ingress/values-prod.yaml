@@ -1,0 +1,28 @@
+# Invented names; the real ones live in the private configuration.
+cert-manager:
+  # The propagation check of the DNS challenge goes over HTTPS: nodes have no port 53 out.
+  extraArgs:
+    - --dns01-recursive-nameservers-only=true
+    - --dns01-recursive-nameservers=https://1.1.1.1/dns-query
+
+issuer:
+  enabled: true
+  # Nodes are private, so only a DNS challenge works; override spec to use another issuer.
+  spec:
+    acme:
+      server: https://acme-v02.api.letsencrypt.org/directory
+      email: platform-admins@example.test
+      privateKeySecretRef:
+        name: public-acme-account
+      solvers:
+        - dns01:
+            cloudflare:
+              # Created outside Git in the ingress namespace.
+              apiTokenSecretRef:
+                name: acme-dns-token
+                key: token
+
+certificate:
+  hosts:
+    - sso.example.test
+    - grafana.example.test

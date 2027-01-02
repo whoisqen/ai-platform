@@ -1,0 +1,3 @@
+# Invented name; the real one lives in the private configuration.
+route:
+  hostname: grafana.example.test

@@ -113,3 +113,7 @@ grafana:
             path: /var/lib/grafana/dashboards/platform
   dashboardsConfigMaps:
     platform: grafana-dashboards-platform
+
+# Hostname of the HTTPRoute on the platform gateway; empty means no route.
+route:
+  hostname: ""
