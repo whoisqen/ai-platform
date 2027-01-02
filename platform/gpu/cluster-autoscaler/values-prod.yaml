@@ -17,6 +17,6 @@ cluster-autoscaler:
 # Certificates come from cert-manager (platform/network/ingress); no key is stored in Git.
 adapter:
   enabled: true
-  # Service of the adapter in the namespace of this release; the adapter is not deployed by this chart.
+  # name of the adapter Deployment and Service in the namespace of this release
   service: nebius-autoscaler
   port: 8086

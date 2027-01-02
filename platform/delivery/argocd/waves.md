@@ -24,6 +24,7 @@
 
 - wave 0: `storage`, before anything that claims a volume;
 - wave 2: `gpu-operator`, before the models;
+- wave 4: `cluster-autoscaler`, after cert-manager and before the models that need its nodes;
 - wave 5: `deepseek`, `qwen-closed`, `qwen-shared`;
 - wave 10: `alertmanager`, `datadog`.
 

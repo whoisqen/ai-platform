@@ -7,7 +7,7 @@ Adds a GPU node for a pending model replica and removes empty nodes (006 US3). W
 | Values | Provider | What runs |
 | --- | --- | --- |
 | `values-local.yaml` | KWOK | Autoscaler and the KWOK controller; nodes are simulated, no containers run on them |
-| `values-prod.yaml` | `externalgrpc` | Autoscaler talking to the Nebius adapter over mutual TLS |
+| `values-prod.yaml` | `externalgrpc` | Autoscaler and the Nebius adapter (`apps/nebius-autoscaler`), mutual TLS between them |
 | none (`ci`, `local-lite`) | | No Deployment |
 
 In local the autoscaler is given to the chart as `simulated` plus `--cloud-provider=kwok`: with `cloudProvider: kwok` the upstream chart creates its own sample node templates.
@@ -20,18 +20,33 @@ In local the autoscaler is given to the chart as `simulated` plus `--cloud-provi
 
 Two settings are needed only for simulated nodes: `enable-csi-node-aware-scheduling=false` (no kubelet creates `CSINode`, and every loop aborts without it) and `max-node-startup-time=5m` (a registered node that never becomes ready is otherwise treated as upcoming for 15 minutes, which delays the fallback).
 
-## Production: not ready
+## Production
 
-- The adapter is not deployed: `apps/nebius-autoscaler` has no chart and no published image digest. It must run in this namespace as the Service `nebius-autoscaler:8086` with the Secret `nebius-autoscaler-server-tls`, the flags `--tls-cert`, `--tls-key`, `--tls-client-ca=ca.crt`, and the label `app.kubernetes.io/name: nebius-autoscaler`. The chart renders its ingress policy (only the autoscaler, TCP 8086); its egress to the Nebius API is not opened.
-- Certificates need cert-manager (`platform/network/ingress`). The autoscaler reads its client certificate at start, so it needs a restart before the certificate expires (90 days, renewed 30 days early).
-- The adapter's `provisionTimeout` defaults to 15 minutes and overrides `max-node-provision-time`; its pool configuration must set 5 minutes.
-- The adapter cannot order preemptible servers: `PoolConfig` has no such field, so a `-preemptible` pool would get regular servers.
-- A temporary pool and its regular pool need the same `ai-platform/pool` node label, while `talos/prod/generate.sh` derives the label from the pool name.
+Argo CD application: `clusters/prod/apps/cluster-autoscaler.yaml`. The adapter runs as the Deployment and Service `nebius-autoscaler:8086`, pinned by digest. It may reach DNS, `compute.api.nebius.cloud` and `tokens.iam.api.nebius.cloud`; only the autoscaler may connect to it.
+
+Create these objects in the namespace `cluster-autoscaler` outside Git. The adapter pod does not start without them.
+
+| Object | Keys | Content |
+| --- | --- | --- |
+| ConfigMap `nebius-autoscaler-pools` | `config.yaml` | Pool configuration, format in [apps/nebius-autoscaler](../../../apps/nebius-autoscaler/README.md) |
+| Secret `nebius-autoscaler-machine-configs` | `<pool>.yaml` | Node configuration from `talos/prod/generate.sh`; holds cluster keys |
+| Secret `nebius-autoscaler-credentials` | `credentials.json` | Key of the Nebius service account `autoscaler` |
+
+The pool configuration must set:
+
+- `provisionTimeout: 5m`. The adapter's value overrides `--max-node-provision-time`, and its default is 15 minutes.
+- `machineConfigFile: /etc/machine-configs/<pool>.yaml` for every pool.
+- `gpuLabel: ai-platform/gpu-type`.
+- For temporary servers, a second pool `<pool>-preemptible` with `preemptible: true`, the same `machineConfigFile` and the same `template.labels` as the regular pool. Both then join with the same node labels.
+
+The adapter reads the pool configuration at start, so restart it after a change.
+
+Certificates come from cert-manager (`platform/network/ingress`). The autoscaler reads its client certificate at start, so it needs a restart before the certificate expires (90 days, renewed 30 days early).
 
 ## Depends on
 
 - cert-manager (prod), the Kubernetes API server and cluster DNS.
-- There is no Argo CD application for this chart yet.
+- The Nebius API and the objects above (prod).
 
 ## Verification
 

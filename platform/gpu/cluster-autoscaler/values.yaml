@@ -41,3 +41,13 @@ kwok:
 
 adapter:
   enabled: false
+  # index of the image published from main
+  image: ghcr.io/whoisqen/ai-platform/nebius-autoscaler@sha256:a7e354584c2042b7dc046049e4a89e3c7192306a173d687266b8516aef4d775c
+  # Created outside Git: they hold prod identifiers, cluster keys and the Nebius key (README.md).
+  poolsConfigMap: nebius-autoscaler-pools
+  machineConfigsSecret: nebius-autoscaler-machine-configs
+  credentialsSecret: nebius-autoscaler-credentials
+  # Limits were not measured and must be checked on a live cluster.
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}

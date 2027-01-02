@@ -29,6 +29,7 @@ MODEL_CHART = "serving/chart"
 PROD_SERVICES = {
     "prometheus", "keda", "ingress", "agent-router", "gateway", "kyverno", "postgres", "external-secrets",
     "openbao", "loki", "grafana", "alertmanager", "datadog", "gpu-operator", "storage", "keycloak", "gateway-admission",
+    "cluster-autoscaler",
 }
 
 
@@ -50,6 +51,22 @@ def wave(app):
 
 def catalog(profile):
     return {path.stem for path in (ROOT / "serving" / "catalog" / profile).glob("*.yaml")}
+
+
+def render_own_templates(app):
+    """Objects of the chart of an application without its dependencies, so the render is offline."""
+    with tempfile.TemporaryDirectory() as work:
+        chart = pathlib.Path(work) / "chart"
+        shutil.copytree(ROOT / app["spec"]["source"]["path"], chart, ignore=shutil.ignore_patterns("charts", "Chart.lock"))
+        metadata = load(chart / "Chart.yaml")
+        metadata.pop("dependencies", None)
+        (chart / "Chart.yaml").write_text(yaml.safe_dump(metadata), encoding="utf-8")
+        command = ["helm", "template", app["metadata"]["name"], str(chart),
+                   "--namespace", app["spec"]["destination"]["namespace"]]
+        for values in helm(app).get("valueFiles", []):
+            command += ["-f", str(chart / values)]
+        out = subprocess.run(command, capture_output=True, encoding="utf-8", check=True).stdout
+    return [doc for doc in yaml.safe_load_all(out) if doc]
 
 
 class ProfileTest(unittest.TestCase):
@@ -198,6 +215,50 @@ class ProfileTest(unittest.TestCase):
         for name in sorted(waves):
             with self.subTest(f"waves.md/{name}"):
                 self.assertIn(f"`{name}`", documented)
+
+    def test_prod_deploys_the_nebius_adapter_with_mutual_tls(self):
+        app = apps("prod")["cluster-autoscaler"]
+        self.assertEqual(app["spec"]["destination"]["namespace"], "cluster-autoscaler")
+        # certificates need cert-manager, and models need the nodes that the autoscaler adds
+        self.assertGreater(int(wave(app)), int(wave(apps("prod")["ingress"])))
+        for name in catalog("prod"):
+            self.assertLess(int(wave(app)), int(wave(apps("prod")[name])), name)
+        objects = render_own_templates(app)
+        # pool, machine and credential objects are created outside Git
+        self.assertNotIn("Secret", {o["kind"] for o in objects})
+        (deployment,) = [o for o in objects if o["kind"] == "Deployment"]
+        (service,) = [o for o in objects if o["kind"] == "Service"]
+        self.assertEqual(service["metadata"]["name"], "nebius-autoscaler")
+        self.assertEqual([p["port"] for p in service["spec"]["ports"]], [8086])
+        self.assertEqual(service["spec"]["selector"], {"app.kubernetes.io/name": "nebius-autoscaler"})
+        pod = deployment["spec"]["template"]["spec"]
+        self.assertEqual(deployment["spec"]["template"]["metadata"]["labels"], service["spec"]["selector"])
+        # two adapters at once could order the same server twice
+        self.assertEqual((deployment["spec"]["replicas"], deployment["spec"]["strategy"]), (1, {"type": "Recreate"}))
+        self.assertFalse(pod["automountServiceAccountToken"])
+        self.assertTrue(pod["securityContext"]["runAsNonRoot"])
+        self.assertEqual(pod["securityContext"]["seccompProfile"], {"type": "RuntimeDefault"})
+        (container,) = pod["containers"]
+        self.assertRegex(container["image"], r"^ghcr\.io/whoisqen/ai-platform/nebius-autoscaler@sha256:[0-9a-f]{64}$")
+        self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
+        self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
+        self.assertEqual(container["securityContext"]["capabilities"], {"drop": ["ALL"]})
+        self.assertEqual(set(container["resources"]["limits"]), {"cpu", "memory"})
+        flags = dict(arg.split("=", 1) for arg in container["args"])
+        self.assertEqual(flags["--listen"], ":8086")
+        sources = {v["name"]: v for v in pod["volumes"]}
+        mounts = {m["mountPath"]: sources[m["name"]] for m in container["volumeMounts"]}
+        self.assertTrue(all(m["readOnly"] for m in container["volumeMounts"]))
+        for flag, secret in (("--tls-cert", "nebius-autoscaler-server-tls"), ("--tls-key", "nebius-autoscaler-server-tls"),
+                             ("--tls-client-ca", "nebius-autoscaler-server-tls"),
+                             ("--credentials-file", "nebius-autoscaler-credentials")):
+            self.assertEqual(mounts[str(pathlib.PurePosixPath(flags[flag]).parent)]["secret"]["secretName"], secret, flag)
+        config = mounts[str(pathlib.PurePosixPath(flags["--config"]).parent)]
+        self.assertEqual(config["configMap"]["name"], "nebius-autoscaler-pools")
+        self.assertEqual(mounts["/etc/machine-configs"]["secret"]["secretName"], "nebius-autoscaler-machine-configs")
+        (cloud,) = [o for o in objects if o["kind"] == "ConfigMap" and o["metadata"]["name"] == "cluster-autoscaler-cloud-config"]
+        # the default of 5 seconds is too short for the adapter's three attempts
+        self.assertIn("grpc_timeout: 60s", cloud["data"]["cloud-config"])
 
     def test_make_local_applies_the_root_of_its_profile(self):
         text = (ROOT / "scripts" / "local" / "up.sh").read_text(encoding="utf-8")

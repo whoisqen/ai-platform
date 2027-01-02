@@ -58,7 +58,12 @@ FORBIDDEN = [
     ("night-run", "keycloak", 8080),
     ("night-run", "simulator", 8000),
     ("keda-operator", "adapter", 8086),
+    ("adapter", "prometheus", 9090),
+    ("adapter", "simulator", 8000),
+    ("adapter", "autoscaler", 8085),
 ]
+# API hosts that the pinned gosdk calls: the compute service and the exchange of the service account key
+NEBIUS_HOSTS = {"compute.api.nebius.cloud", "tokens.iam.api.nebius.cloud"}
 
 
 def fail(message):
@@ -84,6 +89,30 @@ def autoscaler_policies():
         values = ["-f", str(chart / "values.yaml"), "--set", "adapter.enabled=true,kwok.enabled=true",
                   "--set", "adapter.service=nebius-autoscaler,adapter.port=8086"]
         return documents(helm("cluster-autoscaler", str(chart), "--namespace", "cluster-autoscaler", *values))
+
+
+def check_adapter_egress(rendered):
+    """The adapter leaves the cluster only for DNS and the two Nebius API hosts."""
+    found = [d for d in rendered if d["kind"] == "CiliumNetworkPolicy"]
+    if len(found) != 1 or found[0]["spec"]["endpointSelector"] != {"matchLabels": {NAME: "nebius-autoscaler"}}:
+        fail("the adapter needs exactly one Cilium policy for its own pods")
+    spec = found[0]["spec"]
+    if set(spec) != {"endpointSelector", "egress"}:
+        fail("the adapter Cilium policy holds only egress rules")
+    names = []
+    for rule in spec["egress"]:
+        ports = [p["port"] for entry in rule["toPorts"] for p in entry["ports"]]
+        if set(rule) == {"toEndpoints", "toPorts"}:
+            dns = {"k8s:io.kubernetes.pod.namespace": "kube-system", "k8s-app": "kube-dns"}
+            if rule["toEndpoints"] != [{"matchLabels": dns}] or ports != ["53"]:
+                fail("the adapter reaches a pod other than DNS")
+        elif set(rule) == {"toFQDNs", "toPorts"} and ports == ["443"]:
+            names += [target.get("matchName") for target in rule["toFQDNs"]]
+        else:
+            fail(f"unexpected egress rule of the adapter: {sorted(rule)}")
+    if sorted(names) != sorted(NEBIUS_HOSTS):
+        fail(f"the adapter reaches {names}, expected {sorted(NEBIUS_HOSTS)}")
+    print("PASS: the adapter reaches only DNS and the Nebius API")
 
 
 def policies():
@@ -218,6 +247,7 @@ def check_cluster(loaded):
 def main():
     if not shutil.which("helm"):
         fail("helm is required: two of the policies are chart templates")
+    check_adapter_egress(autoscaler_policies())
     loaded = policies()
     check_files(loaded)
     if os.environ.get("AIP_STANDINS") == "1":
