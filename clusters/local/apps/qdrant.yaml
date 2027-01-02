@@ -5,7 +5,7 @@ metadata:
   name: qdrant
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "11"
+    argocd.argoproj.io/sync-wave: "15"
 spec:
   project: default
   source:

@@ -20,6 +20,8 @@ GITHUB = "https://github.com/whoisqen/ai-platform.git"
 CANARY_APPS = {"local-simulator-next", "model-canary"}
 # The vector index of spec 007 runs only in local so far.
 KNOWLEDGE_APPS = {"qdrant"}
+# The chat demo (003 T013, 007 T006) runs only in local.
+CHAT_APPS = {"keycloak", "librechat"}
 LOCAL_ADDRESS = re.compile(r"\b10\.5\.0\.\d+")
 # Releases of serving/chart: the application and its catalog record have one name.
 MODEL_CHART = "serving/chart"
@@ -88,7 +90,8 @@ class ProfileTest(unittest.TestCase):
     def test_application_sets_follow_the_profile_table(self):
         self.assertLessEqual(CANARY_APPS, set(apps("local")))
         self.assertLessEqual(KNOWLEDGE_APPS, set(apps("local")))
-        local = set(apps("local")) - CANARY_APPS - KNOWLEDGE_APPS
+        self.assertLessEqual(CHAT_APPS, set(apps("local")))
+        local = set(apps("local")) - CANARY_APPS - KNOWLEDGE_APPS - CHAT_APPS
         self.assertEqual(set(apps("local-lite")), local - {"local-simulator"})
         self.assertEqual(set(apps("ci")), local - {"local-chat"})
         self.assertEqual(set(apps("prod")), PROD_SERVICES | catalog("prod"))
