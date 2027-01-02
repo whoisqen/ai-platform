@@ -8,6 +8,12 @@ Both workflows run their comparison through `scripts/models/judge_server.py`, wh
 
 The mutex `model-judge` lets one run use it at a time. A release holds its own `model-release` mutex while its test run waits for this one; nothing that holds `model-judge` waits for a release.
 
+## Pre-merge check
+
+For an approved commit the check starts the judge and then `scripts/models/evaluate.py`, which creates a candidate in `models` and removes it after the comparison. It starts only when two GPUs are free, one for the judge and one for the candidate. An init container copies `helm` from its official image to render the candidate from `serving/chart`.
+
+The account `model-premerge` may create and delete the candidate's Deployment, Service and NetworkPolicy in `models`, and the judge in `model-tests`.
+
 ## Weights
 
 The operator creates them once, outside Git:
@@ -34,7 +40,7 @@ The job writes `.verified` when every file matches; the judge does not start wit
 
 ## Settings
 
-The Secret `model-tests-assistant`, created outside Git, holds `GATEWAY_URL`, `SEARCH_URL` and the role tokens `TOKEN_<ROLE>`. `JUDGE_URL` is set by `judge_server.py`.
+The Secret `model-tests-assistant`, created outside Git, holds `GATEWAY_URL`, `SEARCH_URL`, the role tokens `TOKEN_<ROLE>` and, for the pre-merge check, `SLO_MS`. `JUDGE_URL` is set by `judge_server.py`.
 
 ## Depends on
 

@@ -16,8 +16,6 @@ PROFILES = ("local", "local-lite", "ci", "prod")
 # Argo CD reads the Git storage next to the cluster everywhere except prod.
 GIT_STORAGE = "git://10.5.0.231/ai-platform.git"
 GITHUB = "https://github.com/whoisqen/ai-platform.git"
-# The canary release of spec 008 runs only in local.
-CANARY_APPS = {"local-simulator-next", "model-canary"}
 # The vector index of spec 007 runs only in local so far.
 KNOWLEDGE_APPS = {"qdrant"}
 # Sign-in, chat and document search of the local demo; indexer, mcp and librechat need the index.
@@ -47,6 +45,11 @@ def helm(app):
 
 def wave(app):
     return app["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-wave")
+
+
+def canary_apps():
+    """The canary release of spec 008: the candidate of canary.yaml and the application of its route, only in local."""
+    return {load(ROOT / "apps" / "gateway" / "canary.yaml")["canary"]["candidate"], "model-canary"}
 
 
 def catalog(profile):
@@ -106,10 +109,11 @@ class ProfileTest(unittest.TestCase):
                         self.assertTrue((chart / values).is_file(), f"no values file {values}")
 
     def test_application_sets_follow_the_profile_table(self):
-        self.assertLessEqual(CANARY_APPS, set(apps("local")))
+        canary = canary_apps()
+        self.assertLessEqual(canary, set(apps("local")))
         self.assertLessEqual(KNOWLEDGE_APPS, set(apps("local")))
         self.assertLessEqual(CHAT_APPS, set(apps("local")))
-        local = set(apps("local")) - CANARY_APPS - KNOWLEDGE_APPS - CHAT_APPS
+        local = set(apps("local")) - canary - KNOWLEDGE_APPS - CHAT_APPS
         self.assertEqual(set(apps("local-lite")), local - {"local-simulator"})
         self.assertEqual(set(apps("ci")), local - {"local-chat"})
         self.assertEqual(set(apps("prod")), PROD_SERVICES | catalog("prod"))

@@ -51,6 +51,32 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-premerge-
 subjects:
   - {kind: ServiceAccount, name: model-premerge, namespace: model-tests}
 ---
+# The candidate of scripts/models/evaluate.py: created for one evaluation and deleted after it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: model-premerge
+  namespace: models
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [create, get, delete]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [create, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: model-premerge
+  namespace: models
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-premerge}
+subjects:
+  - {kind: ServiceAccount, name: model-premerge, namespace: model-tests}
+---
 apiVersion: argoproj.io/v1alpha1
 kind: CronWorkflow
 metadata:
@@ -63,25 +89,54 @@ spec:
     entrypoint: poll
     serviceAccountName: model-premerge
     podPriorityClassName: model-premerge
+    # The judge is shared with the test runs of workflow.yaml.
+    synchronization:
+      mutexes:
+        - name: model-judge
+    # Time to remove the judge and the candidate after a stop signal.
+    podSpecPatch: '{"terminationGracePeriodSeconds": 90}'
     arguments:
       parameters:
         - {name: repository, value: whoisqen/ai-platform}
         - {name: maintainer, value: whoisqen}
         # Command from main that deploys the candidate with the given data files, tests it and removes it.
-        - {name: evaluate}
+        - name: evaluate
+          value: python3 -B scripts/models/judge_server.py platform/automation/model-tests/judge.yaml -- python3 -B scripts/models/evaluate.py
     volumes:
       - name: work
         emptyDir: {sizeLimit: 1Gi}
       - name: tmp
         emptyDir: {sizeLimit: 1Gi}
+      - name: tools
+        emptyDir: {sizeLimit: 256Mi}
     templates:
       - name: poll
         metadata:
           labels: {ai-platform/job: model-tests}
+        # helm renders the candidate from serving/chart; the version is the one of mise.toml.
+        initContainers:
+          - name: helm
+            image: docker.io/alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
+            command: [cp, /usr/bin/helm, /tools/helm]
+            resources:
+              requests: {cpu: 50m, memory: 64Mi}
+              limits: {cpu: 500m, memory: 256Mi}
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 65532
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: [ALL]}
+            volumeMounts:
+              - {name: tools, mountPath: /tools}
         script:
           image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
           command: [python3]
+          # GATEWAY_URL, SEARCH_URL, SLO_MS and TOKEN_<ROLE> of the evaluation.
+          envFrom:
+            - secretRef: {name: model-tests-assistant, optional: true}
           env:
+            - {name: PATH, value: "/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
             # Parameters arrive as data, never as part of the source.
             - {name: REPOSITORY, value: "{{workflow.parameters.repository}}"}
             - {name: MAINTAINER, value: "{{workflow.parameters.maintainer}}"}
@@ -100,6 +155,7 @@ spec:
           volumeMounts:
             - {name: work, mountPath: /work}
             - {name: tmp, mountPath: /tmp}
+            - {name: tools, mountPath: /tools, readOnly: true}
           source: |
             import io, os, subprocess, sys, tarfile, urllib.request
             url = f"https://codeload.github.com/{os.environ['REPOSITORY']}/tar.gz/refs/heads/main"
@@ -108,8 +164,11 @@ spec:
             (name,) = os.listdir("/work")
             os.chdir(os.path.join("/work", name))
             subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
-                            "-r", "tests/quality/requirements.txt"], env={k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN"}, check=True)
+                            "-r", "tests/quality/requirements.txt"],
+                           env={k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN" and not k.startswith("TOKEN_")}, check=True)
             os.environ["PYTHONPATH"] = "/tmp/deps"
             command = [sys.executable, "-B", "scripts/models/premerge.py", "--repository", os.environ["REPOSITORY"],
-                       "--maintainer", os.environ["MAINTAINER"], "--evaluate", *os.environ["EVALUATE"].split()]
+                       "--maintainer", os.environ["MAINTAINER"],
+                       # one GPU for the judge and one for the candidate
+                       "--needed-gpus", "2", "--evaluate", *os.environ["EVALUATE"].split()]
             sys.exit(subprocess.run(command).returncode)

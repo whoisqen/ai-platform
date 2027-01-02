@@ -107,6 +107,43 @@ assert sorted((g, r, tuple(sorted(rule["verbs"]))) for rule in roles["model-judg
 assert {"kind": "ServiceAccount", "name": "model-tests", "namespace": "model-tests"} in binding["subjects"]
 print("PASS: the model tests run behind the judge")
 
+documents = load(f"{TESTS}/premerge.yaml")
+(cron,) = [d for d in documents if d["kind"] == "CronWorkflow"]
+spec = cron["spec"]["workflowSpec"]
+assert spec["synchronization"] == {"mutexes": [{"name": "model-judge"}]}, "the check would share the judge with a test run"
+assert yaml.safe_load(spec["podSpecPatch"]) == {"terminationGracePeriodSeconds": 90}
+evaluate = {p["name"]: p.get("value") for p in spec["arguments"]["parameters"]}["evaluate"]
+assert evaluate.split() == ["python3", "-B", "scripts/models/judge_server.py", f"{TESTS}/judge.yaml", "--",
+                            "python3", "-B", "scripts/models/evaluate.py"]
+(poll,) = spec["templates"]
+script = poll["script"]
+assert '"--needed-gpus", "2", "--evaluate"' in script["source"], "the judge and the candidate need a GPU each"
+assert script["envFrom"] == [{"secretRef": {"name": "model-tests-assistant", "optional": True}}]
+(helm,) = poll["initContainers"]
+assert helm["image"].startswith("docker.io/alpine/helm:4.3.3@sha256:")
+assert helm["securityContext"] == {"runAsNonRoot": True, "runAsUser": 65532, "allowPrivilegeEscalation": False,
+                                   "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
+assert set(helm["resources"]["limits"]) == {"cpu", "memory"}
+env = {e["name"]: e.get("value") for e in script["env"]}
+assert env["PATH"].split(":")[0] == "/tools"
+assert {"name": "tools", "mountPath": "/tools", "readOnly": True} in script["volumeMounts"]
+
+
+def grants(role):
+    return sorted((g, r, tuple(sorted(rule["verbs"]))) for rule in role["rules"] for g in rule["apiGroups"] for r in rule["resources"])
+
+
+roles = {(d["metadata"]["namespace"], d["metadata"]["name"]): d for d in documents if d["kind"] == "Role"}
+assert grants(roles["models", "model-premerge"]) == [
+    ("", "services", ("create", "delete")), ("apps", "deployments", ("create", "delete", "get")),
+    ("networking.k8s.io", "networkpolicies", ("create", "delete"))]
+account = {"kind": "ServiceAccount", "name": "model-premerge", "namespace": "model-tests"}
+(binding,) = [d for d in documents if d["kind"] == "RoleBinding" and d["metadata"]["namespace"] == "models"]
+assert binding["roleRef"]["name"] == "model-premerge" and binding["subjects"] == [account]
+(judge_binding,) = [d for d in load(f"{TESTS}/workflow.yaml") if d["kind"] == "RoleBinding" and d["roleRef"]["name"] == "model-judge"]
+assert account in judge_binding["subjects"], "the check cannot start the judge"
+print("PASS: the pre-merge check runs the evaluation behind the judge")
+
 # The model test jobs are always admitted to the gateway; the chat only with the token check.
 def caller(namespace, label, value):
     return {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": namespace}},

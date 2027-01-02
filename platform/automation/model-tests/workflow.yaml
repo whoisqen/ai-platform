@@ -49,6 +49,7 @@ metadata:
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-judge}
 subjects:
   - {kind: ServiceAccount, name: model-tests, namespace: model-tests}
+  - {kind: ServiceAccount, name: model-premerge, namespace: model-tests}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
