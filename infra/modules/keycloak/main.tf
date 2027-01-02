@@ -54,7 +54,8 @@ resource "keycloak_openid_client" "this" {
   client_id = each.key
   name      = each.key
 
-  access_type                  = contains(local.public_clients, each.key) ? "PUBLIC" : "CONFIDENTIAL"
+  # kubectl also runs on a workstation.
+  access_type                  = contains(concat(local.public_clients, ["kubectl"]), each.key) ? "PUBLIC" : "CONFIDENTIAL"
   standard_flow_enabled        = true
   implicit_flow_enabled        = false
   direct_access_grants_enabled = false

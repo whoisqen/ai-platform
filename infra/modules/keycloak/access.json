@@ -16,6 +16,8 @@
     "agent-api": ["developers", "platform-admins"],
     "argocd": ["platform-admins"],
     "grafana": ["platform-admins"],
-    "night-shift": ["gpu-operators", "platform-admins"]
+    "night-shift": ["gpu-operators", "platform-admins"],
+    "kubectl": ["platform-admins"],
+    "netbird": ["developers", "product", "support", "sales", "marketing", "hr", "accounting", "management", "gpu-operators", "platform-admins"]
   }
 }

@@ -8,7 +8,7 @@ Realm, groups, clients, sessions and second factor of `specs/003-identity-securi
 
 The contract names no clients, redirect URIs or session lengths, so these are assumptions:
 
-- Clients: `chat`, `agent-api` (public, for the coding agent), `argocd`, `grafana`, `night-shift`. Each token carries only its own audience.
+- Clients: `chat`, `agent-api` (public, for the coding agent), `argocd`, `grafana`, `night-shift`, `kubectl` (public, for the cluster login with `kubelogin`), `netbird` (the identity provider of the VPN; redirect `https://<vpn domain>/oauth2/callback`). Each token carries only its own audience.
 - Login session: 1 hour idle, 10 hours at most. Access tokens live 15 minutes, as the contract requires.
 - `platform-admins` gets no Keycloak administration role: time-limited rights are task T024.
 

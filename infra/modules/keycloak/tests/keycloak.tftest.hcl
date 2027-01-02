@@ -8,6 +8,8 @@ variables {
     argocd      = ["https://argocd.example.test/auth/callback"]
     grafana     = ["https://grafana.example.test/login/generic_oauth"]
     night-shift = ["https://workflows.example.test/oauth2/callback"]
+    kubectl     = ["http://localhost:8000"]
+    netbird     = ["https://vpn.example.test/oauth2/callback"]
   }
 }
 
@@ -40,6 +42,19 @@ run "groups_tokens_and_clients" {
   assert {
     condition     = toset(output.access["argocd"]) == toset(["platform-admins"])
     error_message = "Only administrators reach the administration pages."
+  }
+}
+
+run "cluster_and_vpn_clients" {
+  command = apply
+
+  assert {
+    condition = (
+      keycloak_openid_client.this["kubectl"].access_type == "PUBLIC" &&
+      keycloak_openid_client.this["netbird"].access_type == "CONFIDENTIAL" &&
+      toset(output.access["kubectl"]) == toset(["platform-admins"])
+    )
+    error_message = "kubectl is a public client of administrators, NetBird keeps a secret."
   }
 }
 
@@ -76,6 +91,8 @@ run "wildcard_redirects_are_refused" {
       argocd      = ["https://argocd.example.test/auth/callback"]
       grafana     = ["https://grafana.example.test/login/generic_oauth"]
       night-shift = ["https://workflows.example.test/oauth2/callback"]
+      kubectl     = ["http://localhost:8000"]
+      netbird     = ["https://vpn.example.test/oauth2/callback"]
     }
   }
 
@@ -92,6 +109,8 @@ run "wildcard_host_is_refused" {
       argocd      = ["https://argocd.example.test/auth/callback"]
       grafana     = ["https://grafana.example.test/login/generic_oauth"]
       night-shift = ["https://workflows.example.test/oauth2/callback"]
+      kubectl     = ["http://localhost:8000"]
+      netbird     = ["https://vpn.example.test/oauth2/callback"]
     }
   }
 
@@ -108,6 +127,8 @@ run "wildcard_path_is_refused" {
       argocd      = ["https://argocd.example.test/auth/callback"]
       grafana     = ["https://grafana.example.test/login/generic_oauth"]
       night-shift = ["https://workflows.example.test/oauth2/callback"]
+      kubectl     = ["http://localhost:8000"]
+      netbird     = ["https://vpn.example.test/oauth2/callback"]
     }
   }
 
@@ -124,6 +145,8 @@ run "wildcard_subdomain_is_refused" {
       argocd      = ["https://argocd.example.test/auth/callback"]
       grafana     = ["https://grafana.example.test/login/generic_oauth"]
       night-shift = ["https://workflows.example.test/oauth2/callback"]
+      kubectl     = ["http://localhost:8000"]
+      netbird     = ["https://vpn.example.test/oauth2/callback"]
     }
   }
 
@@ -140,6 +163,8 @@ run "wildcard_every_is_refused" {
       argocd      = ["https://argocd.example.test/auth/callback"]
       grafana     = ["https://grafana.example.test/login/generic_oauth"]
       night-shift = ["https://workflows.example.test/oauth2/callback"]
+      kubectl     = ["http://localhost:8000"]
+      netbird     = ["https://vpn.example.test/oauth2/callback"]
     }
   }
 

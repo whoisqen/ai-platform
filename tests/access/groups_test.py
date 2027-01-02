@@ -40,6 +40,9 @@ def contract_matrix():
         "argocd": admins,
         "grafana": admins,
         "night-shift": admins | {g for g, c in rows.items() if "Нічна зміна" in c[2]},
+        # cluster login is for administrators; every employee connects to the VPN
+        "kubectl": admins,
+        "netbird": set(rows),
     }
 
 
@@ -130,7 +133,7 @@ class ContractTest(unittest.TestCase):
         for service in matrix:
             self.assertFalse(allowed({}, service, matrix), service)
             self.assertFalse(allowed({"groups": []}, service, matrix), service)
-        for service in ("argocd", "grafana", "agent-api"):
+        for service in ("argocd", "grafana", "agent-api", "kubectl"):
             self.assertFalse(allowed({"groups": ["support"]}, service, matrix), service)
         self.assertTrue(allowed({"groups": ["gpu-operators"]}, "night-shift", matrix))
         self.assertFalse(allowed({"groups": ["gpu-operators"]}, "argocd", matrix))

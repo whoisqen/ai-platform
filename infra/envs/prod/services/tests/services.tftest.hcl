@@ -8,6 +8,8 @@ variables {
     argocd      = ["https://argocd.example.test/auth/callback"]
     grafana     = ["https://grafana.example.test/login/generic_oauth"]
     night-shift = ["https://workflows.example.test/oauth2/callback"]
+    kubectl     = ["http://localhost:8000", "http://localhost:18000"]
+    netbird     = ["https://vpn.example.test/oauth2/callback"]
   }
   adopt_realm    = false
   state_bucket   = "test-state"

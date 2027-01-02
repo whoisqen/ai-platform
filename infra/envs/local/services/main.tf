@@ -14,6 +14,8 @@ module "keycloak" {
     argocd      = ["http://localhost:8081/auth/callback"]
     grafana     = ["http://localhost:3000/login/generic_oauth"]
     night-shift = ["http://localhost:2746/oauth2/callback"]
+    kubectl     = ["http://localhost:8000", "http://localhost:18000"]
+    netbird     = ["https://vpn.localhost/oauth2/callback"]
   }
 }
 
