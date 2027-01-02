@@ -150,6 +150,17 @@ class FilterTest(unittest.TestCase):
         self.assertRefused(chat(("user", [image("data:application/zip;base64,AAAA")])), 415, "Archives")
         self.assertAllowed(chat(("user", [part("file", file={"filename": "a.pdf", "file_data": "AAAA"})])))
 
+    def test_a_very_long_file_name_is_refused(self):
+        file = {"filename": "a" * (3 * 1024 * 1024) + ".pdf", "file_data": "AAAA"}
+        self.assertRefused(chat(("user", [part("file", file=file)])), 415, "File name is too long")
+
+    def test_values_longer_than_the_kept_part_are_still_recognised(self):
+        url = "data:application/zip;base64," + "A" * 3_000_000
+        self.assertRefused(chat(("user", [image(url)])), 415, "Archives")
+        self.assertRefused(chat(("user", [part("image_url", image_url=url)])), 415, "Archives")
+        padded = {"filename": "." * 1_500_000 + ".exe" + " " * 100_000, "file_data": "AAAA"}
+        self.assertRefused(chat(("user", [part("file", file=padded)])), 415, "Archives")
+
     def test_long_run_of_dots_is_checked_quickly(self):
         self.assertAllowed(chat(("user", [part("file", file={"filename": "." * 1_000_000 + "a", "file_data": "AAAA"})])))
 

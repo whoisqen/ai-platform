@@ -312,6 +312,31 @@ class ChainTest(EnvoyTest):
         self.assertAllowed({"model": "general", "messages": [{"role": "user", "content": "hi"}]})
 
 
+class ChainMemoryTest(ChainTest):
+    """The file limits filter behind the key check, under the same memory limit."""
+
+    assertSurvives = MemoryTest.assertSurvives
+
+    def chat(self, content):
+        return {"model": "general", "messages": [{"role": "user", "content": content}]}
+
+    def test_large_image(self):
+        url = "data:image/png;base64," + "A" * (195 * MIB)
+        content = [{"type": "text", "text": "hi"}, {"type": "image_url", "image_url": {"url": url}}]
+        self.assertSurvives(json.dumps(self.chat(content)).encode(), 200)
+
+    def test_large_file_and_text(self):
+        data = "data:application/pdf;base64," + "A" * (100 * MIB)
+        content = [{"type": "file", "file": {"filename": "a.pdf", "file_data": data}},
+                   {"type": "text", "text": 'x = "y"\n' * (5 * MIB)}]
+        self.assertSurvives(json.dumps(self.chat(content)).encode(), 200)
+
+    def test_many_small_parts_and_messages(self):
+        head = b'{"model":"general","messages":['
+        self.assertSurvives(head + b'{"role":"user","content":[' + b",".join([b"{}"] * 900_000) + b"]}]}", 200)
+        self.assertSurvives(head + b",".join([b'{"role":"user"}'] * 90_000) + b"]}", 200)
+
+
 class FailClosedTest(unittest.TestCase):
     def test_an_error_inside_the_script_refuses_the_request(self):
         # Envoy continues a request whose script raises, so the script must catch every error itself.

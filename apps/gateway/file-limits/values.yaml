@@ -12,112 +12,211 @@ fileLimits:
       ["application/x-msdos-program"]=1, ["application/vnd.microsoft.portable-executable"]=1,
       ["application/octet-stream"]=1}
     local ESCAPES = {['"']='"', ["\\"]="\\", ["/"]="/", b="\b", f="\f", n="\n", r="\r", t="\t"}
-
-    -- A JSON reader: Envoy's Lua has none, and text search would be fooled by escapes and message text.
-    local function parse(s)
-      local pos = 1
-      local function skip() pos = s:find("[^ \t\r\n]", pos) or #s + 1 end
-      local function expect(c)
-        skip()
-        if s:sub(pos, pos) ~= c then error("json") end
-        pos = pos + 1
-      end
-      local function str()
-        expect('"')
-        local parts = {}
-        while true do
-          local at = s:find('["\\]', pos)
-          if not at then error("json") end
-          parts[#parts + 1] = s:sub(pos, at - 1)
-          if s:sub(at, at) == '"' then
-            pos = at + 1
-            return table.concat(parts)
-          end
-          local c = s:sub(at + 1, at + 1)
-          if c == "u" then
-            local code = tonumber(s:match("^%x%x%x%x", at + 2) or "", 16)
-            if not code then error("json") end
-            -- Only ASCII matters for the names compared below.
-            parts[#parts + 1] = code < 128 and string.char(code) or "?"
-            pos = at + 6
-          else
-            if not ESCAPES[c] then error("json") end
-            parts[#parts + 1] = ESCAPES[c]
-            pos = at + 2
-          end
-        end
-      end
-      local function value(depth)
-        if depth > MAX_DEPTH then error("json") end
-        skip()
-        local c = s:sub(pos, pos)
-        if c == '"' then return str() end
-        if c == "{" or c == "[" then
-          local out, close = {}, c == "{" and "}" or "]"
-          pos = pos + 1
-          skip()
-          if s:sub(pos, pos) == close then
-            pos = pos + 1
-            return out
-          end
-          while true do
-            if c == "{" then
-              skip()
-              local key = str()
-              expect(":")
-              out[key] = value(depth + 1)
-            else
-              out[#out + 1] = value(depth + 1)
-            end
-            skip()
-            local next_char = s:sub(pos, pos)
-            pos = pos + 1
-            if next_char == close then return out end
-            if next_char ~= "," then error("json") end
-          end
-        end
-        local word = s:match("^[%w%.%+%-]+", pos)
-        if not word or not (word == "true" or word == "false" or word == "null" or tonumber(word)) then error("json") end
-        pos = pos + #word
-        return word
-      end
-      local result = value(1)
-      skip()
-      if pos <= #s then error("json") end
-      return result
-    end
+    -- The body is read in windows and only what the checks need is kept, so a large body is not copied in Lua.
+    local WINDOW, HEAD, MAX_NAME = 1048576, 256, 2097152
 
     local function forbidden(name, data)
-      if type(name) == "string" and EXTENSIONS[((name:match("^(.*[^%s%.])") or ""):match("%.([%w]+)$") or ""):lower()] then return true end
-      if type(data) ~= "string" then return false end
+      if name and EXTENSIONS[((name:match("^(.*[^%s%.])") or ""):match("%.([%w]+)$") or ""):lower()] then return true end
+      if not data then return false end
       local mime = data:sub(1, 200):match("^data:([^;,]*)")
       return mime ~= nil and TYPES[mime:lower()] ~= nil
     end
 
-    -- Returns a status and a message when the new user message breaks a limit.
-    local function check(request)
-      if type(request) ~= "table" or type(request.messages) ~= "table" then return nil end
-      local message
-      for _, m in ipairs(request.messages) do
-        if type(m) == "table" and m.role == "user" then message = m end
+    -- A JSON reader: Envoy's Lua has none, and text search would be fooled by escapes and message text.
+    -- Returns the counts of the last user message, or nil when there is nothing to check.
+    local function inspect(body)
+      local size, buf, base, pos = body:length(), "", 0, 1
+
+      local function more()
+        if pos <= #buf then return true end
+        local at = base + pos - 1
+        if at >= size then return false end
+        local want = math.min(WINDOW, size - at)
+        local chunk = body:getBytes(at, want)
+        if type(chunk) ~= "string" or #chunk ~= want then error("read") end
+        buf, base, pos = chunk, at, 1
+        return true
       end
-      if not message or type(message.content) ~= "table" then return nil end
-      local images, videos = 0, 0
-      for _, part in ipairs(message.content) do
-        if type(part) == "table" then
-          if part.type == "image_url" or part.type == "image" then images = images + 1 end
-          if part.type == "video_url" or part.type == "video" then videos = videos + 1 end
-          local file, image = part.file, part.image_url
-          local url = type(image) == "table" and image.url or image
-          if forbidden(nil, url) or type(file) == "table" and forbidden(file.filename, file.file_data) then
-            return "415", "Archives and executables are not accepted."
+      local function char()
+        if not more() then error("json") end
+        local c = buf:sub(pos, pos)
+        pos = pos + 1
+        return c
+      end
+      local function peek()
+        while more() do
+          local at = buf:find("[^ \t\r\n]", pos)
+          if at then
+            pos = at
+            return buf:sub(at, at)
+          end
+          pos = #buf + 1
+        end
+        return ""
+      end
+
+      -- Starts at the opening quote; returns at most `keep` bytes and whether the string was longer.
+      local function str(keep)
+        pos = pos + 1
+        local parts, kept, cut = {}, 0, false
+        local function add(text)
+          if #text > keep - kept then
+            cut = true
+            text = text:sub(1, keep - kept)
+          end
+          if text ~= "" then
+            parts[#parts + 1] = text
+            kept = kept + #text
+          end
+        end
+        while true do
+          if not more() then error("json") end
+          local at = buf:find('["\\]', pos)
+          local stop = at or #buf + 1
+          if stop > pos then
+            if kept < keep then add(buf:sub(pos, stop - 1)) else cut = true end
+          end
+          pos = stop
+          if at then
+            local c = char()
+            if c == '"' then return table.concat(parts), cut end
+            c = char()
+            if c == "u" then
+              local hex = char() .. char() .. char() .. char()
+              if not hex:find("^%x%x%x%x$") then error("json") end
+              -- Only ASCII matters for the names compared below.
+              local code = tonumber(hex, 16)
+              add(code < 128 and string.char(code) or "?")
+            else
+              if not ESCAPES[c] then error("json") end
+              add(ESCAPES[c])
+            end
           end
         end
       end
-      if images > MAX_IMAGES then
+
+      local function word()
+        local parts, length = {}, 0
+        while more() do
+          local stop = buf:find("[^%w%.%+%-]", pos)
+          local piece = buf:sub(pos, (stop or #buf + 1) - 1)
+          length = length + #piece
+          if length > 1024 then error("json") end
+          parts[#parts + 1] = piece
+          pos = pos + #piece
+          if stop then break end
+        end
+        local text = table.concat(parts)
+        if not (text == "true" or text == "false" or text == "null" or tonumber(text)) then error("json") end
+      end
+
+      -- Reads one value; `on.field` and `on.item` read the members of an object or array, others are dropped.
+      -- Returns the text and the cut mark of a string, and nothing else.
+      local function value(depth, on)
+        if depth > MAX_DEPTH then error("json") end
+        local c = peek()
+        if c == '"' then return str(on and on.keep or (on and HEAD or 0)) end
+        if c ~= "{" and c ~= "[" then return word() end
+        local close = c == "{" and "}" or "]"
+        pos = pos + 1
+        if peek() == close then
+          pos = pos + 1
+          return
+        end
+        while true do
+          if c == "{" then
+            if peek() ~= '"' then error("json") end
+            local key = str(HEAD)
+            if peek() ~= ":" then error("json") end
+            pos = pos + 1
+            if on and on.field then on.field(key, depth + 1) else value(depth + 1) end
+          elseif on and on.item then
+            on.item(depth + 1)
+          else
+            value(depth + 1)
+          end
+          local mark = peek()
+          pos = pos + 1
+          if mark == close then return end
+          if mark ~= "," then error("json") end
+        end
+      end
+
+      local TEXT = {}
+
+      local function part(depth, found)
+        local kind, url, name, data, long
+        value(depth, {field = function(key, d)
+          if key == "type" then
+            kind = value(d, TEXT)
+          elseif key == "image_url" then
+            local inner
+            url = value(d, {field = function(k, dd)
+              if k == "url" then inner = value(dd, TEXT) else value(dd) end
+            end}) or inner
+          elseif key == "file" then
+            name, data, long = nil, nil, false
+            value(d, {field = function(k, dd)
+              if k == "filename" then
+                name, long = value(dd, {keep = MAX_NAME})
+              elseif k == "file_data" then
+                data = value(dd, TEXT)
+              else
+                value(dd)
+              end
+            end})
+          else
+            value(d)
+          end
+        end})
+        if kind == "image_url" or kind == "image" then found.images = found.images + 1 end
+        if kind == "video_url" or kind == "video" then found.videos = found.videos + 1 end
+        if not found.refusal then
+          if long then
+            found.refusal = "File name is too long."
+          elseif forbidden(nil, url) or forbidden(name, data) then
+            found.refusal = "Archives and executables are not accepted."
+          end
+        end
+      end
+
+      local last
+      local function message(depth)
+        local role, found = nil, {images = 0, videos = 0}
+        value(depth, {field = function(key, d)
+          if key == "role" then
+            role = value(d, TEXT)
+          elseif key == "content" then
+            found = {images = 0, videos = 0}
+            value(d, {item = function(dd) part(dd, found) end})
+          else
+            value(d)
+          end
+        end})
+        if role == "user" then last = found end
+      end
+
+      value(1, {field = function(key, d)
+        if key == "messages" then
+          last = nil
+          value(d, {item = message})
+        else
+          value(d)
+        end
+      end})
+      if peek() ~= "" then error("json") end
+      return last
+    end
+
+    -- Returns a status and a message when the new user message breaks a limit.
+    local function check(body)
+      local found = inspect(body)
+      if not found then return nil end
+      if found.refusal then return "415", found.refusal end
+      if found.images > MAX_IMAGES then
         return "413", "At most 50 images or scanned pages per message. Split the package or add it to the knowledge base."
       end
-      if videos > MAX_VIDEOS then return "413", "At most 1 video per message, up to 5 minutes long." end
+      if found.videos > MAX_VIDEOS then return "413", "At most 1 video per message, up to 5 minutes long." end
     end
 
     local function refuse(handle, status, message)
@@ -129,8 +228,7 @@ fileLimits:
       if handle:headers():get(":method") ~= "POST" then return end
       local body = handle:body()
       if not body or body:length() == 0 then return end
-      local ok, request = pcall(parse, body:getBytes(0, body:length()))
+      local ok, status, message = pcall(check, body)
       if not ok then return refuse(handle, "400", "The request is not valid JSON.") end
-      local status, message = check(request)
       if status then return refuse(handle, status, message) end
     end
