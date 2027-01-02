@@ -82,7 +82,12 @@ PYTHONPATH=<directory> python3 tests/quality/calibrate.py --judge <module>:<func
 
 `assistant:current` and `assistant:candidate` answer a question as `run.py` expects: for a knowledge question `search_docs` of the search server with the role's token, then the gateway with the fragments as data, both at temperature 0. The search query is the question without the set instruction. A retrieved document is the fragment's `path`, which assumes one indexer source with department directories (`support/`, `sales/`). `assistant:ask` calls the judge.
 
-Every reply must name the model that was asked for, so a fallback of the gateway to another pool ends the run. Where a gateway name differs from the name the server answers with (`code` served by `deepseek`), set `CURRENT_SERVED_MODEL`, `CANDIDATE_SERVED_MODEL` or `JUDGE_SERVED_MODEL`. They can vary only the model. The candidate refuses to run unless `CHANGE` is `model`, the prompt and index versions are equal and the model names differ. The instructions in `assistants/` are not sent.
+Every reply must name the model that was asked for, so a fallback of the gateway to another pool ends the run. Where a gateway name differs from the name the server answers with (`code` served by `deepseek`), set `CURRENT_SERVED_MODEL`, `CANDIDATE_SERVED_MODEL` or `JUDGE_SERVED_MODEL`. The candidate refuses to run unless exactly one thing differs, named by `CHANGE`:
+
+- `model`: the prompt and index versions are equal and the model names differ.
+- `prompt`: the model, its address and the index version are the current ones, both sides send instructions and their versions differ.
+
+With `CURRENT_INSTRUCTIONS` and `CANDIDATE_INSTRUCTIONS` (directories of `<department>/instructions.md`, as `assistants/`) the department's instructions go into the system message, and the prompt version of that side must be `assistant.instructions_version` of its directory, so a version cannot name instructions that were not sent. Without them no instructions are sent.
 
 The run fails if search reports a mode other than `hybrid` (the server falls back to words when the embedding model or the reranker fails) or returns no fragments: either would lower the baseline and hide a worse candidate.
 
@@ -93,11 +98,20 @@ The run fails if search reports a mode other than `hybrid` (the server falls bac
 | `CURRENT_MODEL`, `CANDIDATE_MODEL` | gateway model names |
 | `JUDGE_MODEL` | model name at the judge URL; no key is sent |
 | `TOKEN_SUPPORT`, `TOKEN_SALES`, `TOKEN_DEVELOPMENT` | bearer token of the role, for search and the gateway; required for roles with search |
-| `CHANGE`, `CURRENT_PROMPT`, `CANDIDATE_PROMPT`, `CURRENT_INDEX`, `CANDIDATE_INDEX` | set by the workflow |
+| `CHANGE`, `CURRENT_PROMPT`, `CANDIDATE_PROMPT`, `CURRENT_INDEX`, `CANDIDATE_INDEX` | set by the workflow or by `scripts/models/evaluate.py` |
+| `CANDIDATE_GATEWAY_URL`, `CANDIDATE_BODY` | address of a candidate without a gateway route and the JSON request fields the gateway would add; no token is sent there |
 
 In the cluster the URLs and tokens come from the secret `model-tests-assistant` in `model-tests`, created outside Git. How the tokens are issued is not decided. Redirects and proxies are not used.
 
 The client has run only against a local fake server. The MCP request was also checked once by hand against the server code with a test token issuer and a fake index. It has never run against a real model, search deployment or cluster.
+
+## Candidate of a pull request
+
+`scripts/models/evaluate.py <directory>` is the command of the pre-merge check. The directory holds the changed data files of a pull request: one record of `serving/catalog/prod/`, or `assistants/<department>/instructions.md` files. Every other set of files ends with exit code 2.
+
+- A catalog record may change only `model`, `sourceRepo`, `revision`, `sha256`, `license`, `context`, `cache`, `speculative`, `reasoningParser` and `thinkingTokenBudget`. The candidate is the record on main with these fields, deployed with `serving/chart` as `<name>-candidate`, reachable only from the test job and removed after the run. Download the weights of a new revision with `serving/weights` before the approval.
+- An instruction change deploys nothing: both versions ask the current model through the gateway.
+- Both runs send the department instructions. It reads `GATEWAY_URL`, `SEARCH_URL`, `JUDGE_URL`, `SLO_MS`, the role tokens and optionally `JUDGE_MODEL`, `JUDGE_VERSION` and `INDEX_VERSION`.
 
 ## Result and comparison
 

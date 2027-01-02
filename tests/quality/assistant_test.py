@@ -3,7 +3,9 @@
 
 import http.server
 import json
+import os
 import pathlib
+import tempfile
 import threading
 import traceback
 import unittest
@@ -50,7 +52,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
-class AssistantTest(unittest.TestCase):
+class FakeServer(unittest.TestCase):
     def setUp(self):
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.requests, self.server.replies = [], {}
@@ -83,6 +85,8 @@ class AssistantTest(unittest.TestCase):
         self.assertNotIn(DOCUMENT, text)
         return str(caught.exception)
 
+
+class AssistantTest(FakeServer):
     def ask_current(self, search=True, role="support"):
         return assistant.current(role, "kn-1", PROMPT, search)
 
@@ -204,6 +208,68 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(path, "/judge/v1/chat/completions")
         self.assertNotIn("Authorization", headers)
         self.assertEqual(body, {"model": "judge-model", "messages": conversation, "temperature": 0})
+
+
+class InstructionsTest(FakeServer):
+    """A prompt change: only the instructions differ, and both sides prove which ones they send."""
+
+    def setUp(self):
+        super().setUp()
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        for side, text in (("current", "Old instructions."), ("candidate", "New instructions.")):
+            target = pathlib.Path(directory.name) / side / "support" / "instructions.md"
+            target.parent.mkdir(parents=True)
+            target.write_text(text, encoding="utf-8")
+            os.environ[f"{side.upper()}_INSTRUCTIONS"] = str(target.parents[1])
+            os.environ[f"{side.upper()}_PROMPT"] = assistant.instructions_version(target.parents[1])
+        os.environ.update(CHANGE="prompt", CANDIDATE_MODEL="old-model")
+
+    def test_each_side_sends_its_own_instructions(self):
+        for client, text in ((assistant.current, "Old instructions."), (assistant.candidate, "New instructions.")):
+            client("support", "q", PROMPT, True)
+            system = self.server.requests[-1][2]["messages"][0]
+            self.assertEqual(system["role"], "system")
+            self.assertTrue(system["content"].startswith(text), system["content"])
+            self.assertIn(assistant.DATA_RULE, system["content"])
+        assistant.candidate("development", "q", "a task", False)
+        self.assertEqual([m["role"] for m in self.server.requests[-1][2]["messages"]], ["user"])
+
+    def refused(self, **env):
+        with mock.patch.dict(os.environ, env):
+            message = self.failure(lambda: assistant.candidate("support", "q", PROMPT, True))
+        self.assertEqual(self.server.requests, [])
+        return message
+
+    def test_a_path_is_never_compared_with_itself(self):
+        current = os.environ["CURRENT_INSTRUCTIONS"]
+        same = os.environ["CURRENT_PROMPT"]
+        self.refused(CANDIDATE_INSTRUCTIONS=current, CANDIDATE_PROMPT=same)
+        # a version that does not belong to the instructions that are sent
+        self.refused(CANDIDATE_INSTRUCTIONS=current)
+        self.refused(CANDIDATE_INSTRUCTIONS="")
+        self.refused(CANDIDATE_MODEL="new-model")
+        self.refused(CANDIDATE_INDEX="i2")
+        self.refused(CANDIDATE_GATEWAY_URL="http://127.0.0.1:1")
+        self.refused(CANDIDATE_BODY="{}")
+
+    def test_a_model_change_keeps_the_instructions(self):
+        env = {"CHANGE": "model", "CANDIDATE_MODEL": "new-model", "CANDIDATE_PROMPT": os.environ["CURRENT_PROMPT"]}
+        self.refused(**env)
+        self.refused(**env, CANDIDATE_INSTRUCTIONS="")
+
+    def test_a_candidate_url_gets_the_extra_settings_and_no_token(self):
+        url = os.environ["GATEWAY_URL"].removesuffix("/gateway")
+        self.reply("/direct/v1/chat/completions", completion("In 30 minutes."))
+        env = {"CHANGE": "model", "CANDIDATE_MODEL": "new-model", "CANDIDATE_PROMPT": os.environ["CURRENT_PROMPT"],
+               "CANDIDATE_INSTRUCTIONS": os.environ["CURRENT_INSTRUCTIONS"], "CANDIDATE_GATEWAY_URL": f"{url}/direct",
+               "CANDIDATE_BODY": '{"chat_template_kwargs": {"enable_thinking": false}, "model": "old-model"}'}
+        with mock.patch.dict(os.environ, env):
+            assistant.candidate("support", "q", PROMPT, True)
+        path, headers, body = self.server.requests[-1]
+        self.assertEqual(path, "/direct/v1/chat/completions")
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual((body["model"], body["chat_template_kwargs"]), ("new-model", {"enable_thinking": False}))
 
 
 class AssistantWiringTest(unittest.TestCase):

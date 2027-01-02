@@ -3,9 +3,11 @@
 Errors name the step and a status or reason only: tokens and document text never reach a log.
 """
 
+import hashlib
 import http.client
 import json
 import os
+import pathlib
 import time
 import urllib.error
 import urllib.request
@@ -100,8 +102,31 @@ def _served(side, model):
     return os.environ.get(f"{side}_SERVED_MODEL", "").strip() or model
 
 
-def _chat(step, url, model, served, messages, token=None):
-    body = {"model": model, "messages": messages, "temperature": 0}
+def instructions_version(directory):
+    """The prompt version of a directory of <department>/instructions.md files, derived from what is sent."""
+    files = sorted(pathlib.Path(directory).glob("*/instructions.md"))
+    if not files:
+        raise AssistantError("no instructions in the instructions directory")
+    digest = hashlib.sha256()
+    for path in files:
+        digest.update(f"{path.parent.name}\0".encode() + path.read_bytes() + b"\0")
+    return f"instructions-{digest.hexdigest()[:12]}"
+
+
+def _instructions(side, role):
+    """The department instructions this side sends; empty when none are configured or the role has none."""
+    directory = os.environ.get(f"{side}_INSTRUCTIONS", "").strip()
+    if not directory:
+        return ""
+    # A version that does not match the files would let a run report a change it did not send.
+    if instructions_version(directory) != _setting(f"{side}_PROMPT"):
+        raise AssistantError(f"{side}_PROMPT is not the version of {side}_INSTRUCTIONS")
+    path = pathlib.Path(directory) / role / "instructions.md"
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def _chat(step, url, model, served, messages, token=None, extra=None):
+    body = {**(extra or {}), "model": model, "messages": messages, "temperature": 0}
     _, reply = _post(step, f"{url.rstrip('/')}/v1/chat/completions", body, token)
     try:
         data = json.loads(reply)
@@ -118,17 +143,24 @@ def _chat(step, url, model, served, messages, token=None):
 
 def _answer(side, role, prompt, search):
     model, gateway = _setting(f"{side}_MODEL"), _setting("GATEWAY_URL")
+    # A temporary candidate has no gateway route, so it has its own address and the settings the gateway would add.
+    direct = os.environ.get(f"{side}_GATEWAY_URL", "").strip()
+    extra = json.loads(os.environ.get(f"{side}_BODY", "").strip() or "{}")
     name = f"TOKEN_{role.upper()}"
     # A gateway with token checks needs it for tasks too; without checks it may be absent.
     token = _setting(name) if search else os.environ.get(name, "").strip()
+    instructions = _instructions(side, role)
     started, fragments, messages = time.monotonic(), [], [{"role": "user", "content": prompt}]
     if search:
         # run.py puts the set instruction first; only the question after it is searched.
         fragments = _search(prompt.rpartition("\n\n")[2], token)
         data = json.dumps([{"document": document, "text": text} for document, text in fragments], ensure_ascii=False)
-        messages = [{"role": "system", "content": DATA_RULE},
-                    {"role": "user", "content": f"{prompt}\n\nDocument fragments:\n{data}"}]
-    answer = _chat("model", gateway, model, _served(side, model), messages, token)
+        messages = [{"role": "user", "content": f"{prompt}\n\nDocument fragments:\n{data}"}]
+    system = "\n\n".join(part for part in (instructions, DATA_RULE if search else "") if part)
+    if system:
+        messages.insert(0, {"role": "system", "content": system})
+    # The role token is for the gateway and search only.
+    answer = _chat("model", direct or gateway, model, _served(side, model), messages, None if direct else token, extra)
     latency = round((time.monotonic() - started) * 1000)
     return answer, [document for document, _ in fragments], [text for _, text in fragments], latency
 
@@ -138,15 +170,28 @@ def current(role, question_id, prompt, search):
 
 
 def candidate(role, question_id, prompt, search):
-    # Only the model name can differ here; any other change would compare a path with itself and pass.
-    if os.environ.get("CHANGE") != "model":
-        raise AssistantError("this client tests only a model change: CHANGE must be model")
-    for kind in ("PROMPT", "INDEX"):
+    # Exactly one thing differs in a run; anything else would compare a path with itself and pass.
+    change = os.environ.get("CHANGE")
+    if change not in ("model", "prompt"):
+        raise AssistantError("this client tests only a model or a prompt change: CHANGE must be model or prompt")
+    fixed = ("PROMPT", "INDEX") if change == "model" else ("INDEX",)
+    for kind in fixed:
         if _setting(f"CURRENT_{kind}") != _setting(f"CANDIDATE_{kind}"):
-            raise AssistantError(f"this client tests only a model change: the {kind.lower()} versions differ")
+            raise AssistantError(f"this client tests only a {change} change: the {kind.lower()} versions differ")
     names = [(_setting(f"{side}_MODEL"), _served(side, _setting(f"{side}_MODEL"))) for side in ("CURRENT", "CANDIDATE")]
-    if names[0][0] == names[1][0] or names[0][1] == names[1][1]:
-        raise AssistantError("the candidate model is the current model")
+    sent = [bool(os.environ.get(f"{side}_INSTRUCTIONS", "").strip()) for side in ("CURRENT", "CANDIDATE")]
+    if change == "model":
+        if names[0][0] == names[1][0] or names[0][1] == names[1][1]:
+            raise AssistantError("the candidate model is the current model")
+        if sent[0] != sent[1]:
+            raise AssistantError("this client tests only a model change: only one side sends instructions")
+    else:
+        if names[0] != names[1] or any(os.environ.get(f"CANDIDATE_{kind}") for kind in ("GATEWAY_URL", "BODY")):
+            raise AssistantError("this client tests only a prompt change: the model and its address must be the current ones")
+        # Both versions are checked against the files, so different versions mean different instructions.
+        if not all(sent) or _setting("CURRENT_PROMPT") == _setting("CANDIDATE_PROMPT"):
+            raise AssistantError("the candidate instructions are the current instructions, or a side sends none")
+        _instructions("CURRENT", role)
     return _answer("CANDIDATE", role, prompt, search)
 
 
