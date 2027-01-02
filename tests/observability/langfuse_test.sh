@@ -45,6 +45,24 @@ render -f "$work/chart/values-local.yaml" >"$out"
 for profile in local-lite ci prod; do
   render -f "$work/chart/values-$profile.yaml" >/dev/null || fail "profile $profile does not render"
 done
+# In prod OpenTofu owns the bucket and its lifecycle rules (infra/modules/storage/langfuse.tf).
+render -f "$work/chart/values-prod.yaml" >"$work/prod.yaml"
+python3 -B - "$work/prod.yaml" <<'PY'
+import sys, yaml
+
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+named = {(d["kind"], d["metadata"]["name"]): d for d in docs}
+job = named["CronJob", "langfuse-retention"]["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+web = named["Deployment", "langfuse-web"]["spec"]["template"]["spec"]["containers"][-1]
+env = {e["name"]: e.get("value") for e in web["env"]}
+assert [c["name"] for c in job["containers"]] == ["clickhouse-ttl"], "prod runs the S3 lifecycle step"
+assert "langfuse-s3-lifecycle" not in yaml.safe_dump(docs), "prod refers to the lifecycle key"
+assert ("NetworkPolicy", "langfuse-retention-s3") not in named, "the prod retention job reaches the storage"
+assert ("NetworkPolicy", "langfuse-web-s3") in named, "prod web does not reach the storage"
+assert env["LANGFUSE_S3_EVENT_UPLOAD_BUCKET"] == "example-langfuse", env["LANGFUSE_S3_EVENT_UPLOAD_BUCKET"]
+assert env["LANGFUSE_S3_EVENT_UPLOAD_REGION"] == "eu-north1", env["LANGFUSE_S3_EVENT_UPLOAD_REGION"]
+PY
+
 # CloudNativePG resources have no bundled schema.
 kubeconform -strict -summary -kubernetes-version 1.37.4 -skip Cluster "$out" || fail "Kubernetes 1.37 schemas"
 

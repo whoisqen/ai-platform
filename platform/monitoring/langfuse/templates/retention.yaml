@@ -55,6 +55,7 @@ spec:
               resources: {{- toYaml .Values.retention.resources | nindent 16 }}
               volumeMounts:
                 - {name: scripts, mountPath: /scripts, readOnly: true}
+            {{- if .Values.retention.s3Lifecycle.enabled }}
             - name: s3-lifecycle
               image: {{ .Values.retention.image }}
               command: [sh, /scripts/s3-lifecycle.sh]
@@ -73,6 +74,7 @@ spec:
               resources: {{- toYaml .Values.retention.resources | nindent 16 }}
               volumeMounts:
                 - {name: scripts, mountPath: /scripts, readOnly: true}
+            {{- end }}
           volumes:
             - name: scripts
               configMap: {name: langfuse-retention}

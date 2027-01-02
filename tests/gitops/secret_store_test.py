@@ -60,7 +60,6 @@ SECRETS = {
     ("langfuse", "langfuse-clickhouse"): "langfuse/langfuse-clickhouse",
     ("langfuse", "langfuse-redis"): "langfuse/langfuse-redis",
     ("langfuse", "langfuse-s3"): "langfuse/langfuse-s3",
-    ("langfuse", "langfuse-s3-lifecycle"): "langfuse/langfuse-s3-lifecycle",
     ("librechat", "librechat"): "librechat/librechat",
     ("librechat", "librechat-mongodb"): "librechat/librechat-mongodb",
     ("qdrant", "qdrant-api-keys"): "qdrant/qdrant-api-keys",

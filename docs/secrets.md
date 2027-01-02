@@ -79,7 +79,7 @@
 | № | Секрет | Власник; хто створює | Де зберігається | Строк і перевипуск | Відновлення | Стан і джерело |
 | --- | --- | --- | --- | --- | --- | --- |
 | S11 | S3-ключ створення копій (без права видалення) і ключ читання для відновлення. Копії NetBird робить сервер VPN. Ключ читання: до OpenBao | Адміністратор; ключ людина вручну (очікується) | Копії: OpenBao; відновлення: сховище кореневих ключів (пропозиція) | Кожні 90 днів або після інциденту | Новий ключ | План: [004](../specs/004-observability-backup/spec.md) FR-008, 004/T019-T023, 003/T021. Облікового запису в коді ще немає |
-| S12 | Langfuse: `langfuse-core` (`salt`, `encryption-key` of 64 hex characters, `nextauth-secret`), `langfuse-db` (`username` `langfuse`, `password`), `langfuse-clickhouse` (`password`) and `langfuse-redis` (`default`), both letters and digits only, `langfuse-s3` (bucket read, write, delete, list) and `langfuse-s3-lifecycle` (create the bucket, set lifecycle rules), both `access-key-id` and `secret-access-key`; keys of the access log storage | Administrator; a person | OpenBao | Every 90 days or after an incident; `encryption-key` and `salt` once a year, which may affect stored data | OpenBao | Expected: 004/T009, T010 |
+| S12 | Langfuse: `langfuse-core` (`salt`, `encryption-key` of 64 hex characters, `nextauth-secret`), `langfuse-db` (`username` `langfuse`, `password`), `langfuse-clickhouse` (`password`) and `langfuse-redis` (`default`), both letters and digits only, `langfuse-s3` (`access-key-id`, `secret-access-key`; bucket read, write, delete, list); keys of the access log storage | Administrator; a person | OpenBao | Every 90 days or after an incident; `encryption-key` and `salt` once a year, which may affect stored data | OpenBao | Expected: 004/T009, T010 |
 | S13 | Ключ API Datadog (агент, OpenTofu, MCP) | Адміністратор; людина в Datadog | OpenBao; для OpenTofu не визначено | Кожні 90 днів або після інциденту | Новий ключ | Очікується: 004/T008, T015, T027, 007/T034 |
 | S14 | Доступ Alertmanager до отримувачів і Jira; сповіщення про витрати | Адміністратор; не визначено | OpenBao | Кожні 90 днів або після інциденту | Новий токен | Очікується: 004/T014, 009/T013 |
 | S15 | Паролі MongoDB, Neo4j, ключ Qdrant | Адміністратор; 003/T009 або задача сервісу | OpenBao | Кожні 90 днів або після інциденту | OpenBao | Очікується: 007/T006, T014, T028 |
@@ -117,7 +117,6 @@ Every path is under the KV v2 mount `secret/`. The property names are the keys o
 | `langfuse` | `langfuse-clickhouse` | `langfuse/langfuse-clickhouse` | `password` | S12 |
 | `langfuse` | `langfuse-redis` | `langfuse/langfuse-redis` | `default` | S12 |
 | `langfuse` | `langfuse-s3` | `langfuse/langfuse-s3` | `access-key-id`, `secret-access-key` | S12 |
-| `langfuse` | `langfuse-s3-lifecycle` | `langfuse/langfuse-s3-lifecycle` | `access-key-id`, `secret-access-key` | S12 |
 | `librechat` | `librechat` | `librechat/librechat` | `creds-key`, `creds-iv`, `jwt-secret`, `jwt-refresh-secret`, `session-secret`, `oidc-client-secret`, `mongo-uri`, `gateway-api-key` | S16 |
 | `librechat` | `librechat-mongodb` | `librechat/librechat-mongodb` | `username`, `password` | S15 |
 | `qdrant` | `qdrant-api-keys` | `qdrant/qdrant-api-keys` | `api-key`, `read-only-api-key` | S15 |

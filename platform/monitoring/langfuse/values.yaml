@@ -8,6 +8,9 @@ retention:
   resources:
     requests: {cpu: 10m, memory: 16Mi}
     limits: {cpu: 100m, memory: 64Mi}
+  # Creates the bucket and sets its rules; off where infrastructure code owns the bucket.
+  s3Lifecycle:
+    enabled: true
   # Secret created outside Git with keys access-key-id and secret-access-key; it may create the bucket and set its rules.
   s3SecretName: langfuse-s3-lifecycle
 

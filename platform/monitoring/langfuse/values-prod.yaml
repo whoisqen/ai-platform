@@ -1,7 +1,14 @@
-# Invented addresses; the real ones live in the private configuration.
+# Invented addresses and names; the real ones live in the private configuration.
+# OpenTofu owns the bucket and its lifecycle rules (infra/modules/storage/langfuse.tf).
+retention:
+  s3Lifecycle:
+    enabled: false
 s3Network:
   cidrs: [192.0.2.10/32]
   port: 443
 langfuse:
   s3:
     endpoint: https://s3.example.test
+    # <name>-langfuse and the region of infra/envs/prod/cluster/terraform.tfvars.example.
+    bucket: example-langfuse
+    region: eu-north1

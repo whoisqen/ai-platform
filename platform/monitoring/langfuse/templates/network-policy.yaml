@@ -1,6 +1,10 @@
 {{ .Files.Get "network-policy.yaml" }}
 {{- if .Values.s3Network.cidrs }}
-{{- range $name, $labels := dict "web" (dict "app.kubernetes.io/name" "langfuse" "app" "web") "worker" (dict "app.kubernetes.io/name" "langfuse" "app" "worker") "retention" (dict "app.kubernetes.io/name" "langfuse-retention") }}
+{{- $clients := dict "web" (dict "app.kubernetes.io/name" "langfuse" "app" "web") "worker" (dict "app.kubernetes.io/name" "langfuse" "app" "worker") }}
+{{- if .Values.retention.s3Lifecycle.enabled }}
+{{- $_ := set $clients "retention" (dict "app.kubernetes.io/name" "langfuse-retention") }}
+{{- end }}
+{{- range $name, $labels := $clients }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
