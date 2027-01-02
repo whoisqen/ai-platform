@@ -1,4 +1,4 @@
-# Access log without texts, kept 12 months (004 T010, FR-011); apart from the database backups and their writer.
+# Access log without texts (004 T010, FR-011): current for 12 months, data removed up to 12 months later.
 variable "access_log_retention_days" {
   description = "Days the access log is kept."
   type        = number

@@ -205,7 +205,7 @@ run "access_log_has_its_own_bucket_for_12_months" {
       rule.expiration.days == 365 && rule.noncurrent_version_expiration.noncurrent_days == 365
       if try(rule.expiration.days, null) != null
     ])
-    error_message = "Records live 12 months, also when they were overwritten or deleted."
+    error_message = "Records are current for 12 months; expired, overwritten or deleted versions stay 12 months more."
   }
 
   assert {

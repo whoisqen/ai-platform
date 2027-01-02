@@ -19,7 +19,7 @@ Envoy sets every value. Path, query, headers, request ID, model name and body ar
 
 ## Storage
 
-Objects `access-log/YYYY/MM/DD/*.log.gz` in a bucket of their own:
+Objects `access-log/YYYY/MM/DD/*.log.gz` in a bucket of their own. A record is current for 12 months; the bucket is versioned, so its data is removed up to 12 months after that. The long noncurrent period also protects records that an uploader overwrites. The buckets:
 
 - prod: `nebius_storage_v1_bucket.access_log` in [infra/modules/storage/access-log.tf](../../../infra/modules/storage/access-log.tf);
 - local: bucket `access-log` of `scripts/local/s3.sh`, identity `logger` with `s3:PutObject` only.
