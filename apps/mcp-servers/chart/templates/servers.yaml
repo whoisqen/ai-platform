@@ -1,0 +1,66 @@
+{{- range $server := list "search" "calc" }}
+{{- $name := printf "mcp-%s" $server }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: {{ $name }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: {{ $.Values.image | quote }}
+          command: [/usr/local/bin/{{ $server }}]
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: MCP_OIDC_ISSUER, value: {{ $.Values.oidc.issuer | quote }}}
+            - {name: MCP_OIDC_JWKS_URL, value: {{ $.Values.oidc.jwksUrl | quote }}}
+            - {name: MCP_OIDC_AUDIENCE, value: {{ $.Values.oidc.audience | quote }}}
+            {{- if eq $server "search" }}
+            - {name: QDRANT_URL, value: "http://qdrant.qdrant.svc:6333"}
+            - {name: QDRANT_COLLECTION, value: documents}
+            - {name: EMBEDDINGS_URL, value: {{ $.Values.embeddings.url | quote }}}
+            - {name: EMBEDDINGS_MODEL, value: {{ $.Values.embeddings.model | quote }}}
+            - {name: EMBEDDINGS_MODEL_VERSION, value: {{ $.Values.embeddings.version | quote }}}
+            - name: QDRANT_API_KEY
+              valueFrom:
+                secretKeyRef: {name: search, key: qdrant-api-key}
+            {{- end }}
+          readinessProbe:
+            tcpSocket: {port: http}
+          resources: {{- toYaml $.Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+{{- end }}

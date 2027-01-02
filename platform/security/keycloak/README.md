@@ -21,11 +21,13 @@ Keycloak publishes no Helm chart. The official operator brings cluster-wide CRDs
 | `keycloak-admin-client` (prod only, for the one-time bootstrap) | `keycloak` | `client-secret` |
 
   They are meant to come from OpenBao through External Secrets (003/T009). The current External Secrets instance serves `postgres` only, so `keycloak` needs its own instance or another agreed way.
-- Argo CD: `clusters/<profile>/apps/keycloak.yaml` is not added yet; release and namespace are `keycloak`.
+- Argo CD: only `local` installs it; release and namespace are `keycloak`.
 
 ## Profiles
 
-A profile sets `hostname`. `local`, `local-lite` and `ci` serve `http://localhost:8080`:
+A profile sets `hostname`. `local` is served by the platform gateway at `https://keycloak.localhost:8443` (`clusters/local/apps/keycloak.yaml`); the route publishes only `/realms/platform` and `/resources`. The admin API stays behind a port-forward, which `scripts/local/realm.sh` uses.
+
+`local-lite` and `ci` have no application yet and serve `http://localhost:8080`:
 
 ```bash
 kubectl -n keycloak port-forward svc/keycloak 8080:8080
