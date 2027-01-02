@@ -3,13 +3,24 @@
 {{- if not (has $engine (list "vllm" "llamacpp" "simulator")) }}
 {{- fail (printf "engine: невідомий сервер %q" $engine) }}
 {{- end }}
+{{- /* the flag runs code from the weights repository inside the server, so only the approved records may ask for it */}}
+{{- $trustRemoteCode := false }}
+{{- if hasKey .Values "trustRemoteCode" }}
+{{- if not (kindIs "bool" .Values.trustRemoteCode) }}
+{{- fail "trustRemoteCode: must be true or false" }}
+{{- end }}
+{{- $trustRemoteCode = .Values.trustRemoteCode }}
+{{- end }}
+{{- if and $trustRemoteCode (not (and (eq $engine "vllm") (has $name (list "qwen-shared" "qwen-closed")))) }}
+{{- fail "trustRemoteCode: allowed only for the vllm records qwen-shared and qwen-closed" }}
+{{- end }}
 {{- $replicas := required "replicas: обов'язкове поле запису каталогу" .Values.replicas }}
 {{- $context := required "context: обов'язкове поле запису каталогу" .Values.context }}
 {{- $window := int64 (required "context.window: обов'язкове поле" $context.window) }}
 
 {{- /* прапорці, якими чарт гарантує межі каталогу й приватність */}}
 {{- $managed := dict
-  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens" "--reasoning-parser" "--reasoning-config" "--scheduling-policy" "--shutdown-timeout")
+  "vllm" (list "--model" "--served-model-name" "--host" "--port" "--max-model-len" "--gpu-memory-utilization" "--tensor-parallel-size" "-tp" "--enable-log-requests" "--no-enable-log-requests" "--config" "--kv-cache-dtype" "--kv-offloading-size" "--kv-offloading-backend" "--cpu-offload-gb" "--kv-transfer-config" "--generation-config" "--override-generation-config" "--limit-mm-per-prompt" "--media-io-kwargs" "--speculative-config" "-sc" "--spec-method" "--spec-model" "--spec-tokens" "--reasoning-parser" "--reasoning-config" "--scheduling-policy" "--shutdown-timeout" "--trust-remote-code")
   "llamacpp" (list "--model" "-m" "--alias" "-a" "--ctx-size" "-c" "--parallel" "-np" "--host" "--port" "--verbose" "--log-verbose" "-v" "--verbosity" "--log-verbosity" "-lv" "--log-prompts-dir" "--cache-ram" "-cram" "--ctx-checkpoints" "-ctxcp" "--swa-checkpoints" "--threads" "-t")
   "simulator" (list "--model" "--served-model-name" "--port" "--max-model-len" "--config" "--log-http")
 }}
@@ -97,6 +108,9 @@
 {{- end }}
 {{- with .Values.schedulingPolicy }}
 {{- $args = concat $args (list "--scheduling-policy" .) }}
+{{- end }}
+{{- if $trustRemoteCode }}
+{{- $args = append $args "--trust-remote-code" }}
 {{- end }}
 {{- else if eq $engine "llamacpp" }}
 {{- $parallel := int64 .Values.llamacpp.parallel }}

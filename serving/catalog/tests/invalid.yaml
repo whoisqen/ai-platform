@@ -9,6 +9,7 @@
 - {case: short-commit, set: {revision: "0000001"}, expect: "$.revision pattern"}
 - {case: short-sha256, set: {sha256: "abc123"}, expect: "$.sha256 pattern"}
 - {case: license-with-spaces, set: {license: "free to use"}, expect: "$.license pattern"}
+- {case: remote-code-not-boolean, set: {trustRemoteCode: "yes"}, expect: "$.trustRemoteCode type"}
 - {case: unknown-engine, set: {engine: ollama}, expect: "$.engine enum"}
 - {case: unknown-pool, set: {pool: public}, expect: "$.pool enum"}
 - {case: unknown-group, set: {groups: [finance]}, expect: "$.groups[0] enum"}

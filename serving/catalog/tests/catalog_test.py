@@ -16,9 +16,20 @@ TESTS = pathlib.Path(__file__).resolve().parent
 CATALOG = TESTS.parent
 PROFILES = ("local", "prod")
 # vllm input kind to the catalog limit that bounds it
+# 005 T050: the only records whose server may run code from the weights repository, both on vllm
+REMOTE_CODE_RECORDS = {"qwen-shared", "qwen-closed"}
 MEDIA_LIMITS = {"image": "images", "video": "videos", "audio": "audioMB"}
 # запис поза каталогами профілів обійшов би всі перевірки
 ENTRIES = {*PROFILES, "tests", "schema.json", "licenses.yaml", "gpu-types.yaml"}
+# 005 T050: remote code was approved for these checkpoint files only; a new revision or sum needs a new review
+REVIEWED_REMOTE_CODE = {
+    name: (
+        "Qwen/Qwen4-35B-A3B-FP8",
+        "96ea0a8503cae69ab63ba4710bce595e50d2998e",
+        "419a343b75b48e2d7c7925e40f26cd86b7556aa151ec755e23d9cccc4d98eb77",
+    )
+    for name in ("qwen-shared", "qwen-closed")
+}
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -71,6 +82,10 @@ def check(records, licenses):
             found.append(f"{stem}: repetitionDetection.minPatternSize більше за maxPatternSize")
         if "thinkingTokenBudget" in record and record["thinkingTokenBudget"] >= context.get("output", 0):
             found.append(f"{stem}: thinkingTokenBudget не менше за context.output")
+        if record.get("trustRemoteCode") and (
+            record["name"] not in REMOTE_CODE_RECORDS or record["engine"] != "vllm"
+        ):
+            found.append(f"{stem}: trustRemoteCode is not allowed for this record")
         if replicas["min"] > replicas["max"]:
             found.append(f"{stem}: replicas.min більше за max")
         if record["engine"] == "vllm":
@@ -190,6 +205,18 @@ class CrossRuleTest(unittest.TestCase):
         self.chat.update(reasoningParser="qwen4", thinkingTokenBudget=self.chat["context"]["output"])
         self.assert_violation("example-chat: thinkingTokenBudget не менше за context.output")
 
+    def test_remote_code_is_refused_for_another_record(self):
+        self.chat["trustRemoteCode"] = True
+        self.assert_violation("example-chat: trustRemoteCode is not allowed for this record")
+
+    def test_remote_code_is_refused_for_another_engine(self):
+        record = {**self.chat, "name": "qwen-shared", "engine": "llamacpp", "trustRemoteCode": True}
+        del record["fallback"]
+        self.assertEqual(
+            check({"qwen-shared": record}, self.licenses),
+            ["qwen-shared: trustRemoteCode is not allowed for this record"],
+        )
+
     def test_duplicate_name(self):
         self.records["example-copy"] = copy.deepcopy(self.chat)
         self.assert_violation("example-copy: name не збігається з назвою файлу")
@@ -298,6 +325,33 @@ class ProdProfileTest(unittest.TestCase):
                 self.assertIn("config.json", files)
                 self.assertTrue(any(f.endswith(".safetensors") for f in files))
 
+    def test_remote_code_is_pinned_to_the_reviewed_files(self):
+        self.assertEqual(
+            {
+                name: (r["sourceRepo"], r["revision"], r["sha256"])
+                for name, r in self.records.items()
+                if r.get("trustRemoteCode")
+            },
+            REVIEWED_REMOTE_CODE,
+        )
+
+    def test_applications_do_not_override_the_record(self):
+        # a later values file or inline value would bypass the pinned record
+        pinned = {"name", "engine", "sourceRepo", "revision", "sha256", "trustRemoteCode"}
+        root = CATALOG.parents[1]
+        for path in sorted(root.glob("clusters/*/apps/*.yaml")):
+            source = load(path)["spec"].get("source", {})
+            if source.get("path") != "serving/chart":
+                continue
+            helm = source["helm"]
+            with self.subTest(application=str(path.relative_to(root))):
+                self.assertLessEqual(set(helm), {"valueFiles", "valuesObject"})
+                self.assertFalse(pinned & set(helm.get("valuesObject", {})))
+                for name in helm["valueFiles"]:
+                    values = (root / "serving" / "chart" / name).resolve()
+                    if values.parent.parent != CATALOG:
+                        self.assertFalse(pinned & set(load(values) or {}), name)
+
     def test_deepseek_serves_only_developers_and_falls_back_one_way(self):
         self.assertEqual(self.records["deepseek"]["groups"], ["developers"])
         self.assertEqual(self.records["deepseek"]["fallback"], "qwen-shared")
@@ -310,6 +364,54 @@ class ProdProfileTest(unittest.TestCase):
             with self.subTest(record=name):
                 expected = {"min": schedule[record["pool"]].get("always", 0), "max": 4}
                 self.assertEqual(record["replicas"], expected)
+
+
+class ModelEgressTest(unittest.TestCase):
+    """Policies add up, so no policy outside serving/ may reach the model server pods with egress."""
+
+    ROOT = CATALOG.parents[1]
+    DEPLOYED = ("apps", "clusters", "infra", "observability", "platform", "policies")
+    CLUSTERWIDE = {"CiliumClusterwideNetworkPolicy", "AdminNetworkPolicy", "BaselineAdminNetworkPolicy"}
+
+    def policy_documents(self):
+        """Yields (file, text) of every policy document; templates cannot be parsed as YAML."""
+        for top in self.DEPLOYED:
+            for path in sorted((self.ROOT / top).rglob("*")):
+                if path.suffix not in (".yaml", ".yml", ".tpl") or "charts" in path.parts:
+                    continue
+                for text in re.split(r"^---.*$", path.read_text(encoding="utf-8"), flags=re.MULTILINE):
+                    if re.search(r"\bkind:\s*[\"']?\w*NetworkPolicy\b", text):
+                        yield str(path.relative_to(self.ROOT)), text
+
+    def test_only_the_model_chart_is_installed_into_the_models_namespace(self):
+        for path in sorted(self.ROOT.glob("clusters/*/apps/*.yaml")):
+            spec = load(path)["spec"]
+            if spec["destination"]["namespace"] == "models":
+                with self.subTest(application=str(path.relative_to(self.ROOT))):
+                    self.assertEqual(spec["source"]["path"], "serving/chart")
+
+    def test_no_policy_outside_serving_belongs_to_the_models_namespace(self):
+        documents = list(self.policy_documents())
+        self.assertTrue(documents)
+        for path, text in documents:
+            with self.subTest(path=path):
+                # the namespace of the policy itself, not of a peer it names
+                for value in re.findall(r"(?m)^(?:  |metadata:.*?\b)namespace:[ \t]*([^\n,}]+)", text):
+                    self.assertNotEqual(value.strip(" \"'"), "models")
+                    self.assertNotIn("{{", value, "a templated namespace could be models")
+
+    def test_clusterwide_policies_grant_no_egress(self):
+        found = []
+        for path, text in self.policy_documents():
+            if not self.CLUSTERWIDE & set(re.findall(r"\bkind:\s*(\w+)", text)):
+                continue
+            with self.subTest(path=path):
+                document = yaml.safe_load(text)
+                for spec in document.get("specs", [document.get("spec", {})]):
+                    # an empty Cilium rule turns enforcement on and allows nothing
+                    self.assertEqual([rule for rule in spec.get("egress", []) if rule], [])
+                found.append(path)
+        self.assertIn("policies/network/default-deny.yaml", found)
 
 
 class LocalProfileTest(unittest.TestCase):

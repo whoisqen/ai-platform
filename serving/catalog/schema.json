@@ -73,6 +73,7 @@
       }
     },
     "schedulingPolicy": {"enum": ["priority"]},
+    "trustRemoteCode": {"type": "boolean"},
     "cardMemoryGiB": {"type": "number", "exclusiveMinimum": 0},
     "gpu": {
       "type": "object",

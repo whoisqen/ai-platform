@@ -2,6 +2,7 @@
 """Рендерить serving/chart/ для записів каталогу й перевіряє параметри серверів моделей."""
 
 import copy
+import hashlib
 import pathlib
 import re
 import subprocess
@@ -9,6 +10,8 @@ import tempfile
 import unittest
 
 import yaml
+
+from catalog_test import REVIEWED_REMOTE_CODE
 
 TESTS = pathlib.Path(__file__).resolve().parent
 CATALOG = TESTS.parent
@@ -36,6 +39,7 @@ VLLM_FLAGS = {
     "--scheduling-policy",
     "--max-num-seqs",
     "--shutdown-timeout",
+    "--trust-remote-code",
 }
 
 
@@ -613,6 +617,91 @@ class CatalogRenderTest(unittest.TestCase):
                     self.assertLessEqual(flags, VLLM_FLAGS)
 
 TALOS = CATALOG.parents[1] / "talos" / "prod"
+
+
+def prod_record(name):
+    return yaml.safe_load((CATALOG / "prod" / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+def prod_release(name):
+    """Renders a prod record with the values its Application adds."""
+    application = CATALOG.parents[1] / "clusters" / "prod" / "apps" / f"{name}.yaml"
+    source = yaml.safe_load(application.read_text(encoding="utf-8"))["spec"]["source"]["helm"]
+    files = [yaml.safe_load((CHART / path).read_text(encoding="utf-8")) for path in source["valueFiles"]]
+    return render(*files, source["valuesObject"])
+
+
+class RemoteCodeTest(unittest.TestCase):
+    """005 T050: code from the weights repository runs only in the reviewed model servers."""
+
+    FLAG = "--trust-remote-code"
+
+    def assert_refused(self, result, reason):
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(reason, result.stderr)
+
+    def test_only_the_reviewed_records_render_the_flag(self):
+        flagged = set()
+        for profile in ("local", "prod"):
+            for path in sorted((CATALOG / profile).glob("*.yaml")):
+                record = yaml.safe_load(path.read_text(encoding="utf-8"))
+                if self.FLAG in server(render(record))["args"]:
+                    flagged.add(record["name"])
+        self.assertEqual(flagged, set(REVIEWED_REMOTE_CODE))
+
+    def test_the_flag_needs_the_field(self):
+        for value in ({}, {"trustRemoteCode": False}):
+            record = {k: v for k, v in prod_record("qwen-shared").items() if k != "trustRemoteCode"}
+            self.assertNotIn(self.FLAG, server(render({**record, **value}))["args"])
+
+    def test_another_record_or_engine_is_refused(self):
+        records = [CHAT, prod_record("deepseek")]
+        records += [{**prod_record("qwen-shared"), "engine": engine} for engine in ("llamacpp", "simulator")]
+        for record in records:
+            with self.subTest(name=record["name"], engine=record["engine"]):
+                self.assert_refused(helm({**record, "trustRemoteCode": True}), "trustRemoteCode")
+
+    def test_a_value_that_is_not_boolean_is_refused(self):
+        for value in ("true", "false", 1):
+            with self.subTest(value=value):
+                self.assert_refused(helm({**prod_record("qwen-shared"), "trustRemoteCode": value}), "trustRemoteCode")
+
+    def test_extra_arguments_cannot_set_the_flag(self):
+        flags = (self.FLAG, "--trust_remote_code", f"{self.FLAG}=true", "--trust-remote", "--trust_remote", "--trust")
+        for record in (CHAT, prod_record("qwen-shared")):
+            for flag in flags:
+                with self.subTest(name=record["name"], flag=flag):
+                    self.assert_refused(helm(record, {"extraArgs": [flag]}), f"{self.FLAG} ")
+
+    def test_releases_run_the_reviewed_files_without_egress(self):
+        for name, (_, revision, sha256) in REVIEWED_REMOTE_CODE.items():
+            with self.subTest(name=name):
+                objects = prod_release(name)
+                self.assertIn(self.FLAG, server(objects)["args"])
+                mounts = {m["name"]: m for m in server(objects)["volumeMounts"]}
+                self.assertEqual(mounts["weights"]["subPath"], f"{name}/{revision}")
+                self.assertTrue(mounts["weights"]["readOnly"])
+                (check,) = pod(objects)["initContainers"]
+                self.assertEqual(check["command"][-1], sha256)
+                policy = objects["NetworkPolicy"]["spec"]
+                self.assertIn("Egress", policy["policyTypes"])
+                self.assertEqual(policy["egress"], [])
+
+    def test_the_weight_job_egress_does_not_select_model_servers(self):
+        record = CATALOG / "prod" / "qwen-shared.yaml"
+        listing = f"{'a' * 64}  model.safetensors\n"
+        with tempfile.TemporaryDirectory() as directory:
+            sums = pathlib.Path(directory) / "SHA256SUMS"
+            sums.write_text(listing, encoding="utf-8")
+            result = subprocess.run(
+                ["helm", "template", "weights", str(CATALOG.parent / "weights"), "--values", str(record),
+                 "--set", f"sha256={hashlib.sha256(listing.encode()).hexdigest()}", "--set-file", f"sums={sums}"],
+                capture_output=True, encoding="utf-8", check=True)
+        policies = [d for d in yaml.safe_load_all(result.stdout) if d and d["kind"] == "CiliumNetworkPolicy"]
+        self.assertTrue(policies)
+        for policy in policies:
+            labels = policy["spec"]["endpointSelector"]["matchLabels"]
+            self.assertEqual(labels["app.kubernetes.io/name"], "model-weights")
 
 
 class PlacementTest(unittest.TestCase):
