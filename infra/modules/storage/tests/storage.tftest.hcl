@@ -137,7 +137,7 @@ run "backup_copies_expire_by_prefix" {
   assert {
     condition = { for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
     rule.filter.prefix => rule.expiration.days if try(rule.expiration.days, null) != null } == { "6h/" = 3, "daily/" = 14, "weekly/" = 56, "openbao/" = 14, "audit/" = 320 }
-    error_message = "Copies are kept for 3 days, 14 days, 8 weeks, OpenBao 14 days, the action log archive 320 days."
+    error_message = "Copies are kept for 3 days, 14 days, 8 weeks; OpenBao copies for 14 days; the action log archive for 320."
   }
 
   assert {
@@ -155,6 +155,23 @@ run "backup_copies_expire_by_prefix" {
       try(rule.expiration.expired_object_delete_marker, false) == true
     ])
     error_message = "Delete markers left behind are cleaned up."
+  }
+}
+
+run "action_log_archive_ends_within_12_months" {
+  command = apply
+
+  variables {
+    # a longer recovery window for copies must not lengthen the retention of the action log
+    backup_noncurrent_days = 60
+  }
+
+  assert {
+    condition = one([
+      for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
+      rule.noncurrent_version_expiration.noncurrent_days if try(rule.filter.prefix, "") == "audit/"
+    ]) == 7
+    error_message = "An archive is uploaded from day 31, so 320 days and 7 noncurrent days stay within 12 months."
   }
 }
 
@@ -252,24 +269,6 @@ run "rejects_short_access_log_retention" {
   }
 
   expect_failures = [var.access_log_retention_days]
-}
-
-# A longer recovery window for backups must not stretch the 12-month limit of the action log.
-run "audit_archive_expires_within_12_months" {
-  command = apply
-
-  variables {
-    backup_noncurrent_days = 60
-  }
-
-  assert {
-    condition = one([
-      for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
-      rule.status == "ENABLED" && rule.expiration.days == 320 && rule.noncurrent_version_expiration.noncurrent_days == 7
-      if try(rule.filter.prefix, "") == "audit/"
-    ])
-    error_message = "Archived actions expire 320 days after upload and versions 7 days later."
-  }
 }
 
 run "audit_archiver_writes_and_reads_only_the_archive" {

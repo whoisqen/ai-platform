@@ -8,6 +8,13 @@ locals {
     "openbao/" = 14
   }
 
+  # Action log archive (007 T050): the job deletes at 355 days, this backstop at 320 + 7 after an upload from day 31.
+  audit_archive_retention = {
+    prefix          = "audit/"
+    days            = 320
+    noncurrent_days = 7
+  }
+
   backup_lifecycle = {
     rules = concat(
       [for prefix, days in local.backup_retention_days : {
@@ -19,12 +26,12 @@ locals {
         noncurrent_version_expiration = { noncurrent_days = var.backup_noncurrent_days }
       }],
       [{
-        # action log archive: 30 days in the database plus 320 and 7 here stay within 12 months (004 FR-011)
-        id                            = "expire-audit"
-        status                        = "ENABLED"
-        filter                        = { prefix = "audit/" }
-        expiration                    = { days = 320 }
-        noncurrent_version_expiration = { noncurrent_days = 7 }
+        id         = "expire-audit"
+        status     = "ENABLED"
+        filter     = { prefix = local.audit_archive_retention.prefix }
+        expiration = { days = local.audit_archive_retention.days }
+        # fixed: backup_noncurrent_days must not lengthen the 12 months of 004 FR-011
+        noncurrent_version_expiration = { noncurrent_days = local.audit_archive_retention.noncurrent_days }
       }],
       [{
         id         = "remove-delete-markers"

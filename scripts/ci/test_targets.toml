@@ -81,6 +81,12 @@ paths = [
     "**",
 ]
 
+[targets.test-audit-archive]
+shard = 4
+paths = [
+    "**",
+]
+
 [targets.test-autoscaler]
 shard = 1
 paths = [
