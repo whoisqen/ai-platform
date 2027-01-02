@@ -31,6 +31,7 @@ fi
 
 # the model image of the cluster keeps the tag its application names
 "$repo/scripts/local/up.sh" model-image
+[[ $profile != local ]] || "$repo/scripts/local/chat-images.sh" publish
 
 # without origin/main every image is built
 base=$(git -C "$repo" rev-parse --verify -q origin/main || true)

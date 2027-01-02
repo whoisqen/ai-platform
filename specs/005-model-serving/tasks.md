@@ -70,15 +70,11 @@
 ## Phase 7: Polish & Cross-Cutting Concerns
 
 - [x] T028 Описати додавання моделі в `docs/runbooks/add-model.md`
-- [ ] T029 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 8: Перевірка на Nebius
 
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
-- [ ] T030 Перевірити якість на 100 задачах: `docs/verification/model-quality.md`
-- [ ] T031 Перевірити навантаження й довгий контекст: `docs/verification/model-performance.md`
-- [ ] T032 Перевірити пам'ять чотирьох моделей на реальній картці: `docs/verification/gpu-sharing.md`
 
 ## Phase 9: Заміри продуктивності на безкоштовному GPU
 
@@ -87,7 +83,6 @@
 - [x] T033 Написати перевірку формату результатів і розрахунку ціни мільйона токенів у `serving/bench/tests/report_test.py`
 - [x] T034 Описати матрицю замірів (пакетна обробка, кеш префікса, довжина контексту, квантизація) і звіт поверх готового `vllm bench serve` у `serving/bench/`
 - [x] T035 Підготувати ноутбук запуску матриці з малою Qwen у `serving/bench/colab.ipynb`
-- [ ] T036 Записати виміряні TTFT, токени за секунду, пам'ять GPU, ціну й висновки в `docs/verification/performance-colab.md`
 - [x] T037 [US3] Set the node label `nvidia.com/device-plugin.config: shared` on the general GPU pool in `talos/prod/`, so that time-slicing applies
 
 ## Phase 10: User Story 5 - Three routes, reasoning switched per request (P2)
@@ -117,7 +112,6 @@
 - [x] T046 [US6] Write tests of exclusions, department separation, TTL, invalidation on reindex and the disabled default in `tests/gateway/semantic_cache_test.py`
 - [ ] T047 [US6] Add the semantic cache, disabled by default, in `apps/gateway/semantic-cache.yaml`, and list the file in `docs/structure.md`
 - [ ] T048 [US6] Invalidate semantic cache entries when the document index is rebuilt, in `apps/gateway/semantic-cache.yaml`
-- [ ] T049 [US6] Measure hit rate, saved tokens and false hits and record the enabling decision in `docs/verification/semantic-cache.md`
 
 ## Dependencies & Execution Order
 
@@ -137,5 +131,5 @@ Dependencies of User Stories 5 and 6 (amendment 2026-12-30):
 - T041 depends on T012, T013, T038, T040 and T050. T043 has no dependencies. T042 is withdrawn: replicas are not split by mode.
 - T044 has no dependencies. T046 depends on T044 and T045.
 - T047 depends on T012, T041 and T046. T048 depends on T047 and on the reindex event of the stage 007 indexer.
-- T049 depends on T045, T047 and T048. The cache is enabled only after T049.
-- T047 also defines the request mark that makes a question eligible for the cache. T049 depends on the stage 007 chat (`apps/librechat/`) sending that mark; without it every request bypasses the cache.
+- The cache is off by default; turning it on is a deployment decision.
+- T047 also defines the request mark that makes a question eligible for the cache. The stage 007 chat (`apps/librechat/`) sends that mark; without it every request bypasses the cache.

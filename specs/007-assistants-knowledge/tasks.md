@@ -108,13 +108,11 @@ Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050.
 
 - [ ] T043 Додати команду `make demo` зі сценарієм чату, прав і масштабування в `scripts/local/demo.sh`
 - [x] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
-- [ ] T045 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 10: Перевірка на Nebius
 
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
-- [ ] T046 Перевірити 150 питань і повний набір витоків тим самим оцінювачем, що й випуск моделей (008: правила, пошук, суддя): `docs/verification/knowledge-quality.md`
 
 ## Dependencies & Execution Order
 

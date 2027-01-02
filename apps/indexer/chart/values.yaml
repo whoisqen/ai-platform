@@ -1,0 +1,38 @@
+# Only the local profile installs this chart; images come from scripts/local/chat-images.sh and up.sh.
+images:
+  indexer: 10.5.0.230:5000/indexer:src-e9db774ef986
+  demoData: 10.5.0.230:5000/demo-data:src-50cb2f73e384
+  # same image as the local chat model
+  embeddings: 10.5.0.230:5000/local-model:df-181fe0fd37d5
+
+embeddings:
+  model: local-embedding
+  # revision of the weights in images/local-model/Dockerfile
+  version: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
+
+# Demo documents; each folder is open to one department.
+sources:
+  - {name: support, type: files, root: /data/support, groups: [support], owner: support}
+  - {name: sales, type: files, root: /data/sales, groups: [sales], owner: sales}
+
+database:
+  name: indexer-db
+  # The CloudNativePG operator watches this namespace only.
+  namespace: postgres
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie@sha256:2c01920338218c98ca3187ab7a7af35e2398dce8cfda934c37defffbb602843c
+  size: 1Gi
+
+# Assumptions for a 15 GiB computer, not measured in a cluster.
+resources:
+  indexer:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+  copy:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {cpu: 100m, memory: 32Mi}
+  embeddings:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {cpu: "2", memory: 1536Mi}
+  database:
+    requests: {cpu: 20m, memory: 128Mi}
+    limits: {cpu: "1", memory: 256Mi}

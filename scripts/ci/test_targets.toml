@@ -1,0 +1,550 @@
+# Shard and read paths of every checks-test target; test_select.py refuses a missing or uncovered entry.
+# "dir/" is a subtree, "dir/*" a listed directory, "**" the whole tree, anything else one file.
+# Changes here that no target maps need no tests; any other unmapped path runs them all.
+inert = ["specs/", "docs/", ".specify/", ".claude/", "README.md", "CLAUDE.md"]
+
+[targets.test-access-log]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-actions]
+shard = 1
+paths = [
+    "**",
+]
+
+[targets.test-admin-access]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-admin-rights]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-admin-runbook]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-agent]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-agent-access]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-agent-audit]
+shard = 1
+paths = [
+    "**",
+]
+
+[targets.test-agent-token]
+shard = 1
+paths = [
+    "**",
+]
+
+[targets.test-alert-routing]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-alerts]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-assistants]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-assistants-network]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-autoscaler]
+shard = 1
+paths = [
+    "**",
+]
+
+[targets.test-bench]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-bootstrap-secrets]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-canary]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-changed-images]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-chaos-script]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-chat]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-chat-config]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-cost]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-dashboards]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-demo-chat]
+shard = 1
+paths = [
+    "**",
+]
+
+[targets.test-demo-questions]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-deploy]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-dev]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-disaster-runbook]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-disaster-script]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-doctor]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-dora]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-drift]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-example-app]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-fake-gpu]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-fork-secrets]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-gateway]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-gateway-dashboard]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-gpu-sharing]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-groups]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-image-publish]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-indexer]
+shard = 1
+paths = [
+    "**",
+]
+
+[targets.test-keycloak]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-leaks]
+shard = 1
+paths = [
+    "**",
+]
+
+[targets.test-load-script]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-local-pins]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-local-runbook]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-local-up]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-loki-scrape]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-mcp-servers]
+shard = 1
+paths = [
+    "**",
+]
+
+[targets.test-metric-names]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-models]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-neo4j]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-netbird-backup]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-network]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-network-monitoring]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-network-policies]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-night-shift]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-nightly]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-no-prompts]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-openbao-backup]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-policies]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-policy-exceptions]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-postgres-backup]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-priorities]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-profiles]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-quality]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-realm]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-release]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-release-network]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-renovate]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-restore]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-restore-check]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-retention]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-rollback]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-scaling-network]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-scaling-script]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-schedule]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-secret-scan]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-selection]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-serving-network]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-stage-summary]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-storage-prod]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-structure]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-talos-prod]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-threat-model]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-trace]
+shard = 4
+paths = [
+    "**",
+]
+
+[targets.test-users]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-workflow-targets]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-chat-demo]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-chat-secrets]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-local-profile]
+shard = 4
+paths = [
+    "**",
+]

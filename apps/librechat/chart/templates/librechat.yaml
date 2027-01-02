@@ -76,6 +76,9 @@ spec:
             - {name: DOMAIN_SERVER, value: {{ .Values.domain | quote }}}
             - {name: OPENID_ISSUER, value: {{ .Values.issuer | quote }}}
             - {name: GATEWAY_URL, value: {{ .Values.gatewayUrl | quote }}}
+            {{- if .Values.extraCA }}
+            - {name: NODE_EXTRA_CA_CERTS, value: /app/ca/ca.crt}
+            {{- end }}
             - name: CREDS_KEY
               valueFrom:
                 secretKeyRef: {name: {{ .Values.secretName | quote }}, key: creds-key}
@@ -130,7 +133,15 @@ spec:
             - {name: files, mountPath: /app/uploads, subPath: uploads}
             - {name: files, mountPath: /app/client/public/images, subPath: images}
             - {name: tmp, mountPath: /tmp}
+            {{- if .Values.extraCA }}
+            - {name: ca, mountPath: /app/ca, readOnly: true}
+            {{- end }}
       volumes:
+        {{- with .Values.extraCA }}
+        - name: ca
+          configMap:
+            name: {{ . }}
+        {{- end }}
         - name: config
           configMap:
             name: librechat

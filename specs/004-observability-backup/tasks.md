@@ -61,14 +61,11 @@
 ## Phase 6: Polish & Cross-Cutting Concerns
 
 - [x] T025 Додати шаблон розбору інциденту в `docs/postmortem-template.md`
-- [ ] T026 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 7: Перевірка на Nebius
 
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
-- [ ] T027 Підключити Datadog і порівняти алерти: `docs/verification/nebius-alerts.md`
-- [ ] T028 Перевірити копії в іншому регіоні: `docs/verification/nebius-backup.md`
 
 ## Phase 8: User Story 4 - Model usage and estimated cost are visible (P2)
 

@@ -13,8 +13,10 @@
 | 7 | `kyverno`, `postgres`, `model-canary` | Платформні сервіси після наскрізного шляху: їхній збій його не блокує; `postgres` створює простір імен для секретів |
 | 8 | `external-secrets`, `gateway-admission` | `external-secrets` стежить за простором імен `postgres`; `gateway-admission` needs the CRDs of `kyverno` |
 | 9 | `openbao` | Мережеві правила відкривають його лише для подів External Secrets |
-| 10 | `loki`, `log-collector`, `grafana` | Спостережуваність; `grafana` читає `prometheus` |
-| 11 | `qdrant` | Vector index of spec 007, only in `local`; last, so its failure holds back nothing |
+| 10 | `loki`, `log-collector`, `grafana`, `keycloak` | Спостережуваність; `grafana` читає `prometheus`. `keycloak` needs `postgres` and `ingress` |
+| 11 | `qdrant` | Vector index of spec 007, only in `local`; its failure holds back only the chat demo |
+| 13 | `indexer`, `mcp` | Document search of the chat demo, only in `local`; need `qdrant`, `postgres` and `keycloak` |
+| 14 | `librechat` | Department chat, only in `local`; needs `keycloak` and the model gateway |
 
 ## Applications of other profiles
 
@@ -23,7 +25,7 @@
 - wave 0: `storage`, before anything that claims a volume;
 - wave 2: `gpu-operator`, before the models;
 - wave 5: `deepseek`, `qwen-closed`, `qwen-shared`;
-- wave 10: `alertmanager`, `datadog`, `keycloak`.
+- wave 10: `alertmanager`, `datadog`.
 
 Cilium і `local-path` ставить `scripts/local/up.sh` до Argo CD, тому їх тут немає. Усередині застосунку `ingress` свої хвилі задає його чарт.
 

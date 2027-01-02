@@ -27,6 +27,9 @@
 | 001 | `local-model`, ембединги (пік) | `local`, `ci` | 1,00 ГіБ | | виміряно в Docker, не в кластері |
 | 002 | Вузли з демо-набором `make demo` (піки `memory.peak`) | `local` | control plane 2593 МіБ, воркери 3073 і 2267 МіБ; ліміт 3 ГіБ на вузол | томи вузлів близько 11 ГБ | Talos 1.14.9; у піку є кеш сторінок, OOM і виселень не було; на 2 ГіБ вузли впирались у ліміт |
 | 002 | Реєстр образів і кеші реєстрів (поза вузлами) | `local` | | 1,8 ГБ і близько 1,4 ГБ | томи `ai-platform-*` |
+| 007 | Chat demo, sum of memory requests added to `local` | `local` | 2112 MiB requested, 5504 MiB limits | | assumption, not measured: Keycloak 512Mi, its database 128Mi, LibreChat 384Mi, MongoDB 192Mi, Qdrant 128Mi, indexer 64Mi, embeddings 512Mi, indexer database 128Mi, two MCP servers 32Mi each |
+| 007 | Chat demo, expected use in the cluster | `local` | about 2.5–3 GiB more | images of Keycloak, LibreChat and MongoDB in addition | assumption, not measured |
+| 007 | Worker node limit | `local` | 4 GiB each, was 3 GiB; control plane stays 3 GiB, 11 GiB in total | | assumption: fits a 15 GiB computer; `local-lite` and `ci` unchanged |
 
 Профіль `local-lite` окремо не виміряно.
 
