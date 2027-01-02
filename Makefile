@@ -82,6 +82,10 @@ test-local-runbook:
 test-disaster-runbook:
 	python3 -B scripts/checks/disaster_runbook_test.py
 
+# Every success criterion of every stage has a status and evidence in docs/verification/summary.md.
+test-stage-summary:
+	python3 -B scripts/checks/stage_summary_test.py
+
 # Порожній SIMULATOR_LIVE, щоб успадковане значення не запустило Docker.
 test-metric-names:
 	SIMULATOR_LIVE= python3 -B tests/scaling/metrics_test.py
