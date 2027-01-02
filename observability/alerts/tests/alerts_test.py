@@ -34,6 +34,8 @@ QUERY_LABELS |= {"condition", "owner_kind", "owner_name", "poddisruptionbudget"}
 # The department is a group name from the verified token, never an employee (004 FR-016).
 QUERY_LABELS |= {"department", "gen_ai_backend", "gen_ai_token_type"}
 QUERY_LABELS |= {"scaledObject", "scaler"}
+# node name of dcgm-exporter and of kube-state-metrics, and the pool label of a GPU node
+QUERY_LABELS |= {"Hostname", "node", "label_ai_platform_pool"}
 SHOWN_LABELS = {"namespace", "service", "instance", "gpu"}
 
 

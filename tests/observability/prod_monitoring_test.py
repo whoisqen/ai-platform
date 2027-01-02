@@ -2,6 +2,7 @@
 """Prod values of the monitoring charts (004 T005, T006, T008, T010, T013); needs helm, no cluster."""
 
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -89,6 +90,72 @@ class Sizing(unittest.TestCase):
     def test_loki_has_a_larger_volume_in_prod(self):
         base, prod = (load(f"loki/{name}")["loki"]["singleBinary"] for name in ("values.yaml", "values-prod.yaml"))
         self.assertGreater(gibibytes(prod["persistence"]["size"]), gibibytes(base["persistence"]["size"]))
+
+def alert_metrics():
+    """Returns the metric names that alert and recording expressions read, without recorded ones."""
+    names, recorded = set(), set()
+    for path in sorted((ROOT / "observability" / "alerts").glob("*.yaml")):
+        for group in yaml.safe_load(path.read_text(encoding="utf-8"))["groups"]:
+            for rule in group["rules"]:
+                recorded.add(rule.get("record"))
+                text = re.sub(r'"[^"]*"|\{[^}]*\}|\[[^\]]*\]', "", rule["expr"])
+                text = re.sub(r"\b(by|on|without|ignoring|group_left|group_right)\s*\([^)]*\)", " ", text)
+                for name in re.findall(r"(?<![\w:.])([A-Za-z_][\w:]*)\b(?!\s*\()", text):
+                    if name not in {"and", "or", "unless", "by", "on", "without", "ignoring", "group_left", "bool", "offset"}:
+                        names.add(name)
+    return names - recorded - {"ALERTS"}
+
+
+# metric name prefix -> scrape jobs that expose it
+SOURCES = {
+    "kube_": ["kube-state-metrics"],
+    "vllm:": ["deepseek", "qwen-shared", "qwen-closed", "qwen-code"],
+    "DCGM_": ["dcgm-exporter"],
+    "indexer_": ["indexer"],
+    "gen_ai_": ["model-gateway"],
+    "keda_": ["keda-operator"],
+}
+
+
+def jobs():
+    config = load("prometheus/values.yaml")["prometheus"]["serverFiles"]["prometheus.yml"]
+    return {job["job_name"]: job for job in config["scrape_configs"]}
+
+
+class Sources(unittest.TestCase):
+    def test_every_alert_metric_has_a_scrape_job(self):
+        found = alert_metrics()
+        self.assertIn("DCGM_FI_DEV_GPU_UTIL", found)
+        for name in sorted(found - {"up"}):
+            sources = [job for prefix, names in SOURCES.items() if name.startswith(prefix) for job in names]
+            self.assertTrue(sources, f"{name}: no known source")
+            self.assertLessEqual(set(sources), set(jobs()), f"{name}: scrape job is missing")
+
+    def test_every_scraped_pod_is_reachable_and_labelled(self):
+        policy = next(p for p in yaml.safe_load_all((MONITORING / "prometheus/network-policy.yaml").read_text())
+                      if p["metadata"]["name"] == "prometheus")
+        open_ports = {
+            (peer.get("namespaceSelector", {}).get("matchLabels", {}).get("kubernetes.io/metadata.name"), port["port"])
+            for rule in policy["spec"]["egress"] for peer in rule.get("to", []) for port in rule["ports"]
+        }
+        for name in ["dcgm-exporter", "indexer", "deepseek", "qwen-shared", "qwen-closed", "qwen-code"]:
+            (lookup,) = jobs()[name]["dns_sd_configs"]
+            namespace = lookup["names"][0].split(".")[1]
+            self.assertIn((namespace, lookup["port"]), open_ports, name)
+            self.assertIn({"target_label": "namespace", "replacement": namespace}, jobs()[name]["relabel_configs"])
+
+    def test_the_node_pool_label_is_exposed_for_the_idle_alert(self):
+        metrics = load("prometheus/values.yaml")["prometheus"]["kube-state-metrics"]
+        self.assertIn("nodes", metrics["collectors"])
+        self.assertEqual(metrics["metricLabelsAllowlist"], ["nodes=[ai-platform/pool]"])
+
+    def test_dcgm_exporter_has_a_headless_service_for_every_replica(self):
+        template = ROOT / "platform" / "gpu" / "gpu-operator" / "templates" / "metrics-service.yaml"
+        service = yaml.safe_load(template.read_text(encoding="utf-8"))
+        self.assertEqual(service["spec"]["clusterIP"], "None")
+        self.assertEqual(service["spec"]["selector"], {"app": "nvidia-dcgm-exporter"})
+        (lookup,) = jobs()["dcgm-exporter"]["dns_sd_configs"]
+        self.assertEqual(lookup["names"], [f"{service['metadata']['name']}.gpu-operator.svc.cluster.local"])
 
 
 if __name__ == "__main__":

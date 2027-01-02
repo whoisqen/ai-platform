@@ -62,7 +62,10 @@ groups:
           or vector(time() + 7200)
       # old dcgm-exporter and fake-gpu-operator names report percent, new ones report a ratio
       - record: gpu:utilization:ratio
-        expr: DCGM_FI_DEV_GPU_UTIL{pool!="shared"} / 100 or DCGM_FI_DEV_GPU_UTIL_RATIO{pool!="shared"}
+        # dcgm-exporter knows only its node, so the shared pools are excluded by the node label
+        expr: |
+          (DCGM_FI_DEV_GPU_UTIL{pool!="shared"} / 100 or DCGM_FI_DEV_GPU_UTIL_RATIO{pool!="shared"})
+            unless on (Hostname) label_replace(kube_node_labels{label_ai_platform_pool=~"shared(-preemptible)?"}, "Hostname", "$1", "node", "(.+)")
       - alert: gpu.idle_at_night
         # assumption: 07:00, 19:00 and weekends come from serving/schedule.yaml; the rule knows no holidays
         expr: |

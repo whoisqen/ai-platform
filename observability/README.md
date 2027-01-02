@@ -5,7 +5,7 @@ Prometheus і Grafana встановлює `platform/monitoring/`.
 Панель стану платформи: `dashboards/platform.json`; перевірка: `python3 -B observability/dashboards/dashboards_test.py`.
 Алерти: `alerts/platform.yaml`, `alerts/backup.yaml`, `alerts/models.yaml`, `alerts/cache.yaml`, `alerts/cost.yaml` і `alerts/index.yaml`; перевірка: `python3 -B observability/alerts/tests/alerts_test.py` (потрібні promtool і PyYAML).
 Availability and latency targets: `slo/`; check: `python3 -B observability/slo/slo_test.py` (part of `make test-alerts`). Nothing computes compliance over the window yet.
-Перед увімкненням GPU загального пулу мають отримати мітку `pool="shared"` (relabel, не підтв.), інакше `gpu.idle_at_night` будитиме чергового щоночі.
+`gpu.idle_at_night` skips the shared pools: `gpu:utilization:ratio` drops series with `pool="shared"` and nodes whose `ai-platform/pool` label is `shared` or `shared-preemptible`.
 
 Gateway usage and estimated cost: `dashboards/model-gateway.json`. CI (`make test-dashboards`) rejects a panel that queries a name missing from `dashboards/metric-names.txt` (`scripts/checks/dashboard_metrics.py`).
 Recording rules of the estimate: `alerts/cost-estimate.yaml` (checked by `make test-alerts`) records `gateway:deployment_cost_dollars:hourly`, `gateway:department_tokens:rate1h` and `gateway:department_cost_dollars:hourly`. Each pool's cost is split by the token share of its departments over the last hour; unlabelled tokens stay in the share of the whole, and a pool without tokens is assigned to nobody.
@@ -39,6 +39,7 @@ Gateway metrics: route is `gen_ai_backend` (`<namespace>/<AIServiceBackend>`, on
 | `service.database_primary_healthy` | `kube_poddisruptionbudget_status_current_healthy`, PDB `<база>-primary` | 004 US2.1, T013 | [ksm-pdb], [cnpg-pdb] | підтв. |
 | `service.alert_state` | `ALERTS{alertname,alertstate}` | 004 US2.1, US2.3 | [prom-alerts] | підтв. |
 | `service.restarts` | `kube_pod_container_status_restarts_total` | 004 US2.1 | [ksm-pod] | підтв. |
+| `node.pool` | `kube_node_labels{label_ai_platform_pool}`, exposed by the kube-state-metrics label allowlist | 004 US2.2 | [ksm-node] | підтв. [ksm-node] |
 | `gateway.requests` | `gen_ai_server_request_duration_seconds_count` | 004 US1.1, US4.1 | [ar-test], [ar-dash] | підтв. |
 | `gateway.error_ratio` | той самий лічильник із міткою `error_type`, частка від усіх | 004 US1.1, US4.1, T012 | [ar-code] | не підтв.: `error_type="_OTHER"` is in the code, requests rejected before routing are not counted |
 | `gateway.latency` | `gen_ai_server_request_duration_seconds_bucket` | 004 US1.1, US4.1, T012 | [ar-dash] | підтв. |
@@ -164,6 +165,7 @@ Prometheus keeps 24 hours, so month and day totals are recording rules that add 
 [kubelet]: https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/kubelet/metrics/metrics.go
 [ksm-pod]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/pod-metrics.md
 [ksm-deploy]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/deployment-metrics.md
+[ksm-node]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/cluster/node-metrics.md
 [ksm-sts]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/workload/statefulset-metrics.md
 [ksm-pdb]: https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/policy/poddisruptionbudget-metrics.md
 [cnpg-pod]: https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.31.0/internal/controller/cluster_create.go

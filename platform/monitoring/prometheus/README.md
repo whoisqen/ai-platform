@@ -13,7 +13,9 @@
 
 Статичні: `prometheus`, `kube-state-metrics`, `loki`, `keda-operator`. Репліки `local-simulator` знаходяться за DNS headless Service (`dns_sd_configs`). The same way the `model-gateway` job scrapes the Agent Router sidecar in the Envoy pods (port 1064, `platform/network/agent-router`). Its job name is not a Deployment name, because Envoy Gateway generates that one, so `service.up` can report a gateway outage under two service names. Інтервал збору й обчислення правил 30 с (група `gpu` в `observability/alerts` обчислюється раз на хвилину). Назва job має дорівнювати назві Deployment, кожна ціль має мітку `namespace`.
 
-Новий сервіс додається трьома змінами: `scrape_configs` у `values.yaml`, egress у `network-policy.yaml` і дозвіл входу в політиці сервісу. Ще не збираються: Envoy's own metrics, інші моделі, GPU, Cluster Autoscaler, Cilium.
+The prod model servers (`deepseek`, `qwen-shared`, `qwen-closed`, `qwen-code`), `dcgm-exporter` (headless Service of `platform/gpu/gpu-operator`) and `indexer` are found the same way; a name without DNS records gives no target. kube-state-metrics also lists nodes and exposes their `ai-platform/pool` label, which keeps the shared pools out of `gpu.idle_at_night`.
+
+Новий сервіс додається трьома змінами: `scrape_configs` у `values.yaml`, egress у `network-policy.yaml` і дозвіл входу в політиці сервісу. Ще не збираються: Envoy's own metrics, Cluster Autoscaler, Cilium.
 
 **Kubelet не збирається**, тому панель `monitoring.volume_free` порожня. Вузли Talos мають самопідписаний сертифікат kubelet, а збір без перевірки віддав би токен будь-кому, хто видає себе за вузол. Потрібні `rotate-server-certificates` і схвалення сертифікатів у `talos/`.
 

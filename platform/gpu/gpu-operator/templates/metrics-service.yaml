@@ -1,0 +1,11 @@
+# Headless, so Prometheus resolves the exporter of every GPU node; the operator's own Service picks one.
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvidia-dcgm-exporter-metrics
+spec:
+  clusterIP: None
+  selector:
+    app: nvidia-dcgm-exporter
+  ports:
+    - {name: metrics, port: 9400, targetPort: 9400}

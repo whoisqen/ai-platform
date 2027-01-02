@@ -78,6 +78,34 @@ spec:
               gateway.envoyproxy.io/owning-gateway-name: models
       ports:
         - {protocol: TCP, port: 1064}
+    # prod model servers
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: models
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/instance, operator: In, values: [deepseek, qwen-shared, qwen-closed, qwen-code]}
+      ports:
+        - {protocol: TCP, port: 8000}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gpu-operator
+          podSelector:
+            matchLabels:
+              app: nvidia-dcgm-exporter
+      ports:
+        - {protocol: TCP, port: 9400}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: indexer
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: indexer
+      ports:
+        - {protocol: TCP, port: 9090}
     # simulator replicas
     - to:
         - namespaceSelector:

@@ -105,7 +105,7 @@ if ksm:
 # Лише kube-state-metrics читає API, і лише переліченi ресурси.
 roles = kind("ClusterRole")
 check(set(roles) == {"kube-state-metrics"}, f"ClusterRole: {sorted(roles)}")
-allowed = {"deployments", "pods", "horizontalpodautoscalers", "cronjobs", "jobs", "statefulsets", "poddisruptionbudgets"}
+allowed = {"nodes", "deployments", "pods", "horizontalpodautoscalers", "cronjobs", "jobs", "statefulsets", "poddisruptionbudgets"}
 for role in roles.values():
     for rule in role["rules"]:
         check(set(rule["resources"]) <= allowed, f"зайві ресурси {rule['resources']}")
@@ -118,13 +118,14 @@ check("remote_write" not in config, "remote_write is not part of T005")
 targets = [t for a in config.get("alerting", {}).get("alertmanagers", []) for s in a.get("static_configs", []) for t in s["targets"]]
 check(targets == ["alertmanager.monitoring.svc:9093"], f"alerts are not sent to Alertmanager: {targets}")
 jobs = {j["job_name"]: j for j in config["scrape_configs"]}
-check(set(jobs) == {"prometheus", "kube-state-metrics", "loki", "keda-operator", "local-simulator", "model-gateway"}, f"jobs: {sorted(jobs)}")
+check(set(jobs) == {"prometheus", "kube-state-metrics", "loki", "keda-operator", "local-simulator", "model-gateway",
+                  "deepseek", "qwen-shared", "qwen-closed", "qwen-code", "dcgm-exporter", "indexer"}, f"jobs: {sorted(jobs)}")
 for name, job in jobs.items():
     check(job.get("scrape_interval", "30s") in ("15s", "30s"), f"{name}: scrape_interval понад 30s")
     allowed_keys = {"job_name", "scrape_interval", "honor_labels", "static_configs", "dns_sd_configs", "relabel_configs"}
     check(set(job) <= allowed_keys, f"{name}: {sorted(job)}")
     if "dns_sd_configs" in job:
-        target = {"local-simulator": "models", "model-gateway": "envoy-gateway-system"}.get(name)
+        target = {"model-gateway": "envoy-gateway-system", "dcgm-exporter": "gpu-operator", "indexer": "indexer"}.get(name, "models")
         check({"target_label": "namespace", "replacement": target} in job["relabel_configs"], f"{name}: no namespace label")
     for static in job.get("static_configs", []):
         check(static.get("labels", {}).get("namespace"), f"{name}: ціль без мітки namespace")

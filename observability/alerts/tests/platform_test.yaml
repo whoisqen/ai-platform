@@ -148,6 +148,26 @@ tests:
         eval_time: 45m
         exp_samples: [{labels: '{}', value: 0}]
 
+  # dcgm-exporter has no pool label, so the shared pool is found by its node labels
+  - interval: 1m
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL{instance="10.0.0.1:9400", gpu="0", Hostname="gpu-shared"}'
+        values: '0x60'
+      - series: 'DCGM_FI_DEV_GPU_UTIL{instance="10.0.0.2:9400", gpu="0", Hostname="gpu-preemptible"}'
+        values: '0x60'
+      - series: 'DCGM_FI_DEV_GPU_UTIL{instance="10.0.0.3:9400", gpu="0", Hostname="gpu-large"}'
+        values: '0x60'
+      - series: 'kube_node_labels{node="gpu-shared", label_ai_platform_pool="shared"}'
+        values: '1x60'
+      - series: 'kube_node_labels{node="gpu-preemptible", label_ai_platform_pool="shared-preemptible"}'
+        values: '1x60'
+      - series: 'kube_node_labels{node="gpu-large", label_ai_platform_pool="large"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="gpu.idle_at_night",alertstate="firing"}) or vector(0)'
+        eval_time: 45m
+        exp_samples: [{labels: '{}', value: 1}]
+
   # Saturday daytime
   - interval: 5m
     input_series:

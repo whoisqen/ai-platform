@@ -117,6 +117,55 @@ prometheus:
               port: 1064
           relabel_configs:
             - {target_label: namespace, replacement: envoy-gateway-system}
+        # prod model servers, one job per Deployment; no records means no targets
+        - job_name: deepseek
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [deepseek.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
+        - job_name: qwen-shared
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [qwen-shared.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
+        - job_name: qwen-closed
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [qwen-closed.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
+        - job_name: qwen-code
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [qwen-code.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
+        # the GPU Operator exporter behind the headless Service of platform/gpu/gpu-operator
+        - job_name: dcgm-exporter
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [nvidia-dcgm-exporter-metrics.gpu-operator.svc.cluster.local]
+              type: A
+              port: 9400
+          relabel_configs:
+            - {target_label: namespace, replacement: gpu-operator}
+        - job_name: indexer
+          dns_sd_configs:
+            - names: [indexer-metrics.indexer.svc.cluster.local]
+              type: A
+              port: 9090
+          relabel_configs:
+            - {target_label: namespace, replacement: indexer}
 
   kube-state-metrics:
     fullnameOverride: kube-state-metrics
@@ -129,9 +178,13 @@ prometheus:
       - deployments
       - horizontalpodautoscalers
       - jobs
+      - nodes
       - poddisruptionbudgets
       - pods
       - statefulsets
+    # the pool label of a GPU node, read by the gpu:utilization:ratio rule
+    metricLabelsAllowlist:
+      - nodes=[ai-platform/pool]
     resources:
       requests: {cpu: 20m, memory: 64Mi}
       limits: {cpu: 200m, memory: 256Mi}
