@@ -136,8 +136,8 @@ run "backup_copies_expire_by_prefix" {
 
   assert {
     condition = { for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
-    rule.filter.prefix => rule.expiration.days if try(rule.expiration.days, null) != null } == { "6h/" = 3, "daily/" = 14, "weekly/" = 56, "openbao/" = 14 }
-    error_message = "Copies are kept for 3 days, 14 days, 8 weeks; OpenBao copies for 14 days."
+    rule.filter.prefix => rule.expiration.days if try(rule.expiration.days, null) != null } == { "6h/" = 3, "daily/" = 14, "weekly/" = 56, "openbao/" = 14, "audit/" = 320 }
+    error_message = "Copies are kept for 3 days, 14 days, 8 weeks; OpenBao copies for 14 days; the action log archive for 320."
   }
 
   assert {
@@ -155,6 +155,23 @@ run "backup_copies_expire_by_prefix" {
       try(rule.expiration.expired_object_delete_marker, false) == true
     ])
     error_message = "Delete markers left behind are cleaned up."
+  }
+}
+
+run "action_log_archive_ends_within_12_months" {
+  command = apply
+
+  variables {
+    # a longer recovery window for copies must not lengthen the retention of the action log
+    backup_noncurrent_days = 60
+  }
+
+  assert {
+    condition = one([
+      for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
+      rule.noncurrent_version_expiration.noncurrent_days if try(rule.filter.prefix, "") == "audit/"
+    ]) == 7
+    error_message = "An archive is uploaded from day 31, so 320 days and 7 noncurrent days stay within 12 months."
   }
 }
 
