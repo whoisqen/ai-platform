@@ -24,7 +24,7 @@ echo "$(basename "$0") $*" >>"$STUB_LOG"
 """
 ALL = [
     "prometheus", "keda", "ingress", "agent-router", "example", "local-simulator", "gateway", "kyverno",
-    "postgres", "external-secrets", "openbao", "grafana", "loki", "gateway-admission",
+    "postgres", "external-secrets", "openbao", "grafana", "log-collector", "loki", "gateway-admission",
 ]
 
 

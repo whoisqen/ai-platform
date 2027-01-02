@@ -1,0 +1,4 @@
+bucket    = "example-state"
+key       = "prod/datadog.tfstate"
+region    = "eu-north1"
+endpoints = { s3 = "https://storage.eu-north1.nebius.cloud" }

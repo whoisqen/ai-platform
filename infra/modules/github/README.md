@@ -2,7 +2,7 @@
 
 A GitHub ruleset for the `main` branch of the repository (002 T018, SC-006): changes only through a pull request, required checks on an up-to-date branch, deletion and force push forbidden, no exceptions.
 
-The module is not yet wired into `infra/envs/` and has not been applied, so GitHub does not enforce it yet. The repository owner and the token are set by the provider in the environment (`GITHUB_OWNER`, `GITHUB_TOKEN`); the token needs the repository administration permission.
+The root [`infra/envs/prod/github/`](../../envs/prod/github/) calls the module; GitHub enforces the ruleset once that root is applied. The repository owner and the token are set by the provider in the environment (`GITHUB_OWNER`, `GITHUB_TOKEN`); the token needs the repository administration permission.
 
 ## Required checks
 

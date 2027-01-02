@@ -1,4 +1,25 @@
 mock_provider "nebius" {
+  # Each group needs its own ID, or the policy rules cannot be told apart.
+  override_resource {
+    target = module.iam.nebius_iam_v1_group.this["backup-writer"]
+    values = { id = "group-backup-writer" }
+  }
+
+  override_resource {
+    target = module.iam.nebius_iam_v1_group.this["access-log-writer"]
+    values = { id = "group-access-log-writer" }
+  }
+
+  override_resource {
+    target = module.iam.nebius_iam_v1_group.this["audit-archiver"]
+    values = { id = "group-audit-archiver" }
+  }
+
+  override_resource {
+    target = module.iam.nebius_iam_v1_group.this["langfuse"]
+    values = { id = "group-langfuse" }
+  }
+
   mock_resource "nebius_vpc_v1_allocation" {
     defaults = {
       status = {
@@ -72,11 +93,11 @@ run "backup_writer_only_uploads" {
   }
 
   assert {
-    condition = (
-      length(output.backup_bucket_policy.rules) == 1 &&
-      output.backup_bucket_policy.rules[0].group_id == output.backup_writer_group_id &&
-      toset(output.backup_bucket_policy.rules[0].roles) == toset(["storage.uploader"])
-    )
+    condition = one([
+      for rule in output.backup_bucket_policy.rules :
+      toset(rule.roles) == toset(["storage.uploader"]) && !contains(rule.paths, "audit/*")
+      if rule.group_id == output.backup_writer_group_id
+    ])
     error_message = "The backup bucket lets the writer group upload only, so it cannot delete copies."
   }
 }
@@ -165,4 +186,112 @@ run "expired_admin_access_opens_nothing" {
     condition     = output.temporary_admin_access_expires_at == null
     error_message = "An expired value opens nothing."
   }
+}
+
+run "log_writers_get_only_their_own_prefix" {
+  command = apply
+
+  assert {
+    condition = (
+      length(output.access_log_bucket_policy.rules) == 1 &&
+      output.access_log_bucket_policy.rules[0].group_id == module.iam.group_ids["access-log-writer"] &&
+      toset(output.access_log_bucket_policy.rules[0].roles) == toset(["storage.uploader"])
+    )
+    error_message = "The log collector has its own group that only uploads the access log."
+  }
+
+  assert {
+    condition = length(output.backup_bucket_policy.rules) == 2 && one([
+      for rule in output.backup_bucket_policy.rules : toset(rule.paths) == toset(["audit/*"])
+      if rule.group_id == module.iam.group_ids["audit-archiver"]
+    ])
+    error_message = "The action log archiver has its own group, limited to audit/."
+  }
+
+  assert {
+    condition = alltrue([
+      for account in ["backup-writer", "access-log-writer", "audit-archiver"] :
+      length([for key in keys(output.service_account_grants) : key if startswith(key, "${account}/")]) == 0
+    ])
+    error_message = "Writers have no grants outside their bucket policy."
+  }
+}
+
+run "langfuse_writes_only_its_bucket" {
+  command = apply
+
+  assert {
+    condition = (
+      output.langfuse_bucket.name == "test-langfuse" &&
+      length([for key in keys(output.service_account_grants) : key if startswith(key, "langfuse/")]) == 1 &&
+      output.service_account_grants["langfuse/0"].resource_id == output.langfuse_bucket.id &&
+      output.service_account_grants["langfuse/0"].role == "storage.object-editor"
+    )
+    error_message = "Langfuse may change objects of its bucket only."
+  }
+}
+
+run "vpn_user_data_is_passed_as_is_by_default" {
+  command = apply
+
+  assert {
+    condition     = length(module.netbird) == 0
+    error_message = "Without netbird values the server configuration comes from vpn_user_data."
+  }
+}
+
+run "netbird_builds_the_vpn_user_data" {
+  command = apply
+
+  variables {
+    vpn_user_data = null
+    netbird       = { domain = "vpn.example.test", acme_email = "ops@example.test", admin_email = "admin@example.test" }
+    netbird_secrets = {
+      admin_password_hash      = "$2y$12$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234"
+      store_encryption_key     = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      relay_secret             = "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      session_cookie_key       = "00000000000000000000000000000000"
+      backup_passphrase        = "pppppppppppppppppppppppppppppppp"
+      backup_access_key_id     = "key-e00example"
+      backup_secret_access_key = "example-secret"
+    }
+  }
+
+  assert {
+    condition = (
+      length(module.netbird) == 1 &&
+      startswith(module.netbird[0].user_data, "#cloud-config") &&
+      strcontains(module.netbird[0].user_data, "BUCKET=test-backup")
+    )
+    error_message = "The NetBird server is configured to copy into the backup bucket."
+  }
+}
+
+run "rejects_two_vpn_configurations" {
+  command = plan
+
+  variables {
+    netbird = { domain = "vpn.example.test", acme_email = "ops@example.test", admin_email = "admin@example.test" }
+    netbird_secrets = {
+      admin_password_hash      = "$2y$12$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234"
+      store_encryption_key     = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      relay_secret             = "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      session_cookie_key       = "00000000000000000000000000000000"
+      backup_passphrase        = "pppppppppppppppppppppppppppppppp"
+      backup_access_key_id     = "key-e00example"
+      backup_secret_access_key = "example-secret"
+    }
+  }
+
+  expect_failures = [var.vpn_user_data]
+}
+
+run "rejects_no_vpn_configuration" {
+  command = plan
+
+  variables {
+    vpn_user_data = null
+  }
+
+  expect_failures = [var.vpn_user_data]
 }

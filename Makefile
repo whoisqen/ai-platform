@@ -281,6 +281,13 @@ test-gateway-runtime:
 	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt -r tests/gateway/requirements.txt
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/runtime_test.py
 
+# Offline: log collector and access log storage; needs helm, kyverno and Docker (004 T006, T010).
+test-log-collector:
+	python3 -m venv $(GATEWAY_VENV)
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(GATEWAY_VENV)/bin/python -B tests/observability/log_collector_test.py
+	[ "$(AIP_CONTAINER)" != 1 ] || PYTHON=$(CURDIR)/$(GATEWAY_VENV)/bin/python tests/observability/log_collector_live_test.sh
+
 test-access-log:
 	python3 -m venv $(GATEWAY_VENV)
 	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt

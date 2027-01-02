@@ -1,0 +1,19 @@
+image: docker.io/timberio/vector:0.64.0-distroless-libc@sha256:f75f686abdee401e65ea3c09f8d7cb404ee26b06716ff205b83c2835ceba1ad3
+
+# Upload of the access log; off until the Secret and the storage address of a profile exist.
+s3:
+  enabled: false
+  # Secret created outside Git with keys access-key-id and secret-access-key.
+  secretName: access-log-s3
+  # Set per profile; Vector does not read environment variables in its configuration by default.
+  endpoint: ""
+  bucket: ""
+  region: us-east-1
+  # Storage addresses differ per profile; empty means no traffic to storage.
+  cidrs: []
+  port: 443
+
+# Assumption: not measured on a cluster.
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {cpu: 500m, memory: 256Mi}

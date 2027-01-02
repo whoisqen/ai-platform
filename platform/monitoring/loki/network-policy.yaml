@@ -1,5 +1,5 @@
 # The Grafana and Prometheus charts exist but are not deployed: the namespace and labels are not verified on a cluster.
-# There is no collector yet and it is not allowed; Grafana and Prometheus can write because port 3100 is shared.
+# The log collector writes; Grafana and Prometheus can write too because port 3100 is shared.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -12,6 +12,12 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: log-collector
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: log-collector
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: grafana

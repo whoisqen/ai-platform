@@ -3,6 +3,8 @@ locals {
   access = jsondecode(file("${path.module}/access.json"))
   # The coding agent runs on a workstation and cannot keep a client secret.
   public_clients = ["agent-api"]
+  # Argo Workflows sends no code challenge; its client keeps a secret.
+  clients_without_pkce = ["night-shift"]
 }
 
 resource "keycloak_realm" "this" {
@@ -60,7 +62,7 @@ resource "keycloak_openid_client" "this" {
   direct_access_grants_enabled = false
   service_accounts_enabled     = false
   full_scope_allowed           = false
-  pkce_code_challenge_method   = "S256"
+  pkce_code_challenge_method   = contains(local.clients_without_pkce, each.key) ? "" : "S256"
   valid_redirect_uris          = var.redirect_uris[each.key]
 }
 

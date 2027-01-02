@@ -19,6 +19,14 @@ locals {
         noncurrent_version_expiration = { noncurrent_days = var.backup_noncurrent_days }
       }],
       [{
+        # action log archive: 30 days in the database plus 320 and 7 here stay within 12 months (004 FR-011)
+        id                            = "expire-audit"
+        status                        = "ENABLED"
+        filter                        = { prefix = "audit/" }
+        expiration                    = { days = 320 }
+        noncurrent_version_expiration = { noncurrent_days = 7 }
+      }],
+      [{
         id         = "remove-delete-markers"
         status     = "ENABLED"
         expiration = { expired_object_delete_marker = true }
@@ -47,12 +55,26 @@ variable "backup_writer_group_id" {
   default     = null
 }
 
+# The archive job removes every version of an old object before it uploads, so it needs delete under audit/.
+variable "audit_writer_group_id" {
+  description = "IAM group that archives the action log; null adds no rule."
+  type        = string
+  default     = null
+}
+
 locals {
-  backup_policy = var.backup_writer_group_id == null ? null : {
-    rules = [{
+  backup_rules = concat(
+    var.backup_writer_group_id == null ? [] : [{
       group_id = var.backup_writer_group_id
       paths    = [for prefix in keys(local.backup_retention_days) : "${prefix}*"]
       roles    = ["storage.uploader"]
-    }]
-  }
+    }],
+    var.audit_writer_group_id == null ? [] : [{
+      group_id = var.audit_writer_group_id
+      paths    = ["audit/*"]
+      roles    = ["storage.object-editor"]
+    }],
+  )
+
+  backup_policy = length(local.backup_rules) == 0 ? null : { rules = local.backup_rules }
 }

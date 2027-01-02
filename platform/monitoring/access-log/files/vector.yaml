@@ -1,0 +1,67 @@
+# Only the listed pod files are read; the Kubernetes API is not used.
+data_dir: /var/lib/vector
+
+sources:
+  # The Envoy pods of the model gateway.
+  gateway_proxy:
+    type: file
+    include:
+      - /var/log/pods/envoy-gateway-system_envoy-envoy-gateway-system-models-*/envoy/*.log
+  # Components that do not see request or document texts; anything else is not collected.
+  platform:
+    type: file
+    include:
+      - /var/log/pods/argocd_*/*/*.log
+      - /var/log/pods/cert-manager_*/*/*.log
+      - /var/log/pods/external-secrets_*/*/*.log
+      - /var/log/pods/keda_*/*/*.log
+      - /var/log/pods/kyverno_*/*/*.log
+      - /var/log/pods/envoy-gateway-system_*/envoy-gateway/*.log
+      - /var/log/pods/envoy-gateway-system_*/ai-gateway-controller/*.log
+
+transforms:
+  # The record is rebuilt from the fields Envoy sets; every other line and field is dropped.
+  access_log:
+    type: remap
+    inputs: [gateway_proxy]
+    drop_on_error: true
+    drop_on_abort: true
+    source: |
+      line, err = parse_regex(string!(.message), r'^\S+ stdout F (?P<record>\{.*\})$')
+      if err != null { abort }
+      record = object!(parse_json!(line.record))
+      if !exists(record.start_time) || !exists(record.stream_id) || !exists(record.response_code) { abort }
+      . = {}
+      for_each(["start_time", "stream_id", "route", "upstream_cluster", "response_code", "response_flags", "duration_ms", "bytes_received", "bytes_sent"]) -> |_index, field| {
+        value = get!(record, [field])
+        if is_object(value) || is_array(value) { value = null }
+        . = set!(., [field], value)
+      }
+  platform_lines:
+    type: remap
+    inputs: [platform]
+    drop_on_error: true
+    drop_on_abort: true
+    source: |
+      path = parse_regex!(string!(.file), r'^/var/log/pods/(?P<namespace>[^_/]+)_[^/]+/(?P<container>[^/]+)/')
+      line = parse_regex!(string!(.message), r'^\S+ (?:stdout|stderr) [FP] (?P<message>.*)$')
+      . = {"namespace": path.namespace, "container": path.container, "message": line.message}
+
+sinks:
+  # Loki may lose lines: a slow or absent Loki must not stall the upload to S3.
+  access_loki:
+    type: loki
+    inputs: [access_log]
+    endpoint: http://loki.monitoring.svc:3100
+    labels: {job: gateway-access}
+    encoding: {codec: json}
+    healthcheck: {enabled: false}
+    buffer: {type: memory, max_events: 1000, when_full: drop_newest}
+  platform_loki:
+    type: loki
+    inputs: [platform_lines]
+    endpoint: http://loki.monitoring.svc:3100
+    labels: {job: platform, namespace: "{{ namespace }}", container: "{{ container }}"}
+    encoding: {codec: json}
+    healthcheck: {enabled: false}
+    buffer: {type: memory, max_events: 1000, when_full: drop_newest}

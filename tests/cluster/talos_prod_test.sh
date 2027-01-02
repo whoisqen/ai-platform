@@ -91,4 +91,50 @@ if "$config/generate.sh" "$endpoint" "$work" broken >/dev/null 2>&1; then
   fail "a pool without a GPU type was accepted"
 fi
 
+# Prints the only document of a kind; the files contain keys, so other documents are never shown.
+document() {
+  awk -v kind="kind: $2" '
+    /^---$/ { if (hit) printf "%s", doc; doc = ""; hit = 0; next }
+    $0 == kind { hit = 1 }
+    { doc = doc $0 "\n" }
+    END { if (hit) printf "%s", doc }
+  ' "$1"
+}
+
+audit="$work/audit.yaml"
+document "$controlplane" KubeAuditPolicyConfig >"$audit"
+has "$audit" 'level: Metadata$' "audit of every request"
+has "$audit" '- RequestReceived$' "one record per request"
+[[ "$(grep -c 'level: ' "$audit")" == 2 ]] || fail "audit policy: expected exactly the health rule and the Metadata rule"
+lacks "$audit" 'level: Request' "request or response bodies in the audit log"
+
+authn="$work/authn.yaml"
+document "$controlplane" KubeAuthenticationConfig >"$authn"
+has "$authn" 'jwt: \[\]$' "no token login without an issuer"
+
+issuer=https://sso.example.test/realms/platform
+OIDC_ISSUER_URL="$issuer" OIDC_CLIENT_ID=example-kubectl "$config/generate.sh" "$endpoint" "$work" >/dev/null
+document "$controlplane" KubeAuthenticationConfig >"$authn"
+has "$authn" "url: $issuer\$" "the issuer"
+has "$authn" '- example-kubectl$' "the audience"
+[[ "$(grep -c "prefix: ['\"]\?oidc:" "$authn")" == 2 ]] || fail "users and groups from tokens need the prefix oidc:"
+has "$authn" "expression: .*platform-admins.* in claims\.groups" "login limited to platform-admins"
+[[ "$(grep -cE '^ +- path: ' "$authn")" == 3 ]] || fail "anonymous access must stay limited to the three health paths"
+[[ "$(grep -c 'issuer:' "$authn")" == 1 ]] || fail "expected one issuer"
+talosctl validate --mode cloud --strict --config "$controlplane" >/dev/null || fail "OIDC: talosctl validate"
+
+printf -- '-----BEGIN CERTIFICATE-----\nZXhhbXBsZQ==\n-----END CERTIFICATE-----\n' >"$work/ca.pem"
+OIDC_ISSUER_URL="$issuer" OIDC_CLIENT_ID=example-kubectl OIDC_CA_FILE="$work/ca.pem" \
+  "$config/generate.sh" "$endpoint" "$work" >/dev/null
+document "$controlplane" KubeAuthenticationConfig >"$authn"
+has "$authn" 'ZXhhbXBsZQ==' "the CA of the issuer"
+
+for bad in "OIDC_ISSUER_URL=$issuer" "OIDC_CLIENT_ID=example-kubectl" \
+  "OIDC_ISSUER_URL=http://sso.example.test OIDC_CLIENT_ID=example-kubectl"; do
+  # shellcheck disable=SC2086
+  if env $bad "$config/generate.sh" "$endpoint" "$work" >/dev/null 2>&1; then
+    fail "incomplete or plain HTTP OIDC settings were accepted"
+  fi
+done
+
 echo "PASS: prod node configuration"

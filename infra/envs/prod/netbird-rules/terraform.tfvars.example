@@ -1,0 +1,5 @@
+# Made-up values; the real ones live in the private ai-platform-config. oidc is passed via TF_VAR_oidc.
+management_url   = "https://vpn.example.test"
+routed_cidr      = "10.10.1.0/24"
+minimum_versions = { netbird = "0.86.0", linux = "6.8", windows = "10.0.19045", darwin = "14.0", ios = "17.0", android = "14" }
+device_processes = [{ linux_path = "/usr/bin/example-agent" }]

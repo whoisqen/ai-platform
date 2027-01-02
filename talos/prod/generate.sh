@@ -4,6 +4,7 @@ set -euo pipefail
 
 usage() {
   echo "Usage: $0 <https://address:6443> <directory> [<pool>:<GPU type> ...]" >&2
+  echo "Optional: OIDC_ISSUER_URL and OIDC_CLIENT_ID (both or neither), OIDC_CA_FILE" >&2
   exit 2
 }
 
@@ -14,6 +15,14 @@ shift 2
 for pool in "$@"; do
   [[ "$pool" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?:[a-z0-9-]+$ ]] || usage
 done
+
+issuer="${OIDC_ISSUER_URL:-}"
+client="${OIDC_CLIENT_ID:-}"
+ca="${OIDC_CA_FILE:-}"
+if [[ -n "$issuer$client$ca" ]]; then
+  [[ "$issuer" =~ ^https://[A-Za-z0-9._:/-]+$ && "$client" =~ ^[A-Za-z0-9._-]+$ ]] || usage
+  [[ -z "$ca" || -s "$ca" ]] || usage
+fi
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cluster="${CLUSTER_NAME:-ai-platform}"
@@ -39,8 +48,45 @@ generate() {
     "$@" >/dev/null
 }
 
+# The patch replaces the whole configuration, so the limit of anonymous access is repeated here.
+oidc=()
+if [[ -n "$issuer" ]]; then
+  patch="apiVersion: v1alpha1
+kind: KubeAuthenticationConfig
+configuration:
+  anonymous:
+    enabled: true
+    conditions:
+      - path: /livez
+      - path: /readyz
+      - path: /healthz
+  jwt:
+    - issuer:
+        url: $issuer
+        audiences:
+          - $client"
+  if [[ -n "$ca" ]]; then
+    patch+="
+        certificateAuthority: |
+$(sed 's/^/          /' "$ca")"
+  fi
+  # Only platform-admins may log in; the prefix matches the bindings of platform/security/admin-access.
+  patch+="
+      claimValidationRules:
+        - expression: \"'platform-admins' in claims.groups\"
+          message: only platform-admins may log in
+      claimMappings:
+        username:
+          claim: preferred_username
+          prefix: 'oidc:'
+        groups:
+          claim: groups
+          prefix: 'oidc:'"
+  oidc=(--config-patch "$patch")
+fi
+
 generate controlplane "$out/controlplane.yaml" "$system_image" \
-  --config-patch "@$here/all-nodes.yaml" --config-patch "@$here/controlplane.yaml"
+  --config-patch "@$here/all-nodes.yaml" --config-patch "@$here/controlplane.yaml" ${oidc[@]+"${oidc[@]}"}
 generate talosconfig "$out/talosconfig" "$system_image"
 
 for pool in "$@"; do

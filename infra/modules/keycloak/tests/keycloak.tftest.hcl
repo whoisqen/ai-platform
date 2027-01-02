@@ -27,9 +27,18 @@ run "groups_tokens_and_clients" {
   assert {
     condition = alltrue([for c in keycloak_openid_client.this :
       !c.direct_access_grants_enabled && !c.implicit_flow_enabled && !c.service_accounts_enabled &&
-      !c.full_scope_allowed && c.pkce_code_challenge_method == "S256"
+      !c.full_scope_allowed && (c.client_id == "night-shift" || c.pkce_code_challenge_method == "S256")
     ])
-    error_message = "Only the authorization code flow with PKCE is allowed."
+    error_message = "Only the authorization code flow is allowed, with PKCE."
+  }
+
+  # Argo Workflows sends no code challenge, so its client relies on the client secret instead.
+  assert {
+    condition = (
+      keycloak_openid_client.this["night-shift"].pkce_code_challenge_method == "" &&
+      keycloak_openid_client.this["night-shift"].access_type == "CONFIDENTIAL"
+    )
+    error_message = "Only the confidential client of Argo Workflows skips PKCE."
   }
 
   assert {

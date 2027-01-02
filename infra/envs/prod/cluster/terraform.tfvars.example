@@ -21,4 +21,7 @@ vpn_disk_gibibytes    = 93
 vpn_image_id          = "computeimage-e00examplevpn"
 weights_gibibytes     = 1024
 
-# system_user_data and vpn_user_data are passed via TF_VAR_* variables, not in the file.
+# Either vpn_user_data (TF_VAR_vpn_user_data) or netbird:
+# netbird = { domain = "vpn.example.test", acme_email = "ops@example.test", admin_email = "admin@example.test" }
+
+# system_user_data, vpn_user_data and netbird_secrets are passed via TF_VAR_* variables, not in the file.

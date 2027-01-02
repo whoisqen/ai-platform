@@ -6,6 +6,11 @@ terraform {
       source  = "nebius/nebius"
       version = "0.6.103"
     }
+    # used by the netbird module only to declare it; the server needs no provider configuration
+    netbird = {
+      source  = "netbirdio/netbird"
+      version = "0.0.11"
+    }
   }
 
   # Bucket, key, region and endpoint are passed via -backend-config.

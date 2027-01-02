@@ -29,11 +29,32 @@ The `prod` environment has two separate states (FR-006).
 | `cluster` | `<environment>/cluster/` | network, system pool, VPN server, storage, DNS, service accounts | `<environment>/cluster.tfstate` |
 | `services` | `<environment>/services/` | service resources for a ready cluster | `<environment>/services.tfstate` |
 
-Apart from these two there is a one-time root `prod/keycloak-bootstrap/`: a person applies it between the Keycloak deployment and the first `services`, its state is local and encrypted ([steps](../modules/keycloak/README.md)).
+Tools outside the cloud infrastructure have roots of their own, with the same backend and encryption, so that their credentials stay out of the `cluster` and `services` runs. `prod/apply.sh` does not handle them: run `tofu init -backend-config=<file>` and `tofu apply -var-file=<file>` in the directory.
+
+| Directory | Contents | Credentials | Key in the state bucket |
+| --- | --- | --- | --- |
+| `prod/netbird-rules/` | [NetBird rules](../modules/netbird/README.md); after the VPN server of `cluster` runs | `NB_PAT`, `TF_VAR_oidc` | `prod/netbird-rules.tfstate` |
+| `prod/github/` | [protection of `main`](../modules/github/README.md) | `GITHUB_OWNER`, `GITHUB_TOKEN` | `prod/github.tfstate` |
+| `prod/datadog/` | [monitors](../modules/datadog/README.md) | `DD_API_KEY`, `DD_APP_KEY` | `prod/datadog.tfstate` |
+
+Apart from these there is a one-time root `prod/keycloak-bootstrap/`: a person applies it between the Keycloak deployment and the first `services`, its state is local and encrypted ([steps](../modules/keycloak/README.md)).
 
 `cluster` is applied first. `services` reads only its outputs and changes nothing in it. GPU pools belong to neither state: Cluster Autoscaler creates them.
 
 The real prod values are in the private repository `ai-platform-config`, not here.
+
+## Storage access keys
+
+OpenTofu creates the accounts of `cluster` and their rights; a person creates each access key and puts it where its user reads it, so that no secret enters the state.
+
+| Account | May | Used by |
+| --- | --- | --- |
+| `<name>-backup-writer` | upload under `6h/`, `daily/`, `weekly/`, `openbao/` of the backup bucket | `Secret` `backup-s3`, `netbird_secrets` |
+| `<name>-audit-archiver` | upload, read and delete under `audit/` of the backup bucket | `audit archive` of `apps/mcp-servers` |
+| `<name>-access-log-writer` | upload under `access-log/` of the access log bucket | `Secret` `access-log-s3` of the log collector |
+| `<name>-langfuse` | read and write objects of the `<name>-langfuse` bucket | `Secret` `langfuse-s3` |
+
+The lifecycle rules of all these buckets belong to OpenTofu; no account above changes them.
 
 ## Timed apply
 
@@ -126,7 +147,7 @@ terraform {
 
 ## Versions and copy
 
-- Database copies: retention by prefix is in `../modules/storage/retention.tf`; the group `<name>-backup-writer` may only upload. Its access key is created by hand. Not verified on Nebius: that `storage.uploader` cannot delete and that a bucket policy accepts a group of another project.
+- Database copies: retention by prefix is in `../modules/storage/retention.tf`; the group `<name>-backup-writer` may only upload. Its access key is created by hand. The archive of the action log under `audit/` expires 320 days after upload. Not verified on Nebius: that `storage.uploader` cannot delete and that a bucket policy accepts a group of another project.
 - Previous state versions are kept for 90 days: the `noncurrent_version_expiration` rule in the storage module.
 - For a copy of the state, the storage module creates the `<name>-state-replica` bucket in another EU region and in a separate project.
 - `nebius_storage_v1_transfer` (`../modules/storage/replication.tf`) does the copying while `state_replication` is set.
