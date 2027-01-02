@@ -1,4 +1,7 @@
-# The mcp-servers image by digest; required, no image is published for a profile yet.
+# Off until the action log database, its Secret and the storage account exist; then the settings below are required.
+enabled: false
+
+# The mcp-servers image by digest; no image is published for a profile yet.
 image: ""
 
 # After midnight UTC, so that a whole day is past the 30 searchable ones.

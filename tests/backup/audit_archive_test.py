@@ -9,6 +9,7 @@ import yaml
 
 CHART = pathlib.Path(__file__).resolve().parents[2] / "platform/data/audit-archive"
 IMAGE = "registry.example/mcp-servers@sha256:" + "0" * 64
+ON = ["--set", "enabled=true"]
 SETTINGS = {"image": IMAGE, "s3.endpoint": "https://storage.example", "s3.bucket": "example-backup",
             "s3.region": "eu-west1"}
 
@@ -16,7 +17,7 @@ SETTINGS = {"image": IMAGE, "s3.endpoint": "https://storage.example", "s3.bucket
 def helm(*sets, **changed):
     values = {**SETTINGS, **changed}
     arguments = [a for key, value in values.items() for a in ("--set-string", f"{key}={value}")]
-    return subprocess.run(["helm", "template", "audit-archive", str(CHART), "--namespace", "mcp", *arguments, *sets],
+    return subprocess.run(["helm", "template", "audit-archive", str(CHART), "--namespace", "mcp", *ON, *arguments, *sets],
                           capture_output=True, encoding="utf-8")
 
 
@@ -67,6 +68,11 @@ class CronJobTest(unittest.TestCase):
 
 
 class SettingsTest(unittest.TestCase):
+    def test_off_until_enabled_so_the_defaults_render(self):
+        result = subprocess.run(["helm", "template", "audit-archive", str(CHART)], capture_output=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([d["kind"] for d in yaml.safe_load_all(result.stdout) if d], ["NetworkPolicy"])
+
     def test_nothing_is_guessed(self):
         for name in SETTINGS:
             self.assertNotEqual(helm(**{name: ""}).returncode, 0, name)
