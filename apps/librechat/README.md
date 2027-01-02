@@ -16,6 +16,10 @@ python3 -B apps/librechat/render_assistants.py
 helm template librechat apps/librechat/chart -n librechat -f apps/librechat/config.yaml -f apps/librechat/assistants.yaml -f apps/librechat/chart/values-local.yaml
 ```
 
+## Prod values
+
+`chart/values-prod.yaml` holds invented names and turns on the two `ExternalSecret`s, which read `librechat/librechat` and `librechat/librechat-mongodb` through the `SecretStore` `openbao` ([secrets](../../docs/secrets.md)). Value files in order: `values.yaml`, `../config.yaml`, `../assistants.yaml`, `values-prod.yaml`.
+
 ## Login and tokens
 
 Keycloak only; password login and local registration are off. The client is `chat`, with PKCE. `OPENID_REUSE_TOKENS` keeps the Keycloak tokens: the access token lives 15 minutes (realm setting) and is refreshed through Keycloak, which refuses a disabled employee.

@@ -1,0 +1,11 @@
+# Invented names; the real ones live in the private configuration. Public TLS ends at the platform gateway.
+domain: https://chat.example.test
+issuer: https://sso.example.test/realms/platform
+route:
+  hostname: chat.example.test
+  # The issuer is behind the same gateway, whose prod listener is 443.
+  issuerPort: 443
+modelGatewayAdmission: true
+# Both Secrets come from OpenBao (docs/secrets.md).
+externalSecrets:
+  enabled: true

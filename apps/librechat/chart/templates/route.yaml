@@ -30,5 +30,5 @@ spec:
     - toEntities: [ingress]
       toPorts:
         - ports:
-            - {port: "8443", protocol: TCP}
+            - {port: {{ $.Values.route.issuerPort | quote }}, protocol: TCP}
 {{- end }}

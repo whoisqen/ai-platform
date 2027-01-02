@@ -16,6 +16,8 @@ modelGatewayAdmission: false
 # Hostname of the HTTPRoute on the platform gateway; empty means no route.
 route:
   hostname: ""
+  # Port of the gateway listener through which a routed chat reaches its issuer.
+  issuerPort: 8443
 # ConfigMap with ca.crt of a private issuer certificate; empty means public roots only.
 extraCA: ""
 # Extra arguments of mongod.
@@ -28,6 +30,10 @@ gatewayUrl: http://models.envoy-gateway-system.svc:8080/v1
 secretName: librechat
 # Secret created outside Git: username and password of the database.
 mongodbSecretName: librechat-mongodb
+
+# ExternalSecrets for the two Secrets above through the SecretStore openbao.
+externalSecrets:
+  enabled: false
 
 # Ratings to Langfuse, off until it is deployed; ../feedback/values.yaml turns it on.
 feedback:

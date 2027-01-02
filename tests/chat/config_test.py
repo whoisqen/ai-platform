@@ -371,6 +371,59 @@ class LocalProfileTest(unittest.TestCase):
         self.assertNotIn("envoy-models-chat", [d["metadata"]["name"] for d in render()])
 
 
+class ProdProfileTest(unittest.TestCase):
+    """Prod form: placeholder names, secrets from OpenBao (docs/secrets.md) and the prod gateway port."""
+
+    SECRETS = {
+        "librechat": ("librechat/librechat", ["creds-key", "creds-iv", "jwt-secret", "jwt-refresh-secret",
+                                              "session-secret", "oidc-client-secret", "mongo-uri", "gateway-api-key"]),
+        "librechat-mongodb": ("librechat/librechat-mongodb", ["username", "password"]),
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = render(CHART / "values-prod.yaml")
+        cls.env = {e["name"]: e for e in container(cls.docs, "Deployment", "librechat")["env"]}
+
+    def test_addresses_are_obvious_placeholders_over_https(self):
+        self.assertEqual(self.env["DOMAIN_CLIENT"]["value"], "https://chat.example.test")
+        self.assertEqual(self.env["OPENID_ISSUER"]["value"], "https://sso.example.test/realms/platform")
+        self.assertEqual(find(self.docs, "HTTPRoute", "librechat")["spec"]["hostnames"], ["chat.example.test"])
+        self.assertNotIn(".localhost", yaml.safe_dump_all(self.docs))
+
+    def test_the_issuer_is_reached_through_the_prod_gateway_port(self):
+        egress = find(self.docs, "CiliumNetworkPolicy", "librechat-gateway")["spec"]["egress"]
+        self.assertEqual(egress[0]["toPorts"][0]["ports"], [{"port": "443", "protocol": "TCP"}])
+
+    def test_every_secret_reference_is_filled_from_openbao(self):
+        externals = {d["spec"]["target"]["name"]: d for d in self.docs if d["kind"] == "ExternalSecret"}
+        self.assertEqual(sorted(externals), sorted(self.SECRETS))
+        for name, (path, keys) in self.SECRETS.items():
+            spec = externals[name]["spec"]
+            self.assertEqual(spec["secretStoreRef"], {"kind": "SecretStore", "name": "openbao"})
+            self.assertEqual(spec["refreshInterval"], "1m")
+            self.assertEqual(spec["data"], [{"secretKey": k, "remoteRef": {"key": path, "property": k}} for k in keys])
+        used = set()
+        for kind, name in (("Deployment", "librechat"), ("StatefulSet", "librechat-mongodb")):
+            used |= {(e["valueFrom"]["secretKeyRef"]["name"], e["valueFrom"]["secretKeyRef"]["key"])
+                     for e in container(self.docs, kind, name)["env"] if "valueFrom" in e}
+        self.assertEqual(used, {(name, key) for name, (_, keys) in self.SECRETS.items() for key in keys})
+
+    def test_no_external_secrets_outside_prod(self):
+        for docs in (render(), render(CHART / "values-local.yaml")):
+            self.assertNotIn("ExternalSecret", [d["kind"] for d in docs])
+
+    def test_images_are_pinned_by_digest(self):
+        for kind, name in (("Deployment", "librechat"), ("StatefulSet", "librechat-mongodb")):
+            self.assertRegex(container(self.docs, kind, name)["image"], r"@sha256:[0-9a-f]{64}$")
+
+    def test_the_model_gateway_admits_the_chat(self):
+        find(self.docs, "NetworkPolicy", "envoy-models-chat")
+
+    def test_policies_accept_every_object(self):
+        assert_policies_accept(self, self.docs)
+
+
 class BackupTest(unittest.TestCase):
     """MongoDB copies follow the tiers of 004 T020."""
 
