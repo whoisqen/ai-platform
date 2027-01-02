@@ -135,6 +135,12 @@ paths = [
     "**",
 ]
 
+[targets.test-contention-script]
+shard = 1
+paths = [
+    "**",
+]
+
 [targets.test-cost]
 shard = 3
 paths = [

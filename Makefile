@@ -5,7 +5,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 .PHONY: test checks-test infra-test doctor local local-down local-purge dev demo $(TEST_TARGETS)
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
-CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling test-disaster
+CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling test-disaster test-contention test-schedule-live
 DOCKER_TESTS := test-local-services test-local-s3 test-indexer-postgres test-search-qdrant test-restore-mongo test-local-search test-gateway-file-limits test-gateway-unique-keys test-graph test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
@@ -175,6 +175,14 @@ test-load:
 # Offline: workday.js with compressed phases against a local stub; k6 comes from PATH.
 test-load-script:
 	python3 -B tests/load/workday_test.py
+
+# One contention scenario against a running gateway (SCENARIO, BASE_URL, TOKEN_<GROUP>); see tests/load/README.md.
+test-contention:
+	python3 -B tests/load/contention.py $(SCENARIO)
+
+# Offline: the same scenarios against a local stub of the gateway and Prometheus.
+test-contention-script:
+	python3 -B tests/load/contention_test.py
 
 # Loads a running platform (BASE_URL, PROMETHEUS_URL), so it is not part of test or checks-test; see tests/scaling/README.md.
 test-scaling:

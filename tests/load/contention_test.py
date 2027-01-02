@@ -102,11 +102,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         group = self.headers.get("Authorization", "").removeprefix("Bearer token-")
         with server.condition:
             server.seen.append((model, group))
+        if server.fault == "wakes" and group == "support":
+            server.deepseek_replicas = 2
         if group not in ALLOWED[model] and not (server.fault == "leak" and model == "code"):
             self.reply(403, "{}")
             return
-        if server.fault == "wakes" and group == "support":
-            server.deepseek_replicas = 2
         if server.fault == "refuse" and model == "reasoning" and server.running["reasoning"] >= 4:
             self.reply(429, "{}")
             return
@@ -114,7 +114,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             if server.fault == "slow-token":
                 time.sleep(1.7)
-            time.sleep(SERVICE)
+            time.sleep(8 * SERVICE if body["max_tokens"] > 1000 else SERVICE)
         finally:
             server.release(model)
         answered = "deepseek" if model in ("code", "reasoning") else model
@@ -131,7 +131,7 @@ def run(scenario, fault=None, slots=4, limit=None, tokens=GROUPS, **env):
     thread.start()
     url = f"http://127.0.0.1:{server.server_port}"
     settings = {"PATH": os.environ["PATH"], "BASE_URL": f"{url}/v1", "PROMETHEUS_URL": url,
-                "SAMPLE_SECONDS": "0.05", "TIMEOUT": "60",
+                "SAMPLE_SECONDS": "0.05", "TIMEOUT": "60", "WAKE_SECONDS": "0",
                 **{f"TOKEN_{group.upper()}": f"token-{group}" for group in tokens}, **env}
     settings = {key: value for key, value in settings.items() if value is not None}
     try:
@@ -174,7 +174,7 @@ class FairnessTest(Case):
 
 
 class ReasoningTest(Case):
-    SETTINGS = {"REASONING": "24", "LIMIT": "8"}
+    SETTINGS = {"REASONING": "24", "LIMIT": "8", "MAX_TOKENS": "500"}
 
     def test_requests_over_the_limit_wait(self):
         result, server = run("reasoning", slots=100, limit=8, **self.SETTINGS)
