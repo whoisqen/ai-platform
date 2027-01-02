@@ -22,7 +22,7 @@ The `langfuse-retention` CronJob runs hourly and does both:
 - `files/clickhouse-ttl.sh` sets `TTL <time column> + INTERVAL 30 DAY` on each data table. It is repeated because Langfuse creates the tables at start and later migrations recreate some. A `MergeTree` table that the script does not know makes the job fail; the list is for Langfuse 4.106.0 and must be checked on every upgrade. `observations_batch_staging` already expires after 48 hours.
 - `files/s3-lifecycle.sh` creates the bucket if needed and expires every object after 30 days, old versions after one more day. It replaces all rules of the bucket, so the bucket must not hold anything else.
 
-ClickHouse system logs are removed, because they record query texts.
+ClickHouse system logs record query texts, so they are removed, except `system.query_log`, which Langfuse 4.106.0 polls in its background migrations; it is kept for one day.
 
 Not covered: PostgreSQL. Prompts, datasets and their items, comments, users and API keys stay until somebody deletes them. `langfuse-db` is not in the backup list of 004 T020; adding it would keep copies for up to 8 weeks.
 

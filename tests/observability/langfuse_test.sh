@@ -11,7 +11,7 @@ fail() {
 
 chart=platform/monitoring/langfuse
 for file in "$chart"/{Chart.yaml,Chart.lock,values.yaml,values-{local,local-lite,ci,prod}.yaml,network-policy.yaml,README.md} \
-  "$chart"/templates/{network-policy,clickhouse,database,retention}.yaml "$chart"/files/{clickhouse-ttl,s3-lifecycle}.sh; do
+  "$chart"/templates/{network-policy,clickhouse,clickhouse-config,database,retention}.yaml "$chart"/files/{clickhouse-ttl,s3-lifecycle}.sh; do
   [[ -f "$file" ]] || fail "$file: missing chart file"
 done
 
@@ -150,13 +150,20 @@ for name in ("langfuse-web", "langfuse-worker"):
     # The list of ClickHouse tables with a TTL is checked against this version only.
     check(all(":4.106.0@" in i for i in images[name]), f"{name}: classify the ClickHouse tables of the new version")
 
-# ClickHouse keeps no query or trace logs of its own and takes the password from the environment.
+# ClickHouse keeps only a short query log of its own and takes the password from the environment.
 config = kind("ConfigMap")["langfuse-clickhouse"]["data"]
 server, users = ET.fromstring(config["server.xml"]), ET.fromstring(config["users.xml"])
-for log in ("query_log", "query_thread_log", "query_views_log", "text_log", "trace_log", "part_log", "session_log",
+# Langfuse polls query_log (background migrations), so it stays for one day.
+ttl = server.find("query_log/ttl")
+check(server.find("query_log").get("remove") is None and ttl is not None
+      and ttl.text == "event_date + INTERVAL 1 DAY DELETE", "ClickHouse query_log is not kept for one day")
+for log in ("query_thread_log", "query_views_log", "text_log", "trace_log", "part_log", "session_log",
             "opentelemetry_span_log", "processors_profile_log", "asynchronous_insert_log"):
     node = server.find(log)
     check(node is not None and node.get("remove") == "1", f"ClickHouse keeps {log}")
+# subPath mounts never refresh, so a changed configuration must restart the server.
+annotations = templates["langfuse-clickhouse"]["metadata"].get("annotations", {})
+check(re.fullmatch(r"[0-9a-f]{64}", annotations.get("checksum/config", "")), "ClickHouse: no configuration checksum")
 password = users.find("users/default/password")
 check(password is not None and password.get("from_env") == "CLICKHOUSE_PASSWORD", "ClickHouse password source")
 
