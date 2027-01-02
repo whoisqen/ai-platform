@@ -204,6 +204,7 @@ ai-platform-config/
 │   │       ├── rbac.yaml                  # 006
 │   │       └── template.yaml              # 006
 │   ├── data/                              # 001 · бази, диски, копії
+│   │   ├── audit-archive/                 # 007 · daily archive job of the action log
 │   │   ├── backup/                        # 004
 │   │   ├── neo4j/                         # 007
 │   │   ├── postgres/                      # 003
@@ -490,6 +491,7 @@ ai-platform-config/
 │   │   ├── audit_test.py                  # 007
 │   │   └── safety_test.py                 # 007
 │   ├── backup/                            # 004
+│   │   ├── audit_archive_test.py          # 007
 │   │   ├── restore_mongo_test.sh          # 007
 │   │   ├── restore_test.sh                # 004
 │   │   └── retention_test.sh              # 004

@@ -312,6 +312,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	check, err := morningCheck(os.Getenv, log)
+	if err != nil {
+		return err
+	}
 	var rebuild func(context.Context) error
 	if os.Getenv("NEO4J_URL") != "" {
 		if rebuild, err = graphRebuild(graphs, log); err != nil {
@@ -417,6 +421,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 	})
 	if rebuild != nil {
 		every("graph", rebuild)
+	}
+	if check != nil {
+		morning := func() <-chan time.Time { return time.After(untilHour(time.Now(), checkHour)) }
+		workers.Go(func() { dailyLoop(ctx, morning, check, log) })
 	}
 	workers.Wait()
 	return nil
