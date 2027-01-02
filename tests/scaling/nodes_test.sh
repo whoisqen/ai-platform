@@ -47,6 +47,12 @@ hasnt() { # file pattern message
   if grep -Eq -- "$2" "$1"; then fail "$3: unexpected $2"; fi
 }
 
+# Only the local profile installs the chart, and with the KWOK values.
+app=clusters/local/apps/cluster-autoscaler.yaml
+[[ -f $app ]] || fail "$app: file is missing"
+has "$app" 'path: platform/gpu/cluster-autoscaler$' "$app"
+has "$app" 'valueFiles: \[values-local\.yaml\]$' "$app"
+
 render local
 render prod
 render ci

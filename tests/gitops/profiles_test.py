@@ -20,6 +20,8 @@ GITHUB = "https://github.com/whoisqen/ai-platform.git"
 CANARY_APPS = {"local-simulator-next", "model-canary"}
 # The vector index of spec 007 runs only in local so far.
 KNOWLEDGE_APPS = {"qdrant"}
+# KWOK nodes are simulated only in local.
+SCALING_APPS = {"cluster-autoscaler"}
 # Sign-in, chat and document search of the local demo; indexer, mcp and librechat need the index.
 SEARCH_APPS = {"indexer", "mcp", "librechat"}
 CHAT_APPS = SEARCH_APPS | {"keycloak"}
@@ -92,7 +94,8 @@ class ProfileTest(unittest.TestCase):
         self.assertLessEqual(CANARY_APPS, set(apps("local")))
         self.assertLessEqual(KNOWLEDGE_APPS, set(apps("local")))
         self.assertLessEqual(CHAT_APPS, set(apps("local")))
-        local = set(apps("local")) - CANARY_APPS - KNOWLEDGE_APPS - CHAT_APPS
+        self.assertLessEqual(SCALING_APPS, set(apps("local")))
+        local = set(apps("local")) - CANARY_APPS - KNOWLEDGE_APPS - CHAT_APPS - SCALING_APPS
         self.assertEqual(set(apps("local-lite")), local - {"local-simulator"})
         self.assertEqual(set(apps("ci")), local - {"local-chat"})
         self.assertEqual(set(apps("prod")), PROD_SERVICES | catalog("prod"))
@@ -103,7 +106,7 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(app["spec"]["destination"]["namespace"], "qdrant")
         self.assertIn("CreateNamespace=true", app["spec"]["syncPolicy"]["syncOptions"])
         # The root waits for each wave, so a failing index must not hold back any other application.
-        others = [int(wave(a)) for name, a in apps("local").items() if name not in SEARCH_APPS | {"qdrant"}]
+        others = [int(wave(a)) for name, a in apps("local").items() if name not in SEARCH_APPS | SCALING_APPS | {"qdrant"}]
         self.assertGreater(int(wave(app)), max(others))
         for name in SEARCH_APPS:
             self.assertGreater(int(wave(apps("local")[name])), int(wave(app)), name)

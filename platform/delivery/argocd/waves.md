@@ -17,6 +17,7 @@
 | 11 | `qdrant` | Vector index of spec 007, only in `local`; its failure holds back only the chat demo |
 | 13 | `indexer`, `mcp` | Document search of the chat demo, only in `local`; need `qdrant`, `postgres` and `keycloak` |
 | 14 | `librechat` | Department chat, only in `local`; needs `keycloak` and the model gateway |
+| 15 | `cluster-autoscaler` | Simulated GPU nodes, only in `local`; last, so its failure holds back nothing |
 
 ## Applications of other profiles
 
