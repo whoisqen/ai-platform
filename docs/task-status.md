@@ -4,7 +4,7 @@ Every task still unticked in `specs/*/tasks.md`, audited against `main` at `7337
 
 Each line names the main thing still missing; a task that needs code may need a live run afterwards.
 
-Total: 61. code: 25, live local cluster: 26, GPU or cloud: 5, human decision: 5.
+Total: 57. code: 25, live local cluster: 22, GPU or cloud: 5, human decision: 5.
 
 009 T018 is not listed: it is ticked together with `docs/verification/summary.md`.
 
@@ -74,7 +74,6 @@ Total: 61. code: 25, live local cluster: 26, GPU or cloud: 5, human decision: 5.
 | T004 | code | tests/network/assistants_test.sh does not exist |
 | T005 | code | several file limit rows are skipped as not enforced |
 | T006 | live local cluster | show LibreChat and MongoDB with token refresh and refusal running; LibreChat in the local profile belongs to another session |
-| T008 | live local cluster | verify the limits and history compaction in a running chat |
 | T009 | code | the gateway file limit filter exists but no profile loads it |
 | T010 | code | consent is not recorded per recording, and only some recordings are deleted |
 | T012 | code | tests/observability/no_prompts_chat_test.py does not exist |
@@ -86,17 +85,14 @@ Total: 61. code: 25, live local cluster: 26, GPU or cloud: 5, human decision: 5.
 | T026 | code | nothing records unanswered questions or delivers the digest; storing question text also needs a decision |
 | T028 | live local cluster | show Neo4j running from platform/data/neo4j |
 | T034 | live local cluster | deploy the infra MCP server and read a running cluster |
-| T037 | live local cluster | run OpenCode against a running gateway and check two parallel subagents |
 | T039 | human decision | create the GitHub App and decide where its key lives, then wire and verify it; tests use a fake API |
 | T042 | human decision | decide how the OAuth callback identifies the employee and how the consent link reaches them |
-| T043 | live local cluster | run make demo on a running cluster |
 | T050 | code | the archive command exists, but nothing schedules it and there is no S3 lifecycle rule for audit/ |
 
 ## 008-model-release
 
 | Task | Needs | What is missing |
 | --- | --- | --- |
-| T003 | live local cluster | run the live probes of tests/network/release_test.sh |
 | T006 | live local cluster | run the model test workflow in Argo Workflows; no egress to a judge is defined yet |
 | T008 | human decision | the report goes to the job summary of the models check; accept that or require a pull request comment |
 | T010 | code | the prompt version is not switched per conversation |

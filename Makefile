@@ -152,6 +152,7 @@ demo: local
 # Logic of the live sign-in and search step against stub servers.
 test-chat-demo:
 	python3 -B tests/e2e/chat_demo_test.py
+	python3 -B tests/e2e/demo_script_test.py
 
 # The part of make demo that needs no cluster: Go, Python and openssl.
 test-demo-chat:

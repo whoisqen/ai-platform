@@ -25,7 +25,7 @@
 - [ ] T005 [US1] Написати тести входу, асистента відділу, назви моделі у відповіді та кожного рядка `contracts/file-limits.md` у `tests/chat/chat_test.py`
 - [ ] T006 [US1] Розгорнути LibreChat і MongoDB: токен на 15 хвилин оновлюється через Keycloak, вимкненому працівнику оновлення відмовлено; копії за розкладом етапу 004 з тестом `tests/backup/restore_mongo_test.sh`; у `apps/librechat/`
 - [x] T007 [US1] Описати асистентів відділів для local у `assistants/`
-- [ ] T008 [US1] Налаштувати ліміти за `contracts/file-limits.md`, ліміт тексту 200 000 токенів і стиснення історії в `apps/librechat/config.yaml`
+- [x] T008 [US1] Configure in `apps/librechat/config.yaml` the limits of `contracts/file-limits.md` that LibreChat supports (10 files, 100 MB each, 128 MB in total, archives and executables refused), the 200 000 token text limit and history summarization. `make test-chat-config` checks the rendered configuration
 - [ ] T009 [US1] Перевіряти на шлюзі ліміти, яких не підтримує LibreChat, у `apps/gateway/file-limits/`
 - [ ] T010 [P] [US1] Підключити розшифрування аудіо зі згодою учасників і видаленням запису, у local на записаній відповіді, у `apps/librechat/audio.yaml`
 - [x] T011 [US1] Додати калькулятор і читання таблиць кодом у `apps/mcp-servers/internal/calc/`
@@ -83,7 +83,7 @@
 - [ ] T034 [US5] Розгорнути MCP для Kubernetes, Argo CD, Datadog і стану OpenTofu в `apps/mcp-servers/internal/infra/`; у local замість Datadog читати Prometheus
 - [x] T035 [US5] Маскувати секрети в журналах перед видачею в `apps/mcp-servers/internal/redact/`
 - [x] T036 [US5] Зібрати контейнер агента з дозволеними адресами в `apps/agent/`
-- [ ] T037 [US5] Налаштувати OpenCode: шлюз, вхід, MCP, `opencode-worktrees`, шаблон `apps/agent/config/AGENTS.md`, і перевірити двох паралельних субагентів, у `apps/agent/config/`
+- [x] T037 [US5] Configure OpenCode in `apps/agent/config/`: gateway, sign-in, MCP servers and the `AGENTS.md` template with a separate Git worktree for each subagent. `make test-agent` checks the configuration; with `AIP_CONTAINER=1` it runs OpenCode in the agent container against a fake model, including two parallel subagents
 - [x] T038 [US5] Реалізувати плагін OpenCode: повтор дії, три однакові помилки поспіль, 30 хвилин без змін, у `apps/agent/plugins/loop-guard/`
 - [ ] T039 [US5] Видавати токен GitHub App на годину для одного репозиторію в `apps/agent/token/`
 
@@ -106,7 +106,7 @@ Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050.
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T043 Додати команду `make demo` зі сценарієм чату, прав і масштабування в `scripts/local/demo.sh`
+- [x] T043 Add `make demo` in `scripts/local/demo.sh`: chat, permissions and masking, then the cluster demo `tests/e2e/demo_test.sh` with autoscaling. `scripts/local/demo.sh offline` checks the first part, `make test-chat-demo` the scaling and alert steps against a stub cluster
 - [x] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
 
 ## Phase 10: Перевірка на Nebius
