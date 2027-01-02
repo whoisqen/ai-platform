@@ -16,9 +16,9 @@ speculative: {method: mtp, tokens: 3}
 gpu: {count: 1, memoryGiB: 70}
 # vLLM v0.36.0: the gateway sends priority and thinking_token_budget
 reasoningParser: qwen4
+schedulingPolicy: priority
 # The qwen4 encoder is code in the checkpoint; the risk is in docs/threat-model.md.
 trustRemoteCode: true
-schedulingPolicy: priority
 # Reasoning tokens of a fallback answer, below context.output so that room for the answer remains; unmeasured assumption.
 thinkingTokenBudget: 24576
 # Sent by the gateway with each request; vLLM then ends with finish_reason "repetition". Sizes are unmeasured assumptions.
