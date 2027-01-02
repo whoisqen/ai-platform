@@ -9,7 +9,7 @@ spec:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-name: models
   policyTypes: [Ingress, Egress]
-  # Cluster callers: the model test jobs (008 T003) and the chat, with the token check (007 T004) or an opt-in.
+  # Cluster callers: the model test jobs (008 T003) and, only while the token check is on, the chat (007 T004).
   ingress:
     - from:
         - namespaceSelector:
@@ -18,7 +18,7 @@ spec:
           podSelector:
             matchLabels:
               ai-platform/job: model-tests
-        {{- if or .Values.auth.enabled .Values.chatWithoutAuth }}
+        {{- if .Values.auth.enabled }}
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: librechat

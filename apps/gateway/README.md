@@ -21,7 +21,7 @@ network:
         matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
 ```
 
-- The gateway pods accept in-cluster connections on 8080 only from pods labelled `ai-platform/job: model-tests` in namespace `model-tests` and from the LibreChat pods in namespace `librechat` while `auth.enabled` is on or `chatWithoutAuth` is set, which only `local` does (`chart/templates/network-policy.yaml`).
+- The gateway pods accept in-cluster connections on 8080 only from pods labelled `ai-platform/job: model-tests` in namespace `model-tests` and, while `auth.enabled` is on, from the LibreChat pods in namespace `librechat` (`chart/templates/network-policy.yaml`).
 - For access from outside: the Cilium Gateway `platform` and the `ai-platform/gateway-access: "true"` label on the `envoy-gateway-system` namespace.
 
 ## Access
@@ -44,7 +44,7 @@ In `local` the check is off (there is no token flow yet): only the models of `ro
 Limitations:
 
 - `general` cannot pick the closed pool by group: `claimToHeaders` of Envoy Gateway does not support the array claim `groups`. Closed departments call `qwen-closed`.
-- With the check on, the cluster clients of the gateway are the model test jobs and the `librechat` pods (`librechat` namespace) on 8080; with it off only the model test jobs, plus the chat in `local` (`chatWithoutAuth`), where the chat can call every route without a token. The canary release (`canary.yaml`) admits the same test jobs.
+- With the check on, the cluster clients of the gateway are the model test jobs and the `librechat` pods (`librechat` namespace) on 8080; with it off only the model test jobs. The canary release (`canary.yaml`) admits the same test jobs.
 - Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
 
 ## Department label

@@ -17,6 +17,7 @@ Keycloak publishes no Helm chart. The official operator brings cluster-wide CRDs
 | --- | --- | --- |
 | `keycloak-db` (type `kubernetes.io/basic-auth`) | `postgres` and `keycloak` | `username` (must be `keycloak`), `password` |
 | `keycloak-admin` | `keycloak` | `username`, `password` |
+| `keycloak-db-backup` (type `kubernetes.io/basic-auth`, prod only) | `postgres` | `username` (must be `keycloak_backup`), `password` |
 | `keycloak-admin-client` (prod only, for the one-time bootstrap) | `keycloak` | `client-secret` |
 
   They are meant to come from OpenBao through External Secrets (003/T009). The current External Secrets instance serves `postgres` only, so `keycloak` needs its own instance or another agreed way.

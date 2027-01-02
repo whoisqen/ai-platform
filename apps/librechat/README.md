@@ -62,23 +62,19 @@ Not met by configuration:
 
 local answers with a recorded transcript: `python3 -I -B apps/librechat/chart/files/stt_recorded.py 127.0.0.1:8080`. Nothing deploys it as `librechat-stt` yet, and the network policy of the chart does not allow that address.
 
-## Profiles
+## Local profile
 
-Only `local` installs the chart (`clusters/local/apps/librechat.yaml`), at `https://assistant.localhost:8443`; `scripts/local/chat-secrets.sh` creates its Secrets. The gateway admits the chat there without a token check (`chatWithoutAuth`).
+`clusters/local/apps/librechat.yaml` installs the chart behind the platform gateway at `https://assistant.localhost:8443`, with Keycloak at `https://keycloak.localhost:8443`.
 
-The chart needs:
+- `scripts/local/chat-secrets.sh` (run by `make local` after the realm) creates the Secrets `librechat` and `librechat-mongodb` and the ConfigMap `local-ca`, which Node trusts through `NODE_EXTRA_CA_CERTS`.
+- The MCP servers come from `apps/mcp-servers/chart`, the documents from `apps/indexer/chart`.
+- `tests/e2e/chat_demo.py` (part of `make demo`) signs in two test users and searches with their tokens. It sends no chat message: open the chat and ask an assistant.
 
-- `Secret` `librechat`: `creds-key`, `creds-iv`, `jwt-secret`, `jwt-refresh-secret`, `session-secret`, `oidc-client-secret`, `mongo-uri` (`mongodb://<user>:<password>@librechat-mongodb:27017/LibreChat?authSource=admin`) and `gateway-api-key` (any value while the gateway has no token check).
-- `Secret` `librechat-mongodb`: `username`, `password`.
-- Deployments of `mcp-search` and `mcp-calc` in namespace `mcp`; there is no chart for them yet.
-- A way in for browsers: `route.hostname` adds an HTTPRoute and a Cilium rule for the gateway identity on port 3080.
-- The gateway with its token check on, or `chatWithoutAuth` in `local`: only then does it accept these pods.
-- `issuerEgress.cidrs` for an issuer outside the cluster, closed by default.
-- An HTTPS issuer address that both the browser and the pods can reach: LibreChat refuses HTTP issuers.
+Other profiles do not install it. They would need the same Secrets, `issuerEgress.cidrs` and a public HTTPS issuer.
 
 ## Check
 
-- `make test-chat-config`: render, limits, token passing, policies, backup jobs.
+- `make test-chat-config`: render, limits, token passing, policies, backup jobs, the local profile.
 - `make test-assistants-network`: allowed and denied network directions.
 - `make test-restore-mongo` (needs Docker): dump and restore of MongoDB.
 

@@ -3,5 +3,3 @@ external:
 # Local has no token flow yet, so only the ungrouped local models are routed.
 auth:
   enabled: false
-# The local demo chat calls only the ungrouped local models (007 T006).
-chatWithoutAuth: true

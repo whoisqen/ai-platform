@@ -144,6 +144,11 @@ if grep -E 'Privileged containers|allowPrivilegeEscalation|drop ALL|capability m
   fail "only hostPath may break disallow-privileges"
 fi
 
+# With the prod exceptions no pod is rejected: the cluster agent runs as non-root, only the node agent is excepted.
+kyverno apply policies/pods/*.yaml --resource "$out" --exception clusters/prod/policies.yaml >"$work/admission.log" 2>&1 ||
+  fail "a pod policy rejects Datadog: $(cat "$work/admission.log")"
+grep -Eq 'pass: [1-9][0-9]*, fail: 0, warn: 0, error: 0' "$work/admission.log" || fail "the pod policies checked nothing"
+
 policy=$chart/network-policy.yaml
 grep -q 'datadoghq.eu' "$policy" || fail "egress to the EU site is not allowed"
 if grep -E 'datadoghq\.com|toEntities: \[[^]]*(world|all)|0\.0\.0\.0/0' "$policy"; then fail "egress reaches more than the EU site"; fi

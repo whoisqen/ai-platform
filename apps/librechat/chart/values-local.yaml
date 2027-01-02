@@ -3,6 +3,7 @@ contextTokens: 6000
 # Behind the platform gateway; the redirect URI is in infra/envs/local/services.
 domain: https://assistant.localhost:8443
 issuer: https://keycloak.localhost:8443/realms/platform
+modelGatewayAdmission: true
 route:
   hostname: assistant.localhost
 # Created by scripts/local/chat-secrets.sh.

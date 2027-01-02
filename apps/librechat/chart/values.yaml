@@ -11,6 +11,8 @@ issuer: https://keycloak.invalid/realms/platform
 issuerEgress:
   cidrs: []
   port: 443
+# Admits the chat to the pods of the model gateway, whose own chart admits only test jobs.
+modelGatewayAdmission: false
 # Hostname of the HTTPRoute on the platform gateway; empty means no route.
 route:
   hostname: ""

@@ -72,6 +72,16 @@ jobs:
           BASE: ${{ steps.changed.outputs.base }}
         run: mise exec -- scripts/ci/deploy.sh apply --sha "$(git rev-parse HEAD)" --base "$BASE" --images "$RUNNER_TEMP/images"
 
+      # this cluster has no Keycloak, so a certificate is the only way in (003 T020, FR-007)
+      - name: Check the administrator login without Keycloak
+        if: steps.changed.outputs.needed == 'true'
+        run: |
+          dir=$PWD/.local/ai-platform-ci
+          export KUBECONFIG="$dir/kubeconfig" TALOSCONFIG="$dir/talosconfig"
+          found=$(mise exec -- kubectl get namespace keycloak --ignore-not-found -o name)
+          [ -z "$found" ] || { echo "Keycloak is in the cluster, the check would not prove independence" >&2; exit 1; }
+          AIP_LIVE=1 mise exec -- tests/access/admin_access_test.sh
+
       # .local is not uploaded as an artifact: it holds cluster keys
       - name: Show diagnostics
         if: failure()
