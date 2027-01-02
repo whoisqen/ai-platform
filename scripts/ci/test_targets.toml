@@ -399,6 +399,12 @@ paths = [
     "**",
 ]
 
+[targets.test-promote-images]
+shard = 2
+paths = [
+    "**",
+]
+
 [targets.test-quality]
 shard = 3
 paths = [

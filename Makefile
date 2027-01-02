@@ -782,3 +782,11 @@ test-admin-access:
 # Offline: restore-check.sh with stub tools and the weekly workflow; the restore itself is 004 T018.
 test-restore-check:
 	bash tests/ci/restore_check_test.sh
+
+# Opens a pull request with the image digests published from main; needs crane, gh and push access.
+promote-images:
+	mise exec -- python3 -B scripts/ci/promote-images.py
+
+# Offline: promote-images.py on a temporary repository with stub crane and gh.
+test-promote-images:
+	python3 -B tests/ci/promote_images_test.py
