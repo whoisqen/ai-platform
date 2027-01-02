@@ -194,7 +194,7 @@ jobs:
           base=HEAD^1
           if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
           changed=0
-          git diff --quiet "$base" HEAD -- platform/gpu/cluster-autoscaler tests/scaling/nodes_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
+          git diff --quiet "$base" HEAD -- platform/gpu/cluster-autoscaler clusters/local/apps/cluster-autoscaler.yaml tests/scaling/nodes_test.sh tests/scaling/nodes_live.sh tests/scaling/nodes_live_test.py Makefile policies/images/public-images.yaml mise.toml mise.lock || changed=$?
           case "$changed" in
             0) echo "Cluster Autoscaler is unchanged, check skipped" ;;
             1) make test-nodes ;;

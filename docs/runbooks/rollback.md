@@ -1,6 +1,6 @@
 # Rollback and emergency manual changes
 
-Git defines the state of the platform, so a rollback is a revert commit. Neither procedure below has been run on a cluster as written. Rollback time is measured by `AIP_LIVE=1 KUBECONFIG=<local> tests/gitops/rollback_test.sh`, which has not been run on a cluster yet. The delivery and kubeconfig commands are for `local`; no `prod` cluster exists.
+Git defines the state of the platform, so a rollback is a revert commit. Rollback time is measured by `AIP_LIVE=1 KUBECONFIG=<local> tests/gitops/rollback_test.sh`. The delivery and kubeconfig commands are for `local`; no `prod` cluster exists.
 
 ## Roll back a release
 
