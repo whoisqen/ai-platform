@@ -24,7 +24,7 @@
 
 **Independent Test**: Змінити кількість реплік вручну й переконатися, що значення повернулося.
 
-- [ ] T007 [US1] Написати тест: застосунки Synced, ручна зміна повертається, зміна реплік через HPA не вважається розбіжністю, у `tests/gitops/drift_test.sh`
+- [x] T007 [US1] Write the drift test in `tests/gitops/drift_test.sh` (live half in `drift_live.sh`): applications Synced, a manual change reverted, replicas set by autoscaling not counted as drift. `make test-drift` checks the rendered manifests and Argo CD settings, and runs the drift scenarios against a stub cluster
 - [x] T008 [US1] Встановити Argo CD із `platform/delivery/argocd/`
 - [x] T009 [US1] Описати набір застосунків для кожного профілю в `clusters/{local,local-lite,ci,prod}/`
 - [x] T010 [US1] Задати порядок запуску хвилями синхронізації в `platform/delivery/argocd/waves.md` і маніфестах застосунків
@@ -41,7 +41,7 @@
 - [ ] T014 [US2] Піднімати профіль `ci` зі зміненими компонентами в `.github/workflows/cluster-ci.yml`
 - [x] T015 [US2] Збирати образ pull request у тимчасовий реєстр і підписувати тимчасовим ключем у `scripts/ci/image.sh`
 - [x] T016 [US2] Передавати в Argo CD SHA перевіреного коміту в `scripts/ci/deploy.sh`
-- [ ] T017 [US2] Додати `make dev`: збірка в локальний реєстр, підпис ключем, який створюється один раз у `.local/`, розгортання поточної гілки, у `scripts/local/dev.sh`
+- [x] T017 [US2] Add `make dev` in `scripts/local/dev.sh`: build the changed images into the local registry, sign them with a key created once in `.local/`, deploy the current branch. `make test-dev` checks the order of steps, the key and the refused profiles with stub tools
 - [x] T018 [US2] Описати захист main і обов'язкові перевірки кодом у `infra/modules/github/`
 
 ## Phase 5: User Story 3 - Лише дозволені образи (P1)
@@ -62,7 +62,7 @@
 
 **Independent Test**: Випустити несправну версію й повернути попередню, виміряти час.
 
-- [ ] T024 [US4] Написати вимірювання часу відкату в `tests/gitops/rollback_test.sh`
+- [x] T024 [US4] Write the rollback time measurement in `tests/gitops/rollback_test.sh`. `make test-rollback` checks that a revert restores the previous manifests, and the timing and its limit against a stub cluster
 - [x] T025 [US4] Налаштувати Renovate для чартів, образів і провайдерів у `renovate.json`
 - [x] T026 [US4] Описати відкат і аварійну ручну зміну в `docs/runbooks/rollback.md`
 - [x] T027 [P] [US4] Збирати чотири метрики DORA з подій GitHub у `scripts/reports/dora.py`
