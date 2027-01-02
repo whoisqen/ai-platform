@@ -85,7 +85,7 @@ helm template <назва> serving/chart -f serving/catalog/tests/valid/example-
 - headless Service `<name>-metrics`, щоб Prometheus збирав метрики з кожної репліки;
 - дозвіл входу від Prometheus у `NetworkPolicy`.
 
-The render fails for `llamacpp`, and for `replicas.min: 0` without scheduled starts. Prometheus must scrape `<name>-metrics` itself: the `platform/monitoring/prometheus` chart finds only `local-simulator` this way. In `local`, `make demo` checks the 1 to 3 to 1 scaling of the simulator.
+The render fails for `llamacpp`, and for `replicas.min: 0` without scheduled starts. Prometheus must scrape every replica itself: the `platform/monitoring/prometheus` chart scrapes `local-simulator` through `<name>-metrics` and the prod vLLM servers through their headless `<name>` Service, whether autoscaling is on or not. In `local`, `make demo` checks the 1 to 3 to 1 scaling of the simulator.
 
 The technical limit (006 FR-005) is `replicas.max`, and `catalog/schema.json` caps it at 4 per record. The chart itself does not check the cap.
 
@@ -97,7 +97,7 @@ Pass `schedule.yaml` as a values file (`valueFiles: [values.yaml, ../catalog/pro
 - `cooldownSeconds` (30 minutes) delays only the step to zero. The last window of a pool that stops therefore closes at 18:30, and the replica leaves at 19:00 if idle, or 30 minutes after the last request.
 - A schedule above `replicas.max` fails the render.
 - A model with an entry in `apps/gateway/metrics.yaml` (`deepseek`) is also woken by requests counted at the gateway.
-- Before autoscaling is enabled in prod, Prometheus must scrape `<name>-metrics` of every scaled model. For a model with cron triggers a missing series counts as zero: the schedule still scales it down, but load adds no replicas and a model started outside the schedule stops even while it answers. A model without a schedule keeps its current count instead.
+- Prometheus scrapes `deepseek`, `qwen-shared` and `qwen-closed` through their headless `<name>` Service (005 T024, not verified on a GPU cluster); the Prometheus peer stays in their Applications until autoscaling is enabled there, when the chart adds it too. For a model with cron triggers a missing series counts as zero: the schedule still scales it down, but load adds no replicas and a model started outside the schedule stops even while it answers. A model without a schedule keeps its current count instead.
 - The HPA tolerance (10% by default) applies to the busy-slot threshold, so a replica is expected at about 77% of busy slots rather than 70%. Not measured.
 
 ## Перевірка

@@ -20,6 +20,9 @@ GITHUB = "https://github.com/whoisqen/ai-platform.git"
 CANARY_APPS = {"local-simulator-next", "model-canary"}
 # The vector index of spec 007 runs only in local so far.
 KNOWLEDGE_APPS = {"qdrant"}
+# Sign-in, chat and document search of the local demo; indexer, mcp and librechat need the index.
+SEARCH_APPS = {"indexer", "mcp", "librechat"}
+CHAT_APPS = SEARCH_APPS | {"keycloak"}
 LOCAL_ADDRESS = re.compile(r"\b10\.5\.0\.\d+")
 # Releases of serving/chart: the application and its catalog record have one name.
 MODEL_CHART = "serving/chart"
@@ -88,7 +91,8 @@ class ProfileTest(unittest.TestCase):
     def test_application_sets_follow_the_profile_table(self):
         self.assertLessEqual(CANARY_APPS, set(apps("local")))
         self.assertLessEqual(KNOWLEDGE_APPS, set(apps("local")))
-        local = set(apps("local")) - CANARY_APPS - KNOWLEDGE_APPS
+        self.assertLessEqual(CHAT_APPS, set(apps("local")))
+        local = set(apps("local")) - CANARY_APPS - KNOWLEDGE_APPS - CHAT_APPS
         self.assertEqual(set(apps("local-lite")), local - {"local-simulator"})
         self.assertEqual(set(apps("ci")), local - {"local-chat"})
         self.assertEqual(set(apps("prod")), PROD_SERVICES | catalog("prod"))
@@ -99,8 +103,10 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(app["spec"]["destination"]["namespace"], "qdrant")
         self.assertIn("CreateNamespace=true", app["spec"]["syncPolicy"]["syncOptions"])
         # The root waits for each wave, so a failing index must not hold back any other application.
-        others = [int(wave(a)) for name, a in apps("local").items() if name != "qdrant"]
+        others = [int(wave(a)) for name, a in apps("local").items() if name not in SEARCH_APPS | {"qdrant"}]
         self.assertGreater(int(wave(app)), max(others))
+        for name in SEARCH_APPS:
+            self.assertGreater(int(wave(apps("local")[name])), int(wave(app)), name)
         self.assertEqual(load(ROOT / "platform" / "data" / "qdrant" / "values.yaml")["qdrant"]["replicaCount"], 1)
 
     def test_the_gateway_routes_only_to_deployed_models(self):

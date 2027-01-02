@@ -40,6 +40,18 @@ stage() { echo "==> $*"; }
 param() { sed -n "s/^# aip:$1=//p" "$talos_dir/cluster.yaml"; }
 node_ids() { docker ps -aq --filter "label=talos.cluster.name=$cluster"; }
 
+# the chat demo runs only in local and needs more room on the workers
+worker_memory() {
+  local value=
+  [[ $profile != local ]] || value=$(param worker-memory)
+  echo "${value:-$(param memory)}"
+}
+# prints the memory of the control plane and of a worker and exits, used by up_test.sh
+if [[ ${1:-} == node-memory ]]; then
+  echo "$(param memory) $(worker_memory)"
+  exit
+fi
+
 # Docker's DNS in Talos nodes asks host servers one by one, so a dead one delays every answer past the Talos timeout
 resolver_patch() {
   local file=/run/systemd/resolve/resolv.conf candidates address working=()
@@ -125,7 +137,17 @@ platform_secrets() {
       --from-literal=token-url=$keycloak/token \
       --from-literal=api-url=$keycloak/userinfo \
       --from-literal=jwks-url=$keycloak/certs >/dev/null
-  [[ $profile != local ]] || qdrant_secret
+  if [[ $profile == local ]]; then
+    qdrant_secret
+    # the platform gateway accepts routes only from labelled namespaces
+    gateway_namespace keycloak
+    gateway_namespace librechat
+  fi
+}
+
+gateway_namespace() {
+  kubectl create namespace "$1" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl label namespace "$1" ai-platform/gateway-access=true --overwrite >/dev/null
 }
 
 # random API keys of the vector index, created once and kept only in the cluster
@@ -253,7 +275,7 @@ else
   talosctl cluster create docker --name "$cluster" --state "$dir/state" --talosconfig-destination "$TALOSCONFIG" \
     --host-ip 127.0.0.1 --subnet "$subnet" --image "$talos_image" --kubernetes-version "$kubernetes_version" \
     --workers "$workers" --cpus-controlplanes "$(param cpus)" --cpus-workers "$(param cpus)" \
-    --memory-controlplanes "$(param memory)" --memory-workers "$(param memory)" \
+    --memory-controlplanes "$(param memory)" --memory-workers "$(worker_memory)" \
     --config-patch-controlplanes "@$talos_dir/cluster.yaml" --config-patch "@$dir/resolver.yaml" \
     --config-patch "@$dir/images.yaml" --config-patch-controlplanes "@$dir/images-controlplane.yaml" "${mirror_args[@]}" "${local_args[@]}" "${kubelet_args[@]}" "${profile_args[@]}" >"$dir/create.log" 2>&1 &
   create_pid=$!
@@ -366,6 +388,10 @@ kubectl -n local-path-storage rollout status deployment/local-path-provisioner -
 if [[ $profile != ci ]]; then
   stage model image
   publish_model_image
+  if [[ $profile == local ]]; then
+    stage chat demo images
+    "$repo/scripts/local/chat-images.sh" publish
+  fi
   stage Agent Router secrets
   agent_router_seeds
   stage platform secrets
@@ -388,6 +414,10 @@ if [[ $profile != ci ]]; then
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" generate
     stage Keycloak realm
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/realm.sh"
+    if [[ $profile == local ]]; then
+      stage chat secrets
+      PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/chat-secrets.sh"
+    fi
     stage addresses and test accounts
     PROFILE=$profile AIP_CLUSTER=$cluster AIP_DIR=$dir "$repo/scripts/local/bootstrap-secrets.sh" summary
   fi

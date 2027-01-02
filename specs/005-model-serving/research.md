@@ -207,7 +207,7 @@ Checked on 2026-12-31 by reading the sources of [vLLM v0.36.0](https://github.co
 
 Run on 2027-01-02 without a GPU, with the same setup as the T050 run: vLLM 0.36.0 (CPU wheel), Agent Router v1.3.0 code, and `config.json` and the tokenizer files of `deepseek-ai/DeepSeek-V4.1-Flash-1214` at revision `1589ebaa`, checked against `serving/weights/sums/`.
 
-**Request body rewriting**: the translator and `BodyMutator` of Agent Router, given the rendered `bodyMutation`, overwrote a client's `chat_template_kwargs` and `priority`, removed `reasoning_effort` and `chat_template`, replaced the model name and added `repetition_detection`, `cache_salt` and `thinking_token_budget`. vLLM's `ChatCompletionRequest` declares all of these fields. A body that repeats `chat_template_kwargs` keeps the second copy (the known bypass; the fix is not on this branch).
+**Request body rewriting**: the translator and `BodyMutator` of Agent Router, given the rendered `bodyMutation`, overwrote a client's `chat_template_kwargs` and `priority`, removed `reasoning_effort` and `chat_template`, replaced the model name and added `repetition_detection`, `cache_salt` and `thinking_token_budget`. vLLM's `ChatCompletionRequest` declares all of these fields. A body that repeats `chat_template_kwargs` keeps the second copy in this rewrite, so the gateway refuses such a body before it (see the section on repeated JSON keys).
 
 **On vLLM**: `config.json` names `DeepseekV41ForCausalLM`, vLLM selects `deepseek_v41` and needs no remote code.
 

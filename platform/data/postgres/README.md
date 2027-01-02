@@ -75,7 +75,7 @@ Needed outside this chart:
 - `Secret` `backup-s3` in namespace `postgres` with `endpoint`, `bucket`, `access-key-id`, `secret-access-key` (S11 in [secrets.md](../../../docs/secrets.md)). The key must be able to write and not delete; lifecycle rules for the three prefixes are 004/T022.
 - The network policy of the database must allow 5432 from pods labelled `app.kubernetes.io/name: postgres-backup`; `keycloak-db` does.
 - `backup.s3.cidrs` in `values-prod.yaml`: until it is set the upload is blocked and the backup alert fires.
-- `Secret` `keycloak-db` (the one of the `Cluster`) in namespace `postgres`.
+- `Secret` `keycloak-db-backup` in namespace `postgres`: the login of the role `keycloak_backup`, which the `Cluster` of `platform/security/keycloak` declares with `pg_read_all_data` only. It is created by hand and is never the owner `Secret` `keycloak-db`.
 - Roles and other global objects are not dumped: the `Cluster` recreates them from Git.
 
 The rendered scripts were run once in local containers with the pod's user, a read-only root and no capabilities: PostgreSQL 19 dump (trust authentication, no TLS), upload with rclone to `rclone serve s3`, `pg_restore`. Not verified: a cluster, the real storage and its permissions, network policies, the S3 region (none is set), resource limits and `scratchSize`.

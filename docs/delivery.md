@@ -14,13 +14,15 @@ Runners are hosted by GitHub; no runner lives inside a platform cluster. Pull re
 
 | Workflow | What it checks |
 | --- | --- |
-| `checks` | Pre-commit hooks, secret scan of the history, repository structure, `make checks-test`, and chart checks for changed services |
+| `checks` | Pre-commit hooks, secret scan of the history, repository structure, the `checks-test` targets that the changed paths select (all of them on `main` and for unmapped paths), and chart checks for changed services |
 | `cluster-ci` | A temporary `ci` cluster with the changed components of the pull request, delivered by commit id; not run yet |
 | `manifests` | Chart renders for every profile, manifest schemas, the public image policy, secrets in forks |
 | `infra` | OpenTofu format, validation and mocked tests, infrastructure policies |
 | `models` | Model catalog and serving chart |
 | `images-changed` | Build of the images whose sources changed |
-| `nightly` | Scheduled run that brings up a real `local` cluster, outside pull requests |
+| `nightly` | Scheduled run of every `checks-test` target and of a real `local` cluster, outside pull requests |
+
+`scripts/ci/test_targets.toml` gives every `checks-test` target a shard and the paths it reads. CI runs the targets under `strace` and fails on a read outside those paths, so a new target or a new input needs an entry there.
 
 The branch ruleset that makes these checks mandatory is described in [infra/modules/github](../infra/modules/github/README.md). The module is not applied yet.
 

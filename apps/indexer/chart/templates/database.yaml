@@ -1,0 +1,19 @@
+# Event queue and document records of the indexer; the password Secret comes from scripts/local/chat-secrets.sh.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.database.name }}
+  namespace: {{ .Values.database.namespace }}
+spec:
+  instances: 1
+  imageName: {{ .Values.database.image | quote }}
+  enablePDB: false
+  bootstrap:
+    initdb:
+      database: indexer
+      owner: indexer
+      secret:
+        name: {{ .Values.database.name }}
+  storage:
+    size: {{ .Values.database.size }}
+  resources: {{- toYaml .Values.resources.database | nindent 4 }}

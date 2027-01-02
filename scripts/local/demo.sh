@@ -19,4 +19,7 @@ if [[ $mode != cluster ]]; then
   python3 -B scripts/local/demo_scenario.py .local/demo/bin
 fi
 
-[[ $mode == offline ]] || tests/e2e/demo_test.sh
+[[ $mode != offline ]] || exit 0
+tests/e2e/demo_test.sh
+# sign-in and department search exist only in the local profile
+[[ ${PROFILE:-local} != local ]] || python3 -B tests/e2e/chat_demo.py

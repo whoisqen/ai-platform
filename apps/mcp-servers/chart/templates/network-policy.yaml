@@ -1,0 +1,22 @@
+# The reviewed directions of the servers (../network-policy.yaml), then the embedding server only this profile has.
+{{ .Files.Get "network-policy.yaml" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-search-local
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-search
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: indexer
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: embeddings
+      ports:
+        - {protocol: TCP, port: 8080}

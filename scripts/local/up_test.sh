@@ -24,6 +24,12 @@ if AIP_GATEWAY_PORT='1,2:3' PROFILE=local bash "$up" cluster-args >/dev/null 2>&
 fi
 echo "ok: a value that is not a port is rejected"
 
+memory() { PROFILE=$1 bash "$up" node-memory; }
+[[ $(memory local) == "3GiB 4GiB" ]] || fail "local workers have no room for the chat demo: $(memory local)"
+[[ $(memory local-lite) == "3GiB 3GiB" ]] || fail "local-lite memory changed: $(memory local-lite)"
+[[ $(memory ci) == "6GiB 6GiB" ]] || fail "ci memory changed: $(memory ci)"
+echo "ok: only local workers get more memory"
+
 # "up.sh secrets" with a stub kubectl that knows no Secret and records every call and its input files
 repo=$(dirname "$(dirname "$(dirname "$up")")")
 mkdir -p "$repo/.local"

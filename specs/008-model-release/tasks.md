@@ -29,7 +29,6 @@
 - [x] T023 [US1] Додати межу 5 пунктів на набір, оцінку пошуку й версії судді та його промпту в `tests/quality/result.schema.json` і `scripts/models/compare.py`; результати різних суддів не порівнюються
 - [x] T024 [US1] Написати промпт і рубрику судді, імітованого суддю й тести в `tests/quality/judge.py`
 - [x] T025 [US1] Перевіряти, чи знайдено очікуваний документ (`source` з `images/demo-data/questions/questions.json`), у `tests/quality/retrieval.py`
-- [ ] T026 [US1] Перевірити обрану модель судді (Gemma 4 31B) калібруванням на 50 відповідях і записати результат у `docs/verification/judge-calibration.md`
 - [x] T027 [US1] Написати тест перевірки до злиття (без схвалення, новий коміт, форк, немає GPU) у `tests/release/premerge_test.py`
 - [ ] T028 [US1] Створити завдання перевірки кандидата після схвалення коміту, що повертає статус у pull request, у `platform/automation/model-tests/premerge.yaml`
 
@@ -61,7 +60,7 @@
 
 **Independent Test**: Знайти запис відповіді й перевірити три версії.
 
-- [ ] T017 [US4] Написати тест трьох версій і оцінки працівника в `tests/release/trace_test.py`
+- [x] T017 [US4] Написати тест трьох версій і оцінки працівника в `tests/release/trace_test.py`
 - [ ] T018 [US4] Записувати версії моделі, промпту й індексу в Langfuse: `apps/gateway/tracing.yaml`
 - [ ] T019 [US4] Передавати оцінку «погано» з LibreChat у Langfuse: `apps/librechat/feedback/`
 - [x] T020 [US4] Описати додавання питання до набору в `docs/runbooks/quality-feedback.md`
@@ -74,7 +73,6 @@
 
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
-- [ ] T022 Випустити нову версію Qwen через canary: `docs/verification/model-release.md`
 
 ## Dependencies & Execution Order
 

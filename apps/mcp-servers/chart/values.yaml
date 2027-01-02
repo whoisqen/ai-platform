@@ -1,0 +1,19 @@
+# Only the local profile installs this chart; the image comes from scripts/local/chat-images.sh and up.sh.
+image: 10.5.0.230:5000/mcp-servers:src-0f2bbdee56ee
+
+oidc:
+  issuer: https://keycloak.localhost:8443/realms/platform
+  # keys are read inside the cluster, so no private CA is needed here
+  jwksUrl: http://keycloak.keycloak.svc:8080/realms/platform/protocol/openid-connect/certs
+  # the client whose access token LibreChat passes on
+  audience: chat
+
+embeddings:
+  url: http://embeddings.indexer.svc:8080
+  model: local-embedding
+  version: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
+
+# Assumptions for a 15 GiB computer, not measured in a cluster.
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {cpu: 500m, memory: 128Mi}

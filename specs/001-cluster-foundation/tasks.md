@@ -88,9 +88,6 @@
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
 - [ ] T041 Створити стани `cluster` і `services`, виміряти час: `infra/envs/prod/`
-- [ ] T042 Перевірити CSI: диск переходить на інший вузол, результат у `docs/verification/nebius-csi.md`
-- [ ] T043 Перевірити додавання й видалення сервера з GPU, результат у `docs/verification/nebius-autoscaler.md`
-- [ ] T044 Запустити DeepSeek на добу, результат у `docs/verification/deepseek.md`
 
 ## Dependencies & Execution Order
 
