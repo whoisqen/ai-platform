@@ -215,3 +215,10 @@ Smoke-тест для кожної програми перевіряє кори�
 ## Local chart
 
 `chart/` installs `mcp-search` and `mcp-calc` in `local` only. They accept access tokens of the Keycloak client `chat` and read the signing keys inside the cluster. After a code change, update the image tag in `chart/values.yaml` (`scripts/local/chat-images.sh tag mcp-servers`).
+
+## Prod values
+
+`chart/values-prod.yaml` runs `search`, `calc`, `graph` and `infra` from an image pinned by digest; `actions` is left out because it has only imitations. `search` and `calc` accept tokens of the client `chat`, `graph` and `infra` of `agent-api`. Embedding and reranker models and addresses are placeholders, and traffic to them stays closed until `egress.cidrs` is set.
+
+- `ExternalSecret` `search` reads `mcp/search` (`qdrant-api-key`, the read-only key), `graph` reads `neo4j/neo4j-auth`.
+- `mcp-infra` has its own ServiceAccount, bound to the ClusterRole `agent-read`, and a one-hour token. Its configuration names the environment `prod` with the Kubernetes API only.

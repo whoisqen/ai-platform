@@ -1,4 +1,4 @@
-{{- range $server := list "search" "calc" }}
+{{- range $server := .Values.servers }}
 {{- $name := printf "mcp-%s" $server }}
 ---
 apiVersion: apps/v1
@@ -17,6 +17,9 @@ spec:
       labels:
         app.kubernetes.io/name: {{ $name }}
     spec:
+      {{- if eq $server "infra" }}
+      serviceAccountName: {{ $name }}
+      {{- end }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext:
@@ -34,7 +37,7 @@ spec:
           env:
             - {name: MCP_OIDC_ISSUER, value: {{ $.Values.oidc.issuer | quote }}}
             - {name: MCP_OIDC_JWKS_URL, value: {{ $.Values.oidc.jwksUrl | quote }}}
-            - {name: MCP_OIDC_AUDIENCE, value: {{ $.Values.oidc.audience | quote }}}
+            - {name: MCP_OIDC_AUDIENCE, value: {{ ternary $.Values.oidc.agentAudience $.Values.oidc.audience (has $server (list "graph" "infra")) | quote }}}
             {{- if eq $server "search" }}
             - {name: QDRANT_URL, value: "http://qdrant.qdrant.svc:6333"}
             - {name: QDRANT_COLLECTION, value: documents}
@@ -44,6 +47,20 @@ spec:
             - name: QDRANT_API_KEY
               valueFrom:
                 secretKeyRef: {name: search, key: qdrant-api-key}
+            {{- with $.Values.rerank.url }}
+            - {name: RERANK_URL, value: {{ . | quote }}}
+            - {name: RERANK_MODEL, value: {{ $.Values.rerank.model | quote }}}
+            {{- end }}
+            {{- end }}
+            {{- if eq $server "graph" }}
+            - {name: NEO4J_URL, value: {{ $.Values.neo4j.url | quote }}}
+            - {name: NEO4J_USER, value: neo4j}
+            - name: NEO4J_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: graph, key: neo4j-password}
+            {{- end }}
+            {{- if eq $server "infra" }}
+            - {name: MCP_INFRA_CONFIG, value: /config/infra.json}
             {{- end }}
           readinessProbe:
             tcpSocket: {port: http}
@@ -53,6 +70,25 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+          {{- if eq $server "infra" }}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: token, mountPath: /var/run/infra, readOnly: true}
+          {{- end }}
+      {{- if eq $server "infra" }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}
+        # A short-lived token of this account, renewed by the kubelet and read on every request.
+        - name: token
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, expirationSeconds: 3600}
+              - configMap:
+                  name: kube-root-ca.crt
+                  items: [{key: ca.crt, path: ca.crt}]
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service

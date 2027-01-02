@@ -7,6 +7,11 @@ oidc:
   jwksUrl: http://keycloak.keycloak.svc:8080/realms/platform/protocol/openid-connect/certs
   # the client whose access token LibreChat passes on
   audience: chat
+  # the client of the coding agent, the only caller of graph and infra
+  agentAudience: agent-api
+
+# One Deployment and Service per entry; actions has only imitations, so no profile lists it.
+servers: [search, calc]
 
 embeddings:
   url: http://embeddings.indexer.svc:8080
@@ -14,6 +19,27 @@ embeddings:
   version: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
 
 # Assumptions for a 15 GiB computer, not measured in a cluster.
+# Reranker of search; empty means keyword search only.
+rerank:
+  url: ""
+  model: ""
+
+# HTTP address of Neo4j, read by graph.
+neo4j:
+  url: ""
+
+# Environment that infra reads; required when infra is listed.
+infraEnvironment: ""
+
+# Addresses of the embedding and reranker servers outside the cluster; empty means no traffic to them.
+egress:
+  cidrs: []
+  port: 443
+
+# ExternalSecrets of search and graph through the SecretStore openbao.
+externalSecrets:
+  enabled: false
+
 resources:
   requests: {cpu: 10m, memory: 32Mi}
   limits: {cpu: 500m, memory: 128Mi}

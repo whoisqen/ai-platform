@@ -1,0 +1,25 @@
+# The published image of main.
+image: ghcr.io/whoisqen/ai-platform/mcp-servers@sha256:94311c472b24aea9e8bdcad932dd4fb0ff8e7bf23978a59f2b3b88898a3c53b1
+
+servers: [search, calc, graph, infra]
+
+# Invented address; the real one lives in the private configuration.
+oidc:
+  issuer: https://sso.example.test/realms/platform
+
+# Placeholders: the embedding and reranker models and their addresses are not chosen.
+embeddings:
+  url: https://embeddings.example.test
+  model: embedding-model-not-chosen
+  version: "0"
+rerank:
+  url: https://reranker.example.test
+  model: reranker-model-not-chosen
+
+neo4j:
+  url: http://neo4j.neo4j.svc:7474
+
+infraEnvironment: prod
+
+externalSecrets:
+  enabled: true

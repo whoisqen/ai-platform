@@ -167,6 +167,66 @@ class ProdIndexerTest(Prod, unittest.TestCase):
             self.assertEqual(blocks(render("indexer", "values-prod.yaml", profile.name)), ["192.0.2.10/32"])
 
 
+class ProdMcpTest(Prod, unittest.TestCase):
+    namespace = "mcp"
+    SECRETS = {
+        ("mcp", "search"): {"qdrant-api-key": ("mcp/search", "qdrant-api-key")},
+        ("mcp", "graph"): {"neo4j": ("neo4j/neo4j-auth", "auth")},
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = render("mcp", "values-prod.yaml")
+
+    def test_one_deployment_and_service_per_server_without_the_imitations(self):
+        names = ["mcp-search", "mcp-calc", "mcp-graph", "mcp-infra"]
+        for kind in ("Deployment", "Service"):
+            self.assertEqual([d["metadata"]["name"] for d in self.docs if d["kind"] == kind], names)
+
+    def test_each_server_accepts_the_tokens_of_its_client(self):
+        issuer = "https://sso.example.test/realms/platform"
+        for name, audience in (("search", "chat"), ("calc", "chat"), ("graph", "agent-api"), ("infra", "agent-api")):
+            values = env(self.docs, f"mcp-{name}")
+            self.assertEqual((values["MCP_OIDC_ISSUER"]["value"], values["MCP_OIDC_AUDIENCE"]["value"]), (issuer, audience))
+
+    def test_search_uses_the_model_of_the_indexer_and_a_reranker(self):
+        search, indexer = env(self.docs, "mcp-search"), env(render("indexer", "values-prod.yaml"), "indexer")
+        for name in ("EMBEDDINGS_URL", "EMBEDDINGS_MODEL", "EMBEDDINGS_MODEL_VERSION"):
+            self.assertEqual(search[name], indexer[name])
+        self.assertEqual(search["RERANK_URL"]["value"], "https://reranker.example.test")
+        self.assertEqual(search["RERANK_MODEL"]["value"], "reranker-model-not-chosen")
+
+    def test_graph_reads_neo4j(self):
+        values = env(self.docs, "mcp-graph")
+        self.assertEqual((values["NEO4J_URL"]["value"], values["NEO4J_USER"]["value"]), ("http://neo4j.neo4j.svc:7474", "neo4j"))
+        self.assertEqual(values["NEO4J_PASSWORD"]["valueFrom"]["secretKeyRef"], {"name": "graph", "key": "neo4j-password"})
+        (secret,) = [d for d in self.docs if d["kind"] == "ExternalSecret" and d["spec"]["target"]["name"] == "graph"]
+        self.assertEqual(secret["spec"]["target"]["template"]["data"], {"neo4j-password": '{{ .neo4j | trimPrefix "neo4j/" }}'})
+
+    # The Secret of graph is composed by a template, so its key differs from the remote one.
+    def test_every_secret_reference_is_filled(self):
+        super().test_every_secret_reference_is_filled()
+
+    def test_only_infra_holds_a_token_and_only_of_the_read_role(self):
+        for name in ("mcp-search", "mcp-calc", "mcp-graph", "mcp-infra"):
+            self.assertIs(pod(self.docs, name)["automountServiceAccountToken"], False)
+        self.assertEqual([d["metadata"]["name"] for d in self.docs if d["kind"] == "ServiceAccount"], ["mcp-infra"])
+        binding = find(self.docs, "ClusterRoleBinding", "mcp-infra-agent-read")
+        self.assertEqual(binding["roleRef"], {"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "agent-read"})
+        self.assertEqual(binding["subjects"], [{"kind": "ServiceAccount", "name": "mcp-infra", "namespace": "mcp"}])
+        self.assertFalse([d for d in self.docs if d["kind"] in ("ClusterRole", "Role", "RoleBinding")])
+        self.assertEqual(pod(self.docs, "mcp-infra")["serviceAccountName"], "mcp-infra")
+        config = json.loads(find(self.docs, "ConfigMap", "mcp-infra")["data"]["infra.json"])
+        self.assertEqual(config, {"environments": {"prod": {"kubernetes": {
+            "url": "https://kubernetes.default.svc", "tokenFile": "/var/run/infra/token", "caFile": "/var/run/infra/ca.crt"}}}})
+        self.assertEqual(env(self.docs, "mcp-infra")["MCP_INFRA_CONFIG"]["value"], "/config/infra.json")
+
+    def test_infra_reaches_the_api_server_and_has_no_caller(self):
+        spec = find(self.docs, "NetworkPolicy", "mcp-infra-api")["spec"]
+        self.assertEqual(spec["ingress"], [])
+        self.assertIn({"ports": [{"protocol": "TCP", "port": 6443}]}, spec["egress"])
+
+
 class ProfileTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

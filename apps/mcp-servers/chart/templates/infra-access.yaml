@@ -1,0 +1,28 @@
+{{- if has "infra" .Values.servers }}
+# infra reads as the role of platform/security/agent-access and holds no other right.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-infra
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-infra-agent-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agent-read
+subjects:
+  - kind: ServiceAccount
+    name: mcp-infra
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-infra
+data:
+  infra.json: {{ dict "environments" (dict (required "infraEnvironment is required with infra" .Values.infraEnvironment) (dict "kubernetes" (dict "url" "https://kubernetes.default.svc" "tokenFile" "/var/run/infra/token" "caFile" "/var/run/infra/ca.crt"))) | toJson | quote }}
+{{- end }}

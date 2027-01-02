@@ -1,5 +1,6 @@
-# The reviewed directions of the servers (../network-policy.yaml), then the embedding server only this profile has.
+# The reviewed directions of the servers (../network-policy.yaml), then what only a profile of this chart needs.
 {{ .Files.Get "network-policy.yaml" }}
+{{- if hasPrefix "http://embeddings.indexer.svc" .Values.embeddings.url }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -20,3 +21,60 @@ spec:
               app.kubernetes.io/name: embeddings
       ports:
         - {protocol: TCP, port: 8080}
+{{- end }}
+{{- with .Values.egress.cidrs }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-search-models
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-search
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- range . }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: {{ int $.Values.egress.port }}}
+{{- end }}
+{{- if has "infra" .Values.servers }}
+---
+# No client is configured, so nothing reaches infra; the API server cannot be selected by address in Cilium.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-infra-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-infra
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # Signing keys for the token check.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keycloak
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {protocol: TCP, port: 8080}
+    - ports:
+        - {protocol: TCP, port: 6443}
+{{- end }}
