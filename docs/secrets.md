@@ -108,7 +108,7 @@
 | --- | --- | --- | --- | --- | --- |
 | L1 | Ключ розпечатування OpenBao | `scripts/local/keys.sh` | Файл у `.local/` | До видалення `.local/` | Реалізовано: 003/T005; на живому кластері не перевірено |
 | L2 | Початкові паролі сервісів і тестових облікових записів; `make local` показує тестові | `scripts/local/bootstrap-secrets.sh` | OpenBao; не в `clusters/local/users.yaml` | Не визначено | План: 003/T001, T009 |
-| L3 | Ключ підпису образів розробника; дозволений лише профілю `local` | `make dev`, один раз | `.local/` | До видалення `.local/` | План: 002/T017, T023 |
+| L3 | Ключ підпису образів розробника; дозволений лише профілю `local` | `make dev`, один раз | `.local/` | До видалення `.local/` | Code: [dev.sh](../scripts/local/dev.sh), 002/T017, T023 |
 | L4 | Тимчасовий ключ підпису профілю `ci` | `scripts/ci/image.sh` | Лише запуск CI | Один запуск | План: 002/T015, T023 |
 | L5 | SeaweedFS S3 keys (administrator, writer with `s3:PutObject` only, reader) and the gRPC certificate | `scripts/local/s3.sh` | `.local/cache/<cache>/s3/`, outside Git | Until `make local-purge`, which removes them with the data; the next start creates new ones | Code: [s3.sh](../scripts/local/s3.sh), 004/T002 |
 | L6 | Локальні Git-сховище та реєстр; паролів немає. Обидва читаються з мережі кластера без автентифікації. Git із мережі лише читається. У реєстр пише окремий контейнер: його порт опубліковано на 127.0.0.1, але писати може й будь-який контейнер із типової мережі Docker `bridge` | Немає секрету | Не зберігається | Не застосовується | 002/T005, T006 |

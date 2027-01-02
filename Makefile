@@ -160,6 +160,7 @@ demo: local
 # Logic of the live sign-in and search step against stub servers.
 test-chat-demo:
 	python3 -B tests/e2e/chat_demo_test.py
+	python3 -B tests/e2e/demo_script_test.py
 
 # The part of make demo that needs no cluster: Go, Python and openssl.
 test-demo-chat:
@@ -500,6 +501,7 @@ test-schedule:
 
 # Downloads the chart from GitHub releases; AIP_LIVE=1 adds KWOK checks on the local cluster.
 test-nodes:
+	python3 -B tests/scaling/nodes_live_test.py
 	tests/scaling/nodes_test.sh
 
 # Needs helm on PATH.

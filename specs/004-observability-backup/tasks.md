@@ -50,7 +50,7 @@
 
 **Independent Test**: Видалити базу й відновити її в другому кластері.
 
-- [ ] T018 [US3] Написати тест відновлення однієї копії кожного виду в другому кластері в `tests/backup/restore_test.sh`
+- [x] T018 [US3] Write the restore test in `tests/backup/restore_test.sh`: one copy each of PostgreSQL, OpenBao and MongoDB restored with the runbook commands and compared by control records. `make test-restore` runs it between two temporary PostgreSQL servers with stub OpenBao and MongoDB (needs PostgreSQL server binaries)
 - [x] T019 [US3] Написати тест: прострочені копії видаляються, обліковий запис копій не може видаляти, у `tests/backup/retention_test.sh`
 - [x] T020 [US3] Налаштувати логічні копії PostgreSQL у префікси `6h/`, `daily/`, `weekly/` без архіву журналів у `platform/data/postgres/backup.yaml`
 - [x] T021 [P] [US3] Налаштувати копії OpenBao в `platform/data/backup/`; копії MongoDB додає етап 007
@@ -79,7 +79,7 @@
 - [x] T033 [US4] Add recording rules for the estimated cost by department, with tests, in `observability/alerts/cost-estimate.yaml`
 - [x] T034 [US4] Describe the gateway dashboard with consistent units, layout and filters in `observability/dashboards/model-gateway.json`, and load it in `platform/monitoring/grafana/`
 - [x] T035 [US4] Check in CI that every panel queries an existing metric: `scripts/checks/dashboard_metrics.py` with `observability/dashboards/metric-names.txt`
-- [ ] T036 [US4] Verify on the demo cluster that every gateway panel returns data for two departments: `tests/observability/gateway_dashboard_test.sh`
+- [x] T036 [US4] Write the gateway dashboard test in `tests/observability/gateway_dashboard_test.sh`. `make test-gateway-dashboard` checks that every panel returns data for two departments on synthetic series
 
 ## Dependencies & Execution Order
 

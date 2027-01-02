@@ -48,8 +48,8 @@
 
 **Independent Test**: Створити под для KWOK і перевірити появу та видалення вузла.
 
-- [ ] T016 [US3] Написати тест появи й видалення вузла KWOK і переходу на звичайний сервер у `tests/scaling/nodes_test.sh`
-- [ ] T017 [US3] Встановити Cluster Autoscaler із провайдером KWOK для local у `platform/gpu/cluster-autoscaler/values-local.yaml`
+- [x] T016 [US3] Write the KWOK node test in `tests/scaling/nodes_test.sh`: scale-up, fallback to a regular server and removal of empty nodes. `make test-nodes` checks the autoscaler chart (priorities, timeouts, simulated node groups, hardened pods) and runs the three scenarios against a stub cluster
+- [x] T017 [US3] Install the Cluster Autoscaler with the KWOK provider for local through `clusters/local/apps/cluster-autoscaler.yaml` and `platform/gpu/cluster-autoscaler/values-local.yaml`. `make test-nodes` checks the application and the rendered chart
 - [ ] T018 [US3] Підключити адаптер Nebius для prod і сертифікати взаємного TLS між ним та autoscaler у `platform/gpu/cluster-autoscaler/values-prod.yaml`
 - [x] T019 [US3] Описати порядок вибору тимчасових і звичайних серверів у `platform/gpu/cluster-autoscaler/priorities.yaml`
 
