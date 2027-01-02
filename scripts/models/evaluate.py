@@ -184,31 +184,33 @@ def isolate(deployment, record, current_name):
 
 
 class Cluster(rollback.Cluster):
-    PATHS = {"Deployment": f"/apis/apps/v1/namespaces/{NAMESPACE}/deployments", "Service": f"/api/v1/namespaces/{NAMESPACE}/services",
-             "NetworkPolicy": f"/apis/networking.k8s.io/v1/namespaces/{NAMESPACE}/networkpolicies"}
+    def __init__(self, namespace=NAMESPACE):
+        self.namespace = namespace
+        self.paths = {"Deployment": f"/apis/apps/v1/namespaces/{namespace}/deployments", "Service": f"/api/v1/namespaces/{namespace}/services",
+                      "NetworkPolicy": f"/apis/networking.k8s.io/v1/namespaces/{namespace}/networkpolicies"}
 
     def create(self, obj):
-        self._call(self.PATHS[obj["kind"]], "POST", obj)
+        self._call(self.paths[obj["kind"]], "POST", obj)
 
     def delete(self, kind, name):
         try:
-            self._call(f"{self.PATHS[kind]}/{name}?propagationPolicy=Background", "DELETE")
+            self._call(f"{self.paths[kind]}/{name}?propagationPolicy=Background", "DELETE")
         except urllib.error.HTTPError as error:
             if error.code != 404:
                 raise
 
     def ready(self, name):
-        return self._call(f"{self.PATHS['Deployment']}/{name}", "GET").get("status", {}).get("readyReplicas", 0) >= 1
+        return self._call(f"{self.paths['Deployment']}/{name}", "GET").get("status", {}).get("readyReplicas", 0) >= 1
 
     def url(self, name):
-        return f"http://{name}.{NAMESPACE}.svc.cluster.local:8000"
+        return f"http://{name}.{self.namespace}.svc.cluster.local:8000"
 
 
-def remove(cluster, names, sleep):
-    """Deletes every object of the candidates; one failure does not keep the others."""
+def remove(cluster, names, sleep, kinds=("Deployment", "Service", "NetworkPolicy")):
+    """Deletes every object of the names; one failure does not keep the others."""
     failed = None
     for name in names:
-        for kind in ("Deployment", "Service", "NetworkPolicy"):
+        for kind in kinds:
             for attempt in range(3):
                 try:
                     cluster.delete(kind, name)
@@ -231,7 +233,7 @@ def wait_ready(cluster, name, timeout, sleep):
         except rollback.API_ERRORS:
             pass
         if time.monotonic() >= deadline:
-            raise Rejected("the candidate did not become ready")
+            raise Rejected(f"{name} did not become ready")
         sleep(10)
 
 
@@ -298,6 +300,13 @@ def run_evaluation(files, cluster, env, directory, timeout, sleep):
         remove(cluster, [name], sleep)
 
 
+def stop(number, frame):
+    """Argo stops a step with SIGTERM; exiting through Python still runs the removal."""
+    # A second signal must not cut the removal short.
+    signal.signal(number, signal.SIG_IGN)
+    sys.exit(2)
+
+
 def evaluate(data, cluster, env, timeout=3600, sleep=time.sleep):
     try:
         # A run that was killed could not remove its candidate.
@@ -316,8 +325,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=pathlib.Path, help="directory of candidate data files")
     args = parser.parse_args()
-    # Argo stops a step with SIGTERM; exiting through Python still removes the candidate.
-    signal.signal(signal.SIGTERM, lambda number, frame: sys.exit(2))
+    signal.signal(signal.SIGTERM, stop)
     return evaluate(args.data, Cluster(), dict(os.environ))
 
 

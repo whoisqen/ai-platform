@@ -59,6 +59,8 @@ Only enumerated reason codes (`judge.REASONS`) leave the judge. Anything else in
 
 `judge.simulated` is a scripted judge for local runs and tests. It checks the process, not quality. The accuracy of a real judge is not measured yet.
 
+`scripts/models/judge_server.py <manifest> -- <command>` runs the judge only for a test run: it creates the Deployment and Service `model-judge` of the manifest in `model-tests`, waits until they are ready, runs the command with `JUDGE_URL` set to them and removes both. It returns the command's exit code, or 2 when the judge or the command cannot start. Runs in the namespace must not overlap, since a run first removes any `model-judge` it finds.
+
 ## Judge calibration
 
 `calibration/answers.json` holds 50 answers to `contains` questions of the knowledge sets: good, subtly wrong, partial and hallucinated ones, each with the retrieved passages and a yes/no label per criterion. **The labels were written by Claude, not by a human** (`labeler` in the file). Agreement with them is not the agreement with human assessment that SC-007 asks for. A person has to review or replace the labels before the result counts.

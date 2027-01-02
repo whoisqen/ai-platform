@@ -8,6 +8,8 @@ import json
 import os
 import pathlib
 import shutil
+import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -20,6 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "models"))
 sys.path.insert(0, str(ROOT / "tests" / "quality"))
 import evaluate  # noqa: E402
+import judge_server  # noqa: E402
 import premerge  # noqa: E402
 import retrieval  # noqa: E402
 import run  # noqa: E402
@@ -482,6 +485,119 @@ class EvaluationClusterTest(unittest.TestCase):
         with mock.patch.object(cluster, "_call", return_value={"status": {}}):
             self.assertFalse(cluster.ready("x"))
         self.assertEqual(cluster.url("x"), "http://x.models.svc.cluster.local:8000")
+
+
+JUDGE = """apiVersion: apps/v1
+kind: Deployment
+metadata: {name: model-judge, namespace: model-tests}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: model-judge, namespace: model-tests}
+"""
+
+
+class JudgeServerTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = pathlib.Path(directory.name)
+        self.manifest = self.directory / "judge.yaml"
+        self.manifest.write_text(JUDGE, encoding="utf-8")
+        self.marker = self.directory / "marker"
+        self.cluster = FakeCluster("http://unused")
+
+    def run_judge(self, script="exit 0", command=None, timeout=60):
+        with contextlib.redirect_stderr(io.StringIO()):
+            return judge_server.run(self.manifest, command or ["sh", "-c", script], self.cluster, timeout=timeout, sleep=lambda _: None)
+
+    def assert_removed(self):
+        self.assertEqual(self.cluster.objects, {})
+        self.assertEqual(self.cluster.log[-2:], [("delete", "Deployment", "model-judge"), ("delete", "Service", "model-judge")])
+
+    def test_the_command_runs_while_the_judge_exists_and_its_code_is_returned(self):
+        seen = {}
+        self.cluster.ready = lambda name: seen.update(self.cluster.objects) or True
+        for code in (0, 1, 7):
+            self.assertEqual(self.run_judge(f'printf %s "$JUDGE_URL" >"{self.marker}"; exit {code}'), code)
+            self.assertEqual(self.marker.read_text(), "http://model-judge.model-tests.svc:8000")
+            self.assert_removed()
+        self.assertEqual(sorted(seen), [("Deployment", "model-judge"), ("Service", "model-judge")])
+
+    def test_leftovers_of_a_killed_run_are_removed_first(self):
+        self.cluster.objects["Deployment", "model-judge"] = {}
+        self.assertEqual(self.run_judge(), 0)
+        self.assertEqual([action for action, *_ in self.cluster.log], ["delete"] * 2 + ["create"] * 2 + ["delete"] * 2)
+
+    def test_a_judge_that_cannot_start_is_neither_passed_nor_blocked(self):
+        for ready, refuse in ((False, None), (True, "Deployment"), (True, "Service")):
+            with self.subTest(ready=ready, refuse=refuse):
+                self.cluster = FakeCluster("http://unused", ready=ready, refuse=refuse)
+                self.assertEqual(self.run_judge(f'touch "{self.marker}"', timeout=0), 2)
+                self.assertFalse(self.marker.exists())
+                self.assert_removed()
+
+    def test_a_command_that_cannot_run_or_is_killed_is_an_error(self):
+        for command in (["/nonexistent"], ["sh", "-c", "kill -KILL $$"]):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_judge(command=command), 2)
+                self.assert_removed()
+
+    def test_a_failed_removal_is_not_a_verdict(self):
+        delete = self.cluster.delete
+
+        def broken(kind, name):
+            if self.cluster.objects:
+                raise OSError("no")
+            delete(kind, name)
+
+        self.cluster.delete = broken
+        self.assertEqual(self.run_judge(), 2)
+
+    def test_only_the_judge_may_be_in_the_manifest(self):
+        for text in (JUDGE.replace("name: model-judge", "name: other"), JUDGE.replace("namespace: model-tests", "namespace: models"),
+                     JUDGE.replace("kind: Service", "kind: Secret"), JUDGE.split("---")[0], JUDGE + "---\n" + JUDGE, "a: [", "- a"):
+            with self.subTest(text=text[:60]):
+                self.manifest.write_text(text, encoding="utf-8")
+                self.assertEqual(self.run_judge(), 2)
+                self.assertNotIn("create", [action for action, *_ in self.cluster.log])
+        self.manifest.unlink()
+        self.assertEqual(self.run_judge(), 2)
+
+    def test_a_stop_signal_lets_the_command_clean_up_and_removes_the_judge(self):
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        signal.signal(signal.SIGTERM, evaluate.stop)
+        script = f"""trap 'sleep 0.2; touch "{self.marker}"; exit 0' TERM; kill -TERM $PPID; sleep 10 & wait"""
+        with self.assertRaises(SystemExit) as stopped:
+            self.run_judge(script)
+        self.assertEqual(stopped.exception.code, 2)
+        self.assertTrue(self.marker.exists())
+        self.assert_removed()
+        # a second signal must not cut the removal short
+        self.assertEqual(signal.getsignal(signal.SIGTERM), signal.SIG_IGN)
+
+    def test_the_command_line(self):
+        with mock.patch.object(evaluate, "Cluster", return_value=self.cluster) as cluster, mock.patch("signal.signal") as handler:
+            self.assertEqual(judge_server.main([str(self.manifest), "--", "sh", "-c", "exit 1"]), 1)
+            cluster.assert_called_once_with("model-tests")
+            handler.assert_called_once_with(signal.SIGTERM, evaluate.stop)
+            with contextlib.redirect_stderr(io.StringIO()):
+                for argv in ([], [str(self.manifest)], [str(self.manifest), "--"], [str(self.manifest), "true"]):
+                    self.assertEqual(judge_server.main(argv), 2)
+
+    def test_a_missing_dependency_is_not_a_verdict(self):
+        command = [sys.executable, "-S", "-B", str(ROOT / "scripts" / "models" / "judge_server.py"), str(self.manifest), "--", "true"]
+        done = subprocess.run(command, env={"PATH": os.environ["PATH"]}, capture_output=True, check=False)
+        self.assertEqual(done.returncode, 2, done.stderr)
+
+    def test_the_judge_objects_live_in_its_namespace(self):
+        cluster = evaluate.Cluster("model-tests")
+        with mock.patch.object(cluster, "_call") as call:
+            cluster.create({"kind": "Deployment", "metadata": {"name": "model-judge"}})
+            cluster.delete("Service", "model-judge")
+        self.assertEqual([c.args[0] for c in call.call_args_list],
+                         ["/apis/apps/v1/namespaces/model-tests/deployments",
+                          "/api/v1/namespaces/model-tests/services/model-judge?propagationPolicy=Background"])
 
 
 class ManifestTest(unittest.TestCase):

@@ -454,6 +454,7 @@ test-quality:
 	$(QUALITY_VENV)/bin/python -B tests/quality/sets_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/calibrate_test.py
 	$(QUALITY_VENV)/bin/python -B tests/quality/retrieval_test.py
+	$(QUALITY_VENV)/bin/python -B tests/quality/assistant_test.py
 
 test-release:
 	python3 -m venv $(RELEASE_VENV)
