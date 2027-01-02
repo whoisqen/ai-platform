@@ -1,0 +1,5 @@
+apiVersion: v2
+name: audit-archive
+description: Daily job that archives the coding agent action log to S3 and deletes old archives (007 T050).
+type: application
+version: 0.1.0

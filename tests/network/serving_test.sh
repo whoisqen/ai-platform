@@ -111,8 +111,9 @@ for path in sorted(WORK.glob("model-*.yaml")):
     name = path.stem.removeprefix("model-")
     spec, _ = model_policy(load(path))
     values = yaml.safe_load((WORK / f"{name}.values").read_text())
-    # The chart adds Prometheus when the replicas follow the request queue.
-    scraped = {FROM_PROMETHEUS} if values.get("autoscaling", {}).get("enabled") else set()
+    # Prometheus scrapes the prod vLLM servers; the chart also adds it when the replicas follow the request queue.
+    vllm = name in ("deepseek", "qwen-closed", "qwen-shared")
+    scraped = {FROM_PROMETHEUS} if vllm or values.get("autoscaling", {}).get("enabled") else set()
     opens(name, spec, "ingress", "models", {FROM_GATEWAY} | scraped)
     opens(name, spec, "egress", "models", set())
 

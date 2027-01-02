@@ -14,7 +14,7 @@
 
 - [x] T002 Реалізувати спільну перевірку токена у `apps/mcp-servers/internal/auth/` й окрему програму для кожного сервера у `apps/mcp-servers/cmd/{search,graph,actions,calc,infra}/main.go`
 - [x] T003 Додати образи `indexer` і `mcp-servers` у пайплайн збірки
-- [ ] T004 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/assistants_test.sh`
+- [x] T004 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/assistants_test.sh`
 
 ## Phase 3: User Story 1 - Чат відділу (P1)
 
@@ -54,7 +54,7 @@
 **Independent Test**: Змінити документ, перебудувати індекс і безперервно надсилати запити.
 
 - [x] T021 [US3] Написати тест оновлення й перемикання без простою в `tests/knowledge/index_test.py`
-- [ ] T022 [US3] Реалізувати версії індексу, контрольні питання перед перемиканням і вранці, відкат протягом 7 днів у `apps/indexer/internal/versions/`
+- [x] T022 [US3] Реалізувати версії індексу, контрольні питання перед перемиканням і вранці, відкат протягом 7 днів у `apps/indexer/internal/versions/`
 - [x] T023 [P] [US3] Реалізувати конектори Confluence, Jira, CRM і helpdesk на записаних відповідях у `apps/indexer/internal/connectors/`
 - [x] T024 [US3] Додати щонічну звірку документів і прав у `apps/indexer/internal/reconcile/`
 - [x] T025 [US3] Додати алерти: затримка понад 15 хвилин, розбіжність понад 0,5%, у `observability/alerts/index.yaml`
@@ -108,13 +108,11 @@ Coding agent action log (FR-012 to FR-016). T047 comes first, then T048 to T050.
 
 - [ ] T043 Додати команду `make demo` зі сценарієм чату, прав і масштабування в `scripts/local/demo.sh`
 - [x] T044 [P] Описати додавання асистента в `docs/runbooks/add-assistant.md`
-- [ ] T045 Оновити виміри пам'яті й диска в `docs/local-resources.md`
 
 ## Phase 10: Перевірка на Nebius
 
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
-- [ ] T046 Перевірити 150 питань і повний набір витоків тим самим оцінювачем, що й випуск моделей (008: правила, пошук, суддя): `docs/verification/knowledge-quality.md`
 
 ## Dependencies & Execution Order
 

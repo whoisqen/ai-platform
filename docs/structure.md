@@ -204,6 +204,7 @@ ai-platform-config/
 │   │       ├── rbac.yaml                  # 006
 │   │       └── template.yaml              # 006
 │   ├── data/                              # 001 · бази, диски, копії
+│   │   ├── audit-archive/                 # 007 · daily archive job of the action log
 │   │   ├── backup/                        # 004
 │   │   ├── neo4j/                         # 007
 │   │   ├── postgres/                      # 003
@@ -274,6 +275,7 @@ ai-platform-config/
 │   │   ├── tracing.yaml                   # 008
 │   │   └── unique-keys.lua                # 005
 │   ├── indexer/                           # 007 · індексація документів і граф
+│   │   ├── chart/                         # 007 · local indexer, embeddings and database
 │   │   ├── cmd/                           # 007
 │   │   │   ├── main.go                    # 007
 │   │   │   ├── metrics.go                 # 007
@@ -290,6 +292,7 @@ ai-platform-config/
 │   │       ├── uploads/                   # 007
 │   │       └── versions/                  # 007
 │   ├── librechat/                         # 007 · чат
+│   │   ├── chart/                         # 007
 │   │   ├── feedback/                      # 008
 │   │   │   └── values.yaml                    # 008
 │   │   ├── assistants.yaml                # 007 · generated from assistants/
@@ -297,6 +300,7 @@ ai-platform-config/
 │   │   ├── config.yaml                    # 007
 │   │   └── render_assistants.py           # 007
 │   ├── mcp-servers/                       # 007 · інструменти для моделей
+│   │   ├── chart/                         # 007 · local search and calc
 │   │   ├── cmd/                           # 007
 │   │   │   ├── actions/                   # 007
 │   │   │   │   └── main.go                # 007
@@ -450,6 +454,9 @@ ai-platform-config/
 │   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
 │   │   ├── demo_scenario.py               # 007
+│   │   ├── chat-images.sh                 # 007
+│   │   ├── chat-secrets.sh                # 007
+│   │   ├── chat_secrets_test.sh           # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
 │   │   ├── down.sh                        # 001
@@ -461,6 +468,7 @@ ai-platform-config/
 │   │   ├── realm_test.sh                  # 003
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
+│   │   ├── s3_test.sh                     # 004
 │   │   ├── up.sh                          # 001
 │   │   └── up_test.sh                     # 002
 │   ├── models/                            # 008 · випуск моделей
@@ -483,6 +491,7 @@ ai-platform-config/
 │   │   ├── audit_test.py                  # 007
 │   │   └── safety_test.py                 # 007
 │   ├── backup/                            # 004
+│   │   ├── audit_archive_test.py          # 007
 │   │   ├── restore_mongo_test.sh          # 007
 │   │   ├── restore_test.sh                # 004
 │   │   └── retention_test.sh              # 004
@@ -510,6 +519,8 @@ ai-platform-config/
 │   │   ├── full_script_test.py            # 009
 │   │   └── full_test.sh                   # 009
 │   ├── e2e/                               # 002
+│   │   ├── chat_demo.py                   # 007 · live sign-in and department search
+│   │   ├── chat_demo_test.py              # 007 · stub test of chat_demo.py
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
 │   │   ├── access_log_test.py             # 004
@@ -542,7 +553,9 @@ ai-platform-config/
 │   │   ├── harness.py                     # 007 · shared fakes of the knowledge tests
 │   │   ├── graph_test.py                  # 007
 │   │   ├── index_test.py                  # 007
-│   │   └── leak_test.py                   # 007
+│   │   ├── leak_test.py                   # 007
+│   │   ├── local_profile_test.py          # 007
+│   │   └── local_search_test.py           # 007
 │   ├── load/                              # 009
 │   │   ├── README.md                      # 009
 │   │   ├── model.md                       # 009
@@ -651,7 +664,6 @@ ai-platform-config/
 │   ├── postmortem-template.md             # 004
 │   ├── secrets.md                         # 003
 │   ├── structure.md                       # 001
-│   ├── task-status.md                     # 009 · what each unticked task still needs
 │   └── threat-model.md                    # 003
 ├── .gitignore
 ├── .pre-commit-config.yaml

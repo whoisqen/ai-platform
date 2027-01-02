@@ -98,7 +98,7 @@ Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each vers
 
 ```sh
 indexer versions switch documents_v2  # refused if it answers fewer control questions than the current one
-indexer versions check                # morning run; fails if the current version got worse, changes nothing
+indexer versions check                # also run daily by the indexer, below; fails if the current version got worse, changes nothing
 indexer versions rollback             # within 7 days of the switch
 ```
 
@@ -110,10 +110,14 @@ After `switch` or `rollback`, set an unused `indexRevision` for the gateway's [s
 | --- | --- |
 | `VERSIONS_QUESTIONS` | JSON list of `{"question", "groups", "source", "path"}`, required |
 | `QDRANT_ALIAS` | Default `documents` |
-| `DATABASE_URL` | Where the last switch is recorded; the same value for all three commands |
+| `VERSIONS_DATABASE_URL`, `DATABASE_URL` | Where the last switch is recorded, the first when set; the same database for all three commands |
 | `QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | As for the indexer; the model name is read from the collection |
 
-A question is answered when its document is among the first 5 results of the hybrid query, without the reranker. Search embeds with its own configured model, so a new model also needs search reconfigured; until then it finds the new version by words only. Not done: the CronJob for the morning check and a chart for a second indexer.
+A question is answered when its document is among the first 5 results of the hybrid query, without the reranker. Search embeds with its own configured model, so a new model also needs search reconfigured; until then it finds the new version by words only.
+
+**Morning check.** An indexer with `VERSIONS_QUESTIONS` set runs `check` every day at 05:00 UTC and logs `morning check failed` or `morning check passed`; it changes nothing. Set it on one indexer only. It uses `QDRANT_ALIAS` and the `QDRANT_*` and `EMBEDDINGS_*` settings of that indexer. The records of switches are read from `VERSIONS_DATABASE_URL`, by default `DATABASE_URL`; `switch` and `rollback` must use the same database. Before the first `switch` the check fails, as there is nothing to compare with. No alert reads the log line yet.
+
+Not done: a chart for the indexer or for a second one.
 
 ## Graph of links (T029)
 
@@ -140,7 +144,7 @@ With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minut
 
 ## Network
 
-`network-policy.yaml` (namespace `indexer`, label `app.kubernetes.io/name: indexer`) allows only DNS, Qdrant and Neo4j, and no ingress. No chart applies it yet. PostgreSQL, the embedding model, Git sources and the metrics scrape are closed until they have a deployment or an address.
+`network-policy.yaml` (namespace `indexer`, label `app.kubernetes.io/name: indexer`) allows only DNS, Qdrant and Neo4j, and no ingress. The local chart applies it and adds PostgreSQL and the embedding server; Git sources and the metrics scrape stay closed.
 
 ## Not done yet
 
@@ -166,3 +170,9 @@ apps/indexer/smoke_test.sh indexer:dev
 make test-indexer           # fakes for Qdrant and the model, no Docker
 make test-indexer-postgres  # queue, cache and file names against PostgreSQL in a throwaway container
 ```
+
+## Local chart
+
+`chart/` is installed only in `local`: one indexer, a CPU embedding server (the `local-model` image), and a CloudNativePG database in namespace `postgres`. The sources are the demo documents, `support` open to group `support` and `sales` to group `sales`. Backups of this database are not configured.
+
+Images come from the local registry; their tags are a hash of the build inputs (`scripts/local/chat-images.sh tag indexer`). After a code change, update the tag in `chart/values.yaml`; `make test-local-profile` fails until then. `make test-local-search` runs the indexer and the search server against real Qdrant and PostgreSQL with a stand-in model and issuer.
