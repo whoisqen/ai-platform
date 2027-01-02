@@ -764,3 +764,11 @@ test-admin-access:
 # Offline: restore-check.sh with stub tools and the weekly workflow; the restore itself is 004 T018.
 test-restore-check:
 	bash tests/ci/restore_check_test.sh
+
+MODEL_REPORT_VENV := .local/venv-model-report
+
+# Runs the steps of models.yml with stub tools; needs jq.
+test-model-report:
+	python3 -m venv $(MODEL_REPORT_VENV)
+	$(MODEL_REPORT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(MODEL_REPORT_VENV)/bin/python -B tests/ci/model_report_test.py

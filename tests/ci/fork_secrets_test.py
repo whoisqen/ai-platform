@@ -25,6 +25,14 @@ def skips_pull_requests(condition):
     return any(part.strip() == "github.event_name != 'pull_request'" for part in condition.split("&&"))
 
 
+def skips_forks(condition):
+    condition = str(condition).removeprefix("${{").removesuffix("}}")
+    if "||" in condition:
+        return False
+    same_repository = "github.event.pull_request.head.repo.full_name == github.repository"
+    return any(part.strip() == same_repository for part in condition.split("&&"))
+
+
 def github_hosted(job):
     runner = job.get("runs-on")
     if runner == "${{ matrix.runner }}":
@@ -88,7 +96,11 @@ def problems(directory):
                 continue
             where = f"{name}: job {job_id}:"
             permissions = job.get("permissions", workflow.get("permissions", inherited))
-            found += [f"{where} {problem}" for problem in permission_problems(permissions)]
+            denied = permission_problems(permissions)
+            # A job that forks skip may comment on the pull request of the repository's own branch.
+            if skips_forks(job.get("if", "")):
+                denied = [problem for problem in denied if problem != "pull-requests: write"]
+            found += [f"{where} {problem}" for problem in denied]
             found += [f"{where} secret {secret}" for secret in secret_names(job)]
             if job.get("secrets") == "inherit":
                 found.append(f"{where} secrets: inherit")
@@ -113,8 +125,10 @@ BAD = {
     "condition-with-or.yml": "packages: write",
     "secrets-inherit.yml": "inherit",
     "calls-write.yml": "id-token: write",
+    "fork-gated-with-or.yml": "pull-requests: write",
+    "fork-gated-contents.yml": "contents: write",
 }
-GOOD = ("gated.yml", "token-only.yml")
+GOOD = ("gated.yml", "token-only.yml", "fork-gated-comment.yml")
 
 
 class SampleTest(unittest.TestCase):
@@ -123,6 +137,11 @@ class SampleTest(unittest.TestCase):
         for name, rule in BAD.items():
             with self.subTest(name):
                 self.assertTrue(any(p.startswith(f"{name}:") and rule in p for p in found), found)
+
+    def test_a_fork_gate_allows_nothing_but_pull_request_comments(self):
+        found = [p for p in problems(SAMPLES) if p.startswith("fork-gated-contents.yml:")]
+        self.assertTrue(any("CLOUD_KEY" in p for p in found), found)
+        self.assertFalse(any("pull-requests" in p for p in found), found)
 
     def test_allowed_samples_are_not_reported(self):
         found = problems(SAMPLES)
