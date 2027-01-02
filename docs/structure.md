@@ -363,6 +363,7 @@ ai-platform-config/
 │   ├── chart/                             # 005
 │   │   ├── Chart.yaml                     # 005
 │   │   ├── values.yaml                    # 005
+│   │   ├── values-prod.yaml               # 006
 │   │   ├── files/                         # 006
 │   │   │   └── warmup.py                  # 006 · symlink to ../../warmup/warmup.py
 │   │   └── templates/                     # 005
@@ -372,6 +373,7 @@ ai-platform-config/
 │   │       └── scaledobject.yaml          # 006
 │   ├── warmup/                            # 006
 │   │   ├── README.md                      # 006
+│   │   ├── prod/                          # 006 · warm-up values of the prod records
 │   │   ├── render.py                      # 006 · department prompts for the warm-up
 │   │   └── warmup.py                      # 006
 │   ├── weights/                           # 005
