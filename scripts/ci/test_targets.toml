@@ -285,6 +285,12 @@ paths = [
     "**",
 ]
 
+[targets.test-log-collector]
+shard = 1
+paths = [
+    "**",
+]
+
 [targets.test-loki-scrape]
 shard = 4
 paths = [

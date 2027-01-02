@@ -104,7 +104,7 @@ jobs:
 
   charts:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       # only the tools from install_args, the rest of mise.toml is not installed on demand
       MISE_AUTO_INSTALL: "false"
@@ -126,18 +126,18 @@ jobs:
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
           install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform cosign node k6
 
-      # Docker only; the Envoy image is pulled by digest from Docker Hub, so only when the gateway or its filter test changes
-      - name: Verify repeated key filter
+      # Docker only; images are pulled by digest, so only when the gateway, its router or their tests change
+      - name: Verify gateway filters and runtime
         env:
           BEFORE: ${{ github.event.before }}
         run: |
           base=HEAD^1
           if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
           changed=0
-          git diff --quiet "$base" HEAD -- apps/gateway tests/gateway Makefile .github/workflows/checks.yml || changed=$?
+          git diff --quiet "$base" HEAD -- apps/gateway tests/gateway platform/network/agent-router scripts/ci/requirements.txt Makefile mise.toml mise.lock .github/workflows/checks.yml || changed=$?
           case "$changed" in
-            0) echo "gateway and its filter tests unchanged, check skipped" ;;
-            1) make test-gateway-unique-keys ;;
+            0) echo "gateway and its Docker tests unchanged, check skipped" ;;
+            1) make test-gateway-unique-keys test-gateway-file-limits test-gateway-runtime ;;
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
@@ -334,6 +334,21 @@ jobs:
             0) echo "gateway, Cilium, image policy, up.sh and tool versions unchanged, check skipped" ;;
             1) make test-ingress ;;
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
+      # chart from langfuse.github.io, so only when Langfuse, its test, the policies or tool versions change
+      - name: Verify Langfuse chart
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- platform/monitoring/langfuse tests/observability/langfuse_test.sh policies observability/alerts/tests/requirements.txt mise.toml mise.lock || changed=$?
+          case "$changed" in
+            0) echo "Langfuse, the policies and the tools did not change, the check is skipped" ;;
+            1) make test-langfuse ;;
+            *) echo "git diff failed with code $changed" >&2; exit "$changed" ;;
           esac
 
       # Charts from helm.datadoghq.com, so only when the chart, its test, the policies or tool versions change.
