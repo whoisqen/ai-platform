@@ -1,0 +1,276 @@
+{{- if .Values.audit.enabled }}
+{{- $db := .Values.audit.database }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-audit
+  labels:
+    app.kubernetes.io/name: mcp-audit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-audit
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mcp-audit
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: collector
+          image: {{ .Values.image | quote }}
+          command: [/usr/local/bin/audit, collector]
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: MCP_OIDC_ISSUER, value: {{ .Values.oidc.issuer | quote }}}
+            - {name: MCP_OIDC_JWKS_URL, value: {{ .Values.oidc.jwksUrl | quote }}}
+            - {name: MCP_OIDC_AUDIENCE, value: {{ .Values.oidc.agentAudience | quote }}}
+            - {name: AUDIT_RELAY_SUBJECT, value: {{ required "audit.relaySubject is required" .Values.audit.relaySubject | quote }}}
+            - name: AUDIT_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: audit, key: database-url}
+          readinessProbe:
+            tcpSocket: {port: http}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-audit
+spec:
+  selector:
+    app.kubernetes.io/name: mcp-audit
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+# Schema, grants and the first partitions, run as the owner on every sync.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mcp-audit-migrate
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  # It fails until the database and its group roles exist.
+  backoffLimit: 8
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mcp-audit-migrate
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: {{ .Values.image | quote }}
+          command: [/usr/local/bin/audit, migrate]
+          env:
+            - name: AUDIT_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: audit-migrate, key: database-url}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $db.name }}
+  namespace: {{ $db.namespace }}
+  # Removing the release must not delete the action log.
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: 1
+  imageName: {{ $db.image | quote }}
+  enablePDB: false
+  # The operator creates the roles, so the owner needs no CREATEROLE.
+  managed:
+    roles:
+      - {name: audit_writer, ensure: present, login: false}
+      - {name: audit_archiver, ensure: present, login: false}
+      - name: audit_collector
+        ensure: present
+        login: true
+        inRoles: [audit_writer]
+        passwordSecret: {name: {{ $db.name }}-writer}
+      - name: audit_archive
+        ensure: present
+        login: true
+        inRoles: [audit_archiver]
+        passwordSecret: {name: {{ $db.name }}-archiver}
+  bootstrap:
+    initdb:
+      database: audit
+      owner: audit_owner
+      secret:
+        name: {{ $db.name }}
+  storage:
+    size: {{ $db.size }}
+  resources: {{- toYaml $db.resources | nindent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $db.name }}
+  namespace: {{ $db.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ $db.name }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+      ports:
+        - {protocol: TCP, port: 8000}
+        - {protocol: TCP, port: 5432}
+    - from:
+      {{- range $client := list "mcp-audit" "mcp-audit-migrate" "mcp-audit-archive" }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Release.Namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $client }}
+      {{- end }}
+      ports:
+        - {protocol: TCP, port: 5432}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # The API server port is not restricted by address: Cilium cannot select nodes with ipBlock.
+    - ports:
+        - {protocol: TCP, port: 6443}
+{{- range $client := list "mcp-audit" "mcp-audit-migrate" }}
+---
+# No ingress: the relay runs next to the agent, outside the cluster, and has no route yet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ ternary "mcp-audit-database" $client (eq $client "mcp-audit") }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $client }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    {{- if eq $client "mcp-audit" }}
+    # Signing keys for the token check.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keycloak
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {protocol: TCP, port: 8080}
+    {{- end }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $db.namespace }}
+          podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ $db.name }}
+      ports:
+        - {protocol: TCP, port: 5432}
+{{- end }}
+{{- if .Values.externalSecrets.enabled }}
+{{- range $login := list (dict "secret" $db.name "user" "audit_owner") (dict "secret" (printf "%s-writer" $db.name) "user" "audit_collector") (dict "secret" (printf "%s-archiver" $db.name) "user" "audit_archive") }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $login.secret }}
+  namespace: {{ $db.namespace }}
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: SecretStore
+    name: openbao
+  target:
+    name: {{ $login.secret }}
+    template:
+      type: kubernetes.io/basic-auth
+      data:
+        username: "{{ "{{ .username }}" }}"
+        password: "{{ "{{ .password }}" }}"
+  data:
+    - secretKey: username
+      remoteRef: {key: postgres/{{ $login.secret }}, property: username}
+    - secretKey: password
+      remoteRef: {key: postgres/{{ $login.secret }}, property: password}
+{{- end }}
+{{- range $client := list (dict "secret" "audit" "user" "audit_collector" "path" (printf "postgres/%s-writer" $db.name)) (dict "secret" "audit-migrate" "user" "audit_owner" "path" (printf "postgres/%s" $db.name)) }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $client.secret }}
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: SecretStore
+    name: openbao
+  target:
+    name: {{ $client.secret }}
+    template:
+      data:
+        database-url: {{ printf "postgres://%s:{{ .password | urlquery }}@%s-rw.%s.svc:5432/audit?sslmode=require" $client.user $db.name $db.namespace | quote }}
+  data:
+    - secretKey: password
+      remoteRef: {key: {{ $client.path }}, property: password}
+{{- end }}
+{{- end }}
+{{- end }}

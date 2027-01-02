@@ -172,6 +172,10 @@ class ProdMcpTest(Prod, unittest.TestCase):
     SECRETS = {
         ("mcp", "search"): {"qdrant-api-key": ("mcp/search", "qdrant-api-key")},
         ("mcp", "graph"): {"neo4j": ("neo4j/neo4j-auth", "auth")},
+        ("mcp", "audit"): {"password": ("postgres/audit-db-writer", "password")},
+        ("mcp", "audit-migrate"): {"password": ("postgres/audit-db", "password")},
+        **{("postgres", name): {k: (f"postgres/{name}", k) for k in ("username", "password")}
+           for name in ("audit-db", "audit-db-writer", "audit-db-archiver")},
     }
 
     @classmethod
@@ -181,7 +185,7 @@ class ProdMcpTest(Prod, unittest.TestCase):
     def test_one_deployment_and_service_per_server_without_the_imitations(self):
         names = ["mcp-search", "mcp-calc", "mcp-graph", "mcp-infra"]
         for kind in ("Deployment", "Service"):
-            self.assertEqual([d["metadata"]["name"] for d in self.docs if d["kind"] == kind], names)
+            self.assertEqual([d["metadata"]["name"] for d in self.docs if d["kind"] == kind], ["mcp-audit", *names])
 
     def test_each_server_accepts_the_tokens_of_its_client(self):
         issuer = "https://sso.example.test/realms/platform"
@@ -220,6 +224,42 @@ class ProdMcpTest(Prod, unittest.TestCase):
         self.assertEqual(config, {"environments": {"prod": {"kubernetes": {
             "url": "https://kubernetes.default.svc", "tokenFile": "/var/run/infra/token", "caFile": "/var/run/infra/ca.crt"}}}})
         self.assertEqual(env(self.docs, "mcp-infra")["MCP_INFRA_CONFIG"]["value"], "/config/infra.json")
+
+    def test_the_collector_writes_and_a_job_of_the_owner_migrates(self):
+        values = env(self.docs, "mcp-audit")
+        self.assertEqual(values["AUDIT_DATABASE_URL"]["valueFrom"]["secretKeyRef"], {"name": "audit", "key": "database-url"})
+        self.assertEqual(values["AUDIT_RELAY_SUBJECT"]["value"], "relay-subject-not-registered")
+        self.assertEqual(values["MCP_OIDC_AUDIENCE"]["value"], "agent-api")
+        self.assertEqual(pod(self.docs, "mcp-audit")["containers"][0]["command"], ["/usr/local/bin/audit", "collector"])
+        job = find(self.docs, "Job", "mcp-audit-migrate")
+        self.assertEqual(job["metadata"]["annotations"]["argocd.argoproj.io/hook"], "Sync")
+        (container,) = job["spec"]["template"]["spec"]["containers"]
+        self.assertEqual(container["command"], ["/usr/local/bin/audit", "migrate"])
+        self.assertEqual([e["valueFrom"]["secretKeyRef"]["name"] for e in container["env"]], ["audit-migrate"])
+        for name, user in (("audit", "audit_collector"), ("audit-migrate", "audit_owner")):
+            (secret,) = [d for d in self.docs if d["kind"] == "ExternalSecret" and d["spec"]["target"]["name"] == name]
+            self.assertEqual(secret["spec"]["target"]["template"]["data"], {"database-url":
+                f"postgres://{user}:{{{{ .password | urlquery }}}}@audit-db-rw.postgres.svc:5432/audit?sslmode=require"})
+
+    def test_the_database_has_separate_roles_and_is_kept(self):
+        cluster = find(self.docs, "Cluster", "audit-db")
+        self.assertEqual(cluster["metadata"]["namespace"], "postgres")
+        self.assertEqual(cluster["metadata"]["annotations"]["argocd.argoproj.io/sync-options"], "Prune=false,Delete=false")
+        self.assertEqual(cluster["spec"]["bootstrap"]["initdb"]["owner"], "audit_owner")
+        roles = {r["name"]: (r["login"], r.get("inRoles", []), r.get("passwordSecret", {}).get("name"))
+                 for r in cluster["spec"]["managed"]["roles"]}
+        self.assertEqual(roles, {
+            "audit_writer": (False, [], None), "audit_archiver": (False, [], None),
+            "audit_collector": (True, ["audit_writer"], "audit-db-writer"),
+            "audit_archive": (True, ["audit_archiver"], "audit-db-archiver"),
+        })
+
+    def test_only_the_audit_programs_and_the_operator_reach_the_database(self):
+        (rule,) = [r for r in find(self.docs, "NetworkPolicy", "audit-db")["spec"]["ingress"] if r["ports"] == [
+            {"protocol": "TCP", "port": 5432}]]
+        self.assertEqual([t["podSelector"]["matchLabels"]["app.kubernetes.io/name"] for t in rule["from"]],
+                         ["mcp-audit", "mcp-audit-migrate", "mcp-audit-archive"])
+        self.assertEqual(find(self.docs, "NetworkPolicy", "mcp-audit-database")["spec"]["ingress"], [])
 
     def test_infra_reaches_the_api_server_and_has_no_caller(self):
         spec = find(self.docs, "NetworkPolicy", "mcp-infra-api")["spec"]

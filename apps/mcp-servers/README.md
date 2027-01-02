@@ -222,3 +222,4 @@ Smoke-тест для кожної програми перевіряє кори�
 
 - `ExternalSecret` `search` reads `mcp/search` (`qdrant-api-key`, the read-only key), `graph` reads `neo4j/neo4j-auth`.
 - `mcp-infra` has its own ServiceAccount, bound to the ClusterRole `agent-read`, and a one-hour token. Its configuration names the environment `prod` with the Kubernetes API only.
+- With `audit.enabled` the chart adds the collector `mcp-audit`, the database `audit-db` in `postgres` and the Job `mcp-audit-migrate`. The operator creates `audit_writer`, `audit_archiver` and the logins `audit_collector` and `audit_archive`; the Job runs as the owner `audit_owner`. Their passwords are read from `postgres/audit-db`, `postgres/audit-db-writer` and `postgres/audit-db-archiver` (`username` as the role, `password`). The collector admits no traffic, and `relaySubject` is a placeholder.
