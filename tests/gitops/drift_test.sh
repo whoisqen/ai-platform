@@ -220,10 +220,21 @@ tag=df-$(sha256sum images/local-model/Dockerfile | cut -c1-12)
 grep -q "image: $registry_ip:5000/local-model:$tag\$" "$work/out/local-chat.yaml" ||
   fail "local-chat: the image must be $registry_ip:5000/local-model:$tag"
 
+# The chat demo also runs images of the local registry; their tags follow the sources (tests/knowledge/local_profile_test.py).
+for app in indexer mcp; do
+  if grep -E '^ *image: ' "$work/out/$app.yaml" | grep -vE "image: \"?$registry_ip:5000/(local-model:$tag|(indexer|mcp-servers|demo-data):src-[0-9a-f]{12})\"?$" |
+    grep -vE '@sha256:[0-9a-f]{64}"?$'; then
+    fail "$app: an image is neither from the local registry nor pinned by digest"
+  fi
+done
+
 # Every other demo pod passes the image policy.
 resources=()
 for file in "$work"/out/*.yaml; do
-  [[ $file == */local-chat.yaml ]] || resources+=(--resource "$file")
+  case ${file##*/} in
+    local-chat.yaml | indexer.yaml | mcp.yaml) ;;
+    *) resources+=(--resource "$file") ;;
+  esac
 done
 kyverno apply policies/images/public-images.yaml "${resources[@]}" >"$work/policy.log" 2>&1 ||
   fail "image rejected: $(cat "$work/policy.log")"
@@ -236,32 +247,4 @@ if [[ ${AIP_LIVE:-} != 1 ]]; then
   exit 0
 fi
 
-[[ -n ${KUBECONFIG:-} ]] || fail "set KUBECONFIG of the local cluster"
-[[ $(kubectl config current-context) == *@ai-platform-* ]] || fail "KUBECONFIG does not point to an ai-platform cluster"
-
-until_ok() { # seconds description command...
-  local deadline=$((SECONDS + $1)) what=$2
-  shift 2
-  until "$@"; do
-    ((SECONDS < deadline)) || fail "$what"
-    sleep 5
-  done
-}
-state() {
-  kubectl -n argocd get application "$1" -o jsonpath='{.status.sync.status}/{.status.health.status}' 2>/dev/null
-}
-is_ready() { [[ $(state "$1") == Synced/Healthy ]]; }
-replicas_are() { # namespace deployment count
-  [[ $(kubectl -n "$1" get deployment "$2" -o jsonpath='{.spec.replicas}') == "$3" ]]
-}
-
-for app in root "$apps"/*.yaml; do
-  app=$(basename "$app" .yaml)
-  until_ok 900 "$app: not Synced/Healthy, state $(state "$app" || true)" is_ready "$app"
-done
-
-# A manual change is reverted within 5 minutes (SC-002).
-kubectl -n example scale deployment/example --replicas=3
-until_ok 300 "the manual replica change was not reverted" replicas_are example example 1
-
-echo "PASS: drift on the live cluster"
+tests/gitops/drift_live.sh

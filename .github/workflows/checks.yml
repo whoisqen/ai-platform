@@ -50,6 +50,21 @@ jobs:
       - name: Run tests
         run: make checks-test
 
+      # Docker only; the Envoy image is pulled by digest from Docker Hub, so only when the gateway or its filter test changes
+      - name: Verify repeated key filter
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then base="$BEFORE"; fi
+          changed=0
+          git diff --quiet "$base" HEAD -- apps/gateway tests/gateway Makefile .github/workflows/checks.yml || changed=$?
+          case "$changed" in
+            0) echo "gateway and its filter tests unchanged, check skipped" ;;
+            1) make test-gateway-unique-keys ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
+          esac
+
       # мережа GHCR і Sigstore, тому лише коли змінено політики або версію kyverno
       - name: Verify policy signatures
         env:

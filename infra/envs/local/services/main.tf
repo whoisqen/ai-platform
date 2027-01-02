@@ -9,7 +9,7 @@ module "keycloak" {
   realm_name            = "platform"
   require_second_factor = false
   redirect_uris = {
-    chat        = ["http://localhost:3080/oauth/openid/callback"]
+    chat        = ["https://assistant.localhost:8443/oauth/openid/callback"]
     agent-api   = ["http://127.0.0.1:8765/callback"]
     argocd      = ["http://localhost:8081/auth/callback"]
     grafana     = ["http://localhost:3000/login/generic_oauth"]

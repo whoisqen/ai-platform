@@ -167,7 +167,8 @@ class DatabasesTest(unittest.TestCase):
         keycloak = self.load("security/keycloak/values.yaml")
         (entry,) = self.load("data/postgres/values-prod.yaml")["backup"]["databases"]
         self.assertEqual(entry["name"], keycloak["database"]["name"])
-        self.assertEqual(entry["secretName"], keycloak["secrets"]["database"])
+        # never the owner of the database: the dump logs in with its own role
+        self.assertNotEqual(entry["secretName"], keycloak["secrets"]["database"])
         template = (CHART.parents[1] / "security" / "keycloak" / "templates" / "database.yaml").read_text("utf-8")
         self.assertIn(f"database: {entry['database']}\n", template)
         self.assertLessEqual(len(f"{entry['name']}-backup-weekly"), 52)
@@ -182,6 +183,29 @@ class DatabasesTest(unittest.TestCase):
         keycloak = self.load("security/keycloak/values.yaml")
         (entry,) = self.load("data/postgres/values-prod.yaml")["backup"]["databases"]
         self.assertEqual(entry.get("image"), keycloak["database"]["image"])
+
+    def cluster(self, *values):
+        chart = REPO / "platform" / "security" / "keycloak"
+        command = ["helm", "template", "keycloak", str(chart), "--namespace", "keycloak"]
+        for name in values:
+            command += ["-f", str(chart / name)]
+        out = subprocess.run(command, capture_output=True, encoding="utf-8", check=True).stdout
+        (cluster,) = [d for d in yaml.safe_load_all(out) if d and d["kind"] == "Cluster"]
+        return cluster["spec"]
+
+    def test_the_keycloak_dump_logs_in_with_a_read_only_role(self):
+        (entry,) = self.load("data/postgres/values-prod.yaml")["backup"]["databases"]
+        (role,) = self.cluster("values-prod.yaml")["managed"]["roles"]
+        # exactly these keys: no superuser, createdb, createrole, replication or bypassrls
+        self.assertEqual(role, {
+            "name": "keycloak_backup", "ensure": "present", "login": True, "inRoles": ["pg_read_all_data"],
+            "passwordSecret": {"name": entry["secretName"]},
+        })
+
+    def test_profiles_without_backups_declare_no_backup_role(self):
+        for profile in ("local", "local-lite", "ci"):
+            with self.subTest(profile):
+                self.assertNotIn("managed", self.cluster(f"values-{profile}.yaml"))
 
     def test_the_keycloak_database_accepts_the_backup_pods(self):
         text = (REPO / "platform" / "security" / "keycloak" / "network-policy.yaml").read_text(encoding="utf-8")

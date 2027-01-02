@@ -59,7 +59,7 @@
 
 **Independent Test**: Вимкнути Keycloak і пройти інструкцію входу адміністратора.
 
-- [ ] T020 [US4] Перевірити в local вхід до API без Keycloak: `tests/access/admin_access_test.sh`
+- [x] T020 [US4] Перевірити в local вхід до API без Keycloak: `tests/access/admin_access_test.sh`
 - [x] T021 [US4] Описати сервер NetBird, його встановлення, правила й копію бази в S3 кожні 6 годин із самого сервера в `infra/modules/netbird/`
 - [x] T022 [US4] Додати змінну тимчасового доступу з однієї адреси зі строком дії в `infra/modules/network/`
 - [x] T023 [US4] Написати інструкцію входу без Keycloak і відновлення VPN у `docs/runbooks/admin-access.md`

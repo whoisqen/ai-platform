@@ -1,0 +1,4 @@
+apiVersion: v2
+name: indexer
+description: Indexer of the local chat demo with its embedding server and database (007 T016)
+version: 0.1.0

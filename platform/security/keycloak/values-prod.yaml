@@ -2,6 +2,11 @@
 hostname: https://sso.example.test
 hostnameAdmin: https://sso-admin.example.test
 
+# prod copies the database (platform/data/postgres/values-prod.yaml), so it has the role for the dump.
+database:
+  backupRole:
+    secret: keycloak-db-backup
+
 # Temporary service account for the one-time bootstrap apply (infra/envs/prod/keycloak-bootstrap).
 adminClient:
   id: bootstrap

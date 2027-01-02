@@ -74,6 +74,7 @@ apps/<назва>/
 ├── cmd/                  # точки входу
 ├── internal/             # код і модульні тести
 ├── chart/                # чарт сервісу
+├── network-policy.yaml   # directions of a service that has no chart yet
 ├── go.mod                # лише сервіси на Go
 ├── go.sum                # лише сервіси на Go
 ├── Dockerfile
@@ -270,8 +271,10 @@ ai-platform-config/
 │   │   ├── queue.yaml                     # 005
 │   │   ├── routes.yaml                    # 005
 │   │   ├── semantic-cache.yaml            # 005
-│   │   └── tracing.yaml                   # 008
+│   │   ├── tracing.yaml                   # 008
+│   │   └── unique-keys.lua                # 005
 │   ├── indexer/                           # 007 · індексація документів і граф
+│   │   ├── chart/                         # 007 · local indexer, embeddings and database
 │   │   ├── cmd/                           # 007
 │   │   │   ├── main.go                    # 007
 │   │   │   ├── metrics.go                 # 007
@@ -288,6 +291,7 @@ ai-platform-config/
 │   │       ├── uploads/                   # 007
 │   │       └── versions/                  # 007
 │   ├── librechat/                         # 007 · чат
+│   │   ├── chart/                         # 007
 │   │   ├── feedback/                      # 008
 │   │   │   └── values.yaml                    # 008
 │   │   ├── assistants.yaml                # 007 · generated from assistants/
@@ -295,6 +299,7 @@ ai-platform-config/
 │   │   ├── config.yaml                    # 007
 │   │   └── render_assistants.py           # 007
 │   ├── mcp-servers/                       # 007 · інструменти для моделей
+│   │   ├── chart/                         # 007 · local search and calc
 │   │   ├── cmd/                           # 007
 │   │   │   ├── actions/                   # 007
 │   │   │   │   └── main.go                # 007
@@ -425,6 +430,7 @@ ai-platform-config/
 │   ├── checks/                            # 001 · перевірки репозиторію
 │   │   ├── gpu-budget.py                  # 005
 │   │   ├── disaster_runbook_test.py       # 009
+│   │   ├── stage_summary_test.py          # 009
 │   │   ├── infra_policy.py                # 001
 │   │   ├── infra_policy.rego              # 001
 │   │   ├── infra_policy_test.py           # 001
@@ -447,6 +453,9 @@ ai-platform-config/
 │   │   ├── bootstrap_secrets_test.sh      # 003
 │   │   ├── demo.sh                        # 007
 │   │   ├── demo_scenario.py               # 007
+│   │   ├── chat-images.sh                 # 007
+│   │   ├── chat-secrets.sh                # 007
+│   │   ├── chat_secrets_test.sh           # 007
 │   │   ├── dev.sh                         # 002
 │   │   ├── doctor.sh                      # 001
 │   │   ├── down.sh                        # 001
@@ -507,6 +516,8 @@ ai-platform-config/
 │   │   ├── full_script_test.py            # 009
 │   │   └── full_test.sh                   # 009
 │   ├── e2e/                               # 002
+│   │   ├── chat_demo.py                   # 007 · live sign-in and department search
+│   │   ├── chat_demo_test.py              # 007 · stub test of chat_demo.py
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
 │   │   ├── access_log_test.py             # 004
@@ -514,10 +525,13 @@ ai-platform-config/
 │   │   ├── night_routes_test.py           # 006
 │   │   ├── fallback_test.py               # 005
 │   │   ├── reasoning_mode_test.py         # 005
+│   │   ├── unique_keys_test.py            # 005
 │   │   ├── render.py                      # 005
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
+│   │   ├── drift_live.sh                  # 002
+│   │   ├── drift_live_test.py             # 002
 │   │   ├── fake_gpu_test.py               # 005
 │   │   ├── example_app_test.sh            # 002
 │   │   ├── ingress_test.sh                # 002
@@ -536,7 +550,9 @@ ai-platform-config/
 │   │   ├── harness.py                     # 007 · shared fakes of the knowledge tests
 │   │   ├── graph_test.py                  # 007
 │   │   ├── index_test.py                  # 007
-│   │   └── leak_test.py                   # 007
+│   │   ├── leak_test.py                   # 007
+│   │   ├── local_profile_test.py          # 007
+│   │   └── local_search_test.py           # 007
 │   ├── load/                              # 009
 │   │   ├── README.md                      # 009
 │   │   ├── model.md                       # 009
@@ -646,6 +662,7 @@ ai-platform-config/
 │   ├── postmortem-template.md             # 004
 │   ├── secrets.md                         # 003
 │   ├── structure.md                       # 001
+│   ├── task-status.md                     # 009 · what each unticked task still needs
 │   └── threat-model.md                    # 003
 ├── .gitignore
 ├── .pre-commit-config.yaml

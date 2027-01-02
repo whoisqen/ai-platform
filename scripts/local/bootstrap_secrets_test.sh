@@ -33,7 +33,7 @@ case "$1 $2" in
   "create namespace") : >"$STUB/objects/namespace-$3" ;;
   "get pod") [[ -z ${STUB_NOT_READY:-} ]] && echo True ;;
   "get secret") [[ ! -e $STUB/objects/$ns.$3 ]] || echo "secret/$3" ;;
-  "get service") [[ $3 != argocd-server ]] || echo "service/$3" ;;
+  "get service") [[ $3 != argocd-server && $3 != keycloak && $3 != librechat ]] || echo "service/$3" ;;
   "create token") echo stub-jwt ;;
   "create -f")
     manifest=$(cat)
@@ -98,6 +98,9 @@ run summary >"$work/summary.log" 2>&1 || fail "summary failed: $(cat "$work/summ
 for user in "${users[@]}"; do grep -qw -- "$user" "$work/summary.log" || fail "summary does not list $user"; done
 grep -qF 'https://localhost:8081' "$work/summary.log" || fail "summary does not show the Argo CD address"
 grep -qF 'localhost:3000' "$work/summary.log" && fail "summary shows a service that is not installed"
+for url in https://keycloak.localhost:8443 https://assistant.localhost:8443; do
+  grep -qF "$url" "$work/summary.log" || fail "summary does not show $url"
+done
 grep -qF 'bootstrap-secrets.sh password' "$work/summary.log" || fail "summary does not say how to read a password"
 
 for file in "$work"/kv/*; do

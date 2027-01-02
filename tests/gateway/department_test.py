@@ -13,18 +13,23 @@ METRICS = gateway.REPO / "apps" / "gateway" / "metrics.yaml"
 ROUTER = gateway.REPO / "platform" / "network" / "agent-router" / "values.yaml"
 CLOSED = ["hr", "accounting", "management"]
 IGNORED = ["platform-admins", "gpu-operators"]
+UNIQUE_KEYS = gateway.REPO / "apps" / "gateway" / "unique-keys.lua"
 
 
 def policies(docs):
     return gateway.kind(docs, "EnvoyExtensionPolicy")
 
 
+def scripts(docs):
+    (policy,) = policies(docs)
+    return [script["inline"].strip() for script in policy["spec"]["lua"]]
+
+
 def department(docs, groups=None, client=None, provider="keycloak"):
     """Runs the rendered filter and returns every x-department value left on the request."""
-    (policy,) = policies(docs)
-    (script,) = policy["spec"]["lua"]
+    script, _ = scripts(docs)
     lua = LuaRuntime(unpack_returned_tuples=True)
-    lua.execute(script["inline"])
+    lua.execute(script)
     claims = None if groups is None else lua.table_from({provider: lua.table_from({"groups": lua.table_from(groups)})})
     run = lua.eval("""
         function(jwt, client)
@@ -60,10 +65,10 @@ class DepartmentTest(unittest.TestCase):
     def test_one_policy_holds_every_lua_script(self):
         # Envoy Gateway attaches one EnvoyExtensionPolicy per target; a second one is rejected as conflicted.
         limits = gateway.REPO / "apps" / "gateway" / "file-limits" / "values.yaml"
-        (policy,) = policies(gateway.render("-f", str(limits)))
-        first, second = [script["inline"] for script in policy["spec"]["lua"]]
+        first, second, third = scripts(gateway.render("-f", str(limits)))
         self.assertIn(HEADER, first)
-        self.assertEqual(second.strip(), yaml.safe_load(limits.read_text())["fileLimits"]["lua"].strip())
+        self.assertEqual(second, UNIQUE_KEYS.read_text().strip())
+        self.assertEqual(third, yaml.safe_load(limits.read_text())["fileLimits"]["lua"].strip())
 
     def test_department_is_the_verified_group(self):
         for group in gateway.GROUPS:
@@ -85,7 +90,20 @@ class DepartmentTest(unittest.TestCase):
             self.assertIn(HEADER, policy["spec"]["headers"]["earlyRequestHeaders"]["remove"])
 
     def test_no_department_without_a_token_check(self):
-        self.assertFalse(policies(gateway.local()))
+        self.assertNotIn(HEADER, "".join(scripts(gateway.local())))
+
+    def test_repeated_keys_are_refused_in_every_profile(self):
+        # 005 T023: the filter itself runs in tests/gateway/unique_keys_test.py.
+        script = UNIQUE_KEYS.read_text().strip()
+        self.assertEqual(scripts(self.docs)[1:], [script])
+        self.assertEqual(scripts(gateway.local()), [script])
+        (policy,) = policies(gateway.local())
+        self.assertEqual(policy["spec"]["targetRefs"], [{"group": "gateway.networking.k8s.io", "kind": "Gateway", "name": "models"}])
+
+    def test_the_canary_release_adds_no_second_policy(self):
+        # Its routes attach to the same Gateway, so the policy of the main release covers them.
+        canary = gateway.REPO / "apps" / "gateway" / "canary.yaml"
+        self.assertFalse(policies(gateway.render("-f", str(canary))))
 
     def test_header_does_not_select_a_route_or_grant_access(self):
         for rule in gateway.rules(self.docs):
