@@ -9,7 +9,7 @@
 Повний перелік для принципу I. Людина створює, отримує або переносить:
 
 - кореневі ключі й облікові записи: R1, R2, R3, R4, R6 (файловий ключ розпечатування);
-- облікові записи й ключі сервісів і зовнішніх систем: S7, S9 (секрети сервера NetBird), S11, S13, S17, S19, S22;
+- облікові записи й ключі сервісів і зовнішніх систем: S7, S9 (секрети сервера NetBird), S11, S13, S17, S19, S22, S26;
 - перенесення в OpenBao вже згенерованого значення: S8 (очікується), S23;
 - доступи CI та приватної конфігурації: C1, C2, C3, C4.
 
@@ -87,6 +87,7 @@
 | S20 | Ключ кешу відділу (`cache_salt`). Чи є він секретом, не визначено | Адміністратор; не визначено | Якщо секрет: OpenBao, а не `apps/gateway/cache-salt.yaml` | Раз на рік або після інциденту | Нове значення скидає кеш (очікується) | План: 005/T011, T023 |
 | S24 | `model-release-github` in `model-tests`: GitHub token of the pre-merge check, this repository only: commit statuses write; contents, pull requests and issues read | Administrator; a person in GitHub | `Secret` in `model-tests`; delivery not defined | Every 90 days or after an incident | New token in GitHub | Planned: [model release](model-release.md), 008/T028. Not created by code |
 | S25 | `model-release-github` in `model-release`: GitHub token of the automatic rollback, this repository only: contents and pull requests write. A separate token, never the one of S24; needs protection of `main` | Administrator; a person in GitHub | `Secret` in `model-release`; delivery not defined | Every 90 days or after an incident | New token in GitHub | Planned: [model release](model-release.md), 008/T014. Not created by code |
+| S26 | `keycloak-db-backup`: login of the read-only PostgreSQL role `keycloak_backup` that dumps the Keycloak database. Reads every table, signing keys included (S21) | Administrator; a person in `prod` | `Secret` in `postgres`; delivery from OpenBao not defined | Every 90 days or after an incident | A new password in the `Secret`; CloudNativePG applies it (expected) | Code: [keycloak](../platform/security/keycloak/README.md), 003/T013. Not run on a cluster |
 
 ## CI та приватна конфігурація
 
