@@ -82,6 +82,10 @@ datadog:
       doNotCheckTag: true
     env:
       - {name: DD_AGENT_TELEMETRY_ENABLED, value: "false"}
+    # The image starts as root; 100 is its dd-agent user (policies/pods/require-non-root.yaml).
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 100
     # Limits were not measured and must be checked on a live cluster.
     resources:
       requests: {cpu: 100m, memory: 256Mi}

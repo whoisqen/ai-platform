@@ -190,6 +190,17 @@ class WorkflowTest(unittest.TestCase):
         (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
         self.assertEqual(checkout["with"]["fetch-depth"], 0)
 
+    def test_the_administrator_login_is_checked_on_the_ci_cluster_without_keycloak(self):
+        workflow = yaml.safe_load((REPO / ".github" / "workflows" / "cluster-ci.yml").read_text(encoding="utf-8"))
+        (job,) = workflow["jobs"].values()
+        scripts = [step.get("run", "") for step in job["steps"]]
+        (step,) = [text for text in scripts if "tests/access/admin_access_test.sh" in text]
+        self.assertIn("AIP_LIVE=1", step)
+        self.assertIn("get namespace keycloak", step)
+        # the cluster has to exist and be in its final state
+        delivered = next(i for i, text in enumerate(scripts) if "scripts/ci/deploy.sh apply" in text)
+        self.assertGreater(scripts.index(step), delivered)
+
 
 if __name__ == "__main__":
     unittest.main()
