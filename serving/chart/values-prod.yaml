@@ -1,3 +1,3 @@
-# The Application also passes serving/schedule.yaml and apps/gateway/metrics.yaml and ignores spec.replicas.
+# Use together with serving/schedule.yaml and apps/gateway/metrics.yaml; KEDA owns spec.replicas.
 autoscaling:
   enabled: true
