@@ -1,4 +1,5 @@
 # CPU embedding server for local: the same image as the chat model, see images/local-model/README.md.
+{{- if .Values.embeddings.deploy }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -60,3 +61,4 @@ spec:
     app.kubernetes.io/name: embeddings
   ports:
     - {name: http, port: 8080, targetPort: http}
+{{- end }}

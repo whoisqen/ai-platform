@@ -1,0 +1,34 @@
+# The published image of main; demo documents and the CPU embedding server are local only.
+images:
+  indexer: ghcr.io/whoisqen/ai-platform/indexer@sha256:4c57487dfbcf302b9de3075847d8b2b19f52d13f6d5861027ff97e2edaf28d3e
+  demoData: ""
+  embeddings: ""
+
+# Placeholders: the embedding model and its address are not chosen.
+embeddings:
+  deploy: false
+  url: https://embeddings.example.test
+  model: embedding-model-not-chosen
+  version: "0"
+
+# Placeholder; the real sources and their groups live in the private configuration.
+sources:
+  - {name: documents, type: git, url: "https://git.example.test/documents.git", branch: main, groups: [developers], owner: platform}
+
+neo4j:
+  url: http://neo4j.neo4j.svc:7474
+
+externalSecrets:
+  enabled: true
+
+# Assumptions, not measured.
+cacheSize: 5Gi
+database:
+  size: 10Gi
+resources:
+  indexer:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  database:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}

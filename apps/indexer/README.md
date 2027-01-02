@@ -167,6 +167,10 @@ make test-indexer           # fakes for Qdrant and the model, no Docker
 make test-indexer-postgres  # queue, cache and file names against PostgreSQL in a throwaway container
 ```
 
+## Prod values
+
+`chart/values-prod.yaml` pins the image by digest, leaves out the demo documents and the CPU embedding server, and takes the passwords from OpenBao through two `ExternalSecret`s: `indexer-db` in `postgres` reads `postgres/indexer-db` (`username` `indexer`, `password`), and `indexer` also reads `qdrant/qdrant-api-keys` and `neo4j/neo4j-auth`. Sources, the embedding model and its address are placeholders. Traffic to them stays closed until `egress.cidrs` is set; tokens of remote sources come from the `Secret` named in `sourceSecretName`.
+
 ## Local chart
 
 `chart/` is installed only in `local`: one indexer, a CPU embedding server (the `local-model` image), and a CloudNativePG database in namespace `postgres`. The sources are the demo documents, `support` open to group `support` and `sales` to group `sales`. Backups of this database are not configured.

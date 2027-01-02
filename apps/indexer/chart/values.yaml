@@ -6,6 +6,9 @@ images:
   embeddings: 10.5.0.230:5000/local-model:df-181fe0fd37d5
 
 embeddings:
+  # The CPU server of templates/embeddings.yaml; off where the model is served elsewhere.
+  deploy: true
+  url: http://embeddings:8080
   model: local-embedding
   # revision of the weights in images/local-model/Dockerfile
   version: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
@@ -14,6 +17,25 @@ embeddings:
 sources:
   - {name: support, type: files, root: /data/support, groups: [support], owner: support}
   - {name: sales, type: files, root: /data/sales, groups: [sales], owner: sales}
+
+# HTTP address of Neo4j; empty means no graph.
+neo4j:
+  url: ""
+
+# Size of the volume with the Git mirrors.
+cacheSize: 256Mi
+
+# Secret whose keys become variables, for token_env and user_env of the sources; created outside this chart.
+sourceSecretName: ""
+
+# Addresses of Git sources, remote systems and the embedding server; empty means no traffic to them.
+egress:
+  cidrs: []
+  port: 443
+
+# ExternalSecrets for the indexer and its database through the SecretStore openbao.
+externalSecrets:
+  enabled: false
 
 database:
   name: indexer-db

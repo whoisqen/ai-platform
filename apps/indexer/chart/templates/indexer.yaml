@@ -34,6 +34,7 @@ spec:
         fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
+      {{- if .Values.images.demoData }}
       initContainers:
         - name: documents
           image: {{ .Values.images.demoData | quote }}
@@ -46,6 +47,7 @@ spec:
               drop: [ALL]
           volumeMounts:
             - {name: data, mountPath: /data}
+      {{- end }}
       containers:
         - name: indexer
           image: {{ .Values.images.indexer | quote }}
@@ -55,7 +57,7 @@ spec:
             - {name: INDEXER_CACHE_DIR, value: /tmp/indexer}
             - {name: QDRANT_URL, value: "http://qdrant.qdrant.svc:6333"}
             - {name: QDRANT_COLLECTION, value: documents}
-            - {name: EMBEDDINGS_URL, value: "http://embeddings:8080"}
+            - {name: EMBEDDINGS_URL, value: {{ .Values.embeddings.url | quote }}}
             - {name: EMBEDDINGS_MODEL, value: {{ .Values.embeddings.model | quote }}}
             - {name: EMBEDDINGS_MODEL_VERSION, value: {{ .Values.embeddings.version | quote }}}
             - name: DATABASE_URL
@@ -64,6 +66,17 @@ spec:
             - name: QDRANT_API_KEY
               valueFrom:
                 secretKeyRef: {name: indexer, key: qdrant-api-key}
+            {{- with .Values.neo4j.url }}
+            - {name: NEO4J_URL, value: {{ . | quote }}}
+            - {name: NEO4J_USER, value: neo4j}
+            - name: NEO4J_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: indexer, key: neo4j-password}
+            {{- end }}
+          {{- with .Values.sourceSecretName }}
+          envFrom:
+            - secretRef: {name: {{ . | quote }}}
+          {{- end }}
           resources: {{- toYaml .Values.resources.indexer | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -72,13 +85,17 @@ spec:
               drop: [ALL]
           volumeMounts:
             - {name: config, mountPath: /config, readOnly: true}
+            {{- if .Values.images.demoData }}
             - {name: data, mountPath: /data, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
       volumes:
         - name: config
           configMap:
             name: indexer
+        {{- if .Values.images.demoData }}
         - name: data
           emptyDir: {sizeLimit: 64Mi}
+        {{- end }}
         - name: tmp
-          emptyDir: {sizeLimit: 256Mi}
+          emptyDir: {sizeLimit: {{ .Values.cacheSize }}}

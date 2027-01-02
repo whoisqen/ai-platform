@@ -4,7 +4,7 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: indexer-local
+  name: {{ ternary "indexer-local" "indexer-database" .Values.embeddings.deploy }}
 spec:
   podSelector:
     matchLabels:
@@ -20,12 +20,23 @@ spec:
               cnpg.io/cluster: indexer-db
       ports:
         - {protocol: TCP, port: 5432}
+    {{- if .Values.embeddings.deploy }}
     - to:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: embeddings
       ports:
         - {protocol: TCP, port: 8080}
+    {{- end }}
+    {{- with .Values.egress.cidrs }}
+    - to:
+        {{- range . }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: {{ int $.Values.egress.port }}}
+    {{- end }}
+{{- if .Values.embeddings.deploy }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -50,6 +61,7 @@ spec:
       ports:
         - {protocol: TCP, port: 8080}
   egress: []
+{{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

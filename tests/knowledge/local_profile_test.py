@@ -17,8 +17,9 @@ POLICIES = ["policies/pods/disallow-privileges.yaml", "policies/pods/require-lim
 REGISTRY = "10.5.0.230:5000/"
 
 
-def render(name):
-    result = subprocess.run(["helm", "template", name, str(CHARTS[name]), "--namespace", name],
+def render(name, *values):
+    files = [arg for value in values for arg in ("--values", str(CHARTS[name] / value))]
+    result = subprocess.run(["helm", "template", name, str(CHARTS[name]), "--namespace", name, *files],
                             capture_output=True, encoding="utf-8", check=False)
     if result.returncode:
         raise AssertionError(result.stderr)
@@ -42,6 +43,128 @@ def tag(image):
     result = subprocess.run(["bash", str(REPO / "scripts/local/chat-images.sh"), "tag", image],
                             capture_output=True, encoding="utf-8", check=True)
     return result.stdout.strip()
+
+
+def containers(docs):
+    """Yields (namespace, pod labels, container) of every workload of a render."""
+    for d in docs:
+        if d["kind"] in ("Deployment", "Job"):
+            template = d["spec"]["template"]
+            for c in template["spec"].get("initContainers", []) + template["spec"]["containers"]:
+                yield d["metadata"].get("namespace"), template["metadata"]["labels"], c
+
+
+class Prod:
+    """Checks that every prod render has to pass; SECRETS maps (namespace, Secret) to {key: (path, property)}."""
+
+    def test_no_local_address_or_demo_data(self):
+        text = yaml.safe_dump_all(self.docs)
+        for word in ("10.5.0.", ".localhost", "local-", "demo"):
+            self.assertNotIn(word, text)
+
+    def test_images_are_pinned_by_digest(self):
+        images = [c["image"] for _, _, c in containers(self.docs)]
+        images += [d["spec"]["imageName"] for d in self.docs if d["kind"] == "Cluster"]
+        for image in images:
+            self.assertRegex(image, r"^ghcr\.io/[^@]+@sha256:(?!0{64})[0-9a-f]{64}$")
+
+    def test_secrets_come_from_openbao(self):
+        got = {}
+        for d in self.docs:
+            if d["kind"] != "ExternalSecret":
+                continue
+            spec = d["spec"]
+            self.assertEqual((spec["secretStoreRef"], spec["refreshInterval"]),
+                             ({"kind": "SecretStore", "name": "openbao"}, "1m"))
+            where = (d["metadata"].get("namespace", self.namespace), spec["target"]["name"])
+            got[where] = {e["secretKey"]: (e["remoteRef"]["key"], e["remoteRef"]["property"]) for e in spec["data"]}
+        self.assertEqual(got, self.SECRETS)
+        self.assertNotIn("Secret", [d["kind"] for d in self.docs])
+
+    def test_every_secret_reference_is_filled(self):
+        keys = {}
+        for d in self.docs:
+            if d["kind"] == "ExternalSecret":
+                target = d["spec"]["target"]
+                template = target.get("template", {}).get("data")
+                keys[(d["metadata"].get("namespace", self.namespace), target["name"])] = set(
+                    template or [e["secretKey"] for e in d["spec"]["data"]])
+        for namespace, _, c in containers(self.docs):
+            for e in c.get("env", []):
+                ref = e.get("valueFrom", {}).get("secretKeyRef")
+                if ref:
+                    self.assertIn(ref["key"], keys.get((namespace or self.namespace, ref["name"]), set()), ref)
+
+    def test_every_pod_has_a_network_policy(self):
+        covered = [d["spec"]["podSelector"]["matchLabels"] for d in self.docs
+                   if d["kind"] == "NetworkPolicy" and set(d["spec"]["policyTypes"]) == {"Ingress", "Egress"}]
+        for _, labels, _ in containers(self.docs):
+            self.assertTrue(any(c.items() <= labels.items() for c in covered), labels)
+
+    def test_policies_accept_every_object(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as objects:
+            yaml.safe_dump_all([d for d in self.docs if d["kind"] in ("ConfigMap", "Deployment", "Job")], objects)
+            objects.flush()
+            for policy in POLICIES:
+                result = subprocess.run(["kyverno", "apply", str(REPO / policy), "--resource", objects.name],
+                                        capture_output=True, encoding="utf-8", check=False)
+                self.assertRegex(result.stdout, r"fail: 0, warn: 0, error: 0", policy)
+
+
+class ProdIndexerTest(Prod, unittest.TestCase):
+    namespace = "indexer"
+    SECRETS = {
+        ("indexer", "indexer"): {"password": ("postgres/indexer-db", "password"),
+                                 "qdrant": ("qdrant/qdrant-api-keys", "api-key"),
+                                 "neo4j": ("neo4j/neo4j-auth", "auth")},
+        ("postgres", "indexer-db"): {"username": ("postgres/indexer-db", "username"),
+                                     "password": ("postgres/indexer-db", "password")},
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = render("indexer", "values-prod.yaml")
+
+    # The Secret of the indexer is composed by a template, so its keys differ from the remote ones.
+    def test_the_template_builds_the_keys_the_indexer_reads(self):
+        (secret,) = [d for d in self.docs if d["kind"] == "ExternalSecret" and d["spec"]["target"]["name"] == "indexer"]
+        self.assertEqual(secret["spec"]["target"]["template"]["data"], {
+            "database-url": "postgres://indexer:{{ .password | urlquery }}@indexer-db-rw.postgres.svc:5432/indexer?sslmode=require",
+            "qdrant-api-key": "{{ .qdrant }}",
+            "neo4j-password": '{{ .neo4j | trimPrefix "neo4j/" }}',
+        })
+
+    def test_only_the_indexer_runs_without_demo_documents(self):
+        self.assertEqual([d["metadata"]["name"] for d in self.docs if d["kind"] == "Deployment"], ["indexer"])
+        self.assertNotIn("initContainers", pod(self.docs, "indexer"))
+        values = env(self.docs, "indexer")
+        self.assertEqual(values["NEO4J_URL"]["value"], "http://neo4j.neo4j.svc:7474")
+        self.assertEqual(values["EMBEDDINGS_URL"]["value"], "https://embeddings.example.test")
+
+    def test_sources_and_model_are_placeholders(self):
+        sources = json.loads(find(self.docs, "ConfigMap", "indexer")["data"]["sources.json"])["sources"]
+        self.assertEqual([(s["type"], s["url"]) for s in sources], [("git", "https://git.example.test/documents.git")])
+        self.assertEqual(env(self.docs, "indexer")["EMBEDDINGS_MODEL"]["value"], "embedding-model-not-chosen")
+
+    def test_source_tokens_come_from_a_named_secret_only(self):
+        self.assertNotIn("envFrom", pod(self.docs, "indexer")["containers"][0])
+        docs = render("indexer", "values-prod.yaml")
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as profile:
+            profile.write("sourceSecretName: indexer-sources\n")
+            profile.flush()
+            docs = render("indexer", "values-prod.yaml", profile.name)
+        self.assertEqual(pod(docs, "indexer")["containers"][0]["envFrom"], [{"secretRef": {"name": "indexer-sources"}}])
+
+    def test_source_egress_is_closed_until_addresses_are_given(self):
+        def blocks(docs):
+            return [t["ipBlock"]["cidr"] for d in docs if d["kind"] == "NetworkPolicy"
+                    for r in d["spec"]["egress"] for t in r.get("to", []) if "ipBlock" in t]
+
+        self.assertEqual(blocks(self.docs), [])
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as profile:
+            profile.write("egress: {cidrs: [192.0.2.10/32]}\n")
+            profile.flush()
+            self.assertEqual(blocks(render("indexer", "values-prod.yaml", profile.name)), ["192.0.2.10/32"])
 
 
 class ProfileTest(unittest.TestCase):
