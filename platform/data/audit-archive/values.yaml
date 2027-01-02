@@ -1,0 +1,20 @@
+# Off until the action log database, its Secret and the storage account exist; then the settings below are required.
+enabled: false
+
+# The mcp-servers image by digest; no image is published for a profile yet.
+image: ""
+
+# After midnight UTC, so that a whole day is past the 30 searchable ones.
+schedule: "30 1 * * *"
+
+# Secret created outside Git with keys database-url (login in role audit_archiver), access-key-id and secret-access-key.
+secretName: audit-archive
+
+s3:
+  # Required: the HTTPS address, bucket and region of the backup storage; they differ per profile.
+  endpoint: ""
+  bucket: ""
+  region: ""
+  # Storage addresses differ per profile; empty means no traffic to storage.
+  cidrs: []
+  port: 443

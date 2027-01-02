@@ -1,0 +1,66 @@
+{{- if .Values.enabled }}
+{{- $image := required "image is required" .Values.image }}
+{{- if not (regexMatch "@sha256:[0-9a-f]{64}$" $image) }}
+{{- fail "image must be pinned by digest" }}
+{{- end }}
+{{- $endpoint := required "s3.endpoint is required" .Values.s3.endpoint }}
+{{- if not (hasPrefix "https://" $endpoint) }}
+{{- fail "s3.endpoint must be an https address" }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mcp-audit-archive
+  labels:
+    app.kubernetes.io/name: mcp-audit-archive
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  # A missed run is caught up by the next one, which takes every day that is due.
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: mcp-audit-archive
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: archive
+              image: {{ $image | quote }}
+              command: [/usr/local/bin/audit, archive]
+              env:
+                - {name: AUDIT_S3_ENDPOINT, value: {{ $endpoint | quote }}}
+                - {name: AUDIT_S3_BUCKET, value: {{ required "s3.bucket is required" .Values.s3.bucket | quote }}}
+                - {name: AWS_REGION, value: {{ required "s3.region is required" .Values.s3.region | quote }}}
+                - name: AUDIT_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef: {name: {{ .Values.secretName | quote }}, key: database-url}
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef: {name: {{ .Values.secretName | quote }}, key: access-key-id}
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: {name: {{ .Values.secretName | quote }}, key: secret-access-key}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 500m, memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+{{- end }}
