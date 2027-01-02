@@ -11,7 +11,13 @@ s3:
   region: us-east-1
   # Storage addresses differ per profile; empty means no traffic to storage.
   cidrs: []
+  # DNS name of the storage, opened by a Cilium policy; empty means none.
+  fqdn: ""
   port: 443
+
+# Upload key through External Secrets; only prod has the store.
+externalSecrets:
+  enabled: false
 
 # Assumption: not measured on a cluster.
 resources:

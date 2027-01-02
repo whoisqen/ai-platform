@@ -1,0 +1,10 @@
+# Placeholders: the real storage name and bucket belong to the private configuration repository.
+s3:
+  enabled: true
+  endpoint: https://storage.example.invalid
+  # Bucket nebius_storage_v1_bucket.access_log of infra/modules/storage.
+  bucket: example-access-log
+  fqdn: storage.example.invalid
+
+externalSecrets:
+  enabled: true

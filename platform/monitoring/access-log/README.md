@@ -24,7 +24,7 @@ Objects `access-log/YYYY/MM/DD/*.log.gz` in a bucket of their own. A record is c
 - prod: `nebius_storage_v1_bucket.access_log` in [infra/modules/storage/access-log.tf](../../../infra/modules/storage/access-log.tf);
 - local: bucket `access-log` of `scripts/local/s3.sh`, identity `logger` with `s3:PutObject` only.
 
-The upload is **off** (`s3.enabled: false`) in every profile. To turn it on, create the Secret `access-log-s3` in `log-collector` with keys `access-key-id` and `secret-access-key`, and set `s3.enabled`, `s3.endpoint`, `s3.bucket`, `s3.cidrs` and `s3.port` (local: `http://10.5.0.232:8333`, `access-log`, `10.5.0.232/32`, `8333`).
+The upload is on in `values-prod.yaml`, with the placeholder name `storage.example.invalid` and bucket `example-access-log`; the real ones come from the private configuration repository. There `ExternalSecret` `access-log-s3` reads `secret/log-collector/access-log-s3` of OpenBao. It is off (`s3.enabled: false`) in the other profiles. To turn it on, create the Secret `access-log-s3` in `log-collector` with keys `access-key-id` and `secret-access-key`, and set `s3.enabled`, `s3.endpoint`, `s3.bucket`, `s3.cidrs` and `s3.port` (local: `http://10.5.0.232:8333`, `access-log`, `10.5.0.232/32`, `8333`).
 
 ## Access
 
@@ -35,7 +35,6 @@ The upload is **off** (`s3.enabled: false`) in every profile. To turn it on, cre
 ## Not done
 
 - No user or department: the gateway sends no verified identity header yet (see 004 T032). The log shows what happened, not who did it.
-- No application in `prod`: no Secret, no storage address and no writer group there.
 - No alert when the collector stops or the upload fails. Records that the kubelet rotates away before they are read are lost.
 - Components outside the gateway (chat, MCP servers) have no access log here. The action log of agents is separate (007 T050, `apps/mcp-servers/internal/audit/`).
 

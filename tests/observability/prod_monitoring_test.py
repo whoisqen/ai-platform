@@ -157,6 +157,29 @@ class Sources(unittest.TestCase):
         (lookup,) = jobs()["dcgm-exporter"]["dns_sd_configs"]
         self.assertEqual(lookup["names"], [f"{service['metadata']['name']}.gpu-operator.svc.cluster.local"])
 
+class AccessLog(unittest.TestCase):
+    """004 T010: the gateway access log goes to object storage in prod."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.documents = render("access-log", "values.yaml", "values-prod.yaml", namespace="log-collector")
+
+    def test_the_upload_is_on_with_a_placeholder_storage(self):
+        (config,) = [d for d in self.documents if d["kind"] == "ConfigMap"]
+        sink = yaml.safe_load(config["data"]["s3.yaml"])["sinks"]["access_s3"]
+        self.assertEqual(sink["endpoint"], "https://storage.example.invalid")
+        self.assertEqual(sink["bucket"], "example-access-log")
+
+    def test_the_storage_is_opened_by_name(self):
+        (policy,) = [d for d in self.documents if d["kind"] == "CiliumNetworkPolicy"]
+        self.assertEqual(policy["spec"]["endpointSelector"], {"matchLabels": {"app.kubernetes.io/name": "log-collector"}})
+        names = [n["matchName"] for rule in policy["spec"]["egress"] for n in rule.get("toFQDNs", [])]
+        self.assertEqual(names, ["storage.example.invalid"])
+
+    def test_the_upload_key_comes_from_openbao(self):
+        self.assertEqual(external_secrets(self.documents), {"access-log-s3": paths(
+            "log-collector", "access-log-s3", "access-key-id", "secret-access-key")})
+
 
 if __name__ == "__main__":
     unittest.main()

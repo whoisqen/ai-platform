@@ -1,0 +1,27 @@
+{{- if and .Values.s3.enabled .Values.s3.fqdn }}
+# A NetworkPolicy cannot name a host, so the storage is opened by its DNS name.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: log-collector-storage
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: log-collector
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: {{ .Values.s3.fqdn | quote }}
+      toPorts:
+        - ports:
+            - {port: {{ .Values.s3.port | toString | quote }}, protocol: TCP}
+{{- end }}
