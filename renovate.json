@@ -107,6 +107,13 @@
     },
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^platform/security/external-secrets/values-prod\\.yaml$/"],
+      "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+podLabels:"],
+      "depNameTemplate": "ghcr.io/external-secrets/external-secrets",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": ["/^platform/security/external-secrets/values\\.yaml$/"],
       "matchStrings": ["image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\s+reloader:"],
       "depNameTemplate": "ghcr.io/stakater/reloader",
@@ -254,6 +261,27 @@
     },
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/langfuse/values\\.yaml$/"],
+      "matchStrings": ["\\bweb:\\s+image:\\s+registry: docker\\.io\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/langfuse/langfuse",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/langfuse/values\\.yaml$/"],
+      "matchStrings": ["\\bworker:\\s+image:\\s+registry: docker\\.io\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/langfuse/langfuse-worker",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/monitoring/langfuse/values\\.yaml$/"],
+      "matchStrings": ["usersExistingSecret: langfuse-redis\\s+image:\\s+tag:\\s*(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "docker.io/valkey/valkey",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "description": "BuildKit builder image has no registry host",
       "managerFilePatterns": ["/^\\.github/workflows/image\\.yml$/"],
       "matchStrings": [
@@ -338,6 +366,11 @@
     {
       "matchFileNames": ["platform/monitoring/grafana/**"],
       "groupName": "grafana",
+      "separateMajorMinor": false
+    },
+    {
+      "matchFileNames": ["platform/monitoring/langfuse/**"],
+      "groupName": "langfuse",
       "separateMajorMinor": false
     },
     {
