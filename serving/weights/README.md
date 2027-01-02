@@ -18,7 +18,7 @@ helm template <назва> serving/weights -f <запис каталогу> \
 | `claim/` | Chart of the `ReadWriteMany` claim `model-weights`, installed once in the namespace `models` |
 | `prod/<model>.yaml` | `sums` of one prod record |
 
-The Job of a record is rendered with `valueFiles: [values.yaml, ../catalog/prod/<model>.yaml, prod/<model>.yaml]`.
+The Job of a record is rendered with `valueFiles: [values.yaml, ../catalog/prod/<model>.yaml, prod/<model>.yaml]`. No Application in `clusters/prod` installs the claim or the Jobs yet.
 
 ## Поведінка
 

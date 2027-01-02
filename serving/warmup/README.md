@@ -26,6 +26,7 @@ done
 
 Not covered:
 
+- No prod Application passes `prod/<model>.yaml` yet, so no department prompts are warmed in `prod`.
 - Only the default chat template switches are warmed, not the variants. Tool definitions are not sent, so requests with tools may reuse only part of the prefix.
 - Closed department prompts are not warmed on `qwen-shared` for the night fallback.
 - Embedding models, `llamacpp` and the simulator are checked by `/health` only.
