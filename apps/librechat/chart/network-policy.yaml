@@ -1,4 +1,4 @@
-# The ingress namespace and the MCP server labels are assumptions until those deployments exist.
+# The MCP server labels are assumptions until those deployments exist.
 # Keycloak is reached inside the cluster; a public issuer address needs its own rule in the profile.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -34,13 +34,8 @@ spec:
     matchLabels:
       app.kubernetes.io/name: librechat
   policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: ingress
-      ports:
-        - {protocol: TCP, port: 3080}
+  # Closed: the chat has no HTTPRoute yet, and Cilium gateway traffic has no namespace to select.
+  ingress: []
   egress:
     - to:
         - namespaceSelector:

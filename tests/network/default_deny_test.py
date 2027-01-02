@@ -79,6 +79,46 @@ def allows(namespace, labels, direction, peer_namespace, peer_labels, port):
     return False
 
 
+def exact_rules(spec, direction, own):
+    """Every (namespace, pod labels, port/protocol) a policy opens; "*" is any, and unknown fields are refused."""
+    key = "from" if direction == "ingress" else "to"
+    found = set()
+    for rule in spec.get(direction) or []:
+        if set(rule) - {key, "ports"}:
+            raise ValueError(f"unsupported rule {rule}")
+        peers = []
+        for peer in rule.get(key) or []:
+            if not peer or set(peer) - {"namespaceSelector", "podSelector"}:
+                raise ValueError(f"unsupported peer {peer}")
+            namespaces = exact_namespaces(peer["namespaceSelector"]) if "namespaceSelector" in peer else [own]
+            labels = exact_labels(peer["podSelector"]) if "podSelector" in peer else None
+            peers += [(namespace, labels) for namespace in namespaces]
+        ports = []
+        for port in rule.get("ports") or []:
+            if set(port) - {"port", "protocol"} or not isinstance(port.get("port"), int):
+                raise ValueError(f"unsupported port {port}")
+            ports.append(f"{port['port']}/{port.get('protocol', 'TCP')}")
+        found |= {(*peer, port) for peer in peers or [("*", None)] for port in ports or ["*"]}
+    return found
+
+
+def exact_labels(selector):
+    if set(selector or {}) != {"matchLabels"} or not selector["matchLabels"]:
+        raise ValueError(f"unsupported selector {selector}")
+    return tuple(sorted(selector["matchLabels"].items()))
+
+
+def exact_namespaces(selector):
+    if set(selector or {}) == {"matchExpressions"} and len(selector["matchExpressions"]) == 1:
+        (expression,) = selector["matchExpressions"]
+        if (expression.get("key"), expression.get("operator")) == (NAMESPACE_KEY, "In") and expression.get("values"):
+            return expression["values"]
+    labels = dict(exact_labels(selector))
+    if set(labels) != {NAMESPACE_KEY}:
+        raise ValueError(f"unsupported namespace selector {selector}")
+    return [labels[NAMESPACE_KEY]]
+
+
 class DefaultDeny(unittest.TestCase):
     def policy(self):
         self.assertTrue(DENY.is_file(), f"{DENY.relative_to(ROOT)} is missing")
@@ -137,6 +177,28 @@ class Directions(unittest.TestCase):
     def test_the_namespace_of_the_gateway_object_is_not_a_client(self):
         # It holds cert-manager only.
         self.assertFalse(allows("keycloak", {NAME: "keycloak"}, "ingress", "ingress", {NAME: "cert-manager"}, 8080))
+
+
+class ExactRules(unittest.TestCase):
+    PEER = {"podSelector": {"matchLabels": {NAME: "a"}}}
+    PORT = {"protocol": "TCP", "port": 80}
+
+    def read(self, peer, port):
+        return exact_rules({"egress": [{"to": [peer], "ports": [port]}]}, "egress", "own")
+
+    def test_a_bounded_rule_is_read(self):
+        self.assertEqual(self.read(self.PEER, self.PORT), {("own", ((NAME, "a"),), "80/TCP")})
+
+    def test_a_rule_without_peers_or_ports_is_open_to_any(self):
+        self.assertEqual(exact_rules({"egress": [{}]}, "egress", "own"), {("*", None, "*")})
+
+    def test_fields_that_widen_a_rule_are_refused(self):
+        for peer, port in [(self.PEER, {**self.PORT, "endPort": 65535}),
+                           ({**self.PEER, "namespaceSelector": {}}, self.PORT),
+                           ({"podSelector": {}}, self.PORT),
+                           ({"ipBlock": {"cidr": "0.0.0.0/0"}}, self.PORT)]:
+            with self.assertRaises(ValueError, msg=f"{peer} {port}"):
+                self.read(peer, port)
 
 
 if __name__ == "__main__":
