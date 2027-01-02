@@ -387,6 +387,12 @@ paths = [
     "**",
 ]
 
+[targets.test-private-values]
+shard = 2
+paths = [
+    "**",
+]
+
 [targets.test-profiles]
 shard = 4
 paths = [

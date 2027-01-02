@@ -20,6 +20,15 @@ test-structure:
 	python3 scripts/checks/structure_test.py
 	python3 scripts/checks/structure.py
 
+PRIVATE_VALUES_VENV := .local/venv-private-values
+
+# Offline after the hashed install; reads the inputs of the prod renders, no helm.
+test-private-values:
+	python3 -m venv $(PRIVATE_VALUES_VENV)
+	$(PRIVATE_VALUES_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(PRIVATE_VALUES_VENV)/bin/python -B scripts/checks/private_values_test.py
+	$(PRIVATE_VALUES_VENV)/bin/python -B scripts/checks/private_values.py
+
 test-changed-images:
 	python3 scripts/ci/changed_images_test.py
 
