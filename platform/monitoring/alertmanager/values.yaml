@@ -80,3 +80,7 @@ testReceiver:
   enabled: true
   # Logs every request; mendhak/http-https-echo 44.
   image: docker.io/mendhak/http-https-echo:44@sha256:9abf3b5a73470a0d2edc3388d0122e88072af754d000ae7edfb04c5012fb6e7b
+
+# Receiver Secret through External Secrets; only prod has the store.
+externalSecrets:
+  enabled: false

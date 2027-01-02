@@ -10,7 +10,7 @@ The cluster agent reads cluster objects for the Kubernetes state check. It write
 
 ## Depends on
 
-- Secret `datadog-api-key` (key `api-key`) and Secret `datadog-cluster-agent-token` (key `token`, at least 32 characters) in namespace `datadog`, created outside Git.
+- Secret `datadog-api-key` (key `api-key`) and Secret `datadog-cluster-agent-token` (key `token`, at least 32 characters) in namespace `datadog`: `ExternalSecret`s fill them from `secret/datadog/` of OpenBao through the `SecretStore` `openbao` of [openbao](../../security/openbao/README.md).
 - Cilium: egress is limited by DNS name to `datadoghq.eu`.
 - `gpu.idle_at_night` needs dcgm-exporter pods with the label `app: nvidia-dcgm-exporter` on port 9400 (stage 005).
 

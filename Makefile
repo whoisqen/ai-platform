@@ -775,3 +775,9 @@ test-admin-access:
 # Offline: restore-check.sh with stub tools and the weekly workflow; the restore itself is 004 T018.
 test-restore-check:
 	bash tests/ci/restore_check_test.sh
+
+# Offline: prod values and wiring of the monitoring charts (004); needs helm.
+test-prod-monitoring:
+	python3 -m venv $(ALERTS_VENV)
+	$(ALERTS_VENV)/bin/pip install -q --require-hashes -r observability/alerts/tests/requirements.txt
+	$(ALERTS_VENV)/bin/python -B tests/observability/prod_monitoring_test.py

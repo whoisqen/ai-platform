@@ -29,7 +29,7 @@ One routing tree for all profiles; only the receivers differ.
 
 - The on-call channel is not chosen (docs/secrets.md S14); `on-call` is a generic webhook.
 - The Jira address `https://jira.example.invalid`, project `OPS` and transition `Done` are placeholders.
-- Nothing creates the Secret `alertmanager-receivers`; without it the prod pod does not start.
+- In prod `ExternalSecret` `alertmanager-receivers` fills the Secret from `secret/monitoring/alertmanager-receivers` of OpenBao, through the `SecretStore` `openbao` of [openbao](../../security/openbao/README.md); without the values the prod pod does not start.
 - No Argo CD application installs the chart in any profile.
 - In prod the alerts are planned to come from Datadog (`infra/modules/datadog`); running both would notify twice.
 - Nothing alerts when Alertmanager itself cannot deliver: Prometheus does not scrape it yet (kube-state-metrics only sees its pods).

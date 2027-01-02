@@ -548,3 +548,9 @@ shard = 4
 paths = [
     "**",
 ]
+
+[targets.test-prod-monitoring]
+shard = 2
+paths = [
+    "**",
+]

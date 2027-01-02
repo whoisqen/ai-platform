@@ -27,3 +27,6 @@ alertmanager:
 
 testReceiver:
   enabled: false
+
+externalSecrets:
+  enabled: true

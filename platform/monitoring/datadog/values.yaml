@@ -124,3 +124,7 @@ datadog:
         securityContext:
           allowPrivilegeEscalation: false
           capabilities: {drop: [ALL]}
+
+# The chart is installed in prod only, where the OpenBao store exists.
+externalSecrets:
+  enabled: true
