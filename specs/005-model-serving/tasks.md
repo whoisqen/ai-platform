@@ -35,7 +35,7 @@
 **Independent Test**: Надіслати запит із токеном відділу й отримати відповідь моделі.
 
 - [ ] T010 [US2] Написати тести прав, вибору моделі, скасування й заборони прямого звернення до моделі в `tests/gateway/routing_test.py`
-- [ ] T011 [US2] Перевірити в Agent Router чергу за відділом і `cache_salt`, записати в `research.md`, розгорнути дві репліки в `apps/gateway/`
+- [x] T011 [US2] Перевірити в Agent Router чергу за відділом і `cache_salt`, записати в `research.md`, розгорнути дві репліки в `apps/gateway/`
 - [x] T012 [US2] Перевіряти токен і групи на шлюзі: `apps/gateway/auth.yaml`
 - [x] T013 [US2] Налаштувати маршрути відділів у `apps/gateway/routes.yaml`
 - [x] T014 [US2] Встановити ліміт запиту 200 МБ і час очікування для довгих відповідей у `apps/gateway/limits.yaml`
@@ -60,9 +60,9 @@
 - [ ] T019 [US4] Написати тести запасної моделі, закріплення розмови, поділу кешу, справедливої черги та 115 одночасних запитів у `tests/gateway/fallback_test.py`
 - [x] T020 [US4] Налаштувати запасні моделі в `apps/gateway/fallback.yaml`
 - [ ] T021 [US4] Налаштувати справедливу чергу між відділами й пріоритет чату при збої картки в `apps/gateway/queue.yaml`
-- [ ] T022 [US4] Закріплювати розмову за реплікою в `apps/gateway/affinity.yaml`
+- [x] T022 [US4] Закріплювати розмову за реплікою в `apps/gateway/affinity.yaml`
 - [ ] T023 [US4] Додавати ключ кешу відділу на шлюзі в `apps/gateway/cache-salt.yaml`
-- [ ] T024 [US4] Додати метрики кешу, цілі 80% для агента й 40% для чату та алерт у `observability/alerts/cache.yaml`
+- [x] T024 [US4] Додати метрики кешу, цілі 80% для агента й 40% для чату та алерт у `observability/alerts/cache.yaml`
 - [x] T025 [US4] Описати порядок промпту: незмінна частина спочатку, дата й ім'я в кінці, у `serving/prompt-order.md`
 - [x] T026 [US4] Завершувати поточні запити перед зупинкою репліки в `serving/chart/templates/deployment.yaml`
 - [x] T027 [US4] Увімкнути виявлення повторів і межу міркувань у `serving/catalog/`
@@ -93,10 +93,10 @@
 
 - [x] T038 [US5] Write tests of the three routes, the explicit mode on every DeepSeek request and both modes served by any replica, the `developers`-only rule, one-way fallback, reasoning limits and `code` priority in `tests/gateway/reasoning_mode_test.py`
 - [x] T039 [US5] Set separate min/max replicas per model in `serving/catalog/`
-- [ ] T040 [US5] Verify `chat_template_kwargs` and `reasoning_effort` on vLLM 0.31.0 or later with `DeepSeek-V4.1-Flash-1214`, and request body rewriting in Agent Router; record in `research.md`
-- [ ] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`code` on: effort `high` by default, `low` for agent service steps, `xhigh` when the agent asks for it; `reasoning` on with effort `max`; `general` as requested; `code` thinking is never switched off) in `apps/gateway/routes.yaml`
+- [x] T040 [US5] Verify `chat_template_kwargs` and `reasoning_effort` on vLLM 0.31.0 or later with `DeepSeek-V4.1-Flash-1214`, and request body rewriting in Agent Router; record in `research.md`
+- [x] T041 [US5] Configure the `code`, `reasoning` and `general` routes and set thinking per request (`code` on: effort `high` by default, `low` for agent service steps, `xhigh` when the agent asks for it; `reasoning` on with effort `max`; `general` as requested; `code` thinking is never switched off) in `apps/gateway/routes.yaml`
 - [x] T043 [US5] Reconcile the DeepSeek pool platform, region and price with 8 x H200 (`eu-north1` or `eu-west1`, as in `infra/envs`) in `serving/prices.yaml` and `research.md`
-- [ ] T050 [US5] Verify the thinking mode of Qwen4-35B-A3B on the pinned vLLM version and how a request switches it; record in `research.md`
+- [x] T050 [US5] Verify the thinking mode of Qwen4-35B-A3B on the pinned vLLM version and how a request switches it; record in `research.md`
 - [x] T051 [US5] Allow DeepSeek only to the `developers` token group in `apps/gateway/auth.yaml`
 - [x] T052 [US5] Make fallback one-way, DeepSeek to Qwen for developers, in `apps/gateway/fallback.yaml`
 - [ ] T053 [US5] Limit concurrent reasoning requests and reasoning length in `apps/gateway/limits.yaml`, and give `code` higher queue priority in `apps/gateway/queue.yaml`

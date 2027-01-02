@@ -204,6 +204,7 @@ ai-platform-config/
 │   │       ├── rbac.yaml                  # 006
 │   │       └── template.yaml              # 006
 │   ├── data/                              # 001 · бази, диски, копії
+│   │   ├── audit-archive/                 # 007 · daily archive job of the action log
 │   │   ├── backup/                        # 004
 │   │   ├── neo4j/                         # 007
 │   │   ├── postgres/                      # 003
@@ -467,6 +468,7 @@ ai-platform-config/
 │   │   ├── realm_test.sh                  # 003
 │   │   ├── registry.sh                    # 002
 │   │   ├── s3.sh                          # 004
+│   │   ├── s3_test.sh                     # 004
 │   │   ├── up.sh                          # 001
 │   │   └── up_test.sh                     # 002
 │   ├── models/                            # 008 · випуск моделей
@@ -489,6 +491,7 @@ ai-platform-config/
 │   │   ├── audit_test.py                  # 007
 │   │   └── safety_test.py                 # 007
 │   ├── backup/                            # 004
+│   │   ├── audit_archive_test.py          # 007
 │   │   ├── restore_mongo_test.sh          # 007
 │   │   ├── restore_test.sh                # 004
 │   │   └── retention_test.sh              # 004
@@ -661,7 +664,6 @@ ai-platform-config/
 │   ├── postmortem-template.md             # 004
 │   ├── secrets.md                         # 003
 │   ├── structure.md                       # 001
-│   ├── task-status.md                     # 009 · what each unticked task still needs
 │   └── threat-model.md                    # 003
 ├── .gitignore
 ├── .pre-commit-config.yaml

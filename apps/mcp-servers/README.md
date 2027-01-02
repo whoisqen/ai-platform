@@ -172,7 +172,7 @@ Not built: the manifests, service account and `ClusterRoleBinding`, a read-only 
 - Every action gets a `started` record and then `succeeded`, `failed` or `denied`, linked by `call_id`. Nothing is updated.
 - Commands keep their shape only: heredocs, inline scripts, `echo` and `printf` arguments, request bodies, messages, comments and quoted text with spaces are replaced by `[REMOVED]`, then `redact.Text` masks each command on its own. From a `<<` that is not certainly a terminated heredoc, an open quote or a heredoc inside a quoted substitution, only known command and subcommand names are kept (an unknown program shows as `[REMOVED]`). A short unquoted value of an unknown command is not recognised as content. A target over 1000 characters keeps its start and then each distinct command once; if those do not fit either, only the distinct command names follow and `[TRUNCATED]` marks the loss.
 - While the collector is down, a change or command needs room for its record and its outcome. Reads are queued only in the first half of the queue and are never blocked, so a read can be missing from the log after a long outage. A blocked action leaves no record.
-- The archive job drops a day older than 30 days after its upload is read back, and removes every version of an object 355 days after the day of the action. Nothing schedules it yet: the platform must run `audit archive` daily (CronJob), and the 12-month limit depends on it. A lifecycle rule for `audit/` in `infra/modules/storage/retention.tf` (expiration 320 days, noncurrent 7) is the needed backstop, also in case the job's account may not delete.
+- The archive job drops a day older than 30 days after its upload is read back, and removes every version of an object 355 days after the day of the action. The daily CronJob is the chart `platform/data/audit-archive`, which no profile installs yet; until one does, nothing runs the job. The lifecycle rule for `audit/` in `infra/modules/storage/retention.tf` (expiration 320 days, noncurrent 7) is the backstop, also in case the job's account may not delete.
 
 ## Налаштування
 
@@ -187,11 +187,11 @@ Not built: the manifests, service account and `ClusterRoleBinding`, a read-only 
 
 ## Network
 
-`network-policy.yaml` covers `search`, `graph` and `calc` in namespace `mcp` (pod label `app.kubernetes.io/name: mcp-<name>`). The local chart applies it and adds the embedding server for `search`.
+`network-policy.yaml` covers `search`, `graph`, `calc`, `actions`, `infra` and the `audit` collector in namespace `mcp` (pod label `app.kubernetes.io/name: mcp-<name>`). The local chart applies it and adds the embedding server for `search`.
 
-- `search` and `calc` accept the chat on 8080, and `search` also the model test jobs (`model-tests`); nothing reaches `graph`, which has no configured client.
-- All three reach DNS and Keycloak; `search` also Qdrant, `graph` also Neo4j.
-- Closed: the reranker endpoint of `search` (no address in this repository), and `actions`, `infra` and `audit`, which have no namespace or labels yet.
+- `search` and `calc` accept the chat on 8080, and `search` also the model test jobs (`model-tests`); nothing reaches `graph`, `actions`, `infra` or `audit`, which have no configured client in the cluster.
+- All six reach DNS and Keycloak; `search` also Qdrant, `graph` also Neo4j.
+- Closed until they have a deployment or an address: the reranker endpoint of `search`, the API server, Argo CD and Prometheus of `infra`, and the database of `audit`.
 
 ## Тести
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Allowed and denied network directions of the chat, search, graph and indexing services (007 T004).
+# Allowed and denied network directions of the chat, MCP servers, audit collector and indexer (007 T004).
 # Plain manifests are checked first; the gateway, backup and chat charts need helm. No profile installs these services.
 set -euo pipefail
 
@@ -48,6 +48,9 @@ PODS = {
     "mcp-search": pod("mcp", "mcp-search"),
     "mcp-graph": pod("mcp", "mcp-graph"),
     "mcp-calc": pod("mcp", "mcp-calc"),
+    "mcp-actions": pod("mcp", "mcp-actions"),
+    "mcp-infra": pod("mcp", "mcp-infra"),
+    "mcp-audit": pod("mcp", "mcp-audit"),
     "qdrant": pod("qdrant", "qdrant"),
     "neo4j": pod("neo4j", "neo4j"),
     "keycloak": pod("keycloak", "keycloak"),
@@ -81,10 +84,14 @@ FLOWS = {
     ("mcp-graph", "neo4j", "7474/TCP"),
     ("mcp-graph", "keycloak", "8080/TCP"),
     ("mcp-calc", "keycloak", "8080/TCP"),
+    ("mcp-actions", "keycloak", "8080/TCP"),
+    ("mcp-infra", "keycloak", "8080/TCP"),
+    ("mcp-audit", "keycloak", "8080/TCP"),
     ("keycloak", "keycloak-db", "5432/TCP"),
 }
 FLOWS |= {(client, "dns", port) for port in ("53/TCP", "53/UDP") for client in
-          ("librechat", "mongodb-backup", "indexer", "mcp-search", "mcp-graph", "mcp-calc", "gateway", "keycloak")}
+          ("librechat", "mongodb-backup", "indexer", "mcp-search", "mcp-graph", "mcp-calc", "mcp-actions", "mcp-infra",
+           "mcp-audit", "gateway", "keycloak")}
 
 
 def opened(component):
@@ -149,7 +156,8 @@ def compare(source, documents, namespace, expected, others=()):
 
 
 CHAT = {("librechat", "librechat"): policy("librechat"), ("librechat", "librechat-mongodb"): policy("mongodb")}
-MCP = {("mcp", name): policy(name) for name in ("mcp-search", "mcp-graph", "mcp-calc")}
+MCP = {("mcp", name): policy(name) for name in
+       ("mcp-search", "mcp-graph", "mcp-calc", "mcp-actions", "mcp-infra", "mcp-audit")}
 FILES = [
     ("apps/librechat/chart/network-policy.yaml", "librechat", CHAT, ()),
     ("apps/mcp-servers/network-policy.yaml", "mcp", MCP, ()),
