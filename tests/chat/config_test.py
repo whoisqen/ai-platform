@@ -314,6 +314,63 @@ class PodTest(unittest.TestCase):
             self.assertTrue(rule.get("to"), f"egress to anywhere: {rule}")
 
 
+class LocalProfileTest(unittest.TestCase):
+    """The local demo: HTTPS login through the platform gateway with small limits."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = render(CHART / "values-local.yaml")
+        cls.env = {e["name"]: e for e in container(cls.docs, "Deployment", "librechat")["env"]}
+
+    def test_https_addresses(self):
+        self.assertEqual(self.env["DOMAIN_CLIENT"]["value"], "https://assistant.localhost:8443")
+        self.assertEqual(self.env["OPENID_ISSUER"]["value"], "https://keycloak.localhost:8443/realms/platform")
+
+    def test_route_and_gateway_network(self):
+        route = find(self.docs, "HTTPRoute", "librechat")
+        self.assertEqual(route["spec"]["hostnames"], ["assistant.localhost"])
+        policy = find(self.docs, "CiliumNetworkPolicy", "librechat-gateway")["spec"]
+        self.assertEqual(policy["ingress"][0]["fromEntities"], ["ingress"])
+        self.assertEqual(policy["egress"][0]["toEntities"], ["ingress"])
+        self.assertEqual(policy["egress"][0]["toPorts"][0]["ports"], [{"port": "8443", "protocol": "TCP"}])
+
+    def test_the_local_ca_is_trusted(self):
+        self.assertEqual(self.env["NODE_EXTRA_CA_CERTS"]["value"], "/app/ca/ca.crt")
+        volumes = find(self.docs, "Deployment", "librechat")["spec"]["template"]["spec"]["volumes"]
+        self.assertIn({"name": "ca", "configMap": {"name": "local-ca"}}, volumes)
+
+    def test_small_memory(self):
+        app = container(self.docs, "Deployment", "librechat")["resources"]
+        database = container(self.docs, "StatefulSet", "librechat-mongodb")
+        self.assertEqual((app["requests"]["memory"], app["limits"]["memory"]), ("384Mi", "1Gi"))
+        self.assertEqual(database["resources"]["limits"]["memory"], "512Mi")
+        self.assertIn("--wiredTigerCacheSizeGB=0.25", database["args"])
+
+    def test_no_route_or_ca_without_the_local_values(self):
+        docs = render()
+        self.assertFalse([d for d in docs if d["kind"] in ("HTTPRoute", "CiliumNetworkPolicy")])
+        self.assertNotIn("NODE_EXTRA_CA_CERTS", [e["name"] for e in container(docs, "Deployment", "librechat")["env"]])
+
+    def test_policies_accept_every_object(self):
+        assert_policies_accept(self, self.docs)
+
+    def test_application_renders_the_same_files(self):
+        app = yaml.safe_load((REPO / "clusters/local/apps/librechat.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(app["spec"]["source"]["path"], "apps/librechat/chart")
+        self.assertEqual(app["spec"]["source"]["helm"]["valueFiles"],
+                         ["values.yaml", "../config.yaml", "../assistants.yaml", "values-local.yaml"])
+
+    def test_the_model_gateway_admits_the_chat(self):
+        policy = find(self.docs, "NetworkPolicy", "envoy-models-chat")
+        self.assertEqual(policy["metadata"]["namespace"], "envoy-gateway-system")
+        self.assertEqual(policy["spec"]["podSelector"]["matchLabels"], {"gateway.envoyproxy.io/owning-gateway-name": "models"})
+        (rule,) = policy["spec"]["ingress"]
+        self.assertEqual(rule["from"], [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "librechat"}},
+                                         "podSelector": {"matchLabels": {"app.kubernetes.io/name": "librechat"}}}])
+        self.assertEqual(rule["ports"], [{"protocol": "TCP", "port": 8080}])
+        self.assertNotIn("envoy-models-chat", [d["metadata"]["name"] for d in render()])
+
+
 class BackupTest(unittest.TestCase):
     """MongoDB copies follow the tiers of 004 T020."""
 

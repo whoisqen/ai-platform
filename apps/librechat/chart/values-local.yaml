@@ -1,4 +1,23 @@
 # The window of the local model is 8192 tokens; the rest is left for the answer.
 contextTokens: 6000
-# Port-forwarded address; the redirect URI is in infra/envs/local/services. No issuer yet, see README.md.
-domain: http://localhost:3080
+# Behind the platform gateway; the redirect URI is in infra/envs/local/services.
+domain: https://assistant.localhost:8443
+issuer: https://keycloak.localhost:8443/realms/platform
+modelGatewayAdmission: true
+route:
+  hostname: assistant.localhost
+# Created by scripts/local/chat-secrets.sh.
+extraCA: local-ca
+mongodbArgs: ["--wiredTigerCacheSizeGB=0.25"]
+
+# Assumptions for a 15 GiB computer, not measured.
+storage:
+  uploads: 1Gi
+  database: 1Gi
+resources:
+  librechat:
+    requests: {cpu: 50m, memory: 384Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  mongodb:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {cpu: "1", memory: 512Mi}

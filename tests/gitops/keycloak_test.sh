@@ -91,4 +91,25 @@ for profile in local local-lite ci prod; do
   fi
 done
 
+# local: the login page is behind the platform gateway over HTTPS, with smaller memory.
+local="$work/local.yaml"
+grep -q 'value: "https://keycloak\.localhost:8443"' "$local" || fail "local: the issuer is not https://keycloak.localhost:8443"
+for want in '^kind: HTTPRoute$' '- "keycloak\.localhost"' 'sectionName: https' 'value: /realms/platform\}' 'value: /resources\}'; do
+  grep -Eq -- "$want" "$local" || fail "local route: no $want"
+done
+if grep -Eq 'value: /(admin|realms/master)?\}' "$local"; then fail "local route publishes the admin console or the master realm"; fi
+grep -q 'memory: 512Mi' "$local" || fail "local: Keycloak memory is not reduced"
+for server in mcp-search mcp-calc; do
+  grep -q "app.kubernetes.io/name: $server$" "$local" || fail "signing keys are closed to $server"
+done
+if grep -q '^kind: HTTPRoute$' "$work/ci.yaml"; then fail "ci: unexpected route"; fi
+app=clusters/local/apps/keycloak.yaml
+[[ -f $app ]] || fail "$app is missing"
+for want in 'path: platform/security/keycloak$' 'valueFiles: \[values.yaml, values-local.yaml\]' 'namespace: keycloak$'; do
+  grep -Eq -- "$want" "$app" || fail "$app: no $want"
+done
+grep -q 'https://assistant\.localhost:8443/oauth/openid/callback' infra/envs/local/services/main.tf ||
+  fail "the chat client does not allow the local chat address"
+grep -q '^    - assistant\.localhost$' platform/network/ingress/values-local.yaml || fail "the certificate does not name assistant.localhost"
+
 echo "PASS: Keycloak chart"

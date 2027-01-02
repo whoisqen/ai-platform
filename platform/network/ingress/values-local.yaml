@@ -14,3 +14,4 @@ selfSigned:
     - argocd.localhost
     - grafana.localhost
     - chat.localhost
+    - assistant.localhost
