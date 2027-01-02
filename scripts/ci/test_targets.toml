@@ -530,3 +530,21 @@ shard = 3
 paths = [
     "**",
 ]
+
+[targets.test-chat-demo]
+shard = 2
+paths = [
+    "**",
+]
+
+[targets.test-chat-secrets]
+shard = 3
+paths = [
+    "**",
+]
+
+[targets.test-local-profile]
+shard = 4
+paths = [
+    "**",
+]
