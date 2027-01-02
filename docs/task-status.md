@@ -4,7 +4,7 @@ Every task still unticked in `specs/*/tasks.md`, audited against `main` at `7337
 
 Each line names the main thing still missing; a task that needs code may need a live run afterwards.
 
-Total: 65. code: 26, live local cluster: 29, GPU or cloud: 5, human decision: 5.
+Total: 61. code: 25, live local cluster: 26, GPU or cloud: 5, human decision: 5.
 
 009 T018 is not listed: it is ticked together with `docs/verification/summary.md`.
 
@@ -52,11 +52,9 @@ Total: 65. code: 26, live local cluster: 29, GPU or cloud: 5, human decision: 5.
 | T023 | code | only developer routes get a cache salt; departments on general and qwen-closed share the prefix cache |
 | T024 | code | Prometheus does not scrape the vLLM servers, so the cache metrics and the alert have no data |
 | T040 | GPU or cloud | verify chat_template_kwargs and reasoning_effort with DeepSeek on real vLLM |
-| T041 | code | duplicated JSON keys in a request can still change the reasoning mode; open pull request 390 addresses it |
 | T047 | code | the semantic router has no chart or pinned images and Qwen does not admit the cache gateway |
 | T048 | code | the indexer emits no reindex event; invalidation is a manual revision change |
 | T050 | GPU or cloud | verify the Qwen thinking switch with the pinned checkpoint and tokenizer |
-| T053 | live local cluster | verify the concurrency limit and the priority on a running gateway and vLLM |
 
 ## 006-gpu-autoscaling
 
@@ -64,8 +62,6 @@ Total: 65. code: 26, live local cluster: 29, GPU or cloud: 5, human decision: 5.
 | --- | --- | --- |
 | T005 | live local cluster | run the live probes of tests/network/scaling_test.sh |
 | T014 | live local cluster | verify the switch with zero endpoints; no qwen-code pool exists in the catalog |
-| T016 | live local cluster | run AIP_LIVE=1 make test-nodes on a cluster with KWOK |
-| T017 | live local cluster | install the Cluster Autoscaler with the KWOK provider and see it scale |
 | T018 | code | the Nebius adapter has no chart, published digest or ingress policy, and preemptible pools cannot be ordered |
 | T021 | code | Argo Workflows has only values: no chart or application, and the Keycloak client requires PKCE that Argo does not send |
 | T022 | live local cluster | submit the night shift form in a running Argo Workflows (needs 006 T021) |
