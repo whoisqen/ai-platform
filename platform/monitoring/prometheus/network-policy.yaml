@@ -78,6 +78,16 @@ spec:
               gateway.envoyproxy.io/owning-gateway-name: models
       ports:
         - {protocol: TCP, port: 1064}
+    # fair queue replicas (005 T021)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: queue
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: queue
+      ports:
+        - {protocol: TCP, port: 9090}
     # simulator replicas
     - to:
         - namespaceSelector:

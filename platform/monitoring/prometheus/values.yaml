@@ -130,6 +130,14 @@ prometheus:
               port: 8000
           relabel_configs:
             - {target_label: namespace, replacement: models}
+        # fair queue through its headless Service; until it is deployed there is no target, so service.up stays quiet (005 T021)
+        - job_name: queue
+          dns_sd_configs:
+            - names: [queue-metrics.queue.svc.cluster.local]
+              type: A
+              port: 9090
+          relabel_configs:
+            - {target_label: namespace, replacement: queue}
         # Agent Router sidecar of the gateway Envoy pods; the job name is an exception, the Deployment name is generated
         - job_name: model-gateway
           scrape_interval: 15s

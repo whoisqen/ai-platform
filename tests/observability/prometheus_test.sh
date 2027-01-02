@@ -122,14 +122,14 @@ jobs = {j["job_name"]: j for j in config["scrape_configs"]}
 records = [yaml.safe_load(p.read_text()) for p in sorted(pathlib.Path("serving/catalog/prod").glob("*.yaml"))]
 served = sorted(r["name"] for r in records if r["engine"] == "vllm")
 check(served, "no vLLM record in the prod catalog")
-expected = {"prometheus", "kube-state-metrics", "loki", "keda-operator", "local-simulator", "model-gateway", *served}
+expected = {"prometheus", "kube-state-metrics", "loki", "keda-operator", "local-simulator", "model-gateway", "queue", *served}
 check(set(jobs) == expected, f"jobs: {sorted(jobs)}")
 for name, job in jobs.items():
     check(job.get("scrape_interval", "30s") in ("15s", "30s"), f"{name}: scrape_interval понад 30s")
     allowed_keys = {"job_name", "scrape_interval", "honor_labels", "static_configs", "dns_sd_configs", "relabel_configs"}
     check(set(job) <= allowed_keys, f"{name}: {sorted(job)}")
     if "dns_sd_configs" in job:
-        target = {"local-simulator": "models", "model-gateway": "envoy-gateway-system", **dict.fromkeys(served, "models")}.get(name)
+        target = {"local-simulator": "models", "model-gateway": "envoy-gateway-system", "queue": "queue", **dict.fromkeys(served, "models")}.get(name)
         check({"target_label": "namespace", "replacement": target} in job["relabel_configs"], f"{name}: no namespace label")
     for static in job.get("static_configs", []):
         check(static.get("labels", {}).get("namespace"), f"{name}: ціль без мітки namespace")
@@ -162,6 +162,15 @@ to_gateway = {
     "podSelector": {"matchLabels": {"gateway.envoyproxy.io/owning-gateway-name": "models"}},
 }
 check(any(r.get("to") == [to_gateway] and [p["port"] for p in r["ports"]] == [1064] for r in egress), "no egress to the gateway metrics")
+# The queue is found by DNS, so it has no target and no alert until its headless Service exists (005 T021).
+queue_dns = [{"names": ["queue-metrics.queue.svc.cluster.local"], "type": "A", "port": 9090}]
+check(jobs.get("queue", {}).get("dns_sd_configs") == queue_dns, "queue: scrape target")
+check("static_configs" not in jobs.get("queue", {}), "queue: a static target alerts while the service is not deployed")
+to_queue = {
+    "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "queue"}},
+    "podSelector": {"matchLabels": {"app.kubernetes.io/name": "queue"}},
+}
+check(any(r.get("to") == [to_queue] and [p["port"] for p in r["ports"]] == [9090] for r in egress), "no egress to the queue metrics")
 # A prod server is scraped through its headless Service, and both network policies admit exactly that direction.
 from_prometheus = {
     "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "monitoring"}},

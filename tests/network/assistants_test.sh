@@ -53,6 +53,7 @@ PODS = {
     "mcp-audit": pod("mcp", "mcp-audit"),
     "qdrant": pod("qdrant", "qdrant"),
     "neo4j": pod("neo4j", "neo4j"),
+    "queue": pod("queue", "queue"),
     "keycloak": pod("keycloak", "keycloak"),
     "gateway": ("envoy-gateway-system", ((OWNER, "models"),)),
     "controller": ("envoy-gateway-system", (("control-plane", "envoy-gateway"),)),
@@ -87,6 +88,7 @@ FLOWS = {
     ("mcp-actions", "keycloak", "8080/TCP"),
     ("mcp-infra", "keycloak", "8080/TCP"),
     ("mcp-audit", "keycloak", "8080/TCP"),
+    ("queue", "keycloak", "8080/TCP"),
     ("keycloak", "keycloak-db", "5432/TCP"),
 }
 FLOWS |= {(client, "dns", port) for port in ("53/TCP", "53/UDP") for client in
