@@ -324,6 +324,10 @@ class ControllerTest(Rendered):
         self.assertEqual(watched, {"external-secrets", "postgres", "keycloak", "monitoring", "datadog", "langfuse",
                                    "librechat", "qdrant", "neo4j", "night-shift"})
 
+    def test_prod_application_loads_the_consumers(self):
+        app = yaml.safe_load((REPO / "clusters/prod/apps/external-secrets.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(app["spec"]["source"].get("helm", {}).get("valueFiles"), ["values.yaml", "values-prod.yaml"])
+
     def test_network_admits_every_controller_and_nothing_else(self):
         def selects(selector, labels):
             return selector.get("matchLabels", {}).items() <= labels.items()

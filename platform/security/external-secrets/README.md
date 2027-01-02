@@ -9,7 +9,7 @@
 - API-сервера Kubernetes і DNS кластера.
 - Простору `postgres`: він має існувати до встановлення.
 - OpenBao (003/T006): `SecretStore` тут не описаний. Мережа припускає простір `openbao`, мітку `app.kubernetes.io/name: openbao` і порт 8200.
-- Argo CD: `clusters/<профіль>/apps/external-secrets.yaml` ще не додано. CRD великі, тому потрібен `ServerSideApply=true`.
+- Argo CD: `clusters/<profile>/apps/external-secrets.yaml`; `prod` adds `values-prod.yaml`. The CRDs are large, so it needs `ServerSideApply=true`.
 
 ## Секрет за 5 хвилин
 
