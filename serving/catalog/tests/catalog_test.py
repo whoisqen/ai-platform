@@ -423,7 +423,9 @@ class LocalProfileTest(unittest.TestCase):
         self.records = read_profile(CATALOG / "local")
 
     def test_local_models_are_listed(self):
-        self.assertEqual(set(self.records), {"local-chat", "local-simulator", "local-simulator-next"})
+        self.assertEqual(
+            set(self.records), {"local-chat", "local-embedding", "local-simulator", "local-simulator-next"}
+        )
 
     def test_llamacpp_record_is_pinned_to_the_local_model_image(self):
         record = self.records["local-chat"]
@@ -440,6 +442,31 @@ class LocalProfileTest(unittest.TestCase):
         self.assertEqual(record["license"], "Apache-2.0")
         # the chart passes no --mmproj, so the record must not promise image input
         self.assertEqual(record["inputs"], ["text"])
+
+    def test_embedding_record_is_pinned_to_the_local_model_image(self):
+        record = self.records["local-embedding"]
+        dockerfile = (self.ROOT / "images" / "local-model" / "Dockerfile").read_text(encoding="utf-8")
+        checksum, revision, filename = re.search(
+            r"--checksum=sha256:([0-9a-f]{64}) \\\n\s+https://huggingface\.co/Qwen/Qwen3-Embedding-0\.6B-GGUF"
+            r"/resolve/([0-9a-f]{40})/(\S+) /models/embedding\.gguf",
+            dockerfile,
+        ).groups()
+        sums = f"{checksum}  {filename}\n"
+        self.assertEqual(record["model"], "Qwen3-Embedding-0.6B")
+        self.assertEqual(record["engine"], "llamacpp")
+        self.assertEqual(record["revision"], revision)
+        self.assertEqual(record["sha256"], hashlib.sha256(sums.encode()).hexdigest())
+        self.assertEqual(record["license"], "Apache-2.0")
+        self.assertEqual(record["inputs"], ["text"])
+        self.assertEqual(record["pool"], "shared")
+        self.assertEqual(record["replicas"], {"min": 1, "max": 1})
+        self.assertEqual(record["groups"], self.records["local-chat"]["groups"])
+        # the indexer chart serves this model today: same alias and the window its server runs with
+        indexer = self.ROOT / "apps" / "indexer" / "chart"
+        self.assertEqual(record["name"], load(indexer / "values.yaml")["embeddings"]["model"])
+        server = (indexer / "templates" / "embeddings.yaml").read_text(encoding="utf-8")
+        window = int(re.search(r'--ctx-size, "(\d+)"', server).group(1))
+        self.assertEqual(record["context"], {"window": window})
 
     def test_simulator_record_is_pinned_to_the_chart_image(self):
         record = self.records["local-simulator"]

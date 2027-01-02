@@ -9,9 +9,12 @@
 | Запис | Сервер | `revision` | `sha256` |
 | --- | --- | --- | --- |
 | `local-chat` | llama.cpp, Qwen3.5-0.8B | ревізія репозиторію GGUF із `images/local-model` | сума `SHA256SUMS` з одним рядком для `Qwen3.5-0.8B-Q8_0.gguf` |
+| `local-embedding` | llama.cpp, Qwen3-Embedding-0.6B | GGUF repository revision from `images/local-model` | checksum of a one-line `SHA256SUMS` for `Qwen3-Embedding-0.6B-Q8_0.gguf` |
 | `local-simulator` | симулятор, вигадана модель `Demo-Chat-1B` | коміт тегу v1.1.0 `llm-d-inference-sim` | digest образу симулятора з `chart/values.yaml` |
 
 Симулятор не має ваг, тому обидва поля фіксують його образ, а `license` є ліцензією самого симулятора. `local-chat` приймає лише текст: `mmproj` чарт не підключає. Список `catalog/licenses.yaml` має затвердити людина.
+
+`local-embedding` is served today by `apps/indexer/chart`, not by a model release: no Argo CD application installs it through `serving/chart`.
 
 ## Prod catalog
 

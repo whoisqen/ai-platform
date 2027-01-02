@@ -4,7 +4,7 @@ A model is described by one record, `serving/catalog/<profile>/<name>.yaml` (`lo
 
 ## Not built yet
 
-- Embedding, reranker and speech records (005 T008): the models are not chosen. `clusters/local-lite` runs `local-chat`, `clusters/ci` runs `local-simulator`.
+- A local embedding record exists (`local-embedding`), served today by the indexer chart, not by a model release. Prod embedding, reranker and speech records (005 T008) are still missing because their revisions and file checksums are not in the repository. `clusters/local-lite` runs `local-chat`, `clusters/ci` runs `local-simulator`.
 - Argo CD applications for models and gateway routes (`apps/gateway/`, 005 T013): merging a record does not deploy the model or expose it to clients.
 - The `model-weights` PVC and a run of the weights job in a cluster. No chart image has been started in a cluster.
 

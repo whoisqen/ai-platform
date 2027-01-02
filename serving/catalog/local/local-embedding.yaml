@@ -1,0 +1,14 @@
+# Weights: Qwen/Qwen3-Embedding-0.6B-GGUF, baked into images/local-model as /models/embedding.gguf.
+# sha256 is the sum of a one-line SHA256SUMS: "<embedding.gguf checksum in the Dockerfile>  Qwen3-Embedding-0.6B-Q8_0.gguf".
+# Served today by apps/indexer/chart, not by a model release; window is the --ctx-size of that server.
+name: local-embedding
+model: Qwen3-Embedding-0.6B
+revision: "370f27d7550e0def9b39c1f16d3fbaa13aa67728"
+sha256: "004dce3555001207f2a5de9aaef6662823ffd074f7477ad1874dcac5c4e72330"
+license: Apache-2.0
+engine: llamacpp
+pool: shared
+replicas: {min: 1, max: 1}
+context: {window: 2048}
+inputs: [text]
+groups: [support, sales, marketing, product]
