@@ -45,7 +45,10 @@ for profile in local prod; do
   [[ ! -f "$work/chart/values-$profile.yaml" ]] || options=(-f "$work/chart/values-$profile.yaml")
   out="$work/$profile.yaml"
   helm template alertmanager "$work/chart" --namespace monitoring --kube-version 1.37.4 "${options[@]}" >"$out"
-  kubeconform -strict -summary -kubernetes-version 1.37.4 "$out" || fail "$profile: Kubernetes 1.37 schemas"
+  # ExternalSecret has no built-in schema.
+  kubeconform -strict -summary -kubernetes-version 1.37.4 -schema-location default \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/b2fda0af6c83ddb67f0f3190d0170c5daac622e6/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+    "$out" || fail "$profile: Kubernetes 1.37 schemas"
 
   python3 -B - "$out" "$work" "$profile" <<'PY'
 import pathlib, re, sys, yaml

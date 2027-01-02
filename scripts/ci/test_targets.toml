@@ -566,3 +566,9 @@ shard = 1
 paths = [
     "**",
 ]
+
+[targets.test-log-collector]
+shard = 2
+paths = [
+    "**",
+]

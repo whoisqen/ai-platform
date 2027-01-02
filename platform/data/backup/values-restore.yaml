@@ -1,7 +1,0 @@
-# Restore check of the temporary cluster: render only templates/restore.yaml with this file.
-s3:
-  # Placeholder: the real storage name belongs to the private configuration repository.
-  fqdn: storage.example.invalid
-
-restore:
-  enabled: true

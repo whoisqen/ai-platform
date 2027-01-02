@@ -16,7 +16,7 @@ CronJobs `mongodb-backup`, `-daily` and `-weekly` (007, T006), rendered with `mo
 
 ```bash
 helm template restore-check platform/data/backup --namespace restore-check \
-  --values platform/data/backup/values.yaml --values platform/data/backup/values-restore.yaml \
+  --set restore.enabled=true --set s3.fqdn=storage.example.invalid \
   --show-only templates/restore.yaml
 ```
 

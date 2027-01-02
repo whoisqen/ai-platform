@@ -123,8 +123,8 @@ class Secrets(unittest.TestCase):
         self.assertEqual(secret["spec"]["target"]["template"]["type"], "kubernetes.io/basic-auth")
 
 def restore_job():
-    documents = render(BACKUP, "values.yaml", "values-restore.yaml", namespace="restore-check",
-                       only="templates/restore.yaml")
+    documents = render(BACKUP, "values.yaml", namespace="restore-check", only="templates/restore.yaml",
+                       extra={"restore": {"enabled": True}, "s3": {"fqdn": STORAGE}})
     (job,) = named(documents, "Job").values()
     return job, documents
 
