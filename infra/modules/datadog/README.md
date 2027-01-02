@@ -2,7 +2,7 @@
 
 The same alerts as in [observability/alerts](../../../observability/alerts/), for prod (004 T015). `tofu test` compares names, thresholds, durations and runbook links with the rule files.
 
-The module is not yet wired into `infra/envs/` and has not been applied. A live Datadog has not seen any of these queries. The provider takes the Datadog keys and site (EU) from the environment.
+The root [`infra/envs/prod/datadog/`](../../envs/prod/datadog/) calls the module. The provider takes the Datadog keys from `DD_API_KEY` and `DD_APP_KEY`; the site is the EU one.
 
 Metric monitors only: the module does not read or send logs, traces or request texts. 004 T008 defines what exactly the agent collects.
 

@@ -104,8 +104,63 @@ variable "vpn_image_id" {
 }
 
 variable "vpn_user_data" {
-  type      = string
+  description = "cloud-init of the VPN server; leave unset when netbird is set."
+  type        = string
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition     = (var.vpn_user_data == null) != (var.netbird == null)
+    error_message = "Set exactly one of vpn_user_data and netbird."
+  }
+}
+
+variable "netbird" {
+  description = "NetBird server of the VPN instance (infra/modules/netbird)."
+  type = object({
+    domain      = string
+    acme_email  = string
+    admin_email = string
+  })
+  default = null
+}
+
+variable "netbird_secrets" {
+  description = "Required with netbird; passed via TF_VAR_netbird_secrets."
+  type = object({
+    admin_password_hash      = string
+    store_encryption_key     = string
+    relay_secret             = string
+    session_cookie_key       = string
+    backup_passphrase        = string
+    backup_access_key_id     = string
+    backup_secret_access_key = string
+  })
+  default   = null
   sensitive = true
+
+  validation {
+    condition     = var.netbird == null || var.netbird_secrets != null
+    error_message = "netbird needs netbird_secrets."
+  }
+}
+
+variable "netbird_restore" {
+  description = "Key that reads the copies; set only to build a server in place of a lost one."
+  type = object({
+    access_key_id     = string
+    secret_access_key = string
+    copy              = optional(string)
+  })
+  default   = null
+  sensitive = true
+}
+
+variable "netbird_router_setup_key" {
+  description = "Output of the netbird-rules root; unset before it is applied."
+  type        = string
+  default     = null
+  sensitive   = true
 }
 
 variable "weights_gibibytes" {

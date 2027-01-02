@@ -1,0 +1,3 @@
+# Made-up values; the real ones live in the private ai-platform-config.
+notification_targets = ["@oncall-example"]
+jira_targets         = ["@jira-EXAMPLE"]

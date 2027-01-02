@@ -33,14 +33,15 @@ for key in name project_id backup_project_id cidr subnet_cidr; do
   [[ -n "$(value infra/envs/prod/cluster/terraform.tfvars.example "$key")" ]] || fail "prod example: empty $key"
 done
 bucket="$(value infra/envs/prod/cluster/terraform.tfvars.example name)-state"
-for stack in cluster services; do
+stacks="cluster services netbird-rules github datadog"
+for stack in $stacks; do
   [[ "$(value "infra/envs/prod/$stack/backend.tfbackend.example" bucket)" == "$bucket" ]] ||
     fail "infra/envs/prod/$stack: the state bucket in the example is not $bucket"
 done
 [[ "$(value infra/envs/prod/services/terraform.tfvars.example state_bucket)" == "$bucket" ]] ||
   fail "infra/envs/prod/services: state_bucket in the example is not $bucket"
 
-for stack in cluster services; do
+for stack in $stacks; do
   root="infra/envs/prod/$stack"
   [[ -f "$root/main.tf" ]] || fail "$root: no environment"
   grep -q 'backend "s3"' "$root/versions.tf" || fail "$root: the state is not in S3"
@@ -49,6 +50,7 @@ for stack in cluster services; do
     fail "$root: wrong state key in the example"
   export TF_DATA_DIR="$work/$stack"
 
+  [[ "$(grep -c 'enforced = true' "$root/versions.tf")" == 2 ]] || fail "$root: state and plan encryption is not enforced"
   TF_ENCRYPTION="$encryption" tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly -no-color >/dev/null
   # Without TF_ENCRYPTION the plan must stop on the encryption requirement.
   if out="$(unset TF_ENCRYPTION && tofu -chdir="$root" plan -input=false -no-color 2>&1)"; then

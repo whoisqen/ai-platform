@@ -17,7 +17,7 @@ run "buckets_are_versioned_and_private" {
     condition = alltrue([
       for bucket in concat(
         values(nebius_storage_v1_bucket.this),
-        [nebius_storage_v1_bucket.state, nebius_storage_v1_bucket.state_replica, nebius_storage_v1_bucket.backup],
+        [nebius_storage_v1_bucket.state, nebius_storage_v1_bucket.state_replica, nebius_storage_v1_bucket.backup, nebius_storage_v1_bucket.langfuse],
       ) : bucket.versioning_policy == "ENABLED" && bucket.bucket_policy == null
     ])
     error_message = "All buckets are versioned and have no access policies."
@@ -136,8 +136,8 @@ run "backup_copies_expire_by_prefix" {
 
   assert {
     condition = { for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
-    rule.filter.prefix => rule.expiration.days if try(rule.expiration.days, null) != null } == { "6h/" = 3, "daily/" = 14, "weekly/" = 56, "openbao/" = 14 }
-    error_message = "Copies are kept for 3 days, 14 days, 8 weeks; OpenBao copies for 14 days."
+    rule.filter.prefix => rule.expiration.days if try(rule.expiration.days, null) != null } == { "6h/" = 3, "daily/" = 14, "weekly/" = 56, "openbao/" = 14, "audit/" = 320 }
+    error_message = "Copies are kept for 3 days, 14 days, 8 weeks, OpenBao 14 days, the action log archive 320 days."
   }
 
   assert {
@@ -252,4 +252,98 @@ run "rejects_short_access_log_retention" {
   }
 
   expect_failures = [var.access_log_retention_days]
+}
+
+# A longer recovery window for backups must not stretch the 12-month limit of the action log.
+run "audit_archive_expires_within_12_months" {
+  command = apply
+
+  variables {
+    backup_noncurrent_days = 60
+  }
+
+  assert {
+    condition = one([
+      for rule in nebius_storage_v1_bucket.backup.lifecycle_configuration.rules :
+      rule.status == "ENABLED" && rule.expiration.days == 320 && rule.noncurrent_version_expiration.noncurrent_days == 7
+      if try(rule.filter.prefix, "") == "audit/"
+    ])
+    error_message = "Archived actions expire 320 days after upload and versions 7 days later."
+  }
+}
+
+run "audit_archiver_writes_and_reads_only_the_archive" {
+  command = apply
+
+  variables {
+    backup_writer_group_id = "group-e00backup"
+    audit_writer_group_id  = "group-e00audit"
+  }
+
+  assert {
+    condition = length(nebius_storage_v1_bucket.backup.bucket_policy.rules) == 2 && one([
+      for rule in nebius_storage_v1_bucket.backup.bucket_policy.rules :
+      toset(rule.paths) == toset(["audit/*"]) && toset(rule.roles) == toset(["storage.object-editor"])
+      if rule.group_id == "group-e00audit"
+    ])
+    error_message = "The archiver writes, reads and removes objects under audit/ and gets nothing else."
+  }
+
+  assert {
+    condition = one([
+      for rule in nebius_storage_v1_bucket.backup.bucket_policy.rules :
+      toset(rule.paths) == toset(["6h/*", "daily/*", "weekly/*", "openbao/*"]) && toset(rule.roles) == toset(["storage.uploader"])
+      if rule.group_id == "group-e00backup"
+    ])
+    error_message = "The backup writer gets nothing of the action log."
+  }
+}
+
+run "audit_archiver_alone" {
+  command = apply
+
+  variables {
+    audit_writer_group_id = "group-e00audit"
+  }
+
+  assert {
+    condition     = length(nebius_storage_v1_bucket.backup.bucket_policy.rules) == 1
+    error_message = "Without a backup writer only the archiver rule exists."
+  }
+}
+
+run "langfuse_bucket_expires_after_30_days" {
+  command = apply
+
+  assert {
+    condition = (
+      nebius_storage_v1_bucket.langfuse.name == "test-langfuse" &&
+      nebius_storage_v1_bucket.langfuse.region == "eu-north1" &&
+      nebius_storage_v1_bucket.langfuse.parent_id == "project-e00test" &&
+      nebius_storage_v1_bucket.langfuse.versioning_policy == "ENABLED" &&
+      nebius_storage_v1_bucket.langfuse.bucket_policy == null
+    )
+    error_message = "Langfuse has a versioned private bucket of its own."
+  }
+
+  assert {
+    condition = one([
+      for rule in nebius_storage_v1_bucket.langfuse.lifecycle_configuration.rules :
+      rule.status == "ENABLED" && rule.expiration.days == 30 &&
+      rule.noncurrent_version_expiration.noncurrent_days == 1 &&
+      rule.abort_incomplete_multipart_upload.days_after_initiation == 1
+      if rule.id == "expire"
+    ])
+    error_message = "Traces live 30 days, replaced versions and unfinished uploads one day."
+  }
+}
+
+run "rejects_reserved_langfuse_name" {
+  command = plan
+
+  variables {
+    bucket_names = ["langfuse"]
+  }
+
+  expect_failures = [var.bucket_names]
 }

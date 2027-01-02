@@ -62,7 +62,7 @@ The ID of the image without extensions goes into `talos_image_id` of the environ
    ./talos/prod/generate.sh https://10.10.1.11:6443 .local/talos/prod shared:h200
    ```
 
-   For logins through Keycloak set `OIDC_ISSUER_URL` (the realm address, HTTPS) and `OIDC_CLIENT_ID` (the token audience), and `OIDC_CA_FILE` if the issuer has a private CA. The API server then accepts tokens of `platform-admins` only, with users and groups prefixed `oidc:`.
+   For logins through Keycloak set `OIDC_ISSUER_URL` (the realm address, HTTPS) and `OIDC_CLIENT_ID` (the token audience), and `OIDC_CA_FILE` if the issuer has a private CA. Pass them on every run: `controlplane.yaml` is written anew each time, also when only a pool is added. The API server then accepts tokens of `platform-admins` only, with users and groups prefixed `oidc:`.
 
 2. Keep `secrets.yaml` together with the other root keys: a node cannot be added without it.
 3. Apply the `cluster` state ([infra/envs](../../infra/envs/README.md)), passing `TF_VAR_system_user_data="$(cat .local/talos/prod/controlplane.yaml)"`. The whole configuration, including the keys, ends up in the encrypted state and in the server user data.

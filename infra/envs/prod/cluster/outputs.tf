@@ -58,6 +58,22 @@ output "backup_bucket_policy" {
   value = module.storage.backup_bucket_policy
 }
 
+output "access_log_bucket" {
+  value = module.storage.access_log_bucket
+}
+
+output "access_log_bucket_policy" {
+  value = module.storage.access_log_bucket_policy
+}
+
+output "langfuse_bucket" {
+  value = module.storage.langfuse_bucket
+}
+
 output "temporary_admin_access_expires_at" {
   value = module.network.temporary_admin_access_expires_at
+}
+
+output "service_account_grants" {
+  value = module.iam.grants
 }

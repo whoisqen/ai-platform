@@ -20,7 +20,9 @@ module "storage" {
   name              = var.name
   weights_gibibytes = var.weights_gibibytes
 
-  backup_writer_group_id = module.iam.group_ids["backup-writer"]
+  backup_writer_group_id     = module.iam.group_ids["backup-writer"]
+  audit_writer_group_id      = module.iam.group_ids["audit-archiver"]
+  access_log_writer_group_id = module.iam.group_ids["access-log-writer"]
 
   state_replication         = var.state_replication
   state_replication_secrets = var.state_replication_secrets
@@ -46,7 +48,36 @@ module "nodes" {
   vpn_preset                = var.vpn_preset
   vpn_disk_gibibytes        = var.vpn_disk_gibibytes
   vpn_image_id              = var.vpn_image_id
-  vpn_user_data             = var.vpn_user_data
+  vpn_user_data             = var.netbird == null ? var.vpn_user_data : module.netbird[0].user_data
+}
+
+# VPN server configuration; without netbird values it comes from vpn_user_data.
+module "netbird" {
+  source = "../../../modules/netbird"
+  count  = var.netbird == null ? 0 : 1
+
+  domain              = var.netbird.domain
+  acme_email          = var.netbird.acme_email
+  admin_email         = var.netbird.admin_email
+  admin_password_hash = var.netbird_secrets.admin_password_hash
+
+  secrets = {
+    store_encryption_key = var.netbird_secrets.store_encryption_key
+    relay_secret         = var.netbird_secrets.relay_secret
+    session_cookie_key   = var.netbird_secrets.session_cookie_key
+    backup_passphrase    = var.netbird_secrets.backup_passphrase
+  }
+
+  # the key of the backup-writer account: it uploads copies and cannot delete them
+  backup = {
+    region            = var.backup_region
+    bucket            = module.storage.backup_bucket.name
+    access_key_id     = var.netbird_secrets.backup_access_key_id
+    secret_access_key = var.netbird_secrets.backup_secret_access_key
+  }
+
+  restore          = var.netbird_restore
+  router_setup_key = var.netbird_router_setup_key
 }
 
 module "dns" {
@@ -70,6 +101,20 @@ module "iam" {
     autoscaler = {
       description = "Cluster Autoscaler adapter: creates and deletes GPU servers."
       grants      = [{ resource_id = var.project_id, role = "editor" }]
+    }
+    # No project grants: the upload right comes only from the access log bucket policy.
+    access-log-writer = {
+      description = "Uploads the access log of the model gateway."
+      grants      = []
+    }
+    # No project grants: rights under audit/ come only from the backup bucket policy.
+    audit-archiver = {
+      description = "Archives the action log of the coding agent."
+      grants      = []
+    }
+    langfuse = {
+      description = "Stores traces and uploads of Langfuse."
+      grants      = [{ resource_id = module.storage.langfuse_bucket.id, role = "storage.object-editor" }]
     }
     # No project grants: the upload right comes only from the backup bucket policy (004 FR-008).
     backup-writer = {
