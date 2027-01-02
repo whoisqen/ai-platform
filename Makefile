@@ -505,6 +505,13 @@ test-schedule:
 	python3 -m venv $(SCHEDULE_VENV)
 	$(SCHEDULE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(SCHEDULE_VENV)/bin/python -B tests/scaling/schedule_test.py
+	$(SCHEDULE_VENV)/bin/python -B tests/scaling/schedule_live_test.py
+
+# Peak, night and weekend replicas of a running platform (PROMETHEUS_URL); see tests/scaling/README.md.
+test-schedule-live:
+	python3 -m venv $(SCHEDULE_VENV)
+	$(SCHEDULE_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
+	$(SCHEDULE_VENV)/bin/python -B tests/scaling/schedule_live.py
 
 # Downloads the chart from GitHub releases; AIP_LIVE=1 adds KWOK checks on the local cluster.
 test-nodes:
