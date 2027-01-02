@@ -40,8 +40,16 @@ def apps(profile):
     return {path.stem: load(path) for path in sorted((CLUSTERS / profile / "apps").glob("*.yaml"))}
 
 
+def chart_source(app):
+    spec = app["spec"]
+    if "sources" not in spec:
+        return spec["source"]
+    (source,) = [s for s in spec["sources"] if "ref" not in s]
+    return source
+
+
 def helm(app):
-    return app["spec"]["source"].get("helm", {})
+    return chart_source(app).get("helm", {})
 
 
 def wave(app):
@@ -75,17 +83,29 @@ class ProfileTest(unittest.TestCase):
                     spec = app["spec"]
                     self.assertEqual(app["kind"], "Application")
                     self.assertEqual(app["metadata"]["name"], name)
-                    self.assertEqual(spec["source"]["repoURL"], url)
-                    self.assertEqual(spec["source"]["targetRevision"], "main")
+                    source = chart_source(app)
+                    self.assertEqual(source["repoURL"], url)
+                    self.assertEqual(source["targetRevision"], "main")
+                    private = [s for s in spec.get("sources", []) if "ref" in s]
+                    if private:
+                        # only prod reads a second repository, and only for values
+                        self.assertEqual(profile, "prod")
+                        (values,) = private
+                        self.assertEqual(set(values), {"repoURL", "targetRevision", "ref"})
+                        self.assertEqual((values["ref"], values["targetRevision"]), ("private", "main"))
+                        self.assertNotEqual(values["repoURL"], url)
                     self.assertEqual(spec["syncPolicy"]["automated"], {"prune": True, "selfHeal": True})
                     if name == "root":
                         continue
-                    chart = ROOT / spec["source"]["path"]
-                    if spec["source"]["path"].startswith("policies/"):
+                    chart = ROOT / source["path"]
+                    if source["path"].startswith("policies/"):
                         self.assertTrue(list(chart.glob("*.yaml")), f"no rules in {chart}")
                         continue
                     self.assertTrue((chart / "Chart.yaml").is_file(), f"no chart in {chart}")
                     for values in helm(app).get("valueFiles", []):
+                        if values.startswith("$private/"):
+                            self.assertTrue(private, "no private source")
+                            values = ROOT / values.replace("$private/clusters/prod/", "clusters/prod/private-example/")
                         self.assertTrue((chart / values).is_file(), f"no values file {values}")
 
     def test_application_sets_follow_the_profile_table(self):
@@ -99,7 +119,7 @@ class ProfileTest(unittest.TestCase):
 
     def test_local_runs_one_qdrant_after_the_platform_path(self):
         app = apps("local")["qdrant"]
-        self.assertEqual(app["spec"]["source"]["path"], "platform/data/qdrant")
+        self.assertEqual(chart_source(app)["path"], "platform/data/qdrant")
         self.assertEqual(app["spec"]["destination"]["namespace"], "qdrant")
         self.assertIn("CreateNamespace=true", app["spec"]["syncPolicy"]["syncOptions"])
         # The root waits for each wave, so a failing index must not hold back any other application.
@@ -115,7 +135,7 @@ class ProfileTest(unittest.TestCase):
         for profile in PROFILES:
             with self.subTest(profile):
                 items = apps(profile)
-                models = {n for n, a in items.items() if a["spec"]["source"]["path"] == MODEL_CHART}
+                models = {n for n, a in items.items() if chart_source(a)["path"] == MODEL_CHART}
                 self.assertIn("gateway", items)
                 # the candidate is routed by canary.yaml of the model-canary application
                 if "model-canary" in items:
@@ -125,9 +145,11 @@ class ProfileTest(unittest.TestCase):
                     models = models - {candidate}
                 values = helm(items["gateway"])
                 inline = values.get("valuesObject", {})
-                chart = ROOT / items["gateway"]["spec"]["source"]["path"]
+                chart = ROOT / chart_source(items["gateway"])["path"]
                 auth = defaults
                 for name in values.get("valueFiles", []):
+                    if name.startswith("$"):
+                        name = ROOT / name.replace("$private/clusters/prod/", "clusters/prod/private-example/")
                     auth = (load(chart / name) or {}).get("auth", {}).get("enabled", auth)
                 # with the token check the chart routes by department backends and ignores routes
                 if inline.get("auth", {}).get("enabled", auth):
@@ -144,7 +166,7 @@ class ProfileTest(unittest.TestCase):
     def test_each_model_uses_its_own_catalog_record(self):
         for profile in PROFILES:
             for name, app in apps(profile).items():
-                if app["spec"]["source"]["path"] != MODEL_CHART:
+                if chart_source(app)["path"] != MODEL_CHART:
                     continue
                 with self.subTest(f"{profile}/{name}"):
                     records = "prod" if profile == "prod" else "local"

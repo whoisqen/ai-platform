@@ -1,0 +1,3 @@
+# Fake values; the private repository keeps the real ones in clusters/prod/gateway.yaml.
+auth:
+  issuer: https://sso.corp.example.com/realms/platform

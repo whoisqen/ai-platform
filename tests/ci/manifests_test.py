@@ -173,5 +173,45 @@ class ProfileValuesTest(unittest.TestCase):
         self.assertFalse(hasattr(self.checker, "CHECK_ONLY"))
 
 
+class PrivateValuesTest(unittest.TestCase):
+    """Resolves value files of a second source; the renderer is replaced, so helm is not needed."""
+
+    PUBLIC = "https://git.example.invalid/public.git"
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("manifests", CHECKER)
+        cls.checker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.checker)
+
+    def options(self, repository):
+        with tempfile.TemporaryDirectory(prefix="private-") as work:
+            root = pathlib.Path(work).resolve()
+            files = {
+                "platform/demo/web/Chart.yaml": "name: web\n",
+                "clusters/prod/web.yaml": "from: same-repository\n",
+                "clusters/prod/private-example/web.yaml": "from: private-example\n",
+            }
+            for name, text in files.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(text, encoding="utf-8")
+            checker = self.checker.Checker(root, root)
+            rendered = []
+            checker.render = lambda *args, **kwargs: rendered.extend(args[4])
+            chart = {"repoURL": self.PUBLIC, "path": "platform/demo/web",
+                     "helm": {"valueFiles": ["$private/clusters/prod/web.yaml"]}}
+            app = {"spec": {"sources": [chart, {"repoURL": repository, "ref": "private"}]}}
+            checker.check_application(app, "clusters/prod/apps/web.yaml", "prod")
+            return rendered, checker.failures
+
+    def test_another_repository_is_read_from_the_private_example(self):
+        rendered, failures = self.options("https://git.example.invalid/config.git")
+        self.assertEqual((rendered, failures), ([("--values", "from: private-example\n")], []))
+
+    def test_this_repository_is_read_in_place(self):
+        rendered, failures = self.options(self.PUBLIC)
+        self.assertEqual((rendered, failures), ([("--values", "from: same-repository\n")], []))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,8 @@ Each profile has `root.yaml` and `apps/`, one Argo CD `Application` per service.
 
 `prod` applications read this repository on GitHub. Addresses, sizes and domains belong to the private repository `ai-platform-config`; the values here are placeholders. The `prod` StorageClass, the weights volume and the GPU models have not been checked.
 
+Values that must stay private (domains, addresses, networks) come from a second source of the `prod` applications: a private repository, read after the public value files. This repository holds the placeholders and an [example of the private layout](prod/private-example/README.md). Until the placeholder repository address is replaced, those applications do not sync: see the [runbook](../docs/runbooks/private-values.md).
+
 ## Profiles
 
 | Profile | Where | Nodes | Models |

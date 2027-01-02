@@ -1,0 +1,13 @@
+# Passed to helm with -f: Argo CD is installed by hand and has no Application.
+argo-cd:
+  configs:
+    cm:
+      url: https://argocd.corp.example.com
+      # The whole block is replaced, so it repeats the public one with the real issuer.
+      oidc.config: |
+        name: Keycloak
+        issuer: https://sso.corp.example.com/realms/platform
+        clientID: argocd
+        clientSecret: $argocd-oidc:clientSecret
+        enablePKCEAuthentication: true
+        requestedScopes: [openid, profile, email]

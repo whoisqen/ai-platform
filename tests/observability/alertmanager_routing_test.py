@@ -150,7 +150,9 @@ class RoutingTest(unittest.TestCase):
 
     def test_profiles_differ_only_in_receivers(self):
         prod = load("values-prod.yaml")["alertmanager"]["config"]
-        self.assertEqual(set(prod), {"receivers"})
+        # the only global setting of prod is the address of the Jira receiver
+        self.assertEqual(set(prod), {"global", "receivers"})
+        self.assertEqual(set(prod["global"]), {"jira_api_url"})
         names = [r["name"] for r in self.config["receivers"]]
         self.assertEqual(names, ["on-call", "jira"])
         self.assertEqual([r["name"] for r in prod["receivers"]], names)
@@ -163,6 +165,8 @@ class RoutingTest(unittest.TestCase):
         on_call, jira = prod["alertmanager"]["config"]["receivers"]
         self.assertIn("url_file", on_call["webhook_configs"][0])
         self.assertNotIn("url", on_call["webhook_configs"][0])
+        self.assertNotIn("api_url", jira["jira_configs"][0])
+        self.assertTrue(prod["alertmanager"]["config"]["global"]["jira_api_url"].startswith("https://"))
         auth = jira["jira_configs"][0]["http_config"]["basic_auth"]
         self.assertEqual(set(auth), {"username_file", "password_file"})
         self.assertFalse(prod["testReceiver"]["enabled"])

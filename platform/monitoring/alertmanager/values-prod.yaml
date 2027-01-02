@@ -7,6 +7,9 @@ alertmanager:
       secretName: alertmanager-receivers
       readOnly: true
   config:
+    # Global, so the private repository overrides the address without repeating the receivers.
+    global:
+      jira_api_url: https://jira.example.invalid/rest/api/2
     receivers:
       - name: on-call
         webhook_configs:
@@ -14,8 +17,7 @@ alertmanager:
             send_resolved: true
       - name: jira
         jira_configs:
-          - api_url: https://jira.example.invalid/rest/api/2
-            project: OPS
+          - project: OPS
             issue_type: Task
             # Transition used when the alert resolves; the name depends on the Jira workflow.
             resolve_transition: Done

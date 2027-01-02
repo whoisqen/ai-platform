@@ -8,12 +8,16 @@ metadata:
     argocd.argoproj.io/sync-wave: "7"
 spec:
   project: default
-  source:
-    repoURL: https://github.com/whoisqen/ai-platform.git
+  sources:
+  - repoURL: https://github.com/whoisqen/ai-platform.git
     targetRevision: main
     path: platform/data/postgres
     helm:
-      valueFiles: [values.yaml, values-prod.yaml]
+      valueFiles: [values.yaml, values-prod.yaml, $private/clusters/prod/postgres.yaml]
+  # Private values repository; the address is a placeholder (docs/runbooks/private-values.md).
+  - repoURL: https://git.example.invalid/ai-platform-config.git
+    targetRevision: main
+    ref: private
   destination:
     server: https://kubernetes.default.svc
     namespace: postgres

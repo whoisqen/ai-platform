@@ -1,0 +1,3 @@
+# Invented address; the real one comes from the private values repository.
+auth:
+  issuer: https://sso.example.test/realms/platform

@@ -1,0 +1,5 @@
+# Fake values; the private repository keeps the real ones in clusters/prod/alertmanager.yaml.
+alertmanager:
+  config:
+    global:
+      jira_api_url: https://jira.corp.example.com/rest/api/2

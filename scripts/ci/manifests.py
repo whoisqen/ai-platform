@@ -207,7 +207,7 @@ class Checker:
     def check_application(self, app, file, profile):
         spec = app.get("spec") or {}
         sources = spec.get("sources") or [spec.get("source") or {}]
-        refs = {source["ref"] for source in sources if "ref" in source}
+        refs = {source["ref"]: source.get("repoURL") for source in sources if "ref" in source}
         name = (app.get("metadata") or {}).get("name", "app")
         namespace = (spec.get("destination") or {}).get("namespace", "default")
         for source in sources:
@@ -239,7 +239,14 @@ class Checker:
         for entry in helm.get("valueFiles", []):
             reference = re.fullmatch(r"\$([^/]+)/(.+)", entry)
             if reference and reference.group(1) in refs:
-                values = self.root / reference.group(2)
+                target = reference.group(2)
+                # Another repository is not available here: its public example stands in for it.
+                if refs[reference.group(1)] != source.get("repoURL"):
+                    target = re.sub(r"^clusters/prod/(?!private-example/)", "clusters/prod/private-example/", target)
+                    if not target.startswith("clusters/prod/private-example/"):
+                        self.fail(f"{file} [{profile}]", "application", f"no example for the other repository: {entry}")
+                        return
+                values = self.root / target
             else:
                 values = self.root / entry.lstrip("/") if entry.startswith("/") else self.root / path / entry
             if values.is_file():

@@ -1,0 +1,3 @@
+# Fake values; the private repository keeps the real ones in clusters/prod/keycloak.yaml.
+hostname: https://sso.corp.example.com
+hostnameAdmin: https://sso-admin.corp.example.com

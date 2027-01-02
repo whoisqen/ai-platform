@@ -1,5 +1,7 @@
-# Databases copied by the backup CronJobs; the storage address (backup.s3.cidrs) is not known yet, so uploads fail.
+# Databases copied by the backup CronJobs. The storage network is invented: the private values repository sets the real one.
 backup:
+  s3:
+    cidrs: [192.0.2.10/32]
   databases:
     # pg_dump of the server's major version: newer output is not guaranteed to restore into an older one.
     - name: keycloak-db
