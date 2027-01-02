@@ -117,7 +117,7 @@ A question is answered when its document is among the first 5 results of the hyb
 
 **Morning check.** An indexer with `VERSIONS_QUESTIONS` set runs `check` every day at 05:00 UTC and logs `morning check failed` or `morning check passed`; it changes nothing. Set it on one indexer only. It uses `QDRANT_ALIAS` and the `QDRANT_*` and `EMBEDDINGS_*` settings of that indexer. The records of switches are read from `VERSIONS_DATABASE_URL`, by default `DATABASE_URL`; `switch` and `rollback` must use the same database. Before the first `switch` the check fails, as there is nothing to compare with. No alert reads the log line yet.
 
-Not done: a chart for the indexer or for a second one.
+Not done: a chart for a second indexer.
 
 ## Graph of links (T029)
 
@@ -148,7 +148,6 @@ With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minut
 
 ## Not done yet
 
-- No chart.
 - Chunks lost from Qdrant are noticed by the nightly reconciliation, not before; a change of text in the store with the same ID is not noticed.
 - A new model with another vector size needs a new collection.
 - Real priority of employee queries over indexing needs the gateway queue (005). The indexer only sends small sequential batches and backs off on `429` and `503`.

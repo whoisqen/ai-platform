@@ -1,4 +1,4 @@
 apiVersion: v2
 name: mcp
-description: Search and calculator MCP servers of the local chat demo (007 T018, T020)
+description: MCP servers and the action log collector (007 T018, T020, T050)
 version: 0.1.0

@@ -1,4 +1,4 @@
-# Only the local profile installs this chart; the image comes from scripts/local/chat-images.sh and up.sh.
+# Local values, which values-prod.yaml overrides; the local image comes from scripts/local/chat-images.sh and up.sh.
 image: 10.5.0.230:5000/mcp-servers:src-0f2bbdee56ee
 
 oidc:

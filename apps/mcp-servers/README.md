@@ -151,7 +151,7 @@ Only listed fields leave the server: no environment variables, commands, annotat
 
 Another environment uses `"datadog": {"url", "apiKeyFile", "appKeyFile", "cluster"}` instead of `prometheus`. `tofuStateFiles` are `tofu show -json` exports: the server holds no state keys, but an export contains secrets and needs the protection of the state itself.
 
-Not built: the manifests, service account and `ClusterRoleBinding`, a read-only Argo CD account, the job that exports the state, and network rules (Prometheus does not accept these pods). Not verified against real Kubernetes, Argo CD, Datadog or Prometheus; the Datadog tags `kube_app_name` and `service` are assumptions. Local Prometheus has no CPU or memory metrics.
+Not built: a read-only Argo CD account and the job that exports the state; Prometheus does not accept these pods. Not verified against real Kubernetes, Argo CD, Datadog or Prometheus; the Datadog tags `kube_app_name` and `service` are assumptions. Local Prometheus has no CPU or memory metrics.
 
 ## Masking secrets in logs
 
@@ -191,7 +191,7 @@ Not built: the manifests, service account and `ClusterRoleBinding`, a read-only 
 
 - `search` and `calc` accept the chat on 8080, and `search` also the model test jobs (`model-tests`); nothing reaches `graph`, `actions`, `infra` or `audit`, which have no configured client in the cluster.
 - All six reach DNS and Keycloak; `search` also Qdrant, `graph` also Neo4j.
-- Closed until they have a deployment or an address: the reranker endpoint of `search`, the API server, Argo CD and Prometheus of `infra`, and the database of `audit`.
+- The prod values of the chart open the API server to `infra` and the database to `audit`. Closed until they have an address: the reranker endpoint of `search`, and Argo CD and Prometheus of `infra`.
 
 ## Тести
 
@@ -221,6 +221,5 @@ Smoke-тест для кожної програми перевіряє кори�
 `chart/values-prod.yaml` runs `search`, `calc`, `graph` and `infra` from an image pinned by digest; `actions` is left out because it has only imitations. `search` and `calc` accept tokens of the client `chat`, `graph` and `infra` of `agent-api`. Embedding and reranker models and addresses are invented values, and traffic to them stays closed until `egress.cidrs` is set.
 
 - `ExternalSecret` `search` reads `mcp/search` (`qdrant-api-key`, the read-only key), `graph` reads `neo4j/neo4j-auth`.
-- In prod the chart also opens the API server to `mcp-infra` and the database to the collector and its Job.
 - `mcp-infra` has its own ServiceAccount, bound to the ClusterRole `agent-read`, and a one-hour token. Its configuration names the environment `prod` with the Kubernetes API only.
 - With `audit.enabled` the chart adds the collector `mcp-audit`, the database `audit-db` in `postgres` and the Job `mcp-audit-migrate`. The operator creates `audit_writer`, `audit_archiver` and the logins `audit_collector` and `audit_archive`; the Job runs as the owner `audit_owner`. Their passwords are read from `postgres/audit-db`, `postgres/audit-db-writer` and `postgres/audit-db-archiver` (`username` as the role, `password`). The collector admits no traffic; `relaySubject` is an invented value.
