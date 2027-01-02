@@ -1,0 +1,233 @@
+# The operator image sets no non-root user and the chart offers no security context.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: gpu-operator-controller
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-non-root, kind: ValidatingPolicy}
+    - {name: disallow-privileges, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'gpu-operator'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'gpu-operator'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:'))
+    - name: unprivileged
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, !c.?securityContext.?privileged.orValue(false) && c.?securityContext.?capabilities.?add.orValue([]).size() == 0) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, !c.?securityContext.?privileged.orValue(false) && c.?securityContext.?capabilities.?add.orValue([]).size() == 0) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, !c.?securityContext.?privileged.orValue(false) && c.?securityContext.?capabilities.?add.orValue([]).size() == 0)
+    - name: host-namespaces
+      expression: >-
+        !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+    - name: volumes
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?volumes.orValue([]).all(v, !has(v.hostPath))
+---
+# The uninstall hook job of the chart has no resources setting.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: gpu-operator-cleanup
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-limits, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'gpu-operator'
+    - name: name
+      expression: >-
+        object.metadata.?name.orValue('').startsWith('gpu-operator-cleanup-gpucluster')
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'gpu-operator'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:'))
+---
+# The validator checks the driver and the devices of the node as privileged root.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: gpu-operator-validator
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-non-root, kind: ValidatingPolicy}
+    - {name: disallow-privileges, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'gpu-operator'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'nvidia-operator-validator'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:'))
+    - name: host-namespaces
+      expression: >-
+        !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+---
+# The device plugin registers GPUs with the kubelet of the node.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: gpu-device-plugin
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-non-root, kind: ValidatingPolicy}
+    - {name: disallow-privileges, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'gpu-operator'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'nvidia-device-plugin'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('nvcr.io/nvidia/k8s-device-plugin:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/k8s-device-plugin:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/k8s-device-plugin:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:'))
+    - name: host-namespaces
+      expression: >-
+        !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+---
+# Feature discovery reads the GPUs of the node.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: gpu-feature-discovery
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-non-root, kind: ValidatingPolicy}
+    - {name: disallow-privileges, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'gpu-operator'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'nvidia-gpu-feature-discovery'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('nvcr.io/nvidia/k8s-device-plugin:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/k8s-device-plugin:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/k8s-device-plugin:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:'))
+    - name: host-namespaces
+      expression: >-
+        !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+---
+# The exporter reads GPU counters of the node.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: gpu-dcgm-exporter
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-non-root, kind: ValidatingPolicy}
+    - {name: disallow-privileges, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'gpu-operator'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'nvidia-dcgm-exporter'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('nvcr.io/nvidia/k8s/dcgm-exporter:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/k8s/dcgm-exporter:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/k8s/dcgm-exporter:') || c.image.startsWith('nvcr.io/nvidia/gpu-operator:'))
+    - name: host-namespaces
+      expression: >-
+        !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+---
+# The validator starts this pod with a GPU request as its only resource setting.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: gpu-cuda-validator
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-limits, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'gpu-operator'
+    - name: label
+      expression: >-
+        object.metadata.?labels[?'app'].orValue('') == 'nvidia-cuda-validator'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'nvidia-operator-validator'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('nvcr.io/nvidia/gpu-operator:'))
+---
+# The worker reads hardware features from fixed paths of the node; limits still apply.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: gpu-node-feature-discovery
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: disallow-privileges, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'gpu-operator'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'node-feature-discovery'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('registry.k8s.io/nfd/node-feature-discovery:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('registry.k8s.io/nfd/node-feature-discovery:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('registry.k8s.io/nfd/node-feature-discovery:'))
+    - name: unprivileged
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, !c.?securityContext.?privileged.orValue(false) && !c.?securityContext.?allowPrivilegeEscalation.orValue(true) && 'ALL' in c.?securityContext.?capabilities.?drop.orValue([]) && c.?securityContext.?capabilities.?add.orValue([]).size() == 0) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, !c.?securityContext.?privileged.orValue(false) && !c.?securityContext.?allowPrivilegeEscalation.orValue(true) && 'ALL' in c.?securityContext.?capabilities.?drop.orValue([]) && c.?securityContext.?capabilities.?add.orValue([]).size() == 0) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, !c.?securityContext.?privileged.orValue(false) && !c.?securityContext.?allowPrivilegeEscalation.orValue(true) && 'ALL' in c.?securityContext.?capabilities.?drop.orValue([]) && c.?securityContext.?capabilities.?add.orValue([]).size() == 0)
+    - name: host-namespaces
+      expression: >-
+        !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+    - name: host-paths
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?volumes.orValue([]).all(v,
+        !has(v.hostPath) || v.hostPath.path in ['/boot', '/etc/os-release', '/sys', '/usr/lib', '/lib', '/proc/swaps', '/etc/kubernetes/node-feature-discovery/features.d/'])

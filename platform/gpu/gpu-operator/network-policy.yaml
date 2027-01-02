@@ -31,7 +31,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: dcgm-exporter-from-prometheus
+  name: dcgm-exporter-from-scrapers
 spec:
   podSelector:
     matchLabels:
@@ -45,5 +45,12 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: prometheus
+        # Datadog node agent, whose egress policy already names this port.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: datadog
+          podSelector:
+            matchLabels:
+              app: datadog
       ports:
         - {protocol: TCP, port: 9400}

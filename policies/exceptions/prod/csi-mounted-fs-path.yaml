@@ -1,0 +1,32 @@
+# The shared filesystem driver mounts volumes on the node; matched by account, so controller objects pass too.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: csi-mounted-fs-path-driver
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-non-root, kind: ValidatingPolicy}
+    - {name: disallow-privileges, kind: ValidatingPolicy}
+    - {name: require-limits, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'storage'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'csi-mounted-fs-path-provisioner-sa'
+    - name: images
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image.startsWith('cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-external-health-monitor-controller:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-node-driver-registrar:') || c.image.startsWith('registry.k8s.io/sig-storage/livenessprobe:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-provisioner:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).all(c, c.image.startsWith('cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-external-health-monitor-controller:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-node-driver-registrar:') || c.image.startsWith('registry.k8s.io/sig-storage/livenessprobe:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-provisioner:')) &&
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).all(c, c.image.startsWith('cr.eu-north1.nebius.cloud/mk8s/csi-mounted-fs-path:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-external-health-monitor-controller:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-node-driver-registrar:') || c.image.startsWith('registry.k8s.io/sig-storage/livenessprobe:') || c.image.startsWith('registry.k8s.io/sig-storage/csi-provisioner:'))
+    - name: host-namespaces
+      expression: >-
+        !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+    - name: host-paths
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?volumes.orValue([]).all(v,
+        !has(v.hostPath) || v.hostPath.path in ['/var/lib/kubelet/plugins/csi-mounted-fs-path', '/var/lib/kubelet/pods', '/var/lib/kubelet/plugins_registry', '/var/lib/kubelet/plugins', '/var/mnt/weights/csi-mounted-fs-path-data/'])

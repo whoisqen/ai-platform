@@ -17,12 +17,21 @@ gpu-operator:
   # Multi-arch index digests of v26.7.3.
   operator:
     version: v26.7.3@sha256:18883be4960102f24997273572015fb380801d1c791bbe6f8a599cc67e180c29
+    # Argo CD applies the CRDs of the chart, so the upgrade hook job is not needed.
+    upgradeCRD: false
+  # The operator copies these resources to the pods it creates; require-limits needs them.
   validator:
     version: v26.7.3@sha256:18883be4960102f24997273572015fb380801d1c791bbe6f8a599cc67e180c29
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 512Mi}
 
   # Time-slicing only where the node label nvidia.com/device-plugin.config is "shared".
   devicePlugin:
     version: v0.20.2@sha256:7673383d44a84bece724d9ca8feeadf4eee69cd46475fdff614cbbca6732d463
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
     config:
       create: true
       name: device-plugin-config
@@ -45,8 +54,14 @@ gpu-operator:
                   replicas: 4
   gfd:
     version: v0.20.2@sha256:7673383d44a84bece724d9ca8feeadf4eee69cd46475fdff614cbbca6732d463
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
   dcgmExporter:
     version: 4.7.0-4.9.0-distroless@sha256:2490e1dfb5baaee6765ef2841813af7d978bb459a566c22c326a8fc27c64eea9
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: 500m, memory: 1Gi}
     # The ServiceMonitor CRD is not installed.
     serviceMonitor:
       enabled: false
@@ -67,3 +82,17 @@ gpu-operator:
   node-feature-discovery:
     image:
       tag: v0.20.1@sha256:6fc5c9af9176e1acb5ce57a4a1d0c0d3eb25cd34f5bdd0efefebf0efe45a8379
+    # The prune job runs only on uninstall and has no limits setting.
+    postDeleteCleanup: false
+    master:
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {cpu: 500m, memory: 4Gi}
+    worker:
+      resources:
+        requests: {cpu: 5m, memory: 64Mi}
+        limits: {cpu: 200m, memory: 512Mi}
+    gc:
+      resources:
+        requests: {cpu: 10m, memory: 128Mi}
+        limits: {cpu: 100m, memory: 1Gi}

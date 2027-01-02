@@ -17,14 +17,19 @@ The driver and the container toolkit are system extensions ([talos/prod](../../.
 
 Slices do not isolate memory; each model sets its own limit (`serving/catalog/`).
 
-## Not built yet
+## Pod policies
 
-- `talos/prod` sets `nvidia.com/device-plugin.config: shared` on the general pool (005 T037). Slicing has not been verified on a real card.
-- The autoscaler configuration of the shared pool (kept outside this repository) must set `template.gpus: 1`, `template.gpuShares: 4` and the same label.
-- There is no Argo CD application in `clusters/prod/`.
-- The pods are rejected by `policies/pods/` (privileges and `hostPath`, missing limits, no `runAsNonRoot`): prod needs an exception for this namespace in `clusters/prod/policies.yaml`, which does not exist.
-- Prometheus does not scrape `dcgm-exporter` yet; only its ingress is allowed here.
-- The `local` profiles use the simulated GPU of 005 T002, not this chart.
+The operator copies the CPU and memory limits of `values.yaml` to the pods it creates. Privileges, root and host paths are excepted by `policies/exceptions/prod/gpu-operator.yaml`, each for one service account and its image repositories. The upgrade hook job and the Node Feature Discovery prune job are off: Argo CD applies the CRDs.
+
+## Network
+
+Everything is denied, then DNS and the API server are open. `dcgm-exporter` accepts Prometheus and the Datadog node agent on port 9400.
+
+## Autoscaler
+
+`talos/prod` sets `nvidia.com/device-plugin.config: shared` on the general pool (005 T037). The autoscaler configuration of the shared pool (kept outside this repository) sets `template.gpus: 1`, `template.gpuShares: 4` and the same label.
+
+The `local` profiles use the simulated GPU of 005 T002, not this chart.
 
 ## Security
 
@@ -32,6 +37,4 @@ The operands run privileged and as root on GPU nodes: they manage devices of the
 
 ## Verification
 
-Without a cluster (downloads the chart): `make test-gpu-operator`.
-
-Not verified on real hardware: installation, the operator validator with Talos drivers, the `nvidia` runtime class, pod security labels, resource limits (chart defaults), network directions and time-slicing.
+Without a cluster (downloads the chart): `make test-gpu-operator` and `python3 -B policies/exceptions/tests/prod_render_test.py`.

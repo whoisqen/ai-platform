@@ -70,7 +70,7 @@ kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l 
 
 ## Exceptions
 
-System pods that cannot meet the pod policies are listed in `clusters/<profile>/policies.yaml` (003, T028). Kyverno reads a `PolicyException` only from namespace `kyverno`, so whoever can write there can switch a policy off. Image and secret policies have no exception.
+System pods that cannot meet the pod policies are listed in `clusters/<profile>/policies.yaml` (003, T028) and, for prod, in `policies/exceptions/prod/`. Kyverno reads a `PolicyException` only from namespace `kyverno`, so whoever can write there can switch a policy off. Image and secret policies have no exception.
 
 | Exception | Profiles | Policies | Limited to |
 | --- | --- | --- | --- |
@@ -78,11 +78,7 @@ System pods that cannot meet the pod policies are listed in `clusters/<profile>/
 | `local-path-helper` | `local`, `ci`, `prod` | non-root, privileges, limits | helper pods of the provisioner: its account, pinned image, volume directory; not privileged |
 | `datadog-node-agent` | `prod` | non-root, privileges | agent image and three host paths; all other privilege rules still apply |
 | `csi-mounted-fs-path` | `prod` | non-root, privileges, limits | namespace `storage`, the driver label and images, no host namespaces |
-
-Only `policies/gateway/` is applied (application `gateway-admission`); no Application applies the other policies or the exceptions yet. Open before they are enabled:
-
-- The CSI chart could not be rendered here (its registry is not reachable), so its exception rests on `values.yaml` of the chart and the network policy; compare it with the real pods.
-- The Datadog cluster agent does not set `runAsNonRoot` and has no exception: it would be rejected.
-- The GPU Operator creates its own privileged pods, which no exception covers.
+| `csi-mounted-fs-path-driver` | `prod` | non-root, privileges, limits | namespace `storage`, the driver account, images and host paths, no host namespaces |
+| `gpu-*` | `prod` | as listed in `policies/exceptions/prod/gpu-operator.yaml` | namespace `gpu-operator`, one account and its image repositories each |
 
 Checks: `make test-policies` and `make test-policy-exceptions`.
