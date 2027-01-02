@@ -13,8 +13,11 @@ spec:
     targetRevision: main
     path: serving/chart
     helm:
-      valueFiles: [values.yaml, ../catalog/prod/qwen-closed.yaml]
+      # schedule (006 T008) and the requests that wake a stopped model (006 T013)
+      valueFiles: [values.yaml, ../catalog/prod/qwen-closed.yaml, ../schedule.yaml, ../../apps/gateway/metrics.yaml]
       valuesObject:
+        # KEDA scales the release; a night shift marker of the pool keeps one replica (006 T023)
+        autoscaling: {enabled: true, nightShift: true}
         network:
           ingressFrom:
             # Envoy of apps/gateway
@@ -34,3 +37,10 @@ spec:
       backoff: {duration: 10s, factor: 2, maxDuration: 3m}
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+  # KEDA owns the replica count
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: qwen-closed
+      jsonPointers: [/spec/replicas]

@@ -108,6 +108,31 @@ prometheus:
               port: 8000
           relabel_configs:
             - {target_label: namespace, replacement: models}
+        # prod model servers, every replica through the headless metrics Service; no target where they are not installed
+        - job_name: qwen-shared
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [qwen-shared-metrics.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
+        - job_name: qwen-closed
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [qwen-closed-metrics.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
+        - job_name: deepseek
+          scrape_interval: 15s
+          dns_sd_configs:
+            - names: [deepseek-metrics.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
         # no target where the chart of platform/gpu/cluster-autoscaler is not installed
         - job_name: cluster-autoscaler
           dns_sd_configs:

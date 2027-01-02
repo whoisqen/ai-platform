@@ -18,7 +18,7 @@ Argo's `templateReferencing: Strict` still lets a caller choose the entrypoint, 
 ## Limits
 
 - Nothing deploys these files yet: Argo Workflows is not installed, see [argo-workflows](../argo-workflows/README.md).
-- The trigger keeps a replica only for releases with `autoscaling.enabled` and `autoscaling.nightShift`, today only the local simulator; `serving/catalog` entries do not set it. A pool goes to zero only where the schedule (`serving/schedule.yaml`) is passed to the release; the local simulator does not pass it and keeps at least one replica, so there the form changes nothing.
+- The trigger keeps a replica only for releases with `autoscaling.enabled` and `autoscaling.nightShift`: the local simulator and the prod Applications of `qwen-shared`, `qwen-closed` and `deepseek`. No `serving/catalog` entry sets them, the Applications do. A pool goes to zero only where `serving/schedule.yaml` is passed to the release; the local simulator does not pass it and keeps at least one replica, so there the form changes nothing.
 - The shift ends by the Job deadline even if Argo is down. To end it early see [gpu-pools](../../../docs/runbooks/gpu-pools.md).
 - Audit ConfigMaps can be deleted by cluster administrators and are not copied anywhere.
 - A price change in `serving/prices.yaml` must be repeated in `template.yaml`; `make test-night-shift` fails until it is.

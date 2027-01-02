@@ -4,7 +4,7 @@ Use this when a pool is needed outside its hours in [schedule.yaml](../../servin
 
 ## Not built yet
 
-No model is running in any pool yet: the prod Applications for `qwen-shared`, `qwen-closed` and `deepseek` are not deployed, and there is none for `qwen-code`. The KEDA schedule exists in `serving/chart` and [schedule.yaml](../../serving/schedule.yaml), but no prod Application passes it to the chart or enables autoscaling, so in prod nothing turns a pool on or off by time. Argo Workflows is not installed. The commands below have not been run against real models.
+No model is running in any pool yet: the prod Applications for `qwen-shared`, `qwen-closed` and `deepseek` are not deployed, and there is none for `qwen-code`. The prod Applications of the three models pass [schedule.yaml](../../serving/schedule.yaml) to `serving/chart` and enable KEDA autoscaling, which has not run against a real model. Argo Workflows is not installed. The commands below have not been run against real models.
 
 ## First choice: the form
 

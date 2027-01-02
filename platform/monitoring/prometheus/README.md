@@ -11,7 +11,7 @@
 
 ## Цілі
 
-Статичні: `prometheus`, `kube-state-metrics`, `loki`, `keda-operator`. Репліки `local-simulator` знаходяться за DNS headless Service (`dns_sd_configs`). The same way the `model-gateway` job scrapes the Agent Router sidecar in the Envoy pods (port 1064, `platform/network/agent-router`). Its job name is not a Deployment name, because Envoy Gateway generates that one, so `service.up` can report a gateway outage under two service names. Інтервал збору й обчислення правил 30 с (група `gpu` в `observability/alerts` обчислюється раз на хвилину). Назва job має дорівнювати назві Deployment, кожна ціль має мітку `namespace`.
+Статичні: `prometheus`, `kube-state-metrics`, `loki`, `keda-operator`. Репліки `local-simulator` знаходяться за DNS headless Service (`dns_sd_configs`). The jobs `qwen-shared`, `qwen-closed` and `deepseek` scrape the prod models the same way. The same way the `model-gateway` job scrapes the Agent Router sidecar in the Envoy pods (port 1064, `platform/network/agent-router`). Its job name is not a Deployment name, because Envoy Gateway generates that one, so `service.up` can report a gateway outage under two service names. Інтервал збору й обчислення правил 30 с (група `gpu` в `observability/alerts` обчислюється раз на хвилину). Назва job має дорівнювати назві Deployment, кожна ціль має мітку `namespace`.
 
 Новий сервіс додається трьома змінами: `scrape_configs` у `values.yaml`, egress у `network-policy.yaml` і дозвіл входу в політиці сервісу. The `cluster-autoscaler` job scrapes port 8085 of the autoscaler; it has no target where that chart is not installed. Not collected yet: Envoy's own metrics, other models, GPU, Cilium.
 

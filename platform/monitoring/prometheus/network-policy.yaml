@@ -87,8 +87,26 @@ spec:
               gateway.envoyproxy.io/owning-gateway-name: models
       ports:
         - {protocol: TCP, port: 1064}
-    # simulator replicas
+    # model server replicas: prod models and the simulator
     - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: models
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: qwen-shared
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: models
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: qwen-closed
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: models
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: deepseek
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: models

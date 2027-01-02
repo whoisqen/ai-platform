@@ -48,7 +48,7 @@ Estimate from `prices.yaml` (on-demand, 21 workdays, 30-day month), budget $20,0
 
 It excludes taxes, disks, CPU nodes, network, object storage, replicas added by load, on-request and night-shift starts, drain and empty-node delay (about $300 per month for DeepSeek with 10 minutes per stop) and canary releases. The headroom is about $144: a 22-workday month (about $20,740) or the empty-node delay exceeds the budget.
 
-Not implemented yet: no prod Application passes `schedule.yaml` to the chart or enables autoscaling.
+The prod Applications pass `schedule.yaml` and `apps/gateway/metrics.yaml` to the chart and enable autoscaling; none of it has run against a real model.
 
 ## Чарт
 

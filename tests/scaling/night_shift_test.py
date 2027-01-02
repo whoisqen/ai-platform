@@ -313,6 +313,65 @@ class Markers(unittest.TestCase):
         self.assertTrue(app["spec"]["source"]["helm"]["valuesObject"]["autoscaling"]["nightShift"])
 
 
+class ProdReleases(unittest.TestCase):
+    """The marker keeps a prod pool on only if its release is scaled by KEDA and Prometheus sees its replicas."""
+
+    MODELS = ("qwen-shared", "qwen-closed", "deepseek")
+
+    def app(self, model):
+        return documents(ROOT / "clusters" / "prod" / "apps" / f"{model}.yaml")[0]["spec"]
+
+    def release(self, model):
+        """Rendered objects by kind; the Service is the one Prometheus scrapes."""
+        chart = ROOT / "serving" / "chart"
+        helm = self.app(model)["source"]["helm"]
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as extra:
+            yaml.safe_dump(helm.get("valuesObject", {}), extra)
+            files = [arg for name in helm["valueFiles"] for arg in ("-f", str(chart / name))]
+            command = ["helm", "template", model, str(chart), "--namespace", "models", *files, "-f", extra.name]
+            out = subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
+        docs = [d for d in yaml.safe_load_all(out) if d]
+        metrics = [d for d in docs if d["kind"] == "Service" and d["metadata"]["name"] == f"{model}-metrics"]
+        return {d["kind"]: d for d in docs} | ({"Service": metrics[0]} if metrics else {})
+
+    def test_every_release_keeps_its_pool_on_for_a_marker_and_follows_the_schedule(self):
+        for model in self.MODELS:
+            with self.subTest(model):
+                record = documents(ROOT / "serving" / "catalog" / "prod" / f"{model}.yaml")[0]
+                release = self.release(model)
+                self.assertIn("ScaledObject", release)
+                spec = release["ScaledObject"]["spec"]
+                workload = [t["metadata"] for t in spec["triggers"] if t["type"] == "kubernetes-workload"]
+                self.assertEqual(workload, [{"podSelector": f"{MARKER_LABEL}={record['pool']}", "value": "1000"}])
+                limits = (spec["minReplicaCount"], spec["maxReplicaCount"])
+                self.assertEqual(limits, (record["replicas"]["min"], record["replicas"]["max"]))
+                scheduled = any(t["type"] == "cron" for t in spec["triggers"])
+                self.assertEqual(scheduled, record["pool"] != "shared")
+
+    def test_keda_owns_the_replica_count(self):
+        for model in self.MODELS:
+            with self.subTest(model):
+                app = self.app(model)
+                ignored = {"group": "apps", "kind": "Deployment", "name": model, "jsonPointers": ["/spec/replicas"]}
+                self.assertIn(ignored, app.get("ignoreDifferences", []))
+                self.assertIn("RespectIgnoreDifferences=true", app["syncPolicy"]["syncOptions"])
+
+    def test_prometheus_scrapes_every_replica(self):
+        prometheus = ROOT / "platform" / "monitoring" / "prometheus"
+        jobs = documents(prometheus / "values.yaml")[0]["prometheus"]["serverFiles"]["prometheus.yml"]["scrape_configs"]
+        names = {j["job_name"]: j.get("dns_sd_configs", [{}])[0] for j in jobs}
+        policy = one(documents(prometheus / "network-policy.yaml"), "NetworkPolicy", "prometheus")
+        reached = {p["podSelector"]["matchLabels"].get("app.kubernetes.io/instance")
+                   for rule in policy["spec"]["egress"] if {"protocol": "TCP", "port": 8000} in rule["ports"]
+                   for p in rule["to"]}
+        for model in self.MODELS:
+            with self.subTest(model):
+                service = self.release(model)["Service"]
+                self.assertEqual((service["metadata"]["name"], service["spec"]["clusterIP"]), (f"{model}-metrics", "None"))
+                self.assertEqual(names.get(model), {"names": [f"{model}-metrics.models.svc.cluster.local"], "type": "A", "port": 8000})
+                self.assertIn(model, reached)
+
+
 class Audit(unittest.TestCase):
     def test_who_and_why_are_recorded_before_anything_starts(self):
         stages = step_template(workflow_template(), "main")["steps"]
