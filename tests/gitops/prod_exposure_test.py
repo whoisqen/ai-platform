@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Prod exposure and identity: storage network policy (offline, no cluster)."""
+"""Prod exposure and identity: storage network policy and gateway address (offline, no cluster)."""
 
 import hashlib
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +16,10 @@ CACHE = REPO / ".local" / "charts"
 KUBE = "1.37.4"
 # archive -> (helm pull arguments, sha256)
 ARCHIVES = {
+    "cilium-1.20.6.tgz": (
+        ["cilium", "--repo", "https://helm.cilium.io/", "--version", "1.20.6"],
+        "f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a",
+    ),
     "csi-mounted-fs-path-0.1.10.tgz": (
         ["oci://cr.eu-north1.nebius.cloud/mk8s/helm/csi-mounted-fs-path", "--version", "0.1.10"],
         "45029f21afbba042ff8a3e8c243775b76d9865043254154081487e65b24bdd8c",
@@ -68,6 +73,26 @@ class StorageTest(unittest.TestCase):
         for workload in workloads:
             labels = workload["spec"]["template"]["metadata"]["labels"]
             self.assertLessEqual(selector.items(), labels.items(), workload["metadata"]["name"])
+
+
+class CiliumTest(unittest.TestCase):
+    def render(self, *values):
+        docs = render(
+            "platform/network/cilium", "cilium", "kube-system", ("values.yaml", *values), ["cilium-1.20.6.tgz"]
+        )
+        config = of_kind(docs, "ConfigMap")["cilium-config"]["data"]
+        agent = of_kind(docs, "DaemonSet")["cilium"]["spec"]["template"]["spec"]
+        main = next(c for c in agent["containers"] if c["name"] == "cilium-agent")
+        return config, set(main["securityContext"]["capabilities"]["add"])
+
+    def test_prod_listens_on_the_system_nodes(self):
+        config, capabilities = self.render("values-prod.yaml")
+        _, base = self.render()
+        self.assertEqual(config["gateway-api-hostnetwork-enabled"], "true")
+        self.assertEqual(config["gateway-api-hostnetwork-nodelabelselector"], "node-role.kubernetes.io/control-plane=")
+        # port 443 is privileged
+        self.assertEqual(config["envoy-keep-cap-netbindservice"], "true")
+        self.assertEqual(capabilities, base | {"NET_BIND_SERVICE"})
 
 
 if __name__ == "__main__":
