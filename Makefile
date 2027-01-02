@@ -82,6 +82,10 @@ test-local-runbook:
 test-disaster-runbook:
 	python3 -B scripts/checks/disaster_runbook_test.py
 
+# Every success criterion of every stage has a status and evidence in docs/verification/summary.md.
+test-stage-summary:
+	python3 -B scripts/checks/stage_summary_test.py
+
 # Порожній SIMULATOR_LIVE, щоб успадковане значення не запустило Docker.
 test-metric-names:
 	SIMULATOR_LIVE= python3 -B tests/scaling/metrics_test.py
@@ -254,6 +258,7 @@ DRIFT_VENV := .local/venv-drift
 test-drift:
 	python3 -m venv $(DRIFT_VENV)
 	$(DRIFT_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	python3 -B tests/gitops/drift_live_test.py
 	AIP_LIVE= PATH="$(CURDIR)/$(DRIFT_VENV)/bin:$$PATH" tests/gitops/drift_test.sh
 
 # Offline: the backup scripts against a directory in place of S3; needs gpg.

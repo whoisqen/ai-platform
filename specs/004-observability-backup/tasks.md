@@ -40,7 +40,7 @@
 - [x] T013 [US2] Описати правила алертів Prometheus у `observability/alerts/platform.yaml`
 - [x] T014 [US2] Налаштувати Alertmanager: у робочий час черговому, уночі лише GPU без потреби, решта задачею в Jira, групування за сервісом, тестовий отримувач у local, у `platform/monitoring/alertmanager/`
 - [x] T015 [US2] Описати ті самі алерти для Datadog у `infra/modules/datadog/`
-- [ ] T029 [US2] Обмежити сповіщення Datadog робочим часом і заводити задачу в Jira вночі (US2.2) у `infra/modules/datadog/`, до підключення модуля в `infra/envs/prod`
+- [x] T029 [US2] Обмежити сповіщення Datadog робочим часом і заводити задачу в Jira вночі (US2.2) у `infra/modules/datadog/`, до підключення модуля в `infra/envs/prod`
 - [x] T016 [US2] Написати інструкцію для кожного алерту в `docs/runbooks/`
 - [x] T017 [P] [US2] Перевіряти в CI, що кожен алерт має чинне посилання: `scripts/checks/runbooks.py`
 
@@ -81,7 +81,7 @@
 - [x] T032 [US4] Send the department from the verified token group as a metric label in `apps/gateway/metrics.yaml`
 - [x] T033 [US4] Add recording rules for the estimated cost by department, with tests, in `observability/alerts/cost-estimate.yaml`
 - [x] T034 [US4] Describe the gateway dashboard with consistent units, layout and filters in `observability/dashboards/model-gateway.json`, and load it in `platform/monitoring/grafana/`
-- [ ] T035 [US4] Check in CI that every panel queries an existing metric: `scripts/checks/dashboard_metrics.py` with `observability/dashboards/metric-names.txt`
+- [x] T035 [US4] Check in CI that every panel queries an existing metric: `scripts/checks/dashboard_metrics.py` with `observability/dashboards/metric-names.txt`
 - [ ] T036 [US4] Verify on the demo cluster that every gateway panel returns data for two departments: `tests/observability/gateway_dashboard_test.sh`
 
 ## Dependencies & Execution Order

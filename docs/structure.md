@@ -427,6 +427,7 @@ ai-platform-config/
 │   ├── checks/                            # 001 · перевірки репозиторію
 │   │   ├── gpu-budget.py                  # 005
 │   │   ├── disaster_runbook_test.py       # 009
+│   │   ├── stage_summary_test.py          # 009
 │   │   ├── infra_policy.py                # 001
 │   │   ├── infra_policy.rego              # 001
 │   │   ├── infra_policy_test.py           # 001
@@ -521,6 +522,8 @@ ai-platform-config/
 │   │   └── routing_test.py                # 005
 │   ├── gitops/                            # 002
 │   │   ├── drift_test.sh                  # 002
+│   │   ├── drift_live.sh                  # 002
+│   │   ├── drift_live_test.py             # 002
 │   │   ├── fake_gpu_test.py               # 005
 │   │   ├── example_app_test.sh            # 002
 │   │   ├── ingress_test.sh                # 002
@@ -648,6 +651,7 @@ ai-platform-config/
 │   ├── postmortem-template.md             # 004
 │   ├── secrets.md                         # 003
 │   ├── structure.md                       # 001
+│   ├── task-status.md                     # 009 · what each unticked task still needs
 │   └── threat-model.md                    # 003
 ├── .gitignore
 ├── .pre-commit-config.yaml
