@@ -787,3 +787,9 @@ test-prod-backup:
 	python3 -m venv $(BACKUP_VENV)
 	$(BACKUP_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(BACKUP_VENV)/bin/python -B tests/gitops/backup_prod_test.py
+
+# 007 T012: the control phrase through the chat; the live case needs AIP_LIVE=1 and a signed-in employee.
+test-no-prompts-chat:
+	python3 -m venv $(NO_PROMPTS_VENV)
+	$(NO_PROMPTS_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(NO_PROMPTS_VENV)/bin/python -B tests/observability/no_prompts_chat_test.py

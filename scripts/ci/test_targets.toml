@@ -560,3 +560,9 @@ shard = 3
 paths = [
     "**",
 ]
+
+[targets.test-no-prompts-chat]
+shard = 1
+paths = [
+    "**",
+]
