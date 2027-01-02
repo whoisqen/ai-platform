@@ -393,6 +393,12 @@ paths = [
     "**",
 ]
 
+[targets.test-prod-bootstrap]
+shard = 3
+paths = [
+    "**",
+]
+
 [targets.test-profiles]
 shard = 4
 paths = [

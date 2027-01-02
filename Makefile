@@ -790,3 +790,7 @@ promote-images:
 # Offline: promote-images.py on a temporary repository with stub crane and gh.
 test-promote-images:
 	python3 -B tests/ci/promote_images_test.py
+
+# Offline: prod-bootstrap.sh with stub kubectl, helm and curl, and the order of its runbook.
+test-prod-bootstrap:
+	python3 -B tests/ci/prod_bootstrap_test.py
