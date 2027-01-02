@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """LibreChat and MongoDB (007 T006, T008, T020): offline render, limits, token passing and policies."""
 
+import hashlib
 import json
 import pathlib
 import re
@@ -217,6 +218,57 @@ class ConversationTest(unittest.TestCase):
     def test_the_search_server_gets_the_conversation_id(self):
         headers = self.config["mcpServers"]["search"]["headers"]
         self.assertEqual({k: v for k, v in headers.items() if k != "Authorization"}, self.HEADER)
+
+
+class VersionHeaderTest(unittest.TestCase):
+    """008 T018: the gateway traces the prompt and index versions from these headers."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.generated = json.loads((APP / "assistants.yaml").read_text(encoding="utf-8"))
+
+    def headers(self, docs):
+        (endpoint,) = config(docs)["endpoints"]["custom"]
+        return endpoint["headers"]
+
+    def prompt_version(self, prompts):
+        text = json.dumps(sorted(prompts.items()), ensure_ascii=False)
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+    def instructions(self):
+        return {p.name: (p / "instructions.md").read_text(encoding="utf-8")
+                for p in (REPO / "assistants").iterdir() if (p / "assistant.json").is_file()}
+
+    def test_the_prompt_version_follows_the_instructions(self):
+        prompts = self.instructions()
+        self.assertEqual(self.generated["promptVersion"], self.prompt_version(prompts))
+        prompts[min(prompts)] += "changed"
+        self.assertNotEqual(self.generated["promptVersion"], self.prompt_version(prompts))
+
+    def test_the_gateway_gets_both_versions(self):
+        for profile in ((), (CHART / "values-local.yaml",)):
+            self.assertEqual(self.headers(render(*profile)), {
+                "x-conversation-id": "{{LIBRECHAT_BODY_CONVERSATIONID}}",
+                "x-prompt-version": self.generated["promptVersion"],
+                "x-index-version": "documents",
+            })
+
+    def test_the_index_version_names_the_searched_collection(self):
+        servers = (REPO / "apps/mcp-servers/chart/templates/servers.yaml").read_text(encoding="utf-8")
+        (collection,) = re.findall(r"name: QDRANT_COLLECTION, value: ([\w-]+)", servers)
+        values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(values["indexVersion"], collection)
+
+    def test_the_index_version_can_be_set_and_is_required(self):
+        self.assertEqual(self.headers(render(extra=["--set", "indexVersion=documents_v2"]))["x-index-version"], "documents_v2")
+        with self.assertRaisesRegex(AssertionError, "indexVersion"):
+            render(extra=["--set", "indexVersion="])
+
+    def test_a_changed_version_restarts_the_chat(self):
+        def checksum(docs):
+            return find(docs, "Deployment", "librechat")["spec"]["template"]["metadata"]["annotations"]["checksum/config"]
+
+        self.assertNotEqual(checksum(render()), checksum(render(extra=["--set", "indexVersion=documents_v2"])))
 
 
 class FeedbackSettingsTest(unittest.TestCase):

@@ -33,6 +33,11 @@ mongodbSecretName: librechat-mongodb
 feedback:
   enabled: false
 
+# Collection that the MCP search server reads (QDRANT_COLLECTION); after an alias switch name the collection behind it.
+indexVersion: documents
+# Version of the assistant instructions, set by ../assistants.yaml.
+promptVersion: ""
+
 # The real configuration comes from ../config.yaml and ../assistants.yaml; this only lets the chart render alone.
 librechat:
   modelSpecs:

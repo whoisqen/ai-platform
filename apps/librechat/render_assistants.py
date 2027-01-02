@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Writes assistants.yaml, the LibreChat model specs, from assistants/<department>/."""
 
+import hashlib
 import json
 import pathlib
 import sys
@@ -29,10 +30,17 @@ def spec(folder):
     }
 
 
+def prompt_version(specs):
+    # One value for all assistants: endpoint headers cannot differ between model specs.
+    prompts = sorted((s["name"], s["preset"]["promptPrefix"]) for s in specs)
+    return hashlib.sha256(json.dumps(prompts, ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
+
+
 def main():
     out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else APP / "assistants.yaml"
     folders = sorted(p for p in ASSISTANTS.iterdir() if (p / "assistant.json").is_file())
-    values = {"librechat": {"modelSpecs": {"list": [spec(f) for f in folders]}}}
+    specs = [spec(f) for f in folders]
+    values = {"promptVersion": prompt_version(specs), "librechat": {"modelSpecs": {"list": specs}}}
     # JSON is valid YAML, so no YAML library is needed.
     out.write_text(json.dumps(values, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

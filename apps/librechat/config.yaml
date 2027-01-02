@@ -25,7 +25,7 @@ librechat:
         # The gateway has no token check yet (005 T012), so this key is a placeholder from the Secret.
         apiKey: "${GATEWAY_API_KEY}"
         baseURL: "${GATEWAY_URL}"
-        # The canary of a release picks the version by this ID (008 T010).
+        # The canary of a release picks the version by this ID (008 T010); the chart adds the version headers (008 T018).
         headers:
           x-conversation-id: "{{LIBRECHAT_BODY_CONVERSATIONID}}"
         models:

@@ -113,7 +113,7 @@ Limitations:
 `tracing.yaml` is off (`tracing.enabled: false`) until Langfuse is deployed (004 T009). Nothing below is verified on a running gateway or Langfuse.
 
 - Model version: the model name the server answers with (`gen_ai.response.model`). This is the served name of the catalog entry, not a weights revision; two releases differ only if their names do.
-- Prompt and index versions: the `x-prompt-version` and `x-index-version` request headers, mapped in `platform/network/agent-router/values.yaml`. No client sends them yet, and the gateway does not check their values.
+- Prompt and index versions: the `x-prompt-version` and `x-index-version` request headers, mapped in `platform/network/agent-router/values.yaml`. LibreChat sends both ([librechat](../librechat/README.md#versions-on-traces)); the gateway does not check their values.
 - `x-conversation-id` becomes `session.id`, the key a rating can be matched on (008 T019).
 - Message content capture is off. In the Agent Router v1.3.0 source this also keeps error response bodies out of traces; not checked at runtime, and to be rechecked on upgrade.
 - Client-controlled text still reaches traces with capture off: `stop` sequences, the request model name, the `conversation` id of `/v1/responses`, the embeddings `encoding_format`, the three headers above and the W3C `tracestate` header (sent with a valid `traceparent`) are copied as sent. So is a client-chosen request id: vLLM 0.36.0 builds the response id (`gen_ai.response.id`) from the `request_id` body field or the `X-Request-Id` header. Settle this before enabling.

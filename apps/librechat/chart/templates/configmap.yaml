@@ -2,6 +2,15 @@
 {{- range $spec := $config.modelSpecs.list }}
 {{- $_ := set $spec.preset "maxContextTokens" (int $.Values.contextTokens) }}
 {{- end }}
+{{- /* The gateway keeps these headers on traces (platform/network/agent-router/values.yaml). */}}
+{{- range $endpoint := dig "endpoints" "custom" (list) $config }}
+{{- $headers := $endpoint.headers | default dict }}
+{{- with $.Values.promptVersion }}
+{{- $_ := set $headers "x-prompt-version" (toString .) }}
+{{- end }}
+{{- $_ := set $headers "x-index-version" (toString (required "indexVersion is required" $.Values.indexVersion)) }}
+{{- $_ := set $endpoint "headers" $headers }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

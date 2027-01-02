@@ -24,6 +24,17 @@ Only the groups of the client `chat` in `access.json` can log in (`OPENID_REQUIR
 
 LibreChat sends that access token to `search` and `calc`, so their `MCP_OIDC_AUDIENCE` must be `chat`. The servers read the groups from the token.
 
+## Versions on traces
+
+The chart adds two headers to the `Platform` endpoint, and the gateway maps them to trace metadata ([tracing](../gateway/README.md#traces), 008 T018).
+
+| Header | Value |
+| --- | --- |
+| `x-prompt-version` | `promptVersion` of `assistants.yaml`: the first 12 hex characters of a SHA-256 over the names and instructions of all assistants. Run `render_assistants.py` after changing instructions |
+| `x-index-version` | `indexVersion` of the chart, `documents` by default: the collection that MCP search reads |
+
+LibreChat sets headers per endpoint, not per assistant, so the prompt version identifies the whole set of instructions. `indexVersion` is not read from Qdrant: after `indexer versions switch` or `rollback` ([indexer](../indexer/README.md#index-versions)) set it to the collection the alias points to.
+
 ## Limits
 
 LibreChat enforces the number of files (10), their size (100 MB each, 128 MB together), the accepted types (archives and executables are not accepted) and the context size. It summarizes old messages at 80% of the context.
