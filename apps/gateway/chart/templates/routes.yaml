@@ -3,11 +3,17 @@
 {{- $fallback := .Files.Get "fallback.yaml" | fromYaml }}
 {{- $night := .Files.Get "night-routes.yaml" | fromYaml }}
 {{- $affinity := .Files.Get "affinity.yaml" | fromYaml }}
-{{- $salts := (.Files.Get "cache-salt.yaml" | fromYaml).salts }}
+{{- $cacheSalt := .Files.Get "cache-salt.yaml" | fromYaml }}
+{{- $salts := $cacheSalt.salts }}
 {{- $limits := (.Files.Get "limits.yaml" | fromYaml).reasoning }}
 {{- $requestTimeout := (.Files.Get "limits.yaml" | fromYaml).request.timeout }}
 {{- $queue := .Files.Get "queue.yaml" | fromYaml }}
 {{- if .Values.auth.enabled }}
+{{- $access := (.Files.Get "auth.yaml" | fromYaml).models }}
+{{- $department := (.Files.Get "metrics.yaml" | fromYaml).department }}
+{{- if or (not $cacheSalt.departmentModels) (not $cacheSalt.noDepartment) }}
+{{- fail "cache-salt.yaml: missing departmentModels or noDepartment" }}
+{{- end }}
 {{- if or (not $fallback.models) (not $affinity.header) (not $salts) (not $limits) (not $queue.models) (not $night.models) }}
 {{- fail "fallback, affinity, cache-salt, limits, queue or night-routes file is missing or empty" }}
 {{- end }}
@@ -20,40 +26,77 @@
 {{- $variants = append $variants (dict "headers" .headers "kwargs" .chatTemplateKwargs) }}
 {{- end }}
 {{- $variants = append $variants (dict "headers" (dict) "kwargs" $model.chatTemplateKwargs) }}
-{{- range $i, $variant := $variants }}
-{{- $refs := list (dict "backend" $model.backend "kwargs" $variant.kwargs) }}
+{{- /* One scope per department, each with its own cache salt; the first one has no department (005 T023). */}}
+{{- $allowed := index $access $model.name }}
+{{- $route := "models" }}
+{{- $scopes := list (dict "headers" (dict) "salt" "") }}
+{{- if has $model.name $cacheSalt.departmentModels }}
+{{- $route = printf "models-%s" $model.name }}
+{{- $scopes = list (dict "headers" (dict) "salt" (printf "%s-%s" $cacheSalt.noDepartment $model.name)) }}
+{{- range $group := $allowed }}
+{{- if not (or (has $group $department.groups) (has $group $department.ignored)) }}
+{{- fail (printf "cache-salt.yaml: group %s of %s is not a department in metrics.yaml" $group $model.name) }}
+{{- end }}
+{{- end }}
+{{- range $group := $department.groups }}
+{{- if has $group $allowed }}
+{{- $scopes = append $scopes (dict "headers" (dict $department.header $group) "salt" $group) }}
+{{- end }}
+{{- end }}
+{{- else if and $allowed (or (gt (len $allowed) 1) (not (hasKey $salts $model.name))) }}
+{{- fail (printf "cache-salt.yaml: %s needs one department with a salt, or an entry in departmentModels" $model.name) }}
+{{- end }}
+{{- $index := 0 }}
+{{- range $scope := $scopes }}
+{{- range $variant := $variants }}
+{{- $refs := list (dict "backend" $model.backend "kwargs" $variant.kwargs "salt" $scope.salt) }}
 {{- if has $model.name $fallback.models }}
 {{- if eq $fallback.backend $model.backend }}
 {{- fail (printf "fallback: %s already uses %s" $model.name $fallback.backend) }}
 {{- end }}
-{{- $refs = append $refs (dict "backend" $fallback.backend "kwargs" $fallback.chatTemplateKwargs) }}
+{{- $refs = append $refs (dict "backend" $fallback.backend "kwargs" $fallback.chatTemplateKwargs "salt" $scope.salt) }}
 {{- end }}
 {{- if has $model.name $night.models }}
-{{- if or (has $model.name $fallback.models) (eq $night.backend $model.backend) (not $night.cacheSalt) }}
-{{- fail (printf "night-routes: %s needs another backend, a cache salt and no entry in fallback.yaml" $model.name) }}
+{{- if or (has $model.name $fallback.models) (eq $night.backend $model.backend) }}
+{{- fail (printf "night-routes: %s needs another backend and no entry in fallback.yaml" $model.name) }}
 {{- end }}
-{{- /* the client keeps its own thinking switch, only the server and the cache salt change */}}
-{{- $refs = append $refs (dict "backend" $night.backend "kwargs" $variant.kwargs "salt" $night.cacheSalt) }}
+{{- /* the client keeps its own thinking switch and cache salt, only the server changes */}}
+{{- $refs = append $refs (dict "backend" $night.backend "kwargs" $variant.kwargs "salt" $scope.salt) }}
 {{- end }}
-{{- $rules = append $rules (dict "model" $model.name "name" (printf "%s-%d" $model.name $i) "headers" $variant.headers "refs" $refs) }}
+{{- $headers := merge (deepCopy $scope.headers) $variant.headers }}
+{{- $rules = append $rules (dict "route" $route "model" $model.name "name" (printf "%s-%d" $model.name $index) "headers" $headers "refs" $refs) }}
+{{- $index = add1 $index }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- else }}
 {{- range .Values.routes }}
-{{- $rules = append $rules (dict "model" .model "headers" (dict) "refs" (list (dict "backend" .model))) }}
+{{- $rules = append $rules (dict "route" "models" "model" .model "headers" (dict) "refs" (list (dict "backend" .model))) }}
 {{- end }}
 {{- end }}
+{{- $routes := dict }}
+{{- range $rule := $rules }}
+{{- $_ := set $routes $rule.route (append (get $routes $rule.route | default list) $rule) }}
+{{- end }}
+{{- $first := true }}
+{{- /* An AIGatewayRoute holds at most 15 rules, so a model with department rules has its own route. */}}
+{{- range $route, $members := $routes }}
+{{- if not $first }}
+---
+{{- end }}
+{{- $first = false }}
 apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIGatewayRoute
 metadata:
-  name: models
+  name: {{ $route }}
 spec:
   parentRefs:
     - {group: gateway.networking.k8s.io, kind: Gateway, name: models}
   rules:
-    {{- range $rule := $rules }}
+    {{- range $rule := $members }}
     {{- include "gateway.rule" (dict "rule" $rule "salts" $salts "queue" $queue "limits" $limits "timeout" $requestTimeout "files" $.Files) | nindent 4 }}
     {{- end }}
+{{- end }}
 {{- if .Values.auth.enabled }}
 {{- range $model := .Values.departments.models }}
 ---
@@ -66,7 +109,7 @@ spec:
   targetRefs:
     {{- range $rules }}
     {{- if eq .model $model.name }}
-    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: models, sectionName: {{ .name }}}
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: {{ .route }}, sectionName: {{ .name }}}
     {{- end }}
     {{- end }}
   loadBalancer:

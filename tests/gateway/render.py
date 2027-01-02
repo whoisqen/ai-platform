@@ -29,6 +29,13 @@ def local():
     return render("-f", str(CHART / "values-local.yaml"))
 
 
+def department_headers(groups):
+    """The header the gateway adds from the groups claim (../../apps/gateway/metrics.yaml)."""
+    department = yaml.safe_load((REPO / "apps" / "gateway" / "metrics.yaml").read_text())["department"]
+    found = [name for name in department["groups"] if name in groups]
+    return {department["header"]: found[0]} if found else {}
+
+
 def kind(docs, name):
     return [doc for doc in docs if doc["kind"] == name]
 

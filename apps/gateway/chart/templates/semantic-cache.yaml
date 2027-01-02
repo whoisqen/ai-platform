@@ -24,11 +24,11 @@
 {{- range $department := $cache.departments }}
 {{- $match := dict $cache.mark.header $cache.mark.value $cache.departmentHeader $department }}
 {{- /* The cache is first; the model answers directly when the cache path fails. */}}
-{{- $refs := list (dict "backend" (printf "semantic-cache-%s" $department) "server" $model "modelName" $cache.model "kwargs" $found.chatTemplateKwargs) (dict "backend" $model "kwargs" $found.chatTemplateKwargs) }}
+{{- $refs := list (dict "backend" (printf "semantic-cache-%s" $department) "server" $model "modelName" $cache.model "kwargs" $found.chatTemplateKwargs "salt" $department) (dict "backend" $model "kwargs" $found.chatTemplateKwargs "salt" $department) }}
 {{- $rules = append $rules (dict "model" $cache.model "name" (printf "%s-%s" $cache.model $department) "headers" $match "refs" $refs) }}
 {{- /* Variants such as reasoning must stay more specific than the cache rule and skip the cache. */}}
 {{- range $i, $variant := $found.variants }}
-{{- $refs := list (dict "backend" $model "kwargs" $variant.chatTemplateKwargs) }}
+{{- $refs := list (dict "backend" $model "kwargs" $variant.chatTemplateKwargs "salt" $department) }}
 {{- $rules = append $rules (dict "model" $cache.model "name" (printf "%s-%s-%d" $cache.model $department $i) "headers" (merge (deepCopy $match) $variant.headers) "refs" $refs) }}
 {{- end }}
 {{- end }}
