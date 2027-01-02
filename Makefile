@@ -122,6 +122,10 @@ test-fork-secrets:
 test-workflow-targets:
 	python3 -B tests/ci/workflow_targets_test.py
 
+# Test selection of checks.yml: assignment, shards and mapping rules; offline.
+test-selection:
+	python3 -B tests/ci/test_select_test.py
+
 PROFILE ?= local
 
 doctor:
