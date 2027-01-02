@@ -79,7 +79,7 @@
 
 **Decision** (owner): The gateway passes `chat_template_kwargs: {"thinking": <bool>, "reasoning_effort": <value>}` on every request; vLLM 0.31.0 or later. An unset value means thinking is on.
 
-**Not verified**: The behaviour on the pinned vLLM version and checkpoint, the accepted `reasoning_effort` values, and whether Agent Router can add these fields to the request body (T040).
+**Checked later**: see the T040 section below.
 
 ### DeepSeek hardware
 
@@ -97,7 +97,7 @@
 
 **Decision** (owner): DeepSeek serves only `developers`; other groups get reasoning from Qwen4-35B-A3B thinking mode; fallback goes only from DeepSeek to Qwen.
 
-**Not verified**: The thinking mode of Qwen4-35B-A3B on the pinned vLLM version and its request parameter (T050).
+**Checked later**: see the T050 section below.
 
 **Open**: Values of the reasoning limits; how a client asks for reasoning on `general`.
 
@@ -181,7 +181,7 @@ So FR-009 is not met by configuring Agent Router alone. The choice between an en
 
 ### Thinking mode of Qwen4-35B-A3B (T050)
 
-Checked on 2026-12-31 by reading the sources of [vLLM v0.36.0](https://github.com/vllm-project/vllm/tree/v0.36.0) (commit `770a0d5e`), the pinned version. Nothing was run. The checkpoint files could not be read: Hugging Face is not reachable from the session that did this check.
+Checked on 2026-12-31 by reading the sources of [vLLM v0.36.0](https://github.com/vllm-project/vllm/tree/v0.36.0) (commit `770a0d5e`), the pinned version.
 
 **On the server side** (`vllm/renderers/qwen4.py`, `vllm/parser/qwen4.py`, `vllm/config/model.py`):
 
@@ -192,4 +192,34 @@ Checked on 2026-12-31 by reading the sources of [vLLM v0.36.0](https://github.co
 
 **Gateway**: `routes.yaml` sends `enable_thinking: false` on `general` and `qwen-closed`, `true` with the `x-reasoning: on` header and on fallback from DeepSeek, and removes `reasoning_effort` from the body. These are the switches the server expects, so no change is made.
 
-**Not verified**: the architecture of the pinned checkpoint, and that its encoder declares `enable_thinking`. If it does not, the model keeps thinking while the parser assumes it does not, and the reasoning is returned as the answer. Before the first rollout, render a request with `enable_thinking: false` with the pinned tokenizer (vLLM `/tokenize` accepts `chat_template_kwargs`): the prompt is expected to end with an empty `<think></think>` block (an assumption about the unread encoder).
+**Run on 2027-01-02 without a GPU** (closes the checkpoint part above). vLLM 0.36.0 CPU wheel from the GitHub release, transformers 5.27.1, and the files of `Qwen/Qwen4-35B-A3B-FP8` at revision `96ea0a85`, each checked against `serving/weights/sums/`. The bodies that `routes.yaml` renders went through the OpenAI translator and body mutator of Agent Router v1.3.0 (a Go test in a checkout of commit `d63bb19f`), then through vLLM's `ChatCompletionRequest`, renderer and reasoning parser.
+
+- `config.json` names `Qwen4MoeForConditionalGeneration`, and vLLM selects the `qwen4` tokenizer mode for it.
+- The encoder declares `enable_thinking` by name. `false` renders `Reasoning effort is set to off.` and ends the prompt with `<think></think>`; the parser returns the output as the answer.
+- `true` renders `Reasoning effort is set to high.` and ends with `<think>`; the parser returns the output as reasoning. Fallback from `code` and `reasoning` uses this mode.
+- The Qwen4 model class cannot be imported by the CPU build, so one `triton` call was stubbed to let vLLM inspect it. Nothing of the stub takes part in rendering.
+
+**Blocker found**: the encoder is code in the checkpoint (`tokenization_qwen4.Qwen4Tokenizer`), and vLLM loads it only with `--trust-remote-code`, which `serving/chart` does not pass. Without the flag the same request failed with `The qwen4 tokenizer mode requires native chat encoding`. So `qwen-shared` and `qwen-closed` as rendered today cannot answer chat requests. Passing the flag runs code from the model repository inside the server; that is an access decision for the owner and is not made here. The revision is pinned and the files are checksummed. The Jinja template in `tokenizer-compat/` is the other path; its README says that token ids may differ, and it was not run.
+
+**Not verified**: generation with the model weights, on a GPU or elsewhere.
+
+### Thinking mode and effort of DeepSeek-V4.1-Flash-1214 (T040)
+
+Run on 2027-01-02 without a GPU, with the same setup as the T050 run: vLLM 0.36.0 (CPU wheel), Agent Router v1.3.0 code, and `config.json` and the tokenizer files of `deepseek-ai/DeepSeek-V4.1-Flash-1214` at revision `1589ebaa`, checked against `serving/weights/sums/`.
+
+**Request body rewriting**: the translator and `BodyMutator` of Agent Router, given the rendered `bodyMutation`, overwrote a client's `chat_template_kwargs` and `priority`, removed `reasoning_effort` and `chat_template`, replaced the model name and added `repetition_detection`, `cache_salt` and `thinking_token_budget`. vLLM's `ChatCompletionRequest` declares all of these fields. A body that repeats `chat_template_kwargs` keeps the second copy in this rewrite, so the gateway refuses such a body before it (see the section on repeated JSON keys).
+
+**On vLLM**: `config.json` names `DeepseekV41ForCausalLM`, vLLM selects `deepseek_v41` and needs no remote code.
+
+| Route and header | Sent `reasoning_effort` | Rendered `Reasoning Effort` |
+| --- | --- | --- |
+| `code`, `x-reasoning-effort: low` | `low` | 50 |
+| `code` | `high` | 75 |
+| `code`, `x-reasoning-effort: xhigh` | `xhigh` | 75 |
+| `reasoning` | `max` | 100 |
+
+All four prompts ended with `<think>`, and the parser returned unfinished output as reasoning.
+
+**Finding for the owner**: `xhigh` is accepted but renders the same prompt as `high`, in vLLM and in the checkpoint's `chat_template.jinja`. A `code` client that asks for `xhigh` gets nothing more. vLLM also accepts an integer from 1 to 100; whether to send one instead is a decision against the spec, and it is not made here.
+
+**Not verified**: generation with the model weights, and the rewrite inside a running Envoy.

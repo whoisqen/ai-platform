@@ -34,7 +34,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: librechat
   policyTypes: [Ingress, Egress]
-  # Closed: the chat has no HTTPRoute yet, and Cilium gateway traffic has no namespace to select.
+  # No NetworkPolicy peer: Cilium gateway traffic has no namespace to select, templates/route.yaml admits it.
   ingress: []
   egress:
     - to:
