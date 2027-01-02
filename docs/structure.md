@@ -234,7 +234,8 @@ ai-platform-config/
 │   │   └── prometheus/                    # 004
 │   ├── network/                           # 001 · мережа й вхід
 │   │   ├── cilium/                        # 001
-│   │   └── ingress/                       # 002
+│   │   ├── ingress/                       # 002
+│   │   └── semantic-router/               # 005
 │   └── security/                          # 002 · доступ, секрети, політики
 │       ├── admin-access/                  # 003
 │       │   ├── admission.yaml             # 003

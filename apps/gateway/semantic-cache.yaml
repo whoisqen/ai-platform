@@ -15,5 +15,5 @@ maxEntries: 10000
 indexRevision: "1"
 # First listener port of the internal cache gateway; one port per department in list order.
 firstPort: 8081
-# vLLM Semantic Router v0.5.0 in extproc mode (005 T044); this repository does not deploy it yet.
+# vLLM Semantic Router v0.5.0 in extproc mode (005 T044), deployed by platform/network/semantic-router.
 router: {namespace: semantic-cache, port: 50051, messageTimeout: 2s}

@@ -1,0 +1,3 @@
+{{- if .Values.enabled }}
+{{ .Files.Get "network-policy.yaml" }}
+{{- end }}

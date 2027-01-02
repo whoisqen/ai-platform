@@ -477,6 +477,12 @@ paths = [
     "**",
 ]
 
+[targets.test-semantic-router]
+shard = 3
+paths = [
+    "**",
+]
+
 [targets.test-serving-network]
 shard = 4
 paths = [

@@ -1,0 +1,14 @@
+# Semantic cache routers (005 T047); off until the cache itself is enabled.
+enabled: false
+# The same list and port as in apps/gateway/semantic-cache.yaml.
+departments: [developers, marketing, product, sales, support]
+port: 50051
+# CPU build, multi-architecture index of v0.5.0.
+image: ghcr.io/vllm-project/semantic-router/extproc:v0.5.0@sha256:ec2ff450838e5caefbf97e1834319e12e740765f99296cda70a1f17b7fd07c28
+models:
+  # Required when enabled: a PersistentVolumeClaim with the Hugging Face cache of the embedding model.
+  existingClaim: ""
+# Assumptions, not measured.
+resources:
+  requests: {cpu: "1", memory: 3Gi}
+  limits: {cpu: "2", memory: 6Gi}

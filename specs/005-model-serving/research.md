@@ -158,7 +158,7 @@ With a second hop the model gateway has no cache filter at all. A request reache
 
 **Not verified**: Anything on a live cluster; streaming and replayed answers through both gateways; whether the router keeps `chat_template_kwargs` and `priority` when it re-encodes a request; whether Agent Router adds anything to the cache gateway's Envoy; the chart and image of v0.5.0; its embedding model on Ukrainian and its download without internet access; whether the router keeps prompts out of its logs and metrics.
 
-**Open**: The router is not deployed by this repository (chart, pinned images, Kyverno signature policy, its ingress rule). Qwen accepts traffic only from the model gateway, so its catalog entry needs an ingress rule for `models-cache` before the cache is enabled. The stage 007 indexer emits no reindex event, so the index revision is raised by hand. The stage 007 chat does not send the mark yet.
+**Open**: The router chart is `platform/network/semantic-router/`, off by default. The stage 007 indexer emits no reindex event, so the index revision is raised by hand. The stage 007 chat does not send the mark yet.
 
 ### Queue by department, `cache_salt` and two replicas (T011)
 

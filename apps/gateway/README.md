@@ -140,7 +140,7 @@ The calling service sets both headers. It must send the mark only when the answe
 
 Also check on a live router before enabling: questions longer than the embedding model window must not match by their prefix, and a client of the department can steer an answer that a similar question of a colleague then receives.
 
-Before enabling: deploy the routers (chart, pinned images, signature policy, ingress from `models-cache` only) and let Qwen accept `models-cache` in its catalog `network.ingressFrom`. Neither is done. Nothing here ran against a router or a live cluster; see the unverified list in research.md. Traffic between the gateways and the routers is not encrypted.
+Before enabling: install the routers ([chart](../../platform/network/semantic-router/README.md), off by default) with a volume that holds their embedding model. In `prod` Qwen already accepts `models-cache` (`network.ingressFrom` in `clusters/prod/apps/qwen-shared.yaml`). Nothing here ran against a router or a live cluster; see the unverified list in research.md. Traffic between the gateways and the routers is not encrypted.
 
 ## Pools that are off
 

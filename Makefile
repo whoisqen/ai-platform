@@ -309,6 +309,14 @@ test-network:
 	$(NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	$(NETWORK_VENV)/bin/python -B tests/network/default_deny_test.py
 
+SEMANTIC_ROUTER_VENV := .local/venv-semantic-router
+
+# Semantic cache routers (005 T047); the render part needs helm and kyverno.
+test-semantic-router:
+	python3 -m venv $(SEMANTIC_ROUTER_VENV)
+	$(SEMANTIC_ROUTER_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(SEMANTIC_ROUTER_VENV)/bin/python -B tests/network/semantic_router_test.py
+
 SCALING_NETWORK_VENV := .local/venv-scaling-network
 
 # Offline directions of the scaling services (006 T005); the model policy needs helm, live probes need AIP_LIVE=1.

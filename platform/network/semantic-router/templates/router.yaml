@@ -1,0 +1,108 @@
+{{- if .Values.enabled }}
+{{- $claim := required "models.existingClaim: the claim with the embedding model is required" .Values.models.existingClaim }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: semantic-router
+automountServiceAccountToken: false
+{{- range $department := .Values.departments }}
+{{- $name := printf "semantic-cache-router-%s" $department }}
+{{- $labels := dict "app.kubernetes.io/name" "semantic-router" "app.kubernetes.io/instance" $name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  selector:
+    {{- toYaml $labels | nindent 4 }}
+  ports:
+    - {name: grpc, port: {{ $.Values.port }}, targetPort: grpc, appProtocol: kubernetes.io/h2c}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- toYaml $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- toYaml $labels | nindent 8 }}
+    spec:
+      serviceAccountName: semantic-router
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: router
+          image: {{ $.Values.image }}
+          # The entrypoint adds its own --config first; the last value wins.
+          args:
+            - --config=/app/router-config/config.yaml
+            - --gateway=extproc
+            - --port={{ $.Values.port }}
+            - --secure=false
+            - --enable-api=false
+            - --metrics-port=0
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: HF_HOME, value: /app/models/.cache/huggingface}
+            - {name: HF_HUB_OFFLINE, value: "1"}
+            - {name: HF_HUB_DISABLE_TELEMETRY, value: "1"}
+            - {name: VLLM_SRUN_CACHE_DIR, value: /app/models/model-runtime}
+            - {name: VLLM_SR_CONFIG_BACKUP_DIR, value: /tmp/vllm-sr/config-history}
+          ports:
+            - {name: grpc, containerPort: {{ $.Values.port }}}
+          startupProbe:
+            grpc: {port: {{ $.Values.port }}}
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            grpc: {port: {{ $.Values.port }}}
+          livenessProbe:
+            tcpSocket: {port: grpc}
+            periodSeconds: 30
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            # A directory, not a subPath: the router reloads it when the ConfigMap changes.
+            - {name: config, mountPath: /app/router-config, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: data, mountPath: /var/lib/vsr}
+            - {name: work, mountPath: /app/models}
+            - {name: models, mountPath: /app/models/model-runtime, readOnly: true}
+      volumes:
+        # Rendered by apps/gateway/chart, one per department.
+        - name: config
+          configMap:
+            name: {{ $name }}
+        - name: tmp
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: work
+          emptyDir: {}
+        - name: models
+          persistentVolumeClaim:
+            claimName: {{ $claim }}
+            readOnly: true
+{{- end }}
+{{- end }}

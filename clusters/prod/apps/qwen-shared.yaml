@@ -22,6 +22,11 @@ spec:
                 matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
               podSelector:
                 matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
+            # Internal gateway of the semantic cache, disabled by default (005 T047)
+            - namespaceSelector:
+                matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
+              podSelector:
+                matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models-cache}
             # Prometheus scrapes vLLM metrics on the serving port (005 T024)
             - namespaceSelector:
                 matchLabels: {kubernetes.io/metadata.name: monitoring}
