@@ -17,6 +17,8 @@
 
 **Kubelet не збирається**, тому панель `monitoring.volume_free` порожня. Вузли Talos мають самопідписаний сертифікат kubelet, а збір без перевірки віддав би токен будь-кому, хто видає себе за вузол. Потрібні `rotate-server-certificates` і схвалення сертифікатів у `talos/`.
 
+`values-prod.yaml` sets the prod sizing: a 20 GiB volume with `retentionSize` 16 GB and higher requests and limits (assumptions); the retention stays 24 hours.
+
 ## Правила
 
 `files/rules/` містить посилання на `observability/alerts/`, вони потрапляють у ConfigMap `prometheus-rules`. Зміни підхоплює `--config.auto-reload`. Алерти отримує [Alertmanager](../alertmanager/README.md) (`alertmanager.monitoring.svc:9093`); маршрути й отримувачі описані там.

@@ -1,6 +1,6 @@
 apiVersion: v2
 name: loki
-description: Log storage for the local profile.
+description: Log storage.
 version: 0.1.0
 dependencies:
   - name: loki

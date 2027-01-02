@@ -1,0 +1,9 @@
+# Prod sizing; the retention period of values.yaml applies.
+loki:
+  singleBinary:
+    persistence:
+      # Assumption: not measured on a cluster.
+      size: 20Gi
+    resources:
+      requests: {cpu: 200m, memory: 512Mi}
+      limits: {cpu: "2", memory: 2Gi}

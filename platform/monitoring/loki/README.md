@@ -4,6 +4,8 @@
 
 Чарт `grafana-community/loki` 22.8.1, Loki 3.7.11 за digest. Чарт `grafana/loki` 7.x описує себе як чарт Grafana Enterprise Logs, тому не взятий. Один процес (`Monolithic`), файлове сховище на PVC 5 ГіБ, схема `tsdb` v13, строк зберігання 72 години (припущення). Журнал доступу на 12 місяців (FR-011) тут не зберігається.
 
+`values-prod.yaml` sets a 20 GiB volume and higher requests and limits (assumptions); the retention period is the same.
+
 ## Залежить від
 
 - StorageClass за замовчуванням (`local-path` у `local`) і DNS кластера.

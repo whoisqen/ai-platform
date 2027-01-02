@@ -1,0 +1,10 @@
+# Prod sizing; the retention stays 24 hours, history lives in Datadog (004 research.md).
+prometheus:
+  server:
+    # Assumption: not measured on a cluster; retentionSize stays below the volume.
+    retentionSize: 16GB
+    persistentVolume:
+      size: 20Gi
+    resources:
+      requests: {cpu: 500m, memory: 2Gi}
+      limits: {cpu: "2", memory: 4Gi}

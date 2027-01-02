@@ -71,6 +71,25 @@ class Secrets(unittest.TestCase):
             "datadog-cluster-agent-token": paths("datadog", "datadog-cluster-agent-token", "token"),
         })
 
+def gibibytes(value):
+    assert value.endswith(("Gi", "GB")), value
+    return int(value[:-2])
+
+
+class Sizing(unittest.TestCase):
+    def test_prometheus_keeps_a_day_on_a_larger_volume(self):
+        base, prod = (load(f"prometheus/{name}")["prometheus"]["server"] for name in ("values.yaml", "values-prod.yaml"))
+        # research.md: history lives in Datadog, Prometheus keeps 24 hours
+        self.assertEqual({**base, **prod}["retention"], "24h")
+        volume = gibibytes(prod["persistentVolume"]["size"])
+        self.assertGreater(volume, gibibytes(base["persistentVolume"]["size"]))
+        self.assertLess(gibibytes(prod["retentionSize"]), volume)
+        self.assertGreater(gibibytes(prod["resources"]["limits"]["memory"]), gibibytes(base["resources"]["limits"]["memory"]))
+
+    def test_loki_has_a_larger_volume_in_prod(self):
+        base, prod = (load(f"loki/{name}")["loki"]["singleBinary"] for name in ("values.yaml", "values-prod.yaml"))
+        self.assertGreater(gibibytes(prod["persistence"]["size"]), gibibytes(base["persistence"]["size"]))
+
 
 if __name__ == "__main__":
     unittest.main()
