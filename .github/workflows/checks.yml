@@ -13,15 +13,73 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
+  # cheap repository-wide checks, run for every change
+  static:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
     env:
-      # лише інструменти з install_args, решта mise.toml не довстановлюється
+      # only the tools from install_args, the rest of mise.toml is not installed on demand
       MISE_AUTO_INSTALL: "false"
       MISE_EXEC_AUTO_INSTALL: "false"
       MISE_NOT_FOUND_AUTO_INSTALL: "false"
-      # лише URL і контрольні суми з mise.lock
+      # only URLs and checksums from mise.lock
+      MISE_LOCKED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: python pre-commit actionlint shellcheck gitleaks
+
+      - name: Run pre-commit
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Scan history for secrets
+        run: gitleaks git --redact --no-banner --verbose --ignore-gitleaks-allow --log-opts="--all --diff-merges=first-parent" .
+
+      - name: Check repository structure
+        run: python3 scripts/checks/structure.py
+
+  # a pull request runs the targets its paths select; any other event and any unknown path run all of them
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select test targets
+        id: select
+        run: python3 scripts/ci/test_select.py matrix >>"$GITHUB_OUTPUT"
+
+  # OpenTofu tests (test-infra*) run in infra.yml; each target is traced and its reads checked against its mapping
+  tests:
+    needs: select
+    if: needs.select.outputs.matrix != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.select.outputs.matrix) }}
+    env:
+      # only the tools from install_args, the rest of mise.toml is not installed on demand
+      MISE_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
+      MISE_NOT_FOUND_AUTO_INSTALL: "false"
+      # only URLs and checksums from mise.lock
       MISE_LOCKED: "1"
     steps:
       - name: Checkout
@@ -37,18 +95,36 @@ jobs:
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
           install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform cosign node k6
 
-      - name: Run pre-commit
-        run: pre-commit run --all-files --show-diff-on-failure
-
-      - name: Scan history for secrets
-        run: gitleaks git --redact --no-banner --verbose --ignore-gitleaks-allow --log-opts="--all --diff-merges=first-parent" .
-
-      - name: Check repository structure
-        run: python3 scripts/checks/structure.py
-
-      # тести OpenTofu (test-infra*) запускає infra.yml
       - name: Run tests
-        run: make checks-test
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          read -ra targets <<<"$TARGETS"
+          python3 scripts/ci/test_select.py run "${targets[@]}"
+
+  charts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      # only the tools from install_args, the rest of mise.toml is not installed on demand
+      MISE_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
+      MISE_NOT_FOUND_AUTO_INSTALL: "false"
+      # only URLs and checksums from mise.lock
+      MISE_LOCKED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+          install_args: python pre-commit actionlint shellcheck gitleaks go talosctl helm jq kyverno promtool kubeconform cosign node k6
 
       # Docker only; the Envoy image is pulled by digest from Docker Hub, so only when the gateway or its filter test changes
       - name: Verify repeated key filter
@@ -65,7 +141,7 @@ jobs:
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
-      # мережа GHCR і Sigstore, тому лише коли змінено політики або версію kyverno
+      # needs GHCR and Sigstore, so only when the policies or the kyverno version change
       - name: Verify policy signatures
         env:
           BEFORE: ${{ github.event.before }}
@@ -75,9 +151,9 @@ jobs:
           changed=0
           git diff --quiet "$base" HEAD -- policies mise.toml mise.lock || changed=$?
           case "$changed" in
-            0) echo "policies/ і версії інструментів не змінено, перевірку пропущено" ;;
+            0) echo "policies/ and tool versions unchanged, check skipped" ;;
             1) make test-policy-signatures ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
       # temporary registry from Docker Hub, so only when image signing, the registry script or tool versions change
@@ -125,7 +201,7 @@ jobs:
             *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
-      # чарт із kedacore.github.io, тому лише коли змінено KEDA, її тест, політику образів або версії інструментів
+      # chart from kedacore.github.io, so only when KEDA, its test, the image policy or tool versions change
       - name: Verify KEDA chart
         env:
           BEFORE: ${{ github.event.before }}
@@ -135,12 +211,12 @@ jobs:
           changed=0
           git diff --quiet "$base" HEAD -- platform/gpu/keda tests/gitops/keda_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
           case "$changed" in
-            0) echo "KEDA, політику образів і версії інструментів не змінено, перевірку пропущено" ;;
+            0) echo "KEDA, image policy and tool versions unchanged, check skipped" ;;
             1) make test-keda ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
-      # чарт із argoproj.github.io, тому лише коли змінено Argo CD, його тест, політику образів, версію Kubernetes або інструментів
+      # chart from argoproj.github.io, so only when Argo CD, its test, the image policy, up.sh or tool versions change
       - name: Verify Argo CD chart
         env:
           BEFORE: ${{ github.event.before }}
@@ -150,9 +226,9 @@ jobs:
           changed=0
           git diff --quiet "$base" HEAD -- platform/delivery/argocd tests/gitops/argocd_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
           case "$changed" in
-            0) echo "Argo CD, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            0) echo "Argo CD, image policy, up.sh and tool versions unchanged, check skipped" ;;
             1) make test-argocd ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
       # the chart comes from qdrant.github.io, so only when Qdrant, its test, the image policies or the tools change
@@ -170,7 +246,7 @@ jobs:
             *) echo "git diff failed with code $changed" >&2; exit "$changed" ;;
           esac
 
-      # чарт із cloudnative-pg.github.io, тому лише коли змінено PostgreSQL, його тест, політику образів, версію Kubernetes або інструментів
+      # chart from cloudnative-pg.github.io, so only when PostgreSQL, its test, the image policy, up.sh or tool versions change
       - name: Verify PostgreSQL operator chart
         env:
           BEFORE: ${{ github.event.before }}
@@ -180,12 +256,12 @@ jobs:
           changed=0
           git diff --quiet "$base" HEAD -- platform/data/postgres tests/gitops/postgres_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
           case "$changed" in
-            0) echo "PostgreSQL, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            0) echo "PostgreSQL, image policy, up.sh and tool versions unchanged, check skipped" ;;
             1) make test-postgres ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
-      # чарт із grafana-community.github.io, тому лише коли змінено Loki, його тест, політику образів, версію Kubernetes або інструментів
+      # chart from grafana-community.github.io, so only when Loki, its test, the image policy, up.sh or tool versions change
       - name: Verify Loki chart
         env:
           BEFORE: ${{ github.event.before }}
@@ -195,12 +271,12 @@ jobs:
           changed=0
           git diff --quiet "$base" HEAD -- platform/monitoring/loki tests/gitops/loki_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
           case "$changed" in
-            0) echo "Loki, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            0) echo "Loki, image policy, up.sh and tool versions unchanged, check skipped" ;;
             1) make test-loki ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
-      # чарт із prometheus-community.github.io і схеми Kubernetes, тому лише коли змінено Prometheus, observability/, тест, політику образів або версії інструментів
+      # chart from prometheus-community.github.io and Kubernetes schemas, so only when Prometheus, observability/, its test, the image policy or tool versions change
       - name: Verify Prometheus chart
         env:
           BEFORE: ${{ github.event.before }}
@@ -210,12 +286,12 @@ jobs:
           changed=0
           git diff --quiet "$base" HEAD -- platform/monitoring/prometheus observability tests/observability/prometheus_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
           case "$changed" in
-            0) echo "Prometheus, observability/, політику образів і версії інструментів не змінено, перевірку пропущено" ;;
+            0) echo "Prometheus, observability/, image policy and tool versions unchanged, check skipped" ;;
             1) make test-prometheus ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
-      # чарт із grafana-community.github.io і схеми Kubernetes, тому лише коли змінено Grafana, observability/, тест, політику образів або версії інструментів
+      # chart from grafana-community.github.io and Kubernetes schemas, so only when Grafana, observability/, its test, the image policy or tool versions change
       - name: Verify Grafana chart
         env:
           BEFORE: ${{ github.event.before }}
@@ -225,12 +301,12 @@ jobs:
           changed=0
           git diff --quiet "$base" HEAD -- platform/monitoring/grafana observability tests/observability/grafana_test.sh policies/images/public-images.yaml mise.toml mise.lock || changed=$?
           case "$changed" in
-            0) echo "Grafana, observability/, політику образів і версії інструментів не змінено, перевірку пропущено" ;;
+            0) echo "Grafana, observability/, image policy and tool versions unchanged, check skipped" ;;
             1) make test-grafana ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
-      # чарти з github.com і stakater.github.io, тому лише коли змінено External Secrets, його тест, політику образів, версію Kubernetes або інструментів
+      # charts from github.com and stakater.github.io, so only when External Secrets, its test, the image policy, up.sh or tool versions change
       - name: Verify External Secrets charts
         env:
           BEFORE: ${{ github.event.before }}
@@ -240,9 +316,9 @@ jobs:
           changed=0
           git diff --quiet "$base" HEAD -- platform/security/external-secrets tests/gitops/external_secrets_test.sh policies/images/public-images.yaml scripts/local/up.sh mise.toml mise.lock || changed=$?
           case "$changed" in
-            0) echo "External Secrets, політику образів, up.sh і версії інструментів не змінено, перевірку пропущено" ;;
+            0) echo "External Secrets, image policy, up.sh and tool versions unchanged, check skipped" ;;
             1) make test-external-secrets ;;
-            *) echo "git diff завершився з кодом $changed" >&2; exit "$changed" ;;
+            *) echo "git diff exited with code $changed" >&2; exit "$changed" ;;
           esac
 
       # needs chart repositories and GitHub, so it runs only when the gateway, Cilium, the test, the image policy, up.sh or tool versions change
@@ -436,3 +512,24 @@ jobs:
           kubectl -n fake-gpu get events --sort-by=.lastTimestamp || true
           kubectl -n fake-gpu logs deployment/status-updater --tail=200 || true
           kubectl -n fake-gpu logs daemonset/device-plugin --tail=200 || true
+
+  # one result for the jobs above; tests may be skipped only when nothing was selected
+  checks:
+    needs: [static, select, tests, charts]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          STATIC: ${{ needs.static.result }}
+          SELECT: ${{ needs.select.result }}
+          TESTS: ${{ needs.tests.result }}
+          CHARTS: ${{ needs.charts.result }}
+          MATRIX: ${{ needs.select.outputs.matrix }}
+        run: |
+          echo "static=$STATIC select=$SELECT tests=$TESTS charts=$CHARTS"
+          for result in "$STATIC" "$SELECT" "$CHARTS"; do
+            [ "$result" = success ] || exit 1
+          done
+          [ "$TESTS" = success ] || { [ "$TESTS" = skipped ] && [ "$MATRIX" = '[]' ]; }
