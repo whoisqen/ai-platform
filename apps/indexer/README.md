@@ -102,7 +102,7 @@ indexer versions check                # morning run; fails if the current versio
 indexer versions rollback             # within 7 days of the switch
 ```
 
-After `switch` or `rollback`, set an unused `indexRevision` for the gateway's [semantic cache](../gateway/README.md), even while the cache is off.
+With `SEMANTIC_CACHE_URLS` set, `switch` and `rollback` also [flush the semantic cache](#semantic-cache-flush). If they report that the alias moved but the flush failed, run `indexer cache-flush`; do not repeat the move.
 
 **Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text. `rollback` and `switch` refuse a collection that holds a document the current one lacks, or lets more groups read it. After checking the difference a person may add `--accept-wider-access`, for example when the current version lost documents. The check compares documents and groups, not text removed inside a document. Without an alias, `switch` compares with the last recorded version; only the very first switch is not compared.
 
@@ -114,6 +114,18 @@ After `switch` or `rollback`, set an unused `indexRevision` for the gateway's [s
 | `QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | As for the indexer; the model name is read from the collection |
 
 A question is answered when its document is among the first 5 results of the hybrid query, without the reranker. Search embeds with its own configured model, so a new model also needs search reconfigured; until then it finds the new version by words only. Not done: the CronJob for the morning check and a chart for a second indexer.
+
+## Semantic cache flush
+
+`SEMANTIC_CACHE_URLS` is a comma-separated list of the base URLs of all [semantic cache routers](../../platform/network/semantic-router/README.md), one per department, for example `http://semantic-cache-router-support.semantic-cache.svc:8080`. Unset means no flush. Set it for the indexer and for the `versions` commands.
+
+The indexer sends `POST /api/v1/storage/response-cache/flush` to each router:
+
+- at its start, retrying failed routers in the background (from 5 seconds up to 5 minutes) without delaying indexing;
+- after a successful `versions switch` or `rollback`;
+- on `indexer cache-flush`, which needs only this variable.
+
+Every router is tried even if one fails. Ordinary document updates do not flush.
 
 ## Graph of links (T029)
 
@@ -140,7 +152,7 @@ With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minut
 
 ## Network
 
-`network-policy.yaml` (namespace `indexer`, label `app.kubernetes.io/name: indexer`) allows only DNS, Qdrant and Neo4j, and no ingress. The local chart applies it and adds PostgreSQL and the embedding server; Git sources and the metrics scrape stay closed.
+`network-policy.yaml` (namespace `indexer`, label `app.kubernetes.io/name: indexer`) allows only DNS, Qdrant, Neo4j and port 8080 of the semantic cache routers, and no ingress. The local chart applies it and adds PostgreSQL and the embedding server; Git sources and the metrics scrape stay closed.
 
 ## Not done yet
 

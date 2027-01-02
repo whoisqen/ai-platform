@@ -1,4 +1,4 @@
-# The indexer writes Qdrant and Neo4j (007 T004). No chart applies this file yet.
+# The indexer writes Qdrant and Neo4j (007 T004) and flushes the semantic cache (005 T048). No chart applies this file yet.
 # PostgreSQL, the embedding model and Git sources have no deployment or address in this repository, so they stay closed.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -40,3 +40,13 @@ spec:
               app.kubernetes.io/name: neo4j
       ports:
         - {protocol: TCP, port: 7474}
+    # Cache flush on the management API of the semantic cache routers (005 T048).
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: semantic-cache
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: semantic-router
+      ports:
+        - {protocol: TCP, port: 8080}

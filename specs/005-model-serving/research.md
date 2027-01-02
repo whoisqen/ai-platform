@@ -149,7 +149,7 @@ With a second hop the model gateway has no cache filter at all. A request reache
 | Agent tool calls | Tools only narrow the cache key | A decision that excludes requests with tools or tool results (`conversation` signal) |
 | Client controls | `x-vsr-cache-control` and `x-vsr-skip-processing` headers | Removed at the cache gateway, with the `x-authz-*` identity headers |
 | TTL | `ttl_seconds` per decision | 3600, an assumption |
-| Invalidation | `revision` values are part of the key; the epoch API is per replica and lost on restart | `revision.cache_epoch` carries the index revision |
+| Invalidation | `revision` values are part of the key; the epoch API is per replica and lost on restart | `revision.cache_epoch` carries the index revision; the indexer also flushes the epoch (T048) |
 | False hits | A lexical negation guard for English only | The test set has Ukrainian pairs (T045) |
 
 **Alternatives considered**: An own cache service (rejected: constitution VII). One router for all departments, separated only by `scope: tenant`: fewer processes, but separation then depends on the router and on a request header. `mode: exact` only: paraphrases would miss, which US6 requires; it is the fallback if the thresholds are missed.
@@ -158,7 +158,9 @@ With a second hop the model gateway has no cache filter at all. A request reache
 
 **Not verified**: Anything on a live cluster; streaming and replayed answers through both gateways; whether the router keeps `chat_template_kwargs` and `priority` when it re-encodes a request; whether Agent Router adds anything to the cache gateway's Envoy; the chart and image of v0.5.0; its embedding model on Ukrainian and its download without internet access; whether the router keeps prompts out of its logs and metrics.
 
-**Open**: The router chart is `platform/network/semantic-router/`, off by default. The stage 007 indexer emits no reindex event, so the index revision is raised by hand. The stage 007 chat does not send the mark yet.
+**Invalidation** (T048): The stage 007 indexer flushes the routers at its start and after a version switch or rollback; a flush advances the global cache epoch, which is part of each key, and `indexRevision` stays as a manual override. The flush uses the unauthenticated management API on port 8080, open to indexer pods only.
+
+**Open**: The router chart is `platform/network/semantic-router/`, off by default. The stage 007 chat does not send the mark yet.
 
 ### Queue by department, `cache_salt` and two replicas (T011)
 

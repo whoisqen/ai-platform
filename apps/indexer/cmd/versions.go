@@ -62,6 +62,11 @@ func runVersions(ctx context.Context, log *slog.Logger, args []string) error {
 	if err := errors.Join(missing...); err != nil {
 		return err
 	}
+	// Read before the alias moves, so a bad value changes nothing.
+	cache, err := newFlusher(os.Getenv("SEMANTIC_CACHE_URLS"))
+	if err != nil {
+		return err
+	}
 	questions, err := loadQuestions(file)
 	if err != nil {
 		return err
@@ -78,13 +83,15 @@ func runVersions(ctx context.Context, log *slog.Logger, args []string) error {
 	manager := &versions.Manager{Alias: alias, Aliases: qdrant, Records: records, Retriever: qdrant, Contents: qdrant, AcceptWider: accepted, Questions: questions, Now: time.Now}
 	switch args[0] {
 	case "switch":
-		score, err := manager.Switch(ctx, args[1])
-		if err == nil {
-			log.Info("switched", "alias", alias, "collection", args[1], "score", score)
-		}
-		return err
+		return moveAlias(ctx, cache, func() error {
+			score, err := manager.Switch(ctx, args[1])
+			if err == nil {
+				log.Info("switched", "alias", alias, "collection", args[1], "score", score)
+			}
+			return err
+		})
 	case "rollback":
-		return manager.Rollback(ctx)
+		return moveAlias(ctx, cache, func() error { return manager.Rollback(ctx) })
 	}
 	return manager.Check(ctx)
 }

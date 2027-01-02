@@ -312,6 +312,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	cache, err := newFlusher(os.Getenv("SEMANTIC_CACHE_URLS"))
+	if err != nil {
+		return err
+	}
 	var rebuild func(context.Context) error
 	if os.Getenv("NEO4J_URL") != "" {
 		if rebuild, err = graphRebuild(graphs, log); err != nil {
@@ -359,6 +363,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 				log.Error("metrics stopped", "error", err)
 			}
 		})
+	}
+	// A start may bring another model or source list, so cached answers are dropped; indexing does not wait.
+	if cache != nil {
+		workers.Go(func() { cache.untilDone(ctx, flushRetry, log) })
 	}
 	// The second worker takes only urgent events, which never call the model, so removals do not wait.
 	for _, maxPriority := range []int{queue.Normal, queue.Urgent} {
@@ -434,8 +442,10 @@ func main() {
 		err = runVersions(ctx, log, os.Args[2:])
 	case len(os.Args) == 2 && os.Args[1] == "graph-once":
 		err = graphOnce(ctx, log)
+	case len(os.Args) == 2 && os.Args[1] == "cache-flush":
+		err = cacheFlush(ctx)
 	default:
-		log.Error("unknown arguments", "usage", "indexer [graph-once] | "+versionsUsage)
+		log.Error("unknown arguments", "usage", "indexer [graph-once | cache-flush] | "+versionsUsage)
 		os.Exit(2)
 	}
 	if err != nil {

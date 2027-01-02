@@ -11,7 +11,7 @@ departments: [developers, marketing, product, sales, support]
 similarity: 0.95
 ttlSeconds: 3600
 maxEntries: 10000
-# Part of every cache key: set an unused value when the index is rebuilt, switched or rolled back (005 T048); set by hand.
+# Part of every cache key. The indexer flushes the routers on reindex (005 T048); an unused value here is the manual override.
 indexRevision: "1"
 # First listener port of the internal cache gateway; one port per department in list order.
 firstPort: 8081

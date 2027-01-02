@@ -18,6 +18,9 @@ NAME = "app.kubernetes.io/name"
 INSTANCE = "app.kubernetes.io/instance"
 CLAIM = "router-models"
 ON = ("--set", "enabled=true", "--set", f"models.existingClaim={CLAIM}")
+INDEXER = {"namespaceSelector": {"matchLabels": {NAMESPACE_KEY: "indexer"}},
+           "podSelector": {"matchLabels": {NAME: "indexer"}}}
+API = {"protocol": "TCP", "port": 8080}
 IMAGE = re.compile(r"ghcr\.io/vllm-project/semantic-router/extproc:v0\.5\.0@sha256:[0-9a-f]{64}")
 
 
@@ -66,7 +69,7 @@ class Static(unittest.TestCase):
     def test_the_image_is_pinned_by_digest(self):
         self.assertRegex(load(CHART / "values.yaml")["image"], rf"\A{IMAGE.pattern}\Z")
 
-    def test_only_the_cache_gateway_connects_and_nothing_leaves(self):
+    def test_only_the_cache_gateway_and_the_indexer_connect_and_nothing_leaves(self):
         policy = load(CHART / "network-policy.yaml")["spec"]
         self.assertEqual(policy["podSelector"], {"matchLabels": {NAME: "semantic-router"}})
         self.assertEqual(policy["policyTypes"], ["Ingress", "Egress"])
@@ -74,7 +77,21 @@ class Static(unittest.TestCase):
         peer = {"namespaceSelector": {"matchLabels": {NAMESPACE_KEY: "envoy-gateway-system"}},
                 "podSelector": {"matchLabels": {OWNER: "models-cache"}}}
         port = {"protocol": "TCP", "port": settings()["router"]["port"]}
-        self.assertEqual(policy["ingress"], [{"from": [peer], "ports": [port]}])
+        self.assertEqual(policy["ingress"], [{"from": [peer], "ports": [port]}, {"from": [INDEXER], "ports": [API]}])
+
+    def test_the_indexer_reaches_the_routers(self):
+        egress = load(ROOT / "apps" / "indexer" / "network-policy.yaml")["spec"]["egress"]
+        peer = {"namespaceSelector": {"matchLabels": {NAMESPACE_KEY: "semantic-cache"}},
+                "podSelector": {"matchLabels": {NAME: "semantic-router"}}}
+        self.assertIn({"to": [peer], "ports": [API]}, egress)
+
+    def test_the_management_api_listens_for_the_flush(self):
+        template = (CHART / "templates" / "router.yaml").read_text(encoding="utf-8")
+        for part in ["--enable-api=true", "--api-bind=0.0.0.0", "--api-port=8080",
+                     '{name: VLLM_SR_MANAGEMENT_INTERNAL_LISTENER, value: "true"}',
+                     "{name: api, port: 8080, targetPort: api}", "{name: api, containerPort: 8080}"]:
+            self.assertIn(part, template)
+        self.assertNotIn("--enable-api=false", template)
 
     def test_qwen_admits_the_cache_gateway(self):
         app = load(ROOT / "clusters" / "prod" / "apps" / "qwen-shared.yaml")
@@ -110,8 +127,9 @@ class Rendered(unittest.TestCase):
         for name in self.names:
             (endpoint,) = backends[name]["spec"]["endpoints"]
             self.assertEqual(endpoint["fqdn"]["hostname"], f"{name}.semantic-cache.svc.cluster.local")
-            (port,) = services[name]["spec"]["ports"]
+            port, api = services[name]["spec"]["ports"]
             self.assertEqual(port["port"], endpoint["fqdn"]["port"])
+            self.assertEqual(api["port"], 8080)
             template = deployments[name]["spec"]["template"]
             self.assertEqual(template["metadata"]["labels"], {NAME: "semantic-router", INSTANCE: name})
             self.assertEqual(services[name]["spec"]["selector"], {NAME: "semantic-router", INSTANCE: name})
@@ -125,7 +143,7 @@ class Rendered(unittest.TestCase):
             self.assertRegex(container["image"], rf"\A{IMAGE.pattern}\Z")
             self.assertEqual(container["args"], [
                 "--config=/app/router-config/config.yaml", "--gateway=extproc", "--port=50051",
-                "--secure=false", "--enable-api=false", "--metrics-port=0"])
+                "--secure=false", "--enable-api=true", "--api-bind=0.0.0.0", "--api-port=8080", "--metrics-port=0"])
             mounts = {m["mountPath"]: m for m in container["volumeMounts"]}
             # A subPath mount would never receive the new index revision.
             self.assertNotIn("subPath", mounts["/app/router-config"])

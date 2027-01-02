@@ -20,6 +20,8 @@ spec:
     {{- toYaml $labels | nindent 4 }}
   ports:
     - {name: grpc, port: {{ $.Values.port }}, targetPort: grpc, appProtocol: kubernetes.io/h2c}
+    # Management API, used by the indexer to flush the cache.
+    - {name: api, port: 8080, targetPort: api}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -55,10 +57,14 @@ spec:
             - --gateway=extproc
             - --port={{ $.Values.port }}
             - --secure=false
-            - --enable-api=false
+            - --enable-api=true
+            - --api-bind=0.0.0.0
+            - --api-port=8080
             - --metrics-port=0
           env:
             - {name: HOME, value: /tmp}
+            # Without this the router refuses to bind the unauthenticated API beyond localhost.
+            - {name: VLLM_SR_MANAGEMENT_INTERNAL_LISTENER, value: "true"}
             - {name: HF_HOME, value: /app/models/.cache/huggingface}
             - {name: HF_HUB_OFFLINE, value: "1"}
             - {name: HF_HUB_DISABLE_TELEMETRY, value: "1"}
@@ -66,6 +72,7 @@ spec:
             - {name: VLLM_SR_CONFIG_BACKUP_DIR, value: /tmp/vllm-sr/config-history}
           ports:
             - {name: grpc, containerPort: {{ $.Values.port }}}
+            - {name: api, containerPort: 8080}
           startupProbe:
             grpc: {port: {{ $.Values.port }}}
             periodSeconds: 10
