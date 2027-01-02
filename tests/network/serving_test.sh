@@ -191,7 +191,9 @@ opens("canary", canary, "ingress", OWN, TESTS)
 opens("canary", canary, "egress", OWN, {server("local-simulator-next")})
 tests = load(ROOT / "platform/automation/model-tests/network-policy.yaml")
 opens("release test jobs", policies(tests)["model-tests"], "egress", "model-tests",
-      {to(OWN, 8080, **ENVOY[1]), to("mcp", 8080, **{"app.kubernetes.io/name": "mcp-search"})})
+      {to(OWN, 8080, **ENVOY[1]), to("mcp", 8080, **{"app.kubernetes.io/name": "mcp-search"}),
+       to("model-tests", 8000, **{"app.kubernetes.io/name": "model-judge"}),
+       to("models", 8000, **{"app.kubernetes.io/name": "model-server"})})
 
 weights = load(WORK / "weights.yaml")
 (closed,) = [d["spec"] for d in weights if d["kind"] == "NetworkPolicy"]

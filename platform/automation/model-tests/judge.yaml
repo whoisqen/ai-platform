@@ -1,0 +1,138 @@
+# The judge of a model test run: scripts/models/judge_server.py creates both objects and removes them (008 T006).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-judge
+  namespace: model-tests
+  labels: {app.kubernetes.io/name: model-judge}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: model-judge}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: model-judge
+        # Not model-tests: that label opens the gateway, search and the internet.
+        ai-platform/job: model-judge
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The judge never pushes a working model off a GPU (premerge.yaml).
+      priorityClassName: model-premerge
+      terminationGracePeriodSeconds: 60
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      affinity:
+        # One judge needs one card, not a server of the 8-card pool.
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: ai-platform/pool, operator: NotIn, values: [deepseek]}
+        # A time-sliced card shared with a model server could run out of memory.
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              namespaceSelector:
+                matchLabels: {kubernetes.io/metadata.name: models}
+              labelSelector:
+                matchLabels: {app.kubernetes.io/name: model-server}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      # The weights job writes the marker only after every file matches its checksum list.
+      initContainers:
+        - name: check-weights
+          # busybox 1.38.0-musl, as in serving/chart
+          image: docker.io/library/busybox:1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c
+          command: [test, -s, /weights/model-judge/842da3794eaa0b77d5f08bae87a17459d91ff475/.verified]
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 32Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: weights, mountPath: /weights, readOnly: true}
+      containers:
+        - name: server
+          image: docker.io/vllm/vllm-openai:v0.36.0@sha256:690e6f539ad5745f0637f6eb0aff180733778e80c3a15fbed66952b131456aa2
+          args:
+            - --model
+            - /models
+            - --served-model-name
+            - google/gemma-4-31B-it
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8000"
+            # The window, the memory share and the limits below are assumptions until measured on a GPU.
+            - --max-model-len
+            - "32768"
+            - --gpu-memory-utilization
+            - "0.9"
+            - --tensor-parallel-size
+            - "1"
+            - --no-enable-log-requests
+            - --shutdown-timeout
+            - "30"
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: HF_HOME, value: /tmp/huggingface}
+            - {name: HF_HUB_OFFLINE, value: "1"}
+            - {name: TRANSFORMERS_OFFLINE, value: "1"}
+            - {name: VLLM_NO_USAGE_STATS, value: "1"}
+            - {name: DO_NOT_TRACK, value: "1"}
+          ports:
+            - {name: http, containerPort: 8000}
+          # judge_server.py waits one hour for a ready replica.
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 360
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: "4", memory: 32Gi}
+            limits: {cpu: "8", memory: 64Gi, nvidia.com/gpu: 1}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: shm, mountPath: /dev/shm}
+            - name: weights
+              mountPath: /models
+              subPath: model-judge/842da3794eaa0b77d5f08bae87a17459d91ff475
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 2Gi}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 8Gi}
+        - name: weights
+          persistentVolumeClaim:
+            claimName: judge-weights
+            readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-judge
+  namespace: model-tests
+  labels: {app.kubernetes.io/name: model-judge}
+spec:
+  selector: {app.kubernetes.io/name: model-judge}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

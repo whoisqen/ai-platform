@@ -27,6 +27,29 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-tests-exe
 subjects:
   - {kind: ServiceAccount, name: model-tests, namespace: model-tests}
 ---
+# judge_server.py creates and removes the judge of a run (judge.yaml).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: model-judge
+  namespace: model-tests
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [create, get, delete]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: model-judge
+  namespace: model-tests
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: model-judge}
+subjects:
+  - {kind: ServiceAccount, name: model-tests, namespace: model-tests}
+---
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
@@ -35,6 +58,12 @@ metadata:
 spec:
   entrypoint: compare
   serviceAccountName: model-tests
+  # One judge, one run: a run removes any judge it finds.
+  synchronization:
+    mutexes:
+      - name: model-judge
+  # Time to remove the judge after a stop signal.
+  podSpecPatch: '{"terminationGracePeriodSeconds": 90}'
   arguments:
     parameters:
       - {name: repository, value: whoisqen/ai-platform}
@@ -63,7 +92,7 @@ spec:
       script:
         image: docker.io/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
         command: [python3]
-        # GATEWAY_URL, SEARCH_URL, JUDGE_URL and TOKEN_<ROLE>.
+        # GATEWAY_URL, SEARCH_URL and TOKEN_<ROLE>.
         envFrom:
           - secretRef: {name: model-tests-assistant, optional: true}
         env:
@@ -97,15 +126,6 @@ spec:
           - {name: tmp, mountPath: /tmp}
         source: |
           import io, os, subprocess, sys, tarfile, urllib.request
-          url = f"https://codeload.github.com/{os.environ['REPOSITORY']}/tar.gz/refs/heads/main"
-          with urllib.request.urlopen(url, timeout=60) as response:
-              tarfile.open(fileobj=io.BytesIO(response.read()), mode="r:gz").extractall("/work", filter="data")
-          (name,) = os.listdir("/work")
-          os.chdir(os.path.join("/work", name))
-          subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
-                          "-r", "tests/quality/requirements.txt"],
-                         env={k: v for k, v in os.environ.items() if not k.startswith("TOKEN_")}, check=True)
-          os.environ["PYTHONPATH"] = "/tmp/deps"
           def run(label, client, side):
               command = [sys.executable, "-B", "tests/quality/run.py", "--client", client, "--run-id", label + "-" + os.environ["WORKFLOW_NAME"],
                          "--judge", os.environ["JUDGE"], "--judge-model", os.environ["JUDGE_MODEL"],
@@ -119,7 +139,24 @@ spec:
                   command += [f"--{name}-version", value]
               with open(f"/tmp/{side}.json", "w") as out:
                   subprocess.run(command, stdout=out, stderr=subprocess.DEVNULL, check=True)
-          run("current", os.environ["CLIENT"], "current")
-          run("candidate", os.environ["CANDIDATE_CLIENT"], "candidate")
-          sys.exit(subprocess.run([sys.executable, "-B", "scripts/models/compare.py", "--current", "/tmp/current.json",
-                                   "--candidate", "/tmp/candidate.json"]).returncode)
+          def compare():
+              run("current", os.environ["CLIENT"], "current")
+              run("candidate", os.environ["CANDIDATE_CLIENT"], "candidate")
+              return subprocess.run([sys.executable, "-B", "scripts/models/compare.py", "--current", "/tmp/current.json",
+                                     "--candidate", "/tmp/candidate.json"]).returncode
+          # The second start of this script, under the judge of judge_server.py.
+          if sys.argv[1:] == ["compare"]:
+              sys.exit(compare())
+          url = f"https://codeload.github.com/{os.environ['REPOSITORY']}/tar.gz/refs/heads/main"
+          with urllib.request.urlopen(url, timeout=60) as response:
+              tarfile.open(fileobj=io.BytesIO(response.read()), mode="r:gz").extractall("/work", filter="data")
+          (name,) = os.listdir("/work")
+          os.chdir(os.path.join("/work", name))
+          subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", "/tmp/deps", "--require-hashes",
+                          "-r", "tests/quality/requirements.txt"],
+                         env={k: v for k, v in os.environ.items() if not k.startswith("TOKEN_")}, check=True)
+          os.environ["PYTHONPATH"] = "/tmp/deps"
+          # Replaces this process, so that a stop signal reaches the script that removes the judge.
+          command = [sys.executable, "-B", "scripts/models/judge_server.py", "platform/automation/model-tests/judge.yaml", "--",
+                     sys.executable, "-B", __file__, "compare"]
+          os.execv(sys.executable, command)

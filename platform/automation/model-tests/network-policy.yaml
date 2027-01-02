@@ -17,7 +17,7 @@ spec:
     matchLabels: {ai-platform/job: model-tests}
   policyTypes: [Egress]
   egress:
-    # Models are reached only through the gateway, never directly.
+    # Released models are reached through the gateway; their own policies admit no test job.
     - to:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
@@ -25,6 +25,20 @@ spec:
             matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
       ports:
         - {protocol: TCP, port: 8080}
+    # The judge of the run (judge.yaml).
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: model-judge}
+      ports:
+        - {protocol: TCP, port: 8000}
+    # A candidate has no gateway route; only its own policy admits the test jobs (scripts/models/evaluate.py).
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: models}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: model-server}
+      ports:
+        - {protocol: TCP, port: 8000}
     # Knowledge questions call search_docs with the role's token.
     - to:
         - namespaceSelector:
@@ -33,6 +47,23 @@ spec:
             matchLabels: {app.kubernetes.io/name: mcp-search}
       ports:
         - {protocol: TCP, port: 8080}
+---
+# The weights are on a volume, so the judge needs no outgoing connection.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: model-judge
+  namespace: model-tests
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: model-judge}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {ai-platform/job: model-tests}
+      ports:
+        - {protocol: TCP, port: 8000}
 ---
 # GitHub and PyPI have no fixed addresses, so they are allowed by name; DNS goes through the Cilium proxy for that.
 apiVersion: cilium.io/v2
