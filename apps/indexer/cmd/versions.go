@@ -14,6 +14,12 @@ import (
 	"github.com/whoisqen/ai-platform/apps/indexer/internal/versions"
 )
 
+// The morning check starts at this hour, UTC, after the night jobs and before the working day.
+const checkHour = summaryHour + 2
+
+// A hung search or database must not stop the checks of later days.
+const checkTimeout = 10 * time.Minute
+
 const (
 	versionsUsage = "usage: indexer versions switch <collection> | check | rollback [--accept-wider-access]"
 	acceptWider   = "--accept-wider-access"
@@ -36,6 +42,50 @@ func loadQuestions(file string) ([]versions.Question, error) {
 	return questions, nil
 }
 
+// versionsDatabase holds the switch records; every version has its own queue database, so it can be set apart.
+func versionsDatabase(getenv func(string) string) string {
+	if shared := getenv("VERSIONS_DATABASE_URL"); shared != "" {
+		return shared
+	}
+	return getenv("DATABASE_URL")
+}
+
+// morningCheck returns the daily check of the current version, or nil when no control questions are set.
+func morningCheck(getenv func(string) string, log *slog.Logger) (func(context.Context) error, error) {
+	file := getenv("VERSIONS_QUESTIONS")
+	if file == "" {
+		return nil, nil
+	}
+	questions, err := loadQuestions(file)
+	if err != nil {
+		return nil, err
+	}
+	if len(questions) == 0 {
+		return nil, errors.New("VERSIONS_QUESTIONS holds no control questions")
+	}
+	return func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+		defer cancel()
+		return runVersions(ctx, log, []string{"check"})
+	}, nil
+}
+
+// dailyLoop runs the check every morning; it only reports, a person decides about a rollback.
+func dailyLoop(ctx context.Context, morning func() <-chan time.Time, check func(context.Context) error, log *slog.Logger) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-morning():
+		}
+		if err := check(ctx); err != nil {
+			log.Error("morning check failed", "error", err)
+		} else {
+			log.Info("morning check passed")
+		}
+	}
+}
+
 // runVersions switches, checks or rolls back the alias that search reads.
 func runVersions(ctx context.Context, log *slog.Logger, args []string) error {
 	accepted := len(args) > 1 && args[len(args)-1] == acceptWider && args[0] != "check"
@@ -52,7 +102,10 @@ func runVersions(ctx context.Context, log *slog.Logger, args []string) error {
 		missing = append(missing, err)
 		return value
 	}
-	database := need("DATABASE_URL", "")
+	database := versionsDatabase(os.Getenv)
+	if database == "" {
+		missing = append(missing, errors.New("DATABASE_URL is required"))
+	}
 	qdrant := &versions.Qdrant{
 		URL: need("QDRANT_URL", ""), APIKey: os.Getenv("QDRANT_API_KEY"),
 		EmbeddingsURL: need("EMBEDDINGS_URL", ""), EmbeddingsKey: os.Getenv("EMBEDDINGS_API_KEY"),

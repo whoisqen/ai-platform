@@ -325,6 +325,14 @@ test-scaling-network:
 	$(SCALING_NETWORK_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
 	AIP_LIVE= PATH="$(CURDIR)/$(SCALING_NETWORK_VENV)/bin:$$PATH" bash tests/network/scaling_test.sh
 
+AUDIT_ARCHIVE_VENV := .local/venv-audit-archive
+
+# Daily archive job of the action log (007 T050); needs helm.
+test-audit-archive:
+	python3 -m venv $(AUDIT_ARCHIVE_VENV)
+	$(AUDIT_ARCHIVE_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(AUDIT_ARCHIVE_VENV)/bin/python -B tests/backup/audit_archive_test.py
+
 ACCESS_VENV := .local/venv-access
 
 test-agent-access:

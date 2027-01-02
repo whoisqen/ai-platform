@@ -1,6 +1,6 @@
 # Only the local profile installs this chart; images come from scripts/local/chat-images.sh and up.sh.
 images:
-  indexer: 10.5.0.230:5000/indexer:src-5787aa50e5ca
+  indexer: 10.5.0.230:5000/indexer:src-27c0483f916b
   demoData: 10.5.0.230:5000/demo-data:src-50cb2f73e384
   # same image as the local chat model
   embeddings: 10.5.0.230:5000/local-model:df-181fe0fd37d5
