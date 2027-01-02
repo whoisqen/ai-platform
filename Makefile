@@ -6,7 +6,7 @@ TEST_TARGETS := $(sort $(shell sed -n 's/^\(test-[a-z0-9-]*\):.*/\1/p' $(MAKEFIL
 
 IMAGE_TESTS := test-images test-local-model test-demo-data test-mcp-servers-image test-simulator-metrics
 CLUSTER_TESTS := test-cluster test-demo test-load test-chaos test-scaling test-disaster
-DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-gateway-unique-keys test-graph test-knowledge
+DOCKER_TESTS := test-local-services test-indexer-postgres test-search-qdrant test-restore-mongo test-gateway-file-limits test-gateway-unique-keys test-gateway-runtime test-graph test-knowledge
 NETWORK_TESTS := test-image-sign test-policy-profiles test-qdrant test-policy-signatures test-keda test-argocd test-postgres test-gpu-operator test-alertmanager test-loki test-prometheus test-grafana test-external-secrets test-ingress test-secrets test-datadog test-nodes
 
 # Цілі test-infra* виконує infra.yml, решту checks.yml.
@@ -246,6 +246,12 @@ test-gateway:
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/department_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/demand_test.py
 	$(GATEWAY_VENV)/bin/python -B tests/gateway/night_routes_test.py
+
+# Runs the rendered chart in Agent Router standalone mode; needs Docker and openssl.
+test-gateway-runtime:
+	python3 -m venv $(GATEWAY_VENV)
+	$(GATEWAY_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt -r tests/gateway/requirements.txt
+	$(GATEWAY_VENV)/bin/python -B tests/gateway/runtime_test.py
 
 test-access-log:
 	python3 -m venv $(GATEWAY_VENV)

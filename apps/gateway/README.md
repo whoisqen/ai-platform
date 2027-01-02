@@ -118,7 +118,7 @@ Limitations:
 - An `AIGatewayRoute` holds at most 15 rules: `models` has the developer routes, `models-general` and `models-qwen-closed` the department ones.
 - The warmup of `serving/warmup/` sends no salt on shared models, so it does not fill the department caches.
 
-`make test-gateway` proves this with Docker in Agent Router standalone mode: the rendered chart, real tokens and a fake model server (`tests/gateway/routing_test.py`), which also checks that closing the client connection closes the upstream request. Limits of that test: Envoy Gateway v1.10.0 instead of the controller of the cluster (the same Envoy 1.40.2), Lua switched on by editing the binary, and no `BackendTrafficPolicy`, so retry, fallback and affinity are not covered. Not verified: a live cluster, and that vLLM stops generating when the connection closes.
+`make test-gateway-runtime` proves this with Docker in Agent Router standalone mode: the rendered chart, real tokens and a fake model server (`tests/gateway/runtime_test.py`), which also checks that closing the client connection closes the upstream request. Limits of that test: Envoy Gateway v1.10.0 instead of the controller of the cluster (the same Envoy 1.40.2), Lua switched on by editing the binary, and no `BackendTrafficPolicy`, so retry, fallback and affinity are not covered. Not verified: a live cluster, and that vLLM stops generating when the connection closes.
 
 ## Traces
 
@@ -171,7 +171,7 @@ Before enabling: deploy the routers (chart, pinned images, signature policy, ing
 
 ## Check
 
-Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform, Docker, openssl; pulls the pinned `ai-gateway-cli` and Python images) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
+Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform), `mise exec -- make test-gateway-runtime` (helm, Docker, openssl; pulls the pinned `ai-gateway-cli` and Python images) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
 
 ```bash
 curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completions \
