@@ -9,8 +9,11 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.parse
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import evaluate
 
 HERE = pathlib.Path(__file__).resolve().parent
 # concurrent generations per flow, tests/load/model.md
@@ -27,6 +30,8 @@ class Stub(ThreadingHTTPServer):
         self.lock = threading.Lock()
         self.active, self.peak, self.calls = Counter(), Counter(), Counter()
         self.peak_total = 0
+        # (Authorization header, model, group of the user) of every chat request
+        self.sent = set()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -44,15 +49,23 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         flow = self.headers.get("X-Load-Flow", "")
         stub = self.server
+        if self.path == "/token":
+            form = urllib.parse.parse_qs(raw.decode())
+            with stub.lock:
+                stub.calls["/token"] += 1
+            self.reply(200, json.dumps({"access_token": "fresh-" + form["refresh_token"][0]}))
+            return
         if self.path != "/v1/chat/completions":
             with stub.lock:
                 stub.calls[self.path] += 1
             self.reply(200, '{"jsonrpc":"2.0","id":1,"result":{"content":[]}}')
             return
+        body = json.loads(raw)
         with stub.lock:
+            stub.sent.add((self.headers.get("Authorization"), body["model"], body["user"].split("-")[1]))
             stub.calls[flow] += 1
             stub.active[flow] += 1
             stub.peak[flow] = max(stub.peak[flow], stub.active[flow])
@@ -95,7 +108,7 @@ class WorkdayTest(unittest.TestCase):
                 "SUMMARY": str(summary),
                 **extra,
             }
-            env = {key: value for key, value in env.items() if value is not None}
+            env = {key: value.replace("STUB", base) if value else value for key, value in env.items() if value is not None}
             result = subprocess.run(["bash", str(HERE / "run.sh")], env=env, capture_output=True, text=True, timeout=240)
             data = json.loads(summary.read_text()) if summary.exists() else None
         return result, stub, data
@@ -136,6 +149,52 @@ class WorkdayTest(unittest.TestCase):
         result, _, _ = self.run_load(SEARCH_URL=None, FILES_URL=None, INLINE_ONLY="1", PHASES="P1,P2,P5")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("NOT VERIFIED", result.stdout)
+
+
+    def test_every_department_uses_its_own_token_and_model(self):
+        tokens = {f"TOKEN_{g.upper()}": f"t-{g}" for g in ("developers", "support", "sales", "hr", "accounting")}
+        result, stub, _ = self.run_load(PHASES="P1,P2,P3,P5", MODEL_CLOSED="stub-closed", TOKEN="t-other", **tokens)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for header, model, group in stub.sent:
+            closed = group in ("hr", "accounting", "management")
+            expected = "stub-closed" if closed else ("stub-code" if model == "stub-code" else "stub-shared")
+            self.assertEqual(model, expected, group)
+            self.assertEqual(header, f"Bearer t-{group}" if f"TOKEN_{group.upper()}" in tokens else "Bearer t-other")
+        self.assertTrue({"hr", "accounting", "developers"} <= {group for _, _, group in stub.sent})
+
+    def test_expiring_tokens_are_refreshed(self):
+        refresh = {f"REFRESH_TOKEN_{g.upper()}": f"r-{g}" for g in
+                   ("developers", "support", "sales", "product", "marketing", "accounting", "hr", "management")}
+        result, stub, _ = self.run_load(PHASES="P1,P2,P5", TOKEN_URL="STUB/token", TOKEN_CLIENT_ID="load",
+                                        REFRESH_SECONDS="2", **refresh)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual({header for header, _, group in stub.sent}, {f"Bearer fresh-r-{g}" for _, _, g in stub.sent})
+        # more refreshes than units, so a token was fetched again during the run
+        self.assertGreater(stub.calls["/token"], 45)
+        self.assertNotIn("r-developers", result.stdout + result.stderr)
+
+
+class TargetTest(unittest.TestCase):
+    """The knowledge answer target of 007 SC-009 on a summary written by hand."""
+
+    def lines(self, slo, knowledge):
+        metrics = {f"knowledge_duration{{phase:{phase}}}": {"values": {"p(95)": knowledge}}
+                   for phase in ("P2", "P3", "P4") if knowledge}
+        load = {"phases": ["P2", "P3", "P4"], "models": {"agent": "a", "chat": "c"}, "inlineOnly": False,
+                "timeScale": 1, "promptScale": 1, "slo": slo}
+        return evaluate.knowledge({"metrics": metrics, "load": load})
+
+    def test_the_target_is_enforced_only_when_asked_for(self):
+        lines, failed = self.lines(False, 20000)
+        self.assertFalse(failed)
+        self.assertIn("NOT VERIFIED F7", "\n".join(lines))
+        lines, failed = self.lines(True, 20000)
+        self.assertTrue(failed)
+        self.assertIn("FAIL F7", "\n".join(lines))
+        self.assertFalse(self.lines(True, 9000)[1])
+
+    def test_no_knowledge_answers_fail_a_run_that_asks_for_the_target(self):
+        self.assertTrue(self.lines(True, None)[1])
 
 
 if __name__ == "__main__":
