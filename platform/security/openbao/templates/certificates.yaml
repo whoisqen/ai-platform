@@ -1,0 +1,105 @@
+{{- if .Values.certificates.enabled }}
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: openbao-selfsigned
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-internal-ca
+  namespace: {{ .Values.certificates.clusterResourceNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  isCA: true
+  commonName: openbao internal CA
+  secretName: openbao-internal-ca
+  duration: 87600h
+  renewBefore: 8760h
+  # A renewal keeps the key, so certificates issued before it stay trusted.
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Never}
+  issuerRef: {kind: ClusterIssuer, name: openbao-selfsigned}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: openbao-ca
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  ca:
+    secretName: openbao-internal-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-tls
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  secretName: {{ .Values.tls.secretName }}
+  duration: 8760h
+  renewBefore: 2160h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  usages: [digital signature, server auth]
+  dnsNames:
+    - openbao.{{ .Release.Namespace }}.svc
+    - openbao-0.openbao-internal
+  ipAddresses:
+    - 127.0.0.1
+  issuerRef: {kind: ClusterIssuer, name: openbao-ca}
+{{- /* Readers need only ca.crt; the client-auth key that comes with it cannot pose as the server. */}}
+{{- range $namespace := concat (list "postgres") (keys .Values.consumers | sortAlpha) }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-ca
+  namespace: {{ $namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  secretName: {{ $.Values.tls.caSecretName }}
+  commonName: openbao-ca.{{ $namespace }}
+  duration: 8760h
+  renewBefore: 2160h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  usages: [client auth]
+  issuerRef: {kind: ClusterIssuer, name: openbao-ca}
+{{- end }}
+---
+# Without this anyone who may create a Certificate could obtain a certificate that poses as the server.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: openbao-ca-issuer
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [cert-manager.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [certificates, certificaterequests]
+  validations:
+    - expression: >-
+        object.spec.issuerRef.name != 'openbao-ca'
+        || object.metadata.namespace == '{{ .Release.Namespace }}'
+        || (has(object.spec.usages) && size(object.spec.usages) > 0
+        && object.spec.usages.all(u, u == 'client auth')
+        && (!has(object.spec.isCA) || !object.spec.isCA))
+      message: Outside namespace {{ .Release.Namespace }} the issuer openbao-ca signs client certificates only.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: openbao-ca-issuer
+spec:
+  policyName: openbao-ca-issuer
+  validationActions: [Deny]
+{{- end }}

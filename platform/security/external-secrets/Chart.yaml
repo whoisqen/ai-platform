@@ -6,6 +6,66 @@ dependencies:
   - name: external-secrets
     version: 3.0.0
     repository: https://charts.external-secrets.io
+  - name: external-secrets
+    alias: eso-argocd
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-argocd.enabled
+  - name: external-secrets
+    alias: eso-backup
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-backup.enabled
+  - name: external-secrets
+    alias: eso-datadog
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-datadog.enabled
+  - name: external-secrets
+    alias: eso-keycloak
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-keycloak.enabled
+  - name: external-secrets
+    alias: eso-langfuse
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-langfuse.enabled
+  - name: external-secrets
+    alias: eso-librechat
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-librechat.enabled
+  - name: external-secrets
+    alias: eso-model-release
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-model-release.enabled
+  - name: external-secrets
+    alias: eso-model-tests
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-model-tests.enabled
+  - name: external-secrets
+    alias: eso-monitoring
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-monitoring.enabled
+  - name: external-secrets
+    alias: eso-neo4j
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-neo4j.enabled
+  - name: external-secrets
+    alias: eso-night-shift
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-night-shift.enabled
+  - name: external-secrets
+    alias: eso-qdrant
+    version: 3.0.0
+    repository: https://charts.external-secrets.io
+    condition: eso-qdrant.enabled
   - name: reloader
     version: 2.2.21
     repository: https://stakater.github.io/stakater-charts

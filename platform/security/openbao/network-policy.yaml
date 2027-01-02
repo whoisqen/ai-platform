@@ -17,6 +17,13 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: external-secrets
+        # The per-namespace controllers have their own names and share this label.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: external-secrets
+          podSelector:
+            matchLabels:
+              ai-platform/component: external-secrets
       ports:
         - {protocol: TCP, port: 8200}
     # Raft snapshots of the backup CronJob (platform/data/backup).

@@ -1,0 +1,11 @@
+{{- range .Values.createNamespaces }}
+---
+# The controller of this namespace needs it before the Application that fills it is synced.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ . }}
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+{{- end }}

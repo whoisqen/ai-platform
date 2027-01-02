@@ -52,7 +52,18 @@ CRD мають `helm.sh/resource-policy: keep`, тому видалення ре
 - External Secrets читає й пише `Secret` лише в `postgres` і видає токен лише для `external-secrets-openbao`.
 - Reloader читає секрети й оновлює навантаження в `postgres` і `external-secrets`, без прав на Jobs.
 
-Контролер стежить лише за одним простором. Для наступного споживача (наприклад Keycloak) потрібен ще один екземпляр залежності через `alias` з іншою назвою, без повторного встановлення CRD, а також простір у `reloader.reloader.namespaces` і мережевий доступ. `ClusterSecretStore`, `ClusterExternalSecret`, `PushSecret` вимкнені.
+A controller watches one namespace only. `ClusterSecretStore`, `ClusterExternalSecret` and `PushSecret` are off.
+
+## Prod consumers
+
+`values-prod.yaml` turns on one more instance of the dependency for each consumer namespace (aliases `eso-<namespace>` in `Chart.yaml`, without CRDs), so no controller can read the Secrets of another namespace, and `openbao` and `ingress` are watched by none. It also:
+
+- creates the namespaces that no earlier sync wave creates, protected from pruning;
+- gives each namespace the ServiceAccount `external-secrets-openbao`, whose token only its own controller may request;
+- adds the namespaces with long-running consumers to Reloader, which may then read their Secrets and update their workloads;
+- adds `NetworkPolicy` `external-secrets-instances` for the pods labelled `ai-platform/component: external-secrets`.
+
+The `SecretStore`s and roles are in [openbao](../openbao/README.md). A new consumer needs an alias, an `eso-<namespace>` entry in both values files and the namespace in `createNamespaces`.
 
 Чарт Reloader не дає задати `enableServiceLinks: false`.
 

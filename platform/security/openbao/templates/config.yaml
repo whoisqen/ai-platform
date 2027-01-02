@@ -11,7 +11,8 @@ metadata:
   name: openbao-extra
 data:
   bootstrap.hcl: |
-    {{- .Values.bootstrap.config | nindent 4 }}
+    {{- tpl .Values.bootstrap.config . | nindent 4 }}
+    {{- include "openbao.consumers" . | nindent 4 }}
     {{- with .Values.bootstrap.profileConfig }}
     {{- . | nindent 4 }}
     {{- end }}
