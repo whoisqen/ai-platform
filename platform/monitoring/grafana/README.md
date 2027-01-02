@@ -17,7 +17,7 @@
 
 ### Не налаштовано: потрібно до першого запуску
 
-Secret `grafana-oidc` у просторі `monitoring` створюється поза Git. Без нього под не запуститься. Ключі:
+Secret `grafana-oidc` у просторі `monitoring`: без нього под не запуститься. In `prod` `templates/external-secrets.yaml` fills it from OpenBao, path `monitoring/grafana-oidc`; elsewhere it is created outside Git. `token-url`, `api-url` and `jwks-url` use `http://keycloak.keycloak.svc:8080`. Ключі:
 
 | Ключ | Значення |
 | --- | --- |
@@ -29,7 +29,6 @@ Secret `grafana-oidc` у просторі `monitoring` створюється п
 Ще потрібно:
 
 - клієнт `grafana` у `infra/modules/keycloak/` з redirect `<root-url>/login/generic_oauth`, полем `groups`, scope `offline_access` і токеном доступу на 15 хвилин (другий фактор задає Keycloak);
-- джерело Secret: External Secrets з OpenBao (003);
 - `prod` (`values-prod.yaml`) adds the route and the gateway rule (`templates/route.yaml`); egress to Keycloak inside the cluster (`keycloak.keycloak.svc:8080`) is allowed, so `token-url`, `api-url` and `jwks-url` must use that address;
 - профіль без HTTPS: `cookie_secure` у `values-<профіль>.yaml`.
 

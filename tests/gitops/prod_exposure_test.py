@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prod exposure and identity: storage policy, gateway address, issuer, routes and bootstrap runbook (offline, no cluster)."""
+"""Prod exposure and identity: storage policy, gateway address, issuer, routes, ExternalSecrets and bootstrap runbook (offline, no cluster)."""
 
 import hashlib
 import json
@@ -200,6 +200,65 @@ class RouteTest(unittest.TestCase):
         docs = grafana()
         self.assertFalse(of_kind(docs, "HTTPRoute"))
         self.assertFalse(of_kind(docs, "CiliumNetworkPolicy"))
+
+
+class ExternalSecretTest(unittest.TestCase):
+    # (namespace, Secret) -> (path of docs/secrets.md, keys)
+    KEYCLOAK = {
+        ("postgres", "keycloak-db"): ("postgres/keycloak-db", ["username", "password"]),
+        ("postgres", "keycloak-db-backup"): ("postgres/keycloak-db-backup", ["username", "password"]),
+        ("keycloak", "keycloak-db"): ("postgres/keycloak-db", ["username", "password"]),
+        ("keycloak", "keycloak-admin"): ("keycloak/keycloak-admin", ["username", "password"]),
+        ("keycloak", "keycloak-admin-client"): ("keycloak/keycloak-admin-client", ["client-secret"]),
+    }
+    GRAFANA = {
+        ("monitoring", "grafana-oidc"): (
+            "monitoring/grafana-oidc",
+            ["secret-key", "client-secret", "root-url", "auth-url", "token-url", "api-url", "jwks-url"],
+        ),
+    }
+
+    def check(self, docs, expected, namespace):
+        found = {}
+        for doc in (d for d in docs if d["kind"] == "ExternalSecret"):
+            spec = doc["spec"]
+            key = (doc["metadata"].get("namespace", namespace), spec["target"]["name"])
+            self.assertEqual(spec["secretStoreRef"], {"kind": "SecretStore", "name": "openbao"})
+            self.assertEqual(spec["refreshInterval"], "1m")
+            paths = {item["remoteRef"]["key"] for item in spec["data"]}
+            self.assertEqual({i["secretKey"] for i in spec["data"]}, {i["remoteRef"]["property"] for i in spec["data"]})
+            self.assertEqual(len(paths), 1)
+            found[key] = (paths.pop(), [item["secretKey"] for item in spec["data"]])
+        self.assertEqual(found, expected)
+
+    def test_keycloak(self):
+        docs = keycloak("values-prod.yaml")
+        self.check(docs, self.KEYCLOAK, "keycloak")
+        for doc in (d for d in docs if d["kind"] == "ExternalSecret"):
+            if doc["spec"]["target"]["name"].startswith("keycloak-db"):
+                template = doc["spec"]["target"]["template"]
+                self.assertEqual(template["type"], "kubernetes.io/basic-auth")
+                self.assertEqual(template["metadata"]["labels"]["cnpg.io/reload"], "true")
+
+    def test_no_admin_client_secret_after_the_bootstrap(self):
+        docs = render(
+            "platform/security/keycloak", "keycloak", "keycloak", ("values.yaml", "values-prod.yaml"),
+            extra=("--set", "adminClient.id="),
+        )
+        expected = {k: v for k, v in self.KEYCLOAK.items() if k[1] != "keycloak-admin-client"}
+        self.check(docs, expected, "keycloak")
+
+    def test_grafana(self):
+        self.check(grafana("values-prod.yaml"), self.GRAFANA, "monitoring")
+
+    def test_workloads_restart_on_a_new_value(self):
+        for docs, name in ((keycloak("values-prod.yaml"), "keycloak"), (grafana("values-prod.yaml"), "grafana")):
+            annotations = of_kind(docs, "Deployment")[name]["metadata"].get("annotations", {})
+            self.assertEqual(annotations.get("reloader.stakater.com/auto"), "true", name)
+
+    def test_other_profiles_have_none(self):
+        for docs in (keycloak("values-local.yaml"), keycloak("values-ci.yaml"), grafana()):
+            self.assertFalse([d for d in docs if d["kind"] == "ExternalSecret"])
 
 
 class RunbookTest(unittest.TestCase):

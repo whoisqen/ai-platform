@@ -3,6 +3,8 @@ hostname: https://sso.example.test
 hostnameAdmin: https://sso-admin.example.test
 route:
   hostname: sso.example.test
+externalSecrets:
+  enabled: true
 
 # prod copies the database (platform/data/postgres/values-prod.yaml), so it has the role for the dump.
 database:

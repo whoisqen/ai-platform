@@ -117,3 +117,7 @@ grafana:
 # Hostname of the HTTPRoute on the platform gateway; empty means no route.
 route:
   hostname: ""
+
+# Whether External Secrets fills grafana-oidc from the SecretStore openbao; only prod.
+externalSecrets:
+  enabled: false

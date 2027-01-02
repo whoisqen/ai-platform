@@ -37,6 +37,10 @@ adminClient:
   # Secret with the key client-secret, in the Keycloak namespace.
   secret: ""
 
+# Whether External Secrets fills the Secrets below from the SecretStore openbao; only prod.
+externalSecrets:
+  enabled: false
+
 # Secrets that must exist before installation, see README.md.
 secrets:
   # Keys username and password, in the Keycloak namespace and in the database namespace.

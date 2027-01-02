@@ -4,6 +4,11 @@ metadata:
   name: keycloak
   labels:
     app.kubernetes.io/name: keycloak
+  {{- if .Values.externalSecrets.enabled }}
+  annotations:
+    # Reloader restarts the pod when a delivered value changes.
+    reloader.stakater.com/auto: "true"
+  {{- end }}
 spec:
   replicas: 1
   # One instance with a local cache: the old pod stops before the new one starts.

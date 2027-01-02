@@ -1,3 +1,9 @@
 # Invented name; the real one lives in the private configuration.
 route:
   hostname: grafana.example.test
+externalSecrets:
+  enabled: true
+grafana:
+  # Reloader restarts the pod when grafana-oidc changes.
+  annotations:
+    reloader.stakater.com/auto: "true"
