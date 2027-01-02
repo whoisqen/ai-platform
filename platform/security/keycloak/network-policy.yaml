@@ -17,7 +17,7 @@ spec:
               - {key: kubernetes.io/metadata.name, operator: In, values: [argocd, monitoring]}
       ports:
         - {protocol: TCP, port: 8080}
-    # Signing keys for apps/gateway and token refresh of apps/librechat.
+    # Signing keys for apps/gateway and the MCP servers, and token refresh of apps/librechat.
     - from:
         - namespaceSelector:
             matchLabels:
@@ -31,13 +31,18 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: librechat
-        # Signing keys for the MCP servers of apps/mcp-servers.
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: mcp
           podSelector:
             matchLabels:
               app.kubernetes.io/name: mcp-search
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mcp-graph
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: mcp

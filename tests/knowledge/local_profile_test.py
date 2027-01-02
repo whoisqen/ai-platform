@@ -87,7 +87,12 @@ class ProfileTest(unittest.TestCase):
                     self.assertTrue(any(c.items() <= labels.items() for c in covered), d["metadata"]["name"])
         search = find(self.mcp, "NetworkPolicy", "mcp-search")["spec"]["ingress"]
         self.assertEqual([t["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
-                          for r in search for t in r["from"]], ["librechat"])
+                          for r in search for t in r["from"]], ["librechat", "model-tests"])
+
+    def test_the_reviewed_network_rules_are_applied_unchanged(self):
+        for docs, path in ((self.indexer, "apps/indexer/network-policy.yaml"), (self.mcp, "apps/mcp-servers/network-policy.yaml")):
+            for reviewed in yaml.safe_load_all((REPO / path).read_text(encoding="utf-8")):
+                self.assertIn(reviewed, docs)
 
     def test_policies_accept_every_object(self):
         with tempfile.NamedTemporaryFile("w", suffix=".yaml") as objects:

@@ -75,6 +75,7 @@ Other profiles do not install it. They would need the same Secrets, `issuerEgres
 ## Check
 
 - `make test-chat-config`: render, limits, token passing, policies, backup jobs, the local profile.
+- `make test-assistants-network`: allowed and denied network directions.
 - `make test-restore-mongo` (needs Docker): dump and restore of MongoDB.
 
 Checked once in throwaway containers with read-only roots and no capabilities: LibreChat v0.8.7 loaded the rendered configuration, connected to MongoDB, answered `/health` and offered only the OpenID login.

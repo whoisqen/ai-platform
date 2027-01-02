@@ -21,7 +21,7 @@ network:
         matchLabels: {gateway.envoyproxy.io/owning-gateway-name: models}
 ```
 
-- The gateway pods accept in-cluster connections only from pods labelled `ai-platform/job: model-tests` in namespace `model-tests`, on 8080 (`chart/templates/network-policy.yaml`). Other callers, LibreChat included, are still refused by this policy.
+- The gateway pods accept in-cluster connections on 8080 only from pods labelled `ai-platform/job: model-tests` in namespace `model-tests` and, while `auth.enabled` is on, from the LibreChat pods in namespace `librechat` (`chart/templates/network-policy.yaml`).
 - For access from outside: the Cilium Gateway `platform` and the `ai-platform/gateway-access: "true"` label on the `envoy-gateway-system` namespace.
 
 ## Access
@@ -44,13 +44,14 @@ In `local` the check is off (there is no token flow yet): only the models of `ro
 Limitations:
 
 - `general` cannot pick the closed pool by group: `claimToHeaders` of Envoy Gateway does not support the array claim `groups`. Closed departments call `qwen-closed`.
+- With the check on, the cluster clients of the gateway are the model test jobs and the `librechat` pods (`librechat` namespace) on 8080; with it off only the model test jobs. The canary release (`canary.yaml`) admits the same test jobs.
 - Keycloak must allow ingress from `envoy-gateway-system` on 8080 (`platform/security/keycloak/`).
 
 ## Department label
 
 `metrics.yaml` maps the `groups` claim of the verified token to one department. `chart/templates/lua.yaml` puts it into `x-department` with a Lua filter, and Agent Router turns the header into the metric label `department` (`platform/network/agent-router/values.yaml`). A client value of this header is removed before any filter, in every profile.
 
-- The same policy carries the file limits script (`file-limits/`): Envoy Gateway rejects a second policy on one target.
+- The same policy carries `unique-keys.lua` and the file limits script (`file-limits/`): Envoy Gateway rejects a second policy on one target.
 - The policy must stay attached to the Gateway: Envoy builds the filter chain before Agent Router knows the model, so the catch-all route needs the filter too.
 - Several groups: the first match in the `groups` list of `metrics.yaml` wins, closed departments first.
 - `platform-admins` and `gpu-operators` are roles: a member of only these has no department.
@@ -58,9 +59,26 @@ Limitations:
 
 Not verified on a live cluster: the filter and the metric label.
 
-## Known limitation
+## Repeated JSON keys
 
-Duplicated `chat_template_kwargs` or `reasoning_effort` keys in the request body survive Agent Router v1.3.0, which rewrites only the first one. A client can change the reasoning mode this way, but not access: the server and the access check stay the same. There is no declarative fix.
+Agent Router v1.3.0 rewrites only the first occurrence of a key, so a repeated `cache_salt`, `priority`, `thinking_token_budget`, `repetition_detection`, `chat_template_kwargs`, `reasoning_effort`, `chat_template` or `model` kept the client's later value; with `cache_salt` a user of the shared pool could name the cache namespace of the closed departments. There is no declarative fix: `unique-keys.lua`, in the `models` `EnvoyExtensionPolicy` of every profile, refuses such a request.
+
+| Request | Answer |
+| --- | --- |
+| a key repeated in one object, at any depth, compared after decoding escapes | 400 |
+| a body that is not one strict JSON object (also a BOM, UTF-16, trailing data or an empty `POST`) | 400 |
+| more than 128 nested levels or 1,000,000 values, or a key over 64 KiB | 400 |
+| more than 100,000 keys or 8 MiB of key text in the whole body | 400 |
+| `Content-Encoding` other than `identity` | 415 |
+| an error inside the script | 400 |
+
+- Only `GET`, `HEAD` and `OPTIONS` may come without a body.
+- Keys are case-sensitive: `Cache_salt` and `cache_salt` are two keys.
+- UTF-8 is checked in keys, not inside string values.
+- The totals are far above a chat request: 128 tools with 100 parameters each take about 50,000 keys.
+- The scan blocks one of the two Envoy workers. For a body of 185 to 199 MiB it took about 3 s for one plain string and about 7 s when every second character starts an escape (newlines, quotes); a security review measured up to 11 s on escape-heavy text. Measured in the pinned Envoy image without load.
+- Memory, in that image with 1 GiB and two workers, after repeated requests of about 199 MiB, two at a time: up to 515 MiB with the script at its key totals, 417 to 446 MiB without them. Concurrent requests of the largest size still exhaust the limit: in one-off runs four survived, five with the heaviest keys did not, and six did not even with a script that only buffers the body. `file-limits/` needs far more, see its README.
+- `make test-gateway-unique-keys` (needs Docker) runs the script in that image with a fixed reply instead of a model. Not verified: the policy in Envoy Gateway on a live cluster, including its validation of the script, the order relative to the Agent Router filters and the body that reaches a model server.
 
 ## Resilience and load
 
@@ -85,7 +103,7 @@ The model servers provide the rest, set in `serving/catalog/prod/` (checked by r
 Limitations:
 
 - `general` and `qwen-closed` serve several departments and have no salt: their prefix cache is shared between departments. A static gateway rule cannot derive a department from the array claim `groups`. The `x-department` header of the label below is set after the route is chosen, so it cannot select a salt as it is; no other path is implemented or tested.
-- The repeated JSON key bypass above also applies to `cache_salt`, `priority`, `thinking_token_budget` and `repetition_detection`.
+- The fields set by the gateway rely on the filter of [Repeated JSON keys](#repeated-json-keys); without it a client's repeated key overrides them.
 - The concurrency limit counts upstream connections per Envoy replica and is approximate: with two replicas up to twice `maxConcurrent` requests of `reasoning` can run. Waiting counts against the request timeout, so a long queue ends in a timeout error.
 - A request is held in memory, so only a few of the largest size fit the 1 GiB limit at once. A request above the retry buffer of Envoy is not expected to be repeated on the fallback model. Neither is verified on a live cluster.
 - A conversation longer than the Qwen window fails on fallback; the client has to compact it.
@@ -155,7 +173,7 @@ Two replicas run in every profile, on different nodes where possible, with a dis
 
 ## Layout
 
-The gateway has no own code: only configuration, a chart and this file.
+The only own code of the gateway is the Lua in its policy; the rest is configuration, a chart and this file.
 
 - `routes.yaml`: one route per model; `model` equals the catalog entry name in `serving/catalog/`.
 - `auth.yaml`: which groups may call each model name.
@@ -163,6 +181,7 @@ The gateway has no own code: only configuration, a chart and this file.
 - `night-routes.yaml`: the server that replaces a switched-off pool.
 - `chart/`: GatewayClass, Gateway, routes, token check and network policy.
 - `chart/values-local.yaml`: settings of the `local` profile.
+- `unique-keys.lua`: refuses repeated JSON keys ([above](#repeated-json-keys)).
 - `file-limits/`: request limits, off until its values file is added ([README](file-limits/README.md)).
 
 The model servers behind the routes are described in [serving/README.md](../../serving/README.md).
