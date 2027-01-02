@@ -87,7 +87,6 @@
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
 - [ ] T034 Розгорнути застосунки на prod, записати стан у `docs/verification/nebius-gitops.md`
-- [ ] T035 Виміряти відкат на prod, записати в `docs/verification/nebius-gitops.md`
 
 ## Dependencies & Execution Order
 

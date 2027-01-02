@@ -67,14 +67,11 @@
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T025 Перевірити модель загроз і записати залишкові ризики в `docs/threat-model.md`
 
 ## Phase 8: Перевірка на Nebius
 
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
-- [ ] T026 Перевірити VPN, другий фактор і стан пристрою: `docs/verification/nebius-access.md`
-- [ ] T027 Пройти вхід адміністратора при вимкненому Keycloak: `docs/verification/nebius-access.md`
 
 ## Dependencies & Execution Order
 
