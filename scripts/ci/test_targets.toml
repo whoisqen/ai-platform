@@ -153,6 +153,12 @@ paths = [
     "**",
 ]
 
+[targets.test-data-automation]
+shard = 2
+paths = [
+    "**",
+]
+
 [targets.test-demo-questions]
 shard = 3
 paths = [

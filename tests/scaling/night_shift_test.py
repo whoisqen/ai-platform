@@ -94,7 +94,7 @@ class Rights(unittest.TestCase):
         self.assertFalse([d for d in self.docs if d["kind"].startswith("Cluster")])
 
     def test_login_is_keycloak_only_and_free_form_workflows_are_refused(self):
-        values = yaml.safe_load((ARGO / "values.yaml").read_text(encoding="utf-8"))
+        values = yaml.safe_load((ARGO / "values.yaml").read_text(encoding="utf-8"))["argo-workflows"]
         self.assertEqual(values["server"]["authModes"], ["sso"])
         self.assertTrue(values["server"]["sso"]["enabled"])
         self.assertTrue(values["server"]["sso"]["rbac"]["enabled"])

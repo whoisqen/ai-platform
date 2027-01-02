@@ -1,0 +1,44 @@
+{{- with .Values.route.hostname }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argo-workflows
+spec:
+  parentRefs:
+    - {name: platform, namespace: ingress, sectionName: https}
+  hostnames:
+    - {{ . | quote }}
+  rules:
+    - backendRefs:
+        - {name: argo-workflows-server, port: 2746}
+---
+# Gateway traffic has the reserved identity ingress, which NetworkPolicy cannot name.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: argo-workflows-gateway
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: argo-workflows-server
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - {port: "2746", protocol: TCP}
+---
+# The public issuer is served by the gateway on the cluster nodes, which ipBlock cannot name.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: argo-workflows-issuer
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: argo-workflows-server
+  egress:
+    - toEntities: [host, remote-node]
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+{{- end }}

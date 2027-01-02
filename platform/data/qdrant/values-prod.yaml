@@ -1,0 +1,3 @@
+# prod reads the Secret from OpenBao (docs/secrets.md); local creates it in scripts/local/up.sh.
+externalSecrets:
+  enabled: true

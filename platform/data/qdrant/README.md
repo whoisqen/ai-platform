@@ -6,7 +6,7 @@ Chart `qdrant/qdrant` 1.21.0, image `v1.21.0-unprivileged` pinned by digest, one
 
 ## Depends on
 
-- `Secret` `qdrant-api-keys` with `api-key` (indexer) and `read-only-api-key` (search), created outside Git.
+- `Secret` `qdrant-api-keys` with `api-key` (indexer) and `read-only-api-key` (search). With `values-prod.yaml` it comes from OpenBao `qdrant/qdrant-api-keys` through the SecretStore `openbao` (`docs/secrets.md`); a person enters the values. Local creates it in `scripts/local/up.sh`. Reloader restarts the pod after a change.
 - A default StorageClass.
 
 The chart's `apiKey` and `readOnlyApiKey` values are not used: they read the Secret with `lookup`, which returns nothing when Argo CD renders.

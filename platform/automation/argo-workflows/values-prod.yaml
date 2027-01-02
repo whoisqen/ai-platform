@@ -1,0 +1,12 @@
+# Invented addresses; the real ones live in the private configuration.
+argo-workflows:
+  server:
+    sso:
+      issuer: https://sso.example.test/realms/platform
+      redirectUrl: https://workflows.example.test/oauth2/callback
+
+externalSecrets:
+  enabled: true
+
+route:
+  hostname: workflows.example.test

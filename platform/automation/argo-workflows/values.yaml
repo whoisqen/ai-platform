@@ -1,28 +1,91 @@
-# Values of the argo/argo-workflows chart 2.0.23 (app v4.1.8); Chart.yaml is missing, see README.md.
-crds:
-  install: true
+# Values of the argo/argo-workflows chart 2.0.23 (app v4.1.8).
+argo-workflows:
+  fullnameOverride: argo-workflows
+  images:
+    pullPolicy: IfNotPresent
 
-controller:
-  workflowNamespaces: [night-shift]
-  # only workflows that reference a WorkflowTemplate, so a form user cannot submit own pods
-  workflowRestrictions:
-    templateReferencing: Strict
+  # Minimal CRDs come from the chart itself; the full ones need an installer image that is not published for this tag.
+  crds:
+    install: true
+    keep: true
+    full: false
 
-workflow:
-  serviceAccount:
-    create: false
+  controller:
+    # Digest of the multi-arch index of image v4.1.8.
+    image:
+      tag: v4.1.8@sha256:87c01c73eb277bc16cf84ce24e3acbbbbaa16aa32be614ecad4bc2f8de803e51
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+    securityContext: &hardened
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: {drop: [ALL]}
+      seccompProfile: {type: RuntimeDefault}
+    clusterWorkflowTemplates: {enabled: false}
+    workflowNamespaces: [night-shift]
+    # only workflows that reference a WorkflowTemplate, so a form user cannot submit own pods
+    workflowRestrictions:
+      templateReferencing: Strict
 
-server:
-  # no token or anonymous access: login goes through Keycloak only
-  authModes: [sso]
-  sso:
-    enabled: true
-    # placeholder: each profile sets the address of its Keycloak realm
-    issuer: https://keycloak.example.test/realms/platform
-    clientId: {name: argo-sso, key: client-id}
-    clientSecret: {name: argo-sso, key: client-secret}
-    redirectUrl: http://localhost:2746/oauth2/callback
-    # the groups claim is added by the client mapper in infra/modules/keycloak
-    scopes: [profile, email]
+  # No rights are added to the default view, edit and admin roles.
+  createAggregateRoles: false
+
+  workflow:
+    serviceAccount:
+      create: false
+    # The accounts and roles of workflow pods are in ../night-shift/rbac.yaml.
     rbac:
+      create: false
+
+  # The init and wait containers the controller adds to every workflow pod.
+  executor:
+    image:
+      tag: v4.1.8@sha256:b041871f5110d3233f95ccb5e69b3226e19cfad99f7e7d8745285a331efc29ee
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 8737
+      allowPrivilegeEscalation: false
+      capabilities: {drop: [ALL]}
+
+  server:
+    image:
+      tag: v4.1.8@sha256:320a471e7f87519e45f62e0627da1dcd33cf108def7effacbc816a3ff2ee40e8
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+    securityContext:
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: {drop: [ALL]}
+      seccompProfile: {type: RuntimeDefault}
+    # Serves night-shift only: the chart's ClusterRole is replaced by the Role of templates/server-rbac.yaml.
+    extraArgs: [--namespaced]
+    rbac: {create: false}
+    clusterWorkflowTemplates: {enabled: false}
+    # no token or anonymous access: login goes through Keycloak only
+    authModes: [sso]
+    sso:
       enabled: true
+      # placeholder: each profile sets the address of its Keycloak realm
+      issuer: https://keycloak.example.test/realms/platform
+      clientId: {name: argo-sso, key: client-id}
+      clientSecret: {name: argo-sso, key: client-secret}
+      redirectUrl: http://localhost:2746/oauth2/callback
+      # the groups claim is added by the client mapper in infra/modules/keycloak
+      scopes: [profile, email]
+      rbac:
+        enabled: true
+
+# ExternalSecret argo-sso, gateway route and issuer access; on in values-prod.yaml only.
+externalSecrets:
+  enabled: false
+sso:
+  clientId: night-shift
+route:
+  hostname: ""

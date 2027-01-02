@@ -17,6 +17,9 @@ IMAGE = re.compile(r"docker\.io/library/neo4j:[0-9.]+-community@sha256:[0-9a-f]{
 def load():
     documents = []
     for file in sorted((CHART / "templates").glob("*.yaml")):
+        # Prod-only and conditional; data_automation_prod_test.py renders it.
+        if file.name == "external-secrets.yaml":
+            continue
         text = file.read_text(encoding="utf-8")
         if "{{" in text:
             text = (CHART / "network-policy.yaml").read_text(encoding="utf-8")

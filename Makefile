@@ -510,6 +510,14 @@ test-night-shift:
 	$(NIGHT_SHIFT_VENV)/bin/pip install -q --require-hashes -r serving/catalog/tests/requirements.txt
 	$(NIGHT_SHIFT_VENV)/bin/python -B tests/scaling/night_shift_test.py
 
+DATA_AUTOMATION_VENV := .local/venv-data-automation
+
+# Prod secrets of the data services and workflows and the Argo Workflows chart; downloads the pinned chart, no cluster.
+test-data-automation:
+	python3 -m venv $(DATA_AUTOMATION_VENV)
+	$(DATA_AUTOMATION_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(DATA_AUTOMATION_VENV)/bin/python -B tests/gitops/data_automation_prod_test.py
+
 # promtool бере з PATH.
 test-alerts:
 	python3 -m venv $(ALERTS_VENV)

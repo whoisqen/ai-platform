@@ -1,0 +1,3 @@
+# ExternalSecret of neo4j-auth, on in values-prod.yaml only.
+externalSecrets:
+  enabled: false

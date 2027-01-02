@@ -6,7 +6,7 @@ Community image `5.26.35-community` pinned by digest, one replica with a persist
 
 ## Depends on
 
-- `Secret` `neo4j-auth` with `auth` (`neo4j/<password>`), created outside Git.
+- `Secret` `neo4j-auth` with `auth` (`neo4j/<password>`). With `values-prod.yaml` it comes from OpenBao `neo4j/neo4j-auth` through the SecretStore `openbao` (`docs/secrets.md`). `NEO4J_AUTH` sets only the initial password: rotation needs `ALTER CURRENT USER` in Neo4j first, a restart does not change it.
 - A default StorageClass.
 
 ## Access

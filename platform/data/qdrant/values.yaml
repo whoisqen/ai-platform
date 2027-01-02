@@ -59,3 +59,7 @@ qdrant:
   resources:
     requests: {cpu: 100m, memory: 512Mi}
     limits: {cpu: "1", memory: 2Gi}
+
+# Off by default: local creates qdrant-api-keys in scripts/local/up.sh.
+externalSecrets:
+  enabled: false
