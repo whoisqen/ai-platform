@@ -48,7 +48,7 @@ Estimate from `prices.yaml` (on-demand, 21 workdays, 30-day month), budget $20,0
 
 It excludes taxes, disks, CPU nodes, network, object storage, replicas added by load, on-request and night-shift starts, drain and empty-node delay (about $300 per month for DeepSeek with 10 minutes per stop) and canary releases. The headroom is about $144: a 22-workday month (about $20,740) or the empty-node delay exceeds the budget.
 
-Not implemented yet: no prod Application passes `schedule.yaml` to the chart or enables autoscaling.
+The prod values of the chart are `chart/values-prod.yaml`, which enables autoscaling. A prod release takes `valueFiles: [values.yaml, ../catalog/prod/<name>.yaml, ../schedule.yaml, ../../apps/gateway/metrics.yaml, values-prod.yaml, ../warmup/prod/<name>.yaml]` and ignores `spec.replicas` of its Deployment.
 
 ## Чарт
 
@@ -96,7 +96,7 @@ Pass `schedule.yaml` as a values file (`valueFiles: [values.yaml, ../catalog/pro
 - Cron cannot exclude dates, so a month with a weekday holiday lists its working days. The lists are right only up to `calendar.to`: extend the calendar before it ends.
 - `cooldownSeconds` (30 minutes) delays only the step to zero. The last window of a pool that stops therefore closes at 18:30, and the replica leaves at 19:00 if idle, or 30 minutes after the last request.
 - A schedule above `replicas.max` fails the render.
-- A request cannot wake a stopped model yet (006 T013).
+- A model with an entry in `apps/gateway/metrics.yaml` (`deepseek`) is also woken by requests counted at the gateway.
 - Prometheus scrapes `deepseek`, `qwen-shared` and `qwen-closed` through their headless `<name>` Service (005 T024, not verified on a GPU cluster); the Prometheus peer stays in their Applications until autoscaling is enabled there, when the chart adds it too. For a model with cron triggers a missing series counts as zero: the schedule still scales it down, but load adds no replicas and a model started outside the schedule stops even while it answers. A model without a schedule keeps its current count instead.
 - The HPA tolerance (10% by default) applies to the busy-slot threshold, so a replica is expected at about 77% of busy slots rather than 70%. Not measured.
 

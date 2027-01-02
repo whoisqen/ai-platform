@@ -1,4 +1,6 @@
 # weights chart tests are not packaged
 *_test.py
 __pycache__/
+# a separate chart
+claim/
 README.md

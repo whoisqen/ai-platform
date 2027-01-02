@@ -612,6 +612,47 @@ class CatalogRenderTest(unittest.TestCase):
                     self.assertTrue(all(re.match(r"--[a-z]", f) for f in flags))
                     self.assertLessEqual(flags, VLLM_FLAGS)
 
+TALOS = CATALOG.parents[1] / "talos" / "prod"
+
+
+class PlacementTest(unittest.TestCase):
+    """A GPU server runs only on nodes of its pool and tolerates their GPU taint."""
+
+    @classmethod
+    def setUpClass(cls):
+        script = (TALOS / "generate.sh").read_text(encoding="utf-8")
+        (cls.label,) = re.findall(r"^  (\S+/pool): \$name$", script, re.MULTILINE)
+        documents = yaml.safe_load_all((TALOS / "gpu-worker.yaml").read_text(encoding="utf-8"))
+        (cls.taint,) = [
+            t for d in documents if d["kind"] == "KubeletConfig" for t in d["config"]["registerWithTaints"]
+        ]
+
+    def toleration(self):
+        return {"key": self.taint["key"], "operator": "Exists", "effect": self.taint["effect"]}
+
+    def test_prod_models_select_their_pool(self):
+        for path in sorted((CATALOG / "prod").glob("*.yaml")):
+            with self.subTest(path.stem):
+                record = yaml.safe_load(path.read_text(encoding="utf-8"))
+                spec = pod(render(record))
+                self.assertEqual(spec["nodeSelector"], {self.label: record["pool"]})
+                self.assertEqual(spec["tolerations"], [self.toleration()])
+
+    def test_extra_placement_is_kept_and_cannot_move_the_pool(self):
+        own = {"key": "example", "operator": "Exists"}
+        spec = pod(render(CHAT, {"nodeSelector": {"zone": "a", self.label: "other"}, "tolerations": [own]}))
+        self.assertEqual(spec["nodeSelector"], {"zone": "a", self.label: CHAT["pool"]})
+        self.assertEqual(spec["tolerations"], [own, self.toleration()])
+
+    def test_models_without_a_gpu_are_not_pinned(self):
+        for path in sorted((CATALOG / "local").glob("*.yaml")):
+            with self.subTest(path.stem):
+                record = yaml.safe_load(path.read_text(encoding="utf-8"))
+                self.assertNotIn("gpu", record)
+                spec = pod(render(record))
+                self.assertNotIn("nodeSelector", spec)
+                self.assertNotIn("tolerations", spec)
+
 
 if __name__ == "__main__":
     unittest.main()

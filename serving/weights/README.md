@@ -11,6 +11,15 @@ helm template <назва> serving/weights -f <запис каталогу> \
 
 `SHA256SUMS` має формат виводу `sha256sum` (`<сума>  <відносний шлях>`), а його сума дорівнює `sha256` запису каталогу. Lists of the prod records are in [`sums/`](sums/), `sourceRepo` is a record field. Завантажуються лише перелічені файли. Шляхи складаються з латинських літер, цифр і `._/-`.
 
+## Prod
+
+| Path | Content |
+| --- | --- |
+| `claim/` | Chart of the `ReadWriteMany` claim `model-weights`, installed once in the namespace `models` |
+| `prod/<model>.yaml` | `sums` of one prod record |
+
+The Job of a record is rendered with `valueFiles: [values.yaml, ../catalog/prod/<model>.yaml, prod/<model>.yaml]`.
+
 ## Поведінка
 
 | Випадок | Результат |
@@ -32,7 +41,7 @@ helm template <назва> serving/weights -f <запис каталогу> \
 
 ## Залежності й обмеження
 
-- PVC `claimName` (`ReadWriteMany`) створюється поза релізом.
+- The claim `claimName` (`ReadWriteMany`) comes from [`claim/`](claim/), not from the release of a model.
 - Под перевіряє лише позначку, ваги під час старту повторно не хешуються. Зміну файлів після позначки виявляє тільки повторний запуск завдання.
 - У кластері завдання не запускалося: права на спільній файловій системі, мережеві правила та завантаження з джерела не перевірені.
 - Межі CPU і пам'яті є припущеннями.

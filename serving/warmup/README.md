@@ -16,9 +16,16 @@ python3 -B serving/warmup/render.py qwen-closed ../ai-platform-config/assistants
 
 The output is JSON, which Helm reads as a values file. The prompts are visible in the pod specification.
 
+`prod/<model>.yaml` holds the prompts of the demo assistants for every prod record, printed with `--by-group`: the groups of an assistant pick the record and its gateway route, whatever model the assistant names for `local`. The real instructions replace these files from the private configuration repository. Regenerate after a change of `assistants/` or `apps/gateway/`:
+
+```sh
+for model in deepseek qwen-closed qwen-shared; do
+  python3 -B serving/warmup/render.py --by-group $model assistants > serving/warmup/prod/$model.yaml
+done
+```
+
 Not covered:
 
-- No Application passes `warmupPrompts` yet, the `prod` ones included. The demo assistants use `local-chat` and produce nothing for the `prod` models.
 - Only the default chat template switches are warmed, not the variants. Tool definitions are not sent, so requests with tools may reuse only part of the prefix.
 - Closed department prompts are not warmed on `qwen-shared` for the night fallback.
 - Embedding models, `llamacpp` and the simulator are checked by `/health` only.
