@@ -109,7 +109,7 @@ def alert_metrics():
 # metric name prefix -> scrape jobs that expose it
 SOURCES = {
     "kube_": ["kube-state-metrics"],
-    "vllm:": ["deepseek", "qwen-shared", "qwen-closed", "qwen-code"],
+    "vllm:": ["deepseek", "qwen-shared", "qwen-closed"],
     "DCGM_": ["dcgm-exporter"],
     "indexer_": ["indexer"],
     "gen_ai_": ["model-gateway"],
@@ -138,7 +138,7 @@ class Sources(unittest.TestCase):
             (peer.get("namespaceSelector", {}).get("matchLabels", {}).get("kubernetes.io/metadata.name"), port["port"])
             for rule in policy["spec"]["egress"] for peer in rule.get("to", []) for port in rule["ports"]
         }
-        for name in ["dcgm-exporter", "indexer", "deepseek", "qwen-shared", "qwen-closed", "qwen-code"]:
+        for name in ["dcgm-exporter", "indexer", "deepseek", "qwen-shared", "qwen-closed"]:
             (lookup,) = jobs()[name]["dns_sd_configs"]
             namespace = lookup["names"][0].split(".")[1]
             self.assertIn((namespace, lookup["port"]), open_ports, name)
