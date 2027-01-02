@@ -390,6 +390,12 @@ func (s *state) createNamed(ctx context.Context, pool *PoolConfig, name string) 
 			Filesystems: s.filesystems(),
 		},
 	}
+	if pool.Preemptible {
+		// FAIL keeps Nebius from restarting a preempted server; the spot price is accepted as it is.
+		request.Spec.Preemptible = &computepb.PreemptibleSpec{OnPreemption: computepb.PreemptibleSpec_STOP}
+		request.Spec.RecoveryPolicy = computepb.InstanceRecoveryPolicy_FAIL
+		request.Spec.PricingModel = &computepb.InstanceSpec_FollowsSpotPrice{FollowsSpotPrice: &computepb.FollowsSpotPriceSpec{}}
+	}
 	key := conn.WithIdempotencyKey(uuid.NewString())
 	op, err := call(ctx, s, func(ctx context.Context) (operations.Operation, error) {
 		return s.api.Create(ctx, request, key)
@@ -464,6 +470,22 @@ func (s *state) configureAll(ctx context.Context) {
 			continue
 		}
 		s.configure(ctx, entry)
+	}
+}
+
+// removePreempted deletes stopped temporary servers: they give no capacity, and their disks are still billed.
+func (s *state) removePreempted(ctx context.Context) {
+	for _, entry := range s.servers("") {
+		instance := entry.instance
+		if entry.deleting || entry.failure != nil || s.updates[entry.name] != nil ||
+			instance.GetSpec().GetPreemptible() == nil || instance.GetStatus().GetReconciling() ||
+			instance.GetStatus().GetState() != computepb.InstanceStatus_STOPPED ||
+			instance.GetMetadata().GetLabels()[labelConfigured] != "true" {
+			continue
+		}
+		s.log.Info("server was preempted", "pool", entry.pool, "server", entry.name)
+		// A failed deletion is logged by remove and repeated on the next Refresh.
+		_ = s.remove(ctx, entry)
 	}
 }
 

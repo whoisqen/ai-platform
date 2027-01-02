@@ -56,15 +56,17 @@ type FilesystemConfig struct {
 
 // PoolConfig describes one server pool.
 type PoolConfig struct {
-	Name              string         `json:"name"`
-	MinSize           int            `json:"minSize"`
-	MaxSize           int            `json:"maxSize"`
-	Platform          string         `json:"platform"`
-	Preset            string         `json:"preset"`
-	BootDiskGiB       int64          `json:"bootDiskGiB"`
-	MachineConfigFile string         `json:"machineConfigFile"`
-	GPUType           string         `json:"gpuType"`
-	Template          TemplateConfig `json:"template"`
+	Name              string `json:"name"`
+	MinSize           int    `json:"minSize"`
+	MaxSize           int    `json:"maxSize"`
+	Platform          string `json:"platform"`
+	Preset            string `json:"preset"`
+	BootDiskGiB       int64  `json:"bootDiskGiB"`
+	MachineConfigFile string `json:"machineConfigFile"`
+	// Preemptible orders temporary servers, which Nebius may stop at any time.
+	Preemptible bool           `json:"preemptible"`
+	GPUType     string         `json:"gpuType"`
+	Template    TemplateConfig `json:"template"`
 }
 
 // TemplateConfig describes an empty node of a pool.

@@ -112,13 +112,14 @@ func (p *Provider) Cleanup(context.Context, *protos.CleanupRequest) (*protos.Cle
 	return &protos.CleanupResponse{}, nil
 }
 
-// Refresh updates server state and appends configuration to new servers.
+// Refresh updates server state, deletes preempted servers and configures new ones.
 func (p *Provider) Refresh(ctx context.Context, _ *protos.RefreshRequest) (*protos.RefreshResponse, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.sync(ctx); err != nil {
 		return nil, err
 	}
+	p.removePreempted(ctx)
 	p.configureAll(ctx)
 	return &protos.RefreshResponse{}, nil
 }

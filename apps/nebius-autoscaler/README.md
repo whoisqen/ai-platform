@@ -31,6 +31,25 @@ grpc_timeout: 60s
 
 У `template.cpu` і `template.memory` задаються значення, доступні подам (allocatable) після системних резервів, інакше autoscaler додасть сервер під под, який на ньому не поміститься.
 
+## Temporary (preemptible) pools
+
+A pool with `preemptible: true` orders preemptible servers: `on_preemption: STOP`, `recovery_policy: FAIL` and the current spot price. The field is optional and defaults to `false`. Cluster Autoscaler prefers pools named `<pool>-preemptible` ([priorities.yaml](../../platform/gpu/cluster-autoscaler/priorities.yaml)), so give the temporary pool that name.
+
+```yaml
+pools:
+  - name: gpu-shared
+    machineConfigFile: /config/gpu-shared.yaml
+    # the other pool fields
+  - name: gpu-shared-preemptible
+    preemptible: true
+    machineConfigFile: /config/gpu-shared.yaml
+    # the other pool fields, with the same template.labels
+```
+
+Both pools may read the same `machineConfigFile`, so their nodes join with the same labels and run the same workloads. `template.labels` of both pools must match those labels. `${NODE_NAME}` and `${PROVIDER_ID}` still differ per server.
+
+On `Refresh` the adapter deletes a configured preemptible server that is `STOPPED`: it is not started again and its boot disk is not left billed. Autoscaler orders a new server if pods are still pending. This also applies to a preemptible server stopped by hand. A stopped regular server is left as it is.
+
 ## Як працює
 
 - Стан відновлюється зі списку серверів за мітками `ai-platform-cluster` і `ai-platform-pool`. Інші сервери адаптер не змінює.
