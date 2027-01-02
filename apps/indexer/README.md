@@ -98,7 +98,7 @@ Search reads a Qdrant alias (`QDRANT_COLLECTION=documents` in search). Each vers
 
 ```sh
 indexer versions switch documents_v2  # refused if it answers fewer control questions than the current one
-indexer versions check                # morning run; fails if the current version got worse, changes nothing
+indexer versions check                # also run daily by the indexer, below; fails if the current version got worse, changes nothing
 indexer versions rollback             # within 7 days of the switch
 ```
 
@@ -110,10 +110,14 @@ After `switch` or `rollback`, set an unused `indexRevision` for the gateway's [s
 | --- | --- |
 | `VERSIONS_QUESTIONS` | JSON list of `{"question", "groups", "source", "path"}`, required |
 | `QDRANT_ALIAS` | Default `documents` |
-| `DATABASE_URL` | Where the last switch is recorded; the same value for all three commands |
+| `VERSIONS_DATABASE_URL`, `DATABASE_URL` | Where the last switch is recorded, the first when set; the same database for all three commands |
 | `QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | As for the indexer; the model name is read from the collection |
 
-A question is answered when its document is among the first 5 results of the hybrid query, without the reranker. Search embeds with its own configured model, so a new model also needs search reconfigured; until then it finds the new version by words only. Not done: the CronJob for the morning check and a chart for a second indexer.
+A question is answered when its document is among the first 5 results of the hybrid query, without the reranker. Search embeds with its own configured model, so a new model also needs search reconfigured; until then it finds the new version by words only.
+
+**Morning check.** An indexer with `VERSIONS_QUESTIONS` set runs `check` every day at 05:00 UTC and logs `morning check failed` or `morning check passed`; it changes nothing. Set it on one indexer only. It uses `QDRANT_ALIAS` and the `QDRANT_*` and `EMBEDDINGS_*` settings of that indexer. The records of switches are read from `VERSIONS_DATABASE_URL`, by default `DATABASE_URL`; `switch` and `rollback` must use the same database. Before the first `switch` the check fails, as there is nothing to compare with. No alert reads the log line yet.
+
+Not done: a chart for the indexer or for a second one.
 
 ## Graph of links (T029)
 
