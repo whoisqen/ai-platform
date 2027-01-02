@@ -513,6 +513,8 @@ ai-platform-config/
 │   │   ├── full_script_test.py            # 009
 │   │   └── full_test.sh                   # 009
 │   ├── e2e/                               # 002
+│   │   ├── chat_demo.py                   # 007 · live sign-in and department search
+│   │   ├── chat_demo_test.py              # 007 · stub test of chat_demo.py
 │   │   └── demo_test.sh                   # 002
 │   ├── gateway/                           # 005
 │   │   ├── access_log_test.py             # 004

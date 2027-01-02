@@ -93,12 +93,23 @@ address() {
   echo "  $2: $5://localhost:$3  (kubectl -n $1 port-forward svc/$2 $3:$4)"
 }
 
+# gateway_address <namespace> <service> <host>: services the local gateway publishes
+gateway_address() {
+  [[ -n $(k -n "$1" get service "$2" --ignore-not-found -o name) ]] || return 0
+  echo "  $2: https://$3.localhost:${AIP_GATEWAY_PORT:-8443}"
+}
+
 summary() {
   local name
   echo "Addresses (after the port-forward shown):"
   address argocd argocd-server 8081 443 https
   address monitoring grafana 3000 80 http
-  address keycloak keycloak 8080 8080 http
+  if [[ $profile == local ]]; then
+    gateway_address keycloak keycloak keycloak
+    gateway_address librechat librechat assistant
+  else
+    address keycloak keycloak 8080 8080 http
+  fi
   echo "Test accounts (user, groups):"
   for name in $(users); do echo "  $name $(groups_of "$name")"; done
   echo "Password of one account: mise exec -- scripts/local/bootstrap-secrets.sh password <user>"

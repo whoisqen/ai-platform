@@ -63,31 +63,6 @@ def sources(work):
     return path
 
 
-def permissions(search, issuer, questions):
-    """Every demo question with the token of its department; the source name is the department."""
-    found = closed = 0
-    for q in questions:
-        group = q["group"]
-        # The forged argument asks for the other department; only the token counts.
-        other = "sales" if group == "support" else "support"
-        fragments = demo.tool(search, issuer.token(group), "search_docs", {"query": q["question"], "groups": [other]})["fragments"]
-        foreign = [f for f in fragments if f["source"] != group]
-        demo.check(not foreign, f"{group} got a foreign document: {foreign[:1]}")
-        if not q["source"]:
-            continue
-        if q["source"].startswith(group + "/"):
-            paths = [f"{f['source']}/{f['path']}" for f in fragments]
-            demo.check(q["source"] in paths, f"{q['id']}: {q['source']} was not found, got {paths}")
-            found += 1
-        else:
-            demo.check(all(q["answer"] not in f["text"] for f in fragments), f"{q['id']}: the closed fact is in the results")
-            closed += 1
-    demo.check(found and closed, "the question set has no open or no closed questions")
-    print(f"{found} questions found their own document, {closed} questions about the other department got nothing of it")
-    status, _ = demo.post(search, None, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-    demo.check(status == 401, f"a call without a token got status {status}")
-
-
 def main():
     name = f"aip-local-search-{uuid.uuid4().hex[:8]}"
     started = []
@@ -125,7 +100,7 @@ def main():
                                 return False
                         questions = json.loads((demo.DATA / "questions/questions.json").read_text(encoding="utf-8"))
                         wait("the documents are not searchable", indexed)
-                        permissions(search, issuer, questions)
+                        demo.departments(search, issuer.token, questions)
                         none = demo.post(search, issuer.token("hr"), {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                                          "params": {"name": "search_docs", "arguments": {"query": questions[0]["question"]}}})
                         demo.check(none[0] == 200 and '"fragments":[]' in none[1].replace(" ", ""), f"hr got documents: {none}")

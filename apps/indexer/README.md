@@ -162,3 +162,9 @@ apps/indexer/smoke_test.sh indexer:dev
 make test-indexer           # fakes for Qdrant and the model, no Docker
 make test-indexer-postgres  # queue, cache and file names against PostgreSQL in a throwaway container
 ```
+
+## Local chart
+
+`chart/` is installed only in `local`: one indexer, a CPU embedding server (the `local-model` image), and a CloudNativePG database in namespace `postgres`. The sources are the demo documents, `support` open to group `support` and `sales` to group `sales`. Backups of this database are not configured.
+
+Images come from the local registry; their tags are a hash of the build inputs (`scripts/local/chat-images.sh tag indexer`). After a code change, update the tag in `chart/values.yaml`; `make test-local-profile` fails until then. `make test-local-search` runs the indexer and the search server against real Qdrant and PostgreSQL with a stand-in model and issuer.

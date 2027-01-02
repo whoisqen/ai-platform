@@ -145,6 +145,10 @@ test-cluster:
 demo: local
 	mise exec -- scripts/local/demo.sh
 
+# Logic of the live sign-in and search step against stub servers.
+test-chat-demo:
+	python3 -B tests/e2e/chat_demo_test.py
+
 # The part of make demo that needs no cluster: Go, Python and openssl.
 test-demo-chat:
 	python3 -B tests/chat/demo_test.py

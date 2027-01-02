@@ -34,6 +34,8 @@ SCHEMAS = (
 )
 
 
+# Charts of the chat demo: their images exist only in the local registry, so no other profile can install them.
+LOCAL_ONLY = ("apps/indexer/chart", "apps/mcp-servers/chart")
 # scripts/local/registry.sh serves images at this host number of the local subnet.
 LOCAL_REGISTRY = ".230:5000/"
 
@@ -188,7 +190,8 @@ class Checker:
             name = pathlib.PurePosixPath(chart).name
             # A directory named after a profile is a variant for that profile only.
             deployed = self.deployed.get(chart, set())
-            for profile in [name] if name in PROFILES else PROFILES:
+            profiles = ("local",) if chart in LOCAL_ONLY else [name] if name in PROFILES else PROFILES
+            for profile in profiles:
                 if profile in deployed:
                     continue
                 base = []

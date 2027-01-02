@@ -203,3 +203,7 @@ apps/mcp-servers/smoke_test.sh mcp-servers:dev
 ```
 
 Smoke-тест для кожної програми перевіряє користувача не root, відмову старту без `MCP_OIDC_*` і `401` без токена. У CI його запускає `image.yml`.
+
+## Local chart
+
+`chart/` installs `mcp-search` and `mcp-calc` in `local` only. They accept access tokens of the Keycloak client `chat` and read the signing keys inside the cluster. After a code change, update the image tag in `chart/values.yaml` (`scripts/local/chat-images.sh tag mcp-servers`).

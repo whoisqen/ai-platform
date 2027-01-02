@@ -220,10 +220,21 @@ tag=df-$(sha256sum images/local-model/Dockerfile | cut -c1-12)
 grep -q "image: $registry_ip:5000/local-model:$tag\$" "$work/out/local-chat.yaml" ||
   fail "local-chat: the image must be $registry_ip:5000/local-model:$tag"
 
+# The chat demo also runs images of the local registry; their tags follow the sources (tests/knowledge/local_profile_test.py).
+for app in indexer mcp; do
+  if grep -E '^ *image: ' "$work/out/$app.yaml" | grep -vE "image: \"?$registry_ip:5000/(local-model:$tag|(indexer|mcp-servers|demo-data):src-[0-9a-f]{12})\"?$" |
+    grep -vE '@sha256:[0-9a-f]{64}"?$'; then
+    fail "$app: an image is neither from the local registry nor pinned by digest"
+  fi
+done
+
 # Every other demo pod passes the image policy.
 resources=()
 for file in "$work"/out/*.yaml; do
-  [[ $file == */local-chat.yaml ]] || resources+=(--resource "$file")
+  case ${file##*/} in
+    local-chat.yaml | indexer.yaml | mcp.yaml) ;;
+    *) resources+=(--resource "$file") ;;
+  esac
 done
 kyverno apply policies/images/public-images.yaml "${resources[@]}" >"$work/policy.log" 2>&1 ||
   fail "image rejected: $(cat "$work/policy.log")"

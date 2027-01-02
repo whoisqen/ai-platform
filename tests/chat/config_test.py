@@ -361,14 +361,14 @@ class LocalProfileTest(unittest.TestCase):
                          ["values.yaml", "../config.yaml", "../assistants.yaml", "values-local.yaml"])
 
     def test_the_model_gateway_admits_the_chat(self):
-        gateway = REPO / "apps/gateway"
-        result = subprocess.run(
-            ["helm", "template", "gateway", str(gateway / "chart"), "-f", str(gateway / "chart/values-local.yaml"),
-             "-f", str(gateway / "routes.yaml")], capture_output=True, encoding="utf-8", check=True)
-        policy = find([d for d in yaml.safe_load_all(result.stdout) if d], "NetworkPolicy", "envoy-models")
-        callers = [t["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
-                   for rule in policy["spec"]["ingress"] for t in rule.get("from", [])]
-        self.assertIn("librechat", callers)
+        policy = find(self.docs, "NetworkPolicy", "envoy-models-chat")
+        self.assertEqual(policy["metadata"]["namespace"], "envoy-gateway-system")
+        self.assertEqual(policy["spec"]["podSelector"]["matchLabels"], {"gateway.envoyproxy.io/owning-gateway-name": "models"})
+        (rule,) = policy["spec"]["ingress"]
+        self.assertEqual(rule["from"], [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "librechat"}},
+                                         "podSelector": {"matchLabels": {"app.kubernetes.io/name": "librechat"}}}])
+        self.assertEqual(rule["ports"], [{"protocol": "TCP", "port": 8080}])
+        self.assertNotIn("envoy-models-chat", [d["metadata"]["name"] for d in render()])
 
 
 class BackupTest(unittest.TestCase):

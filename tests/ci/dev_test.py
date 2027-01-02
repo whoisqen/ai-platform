@@ -35,6 +35,7 @@ class DevTest(unittest.TestCase):
             ("scripts/local/dev.sh", script.read_text(encoding="utf-8")),
             ("scripts/ci/changed-images.py", (REPO / "scripts/ci/changed-images.py").read_text(encoding="utf-8")),
             ("scripts/ci/image.sh", BUILT), ("scripts/local/git.sh", RECORD), ("scripts/local/up.sh", RECORD),
+            ("scripts/local/chat-images.sh", RECORD),
             ("images/kept/Dockerfile", "FROM scratch\n"), ("images/edited/Dockerfile", "FROM scratch\n"),
             (".gitignore", ".local/\n"), ("clusters/local/root.yaml", ""),
         ):
@@ -76,7 +77,7 @@ class DevTest(unittest.TestCase):
         result = self.dev()
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls()
-        order = ["up.sh PROFILE=local model-image", "image.sh PROFILE=local", "git.sh PROFILE=local push HEAD main",
+        order = ["up.sh PROFILE=local model-image", "chat-images.sh PROFILE=local publish", "image.sh PROFILE=local", "git.sh PROFILE=local push HEAD main",
                  "kubectl PROFILE=local apply -f", "kubectl PROFILE=local -n argocd annotate"]
         positions = [next((i for i, line in enumerate(calls) if line.startswith(start)), -1) for start in order]
         self.assertNotIn(-1, positions, calls)
