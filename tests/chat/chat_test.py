@@ -77,6 +77,11 @@ class GatewayFilterTest(unittest.TestCase):
         self.assertFalse(loads_file_limits(application("values.yaml", "../routes.yaml")))
         self.assertFalse(loads_file_limits(None))
 
+    def test_every_profile_loads_the_filter(self):
+        for path in sorted((REPO / "clusters").glob("*/apps/gateway.yaml")):
+            with self.subTest(profile=path.parts[-3]):
+                self.assertTrue(loads_file_limits(yaml.safe_load(path.read_text(encoding="utf-8"))))
+
 
 class LoginTest(unittest.TestCase):
     def test_only_the_platform_identity_provider(self):

@@ -13,7 +13,7 @@ spec:
     targetRevision: main
     path: apps/gateway/chart
     helm:
-      valueFiles: [values.yaml, values-local.yaml]
+      valueFiles: [values.yaml, values-local.yaml, ../file-limits/values.yaml]
       # only the model of this profile
       valuesObject:
         routes:
