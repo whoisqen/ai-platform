@@ -19,6 +19,9 @@ image=docker.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216
 dir=$repo/.local/cache/$cache/s3
 bucket=backups
 retention=$repo/infra/modules/storage/retention.tf
+# the access log has its own bucket and key (004 T010)
+log_bucket=access-log
+log_retention=$repo/infra/modules/storage/access-log.tf
 # seconds between two expiry passes, read when the container is created
 interval=${AIP_S3_EXPIRY_INTERVAL:-3600}
 
@@ -38,13 +41,17 @@ endpoint() {
   docker port "$name" 8333/tcp 2>/dev/null || die "$name is not running, run s3.sh start"
 }
 
+# adds only the missing roles, so the keys of an existing cache never change
 keys() {
-  [[ -f $dir/keys.env ]] && return
   local role
-  for role in ADMIN WRITER READER; do
-    printf '%s_KEY=%s\n%s_SECRET=%s\n' "$role" "$(openssl rand -hex 10)" "$role" "$(openssl rand -hex 24)"
-  done >"$dir/keys.env.part"
-  mv "$dir/keys.env.part" "$dir/keys.env"
+  for role in ADMIN WRITER READER LOGGER; do
+    ! grep -qs "^${role}_KEY=" "$dir/keys.env" || continue
+    {
+      [[ ! -f $dir/keys.env ]] || cat "$dir/keys.env"
+      printf '%s_KEY=%s\n%s_SECRET=%s\n' "$role" "$(openssl rand -hex 10)" "$role" "$(openssl rand -hex 24)"
+    } >"$dir/keys.env.part"
+    mv "$dir/keys.env.part" "$dir/keys.env"
+  done
 }
 
 # The S3 gRPC port deletes objects and adds identities without S3 keys, so all gRPC needs a client certificate
@@ -71,8 +78,10 @@ configuration() {
 {"identities": [
   {"name": "admin", "credentials": [{"accessKey": "$ADMIN_KEY", "secretKey": "$ADMIN_SECRET"}], "actions": ["Admin", "Read", "Write", "List"]},
   {"name": "writer", "credentials": [{"accessKey": "$WRITER_KEY", "secretKey": "$WRITER_SECRET"}], "actions": [], "policyNames": ["upload"]},
-  {"name": "reader", "credentials": [{"accessKey": "$READER_KEY", "secretKey": "$READER_SECRET"}], "actions": ["Read:$bucket", "List:$bucket"]}],
- "policies": [{"name": "upload", "content": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:PutObject\"],\"Resource\":[${resources%,}]}]}"}]}
+  {"name": "reader", "credentials": [{"accessKey": "$READER_KEY", "secretKey": "$READER_SECRET"}], "actions": ["Read:$bucket", "List:$bucket"]},
+  {"name": "logger", "credentials": [{"accessKey": "$LOGGER_KEY", "secretKey": "$LOGGER_SECRET"}], "actions": [], "policyNames": ["append"]}],
+ "policies": [{"name": "upload", "content": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:PutObject\"],\"Resource\":[${resources%,}]}]}"},
+  {"name": "append", "content": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:PutObject\"],\"Resource\":[\"arn:aws:s3:::$log_bucket/access-log/*\"]}]}"}]}
 JSON
 }
 
@@ -86,6 +95,8 @@ read_retention() {
   done < <(sed -n 's/^ *"\([a-z0-9]*\/\)" *= *\([0-9]*\)$/\1 \2/p' "$retention")
   noncurrent=$(sed -n '/^variable "backup_noncurrent_days"/,/^}/s/^ *default *= *\([0-9]*\)$/\1/p' "$retention")
   [[ ${#prefixes[@]} -gt 0 && -n $noncurrent ]] || die "cannot read the retention periods from $retention"
+  log_days=$(sed -n '/^variable "access_log_retention_days"/,/^}/s/^ *default *= *\([0-9]*\)$/\1/p' "$log_retention")
+  [[ -n $log_days ]] || die "cannot read the retention period from $log_retention"
 }
 
 lifecycle() {
@@ -100,6 +111,15 @@ lifecycle() {
   printf '<Expiration><ExpiredObjectDeleteMarker>true</ExpiredObjectDeleteMarker></Expiration></Rule></LifecycleConfiguration>'
 }
 
+# overwritten records are kept as long as current ones
+log_lifecycle() {
+  printf '<LifecycleConfiguration><Rule><ID>expire-access-log</ID><Status>Enabled</Status><Filter><Prefix>access-log/</Prefix></Filter>'
+  printf '<Expiration><Days>%s</Days></Expiration>' "$log_days"
+  printf '<NoncurrentVersionExpiration><NoncurrentDays>%s</NoncurrentDays></NoncurrentVersionExpiration></Rule>' "$log_days"
+  printf '<Rule><ID>remove-delete-markers</ID><Status>Enabled</Status><Filter><Prefix></Prefix></Filter>'
+  printf '<Expiration><ExpiredObjectDeleteMarker>true</ExpiredObjectDeleteMarker></Expiration></Rule></LifecycleConfiguration>'
+}
+
 # signed request of the administrator; the key goes through stdin, not the process arguments
 admin() { # path curl-arguments...
   local path=$1
@@ -110,8 +130,8 @@ admin() { # path curl-arguments...
     curl -sS -K - --aws-sigv4 aws:amz:us-east-1:s3 "$@" "http://$(endpoint)/$path"
 }
 
-apply_retention() {
-  local code body
+apply_bucket() { # bucket lifecycle
+  local bucket=$1 body=$2 code
   for _ in $(seq 60); do
     code=$(admin "$bucket" -o /dev/null -w '%{http_code}' -X PUT 2>/dev/null) || code=000
     # 409: the bucket exists
@@ -122,9 +142,13 @@ apply_retention() {
   admin "$bucket?versioning" --fail-with-body -X PUT \
     --data-binary '<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>' >/dev/null ||
     die "cannot enable versioning"
-  body=$(lifecycle)
   admin "$bucket?lifecycle" --fail-with-body -X PUT -H "Content-MD5: $(printf '%s' "$body" | openssl md5 -binary | base64)" \
     --data-binary "$body" >/dev/null || die "cannot set the retention rules"
+}
+
+apply_retention() {
+  apply_bucket "$bucket" "$(lifecycle)"
+  apply_bucket "$log_bucket" "$(log_lifecycle)"
 }
 
 start() {

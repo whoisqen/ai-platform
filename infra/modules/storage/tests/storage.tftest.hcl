@@ -185,3 +185,71 @@ run "rejects_short_noncurrent_period" {
 
   expect_failures = [var.backup_noncurrent_days]
 }
+
+run "access_log_has_its_own_bucket_for_12_months" {
+  command = apply
+
+  assert {
+    condition = (
+      nebius_storage_v1_bucket.access_log.name == "test-access-log" &&
+      nebius_storage_v1_bucket.access_log.versioning_policy == "ENABLED" &&
+      nebius_storage_v1_bucket.access_log.bucket_policy == null
+    )
+    error_message = "The access log has its own versioned bucket."
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in nebius_storage_v1_bucket.access_log.lifecycle_configuration.rules :
+      rule.status == "ENABLED" && rule.filter.prefix == "access-log/" &&
+      rule.expiration.days == 365 && rule.noncurrent_version_expiration.noncurrent_days == 365
+      if try(rule.expiration.days, null) != null
+    ])
+    error_message = "Records live 12 months, also when they were overwritten or deleted."
+  }
+
+  assert {
+    condition = length([
+      for rule in nebius_storage_v1_bucket.access_log.lifecycle_configuration.rules : rule
+      if try(rule.expiration.days, null) != null
+    ]) == 1
+    error_message = "Exactly one expiry rule."
+  }
+}
+
+run "access_log_writer_only_uploads" {
+  command = apply
+
+  variables {
+    backup_writer_group_id     = "group-e00backup"
+    access_log_writer_group_id = "group-e00logs"
+  }
+
+  assert {
+    condition = (
+      length(nebius_storage_v1_bucket.access_log.bucket_policy.rules) == 1 &&
+      nebius_storage_v1_bucket.access_log.bucket_policy.rules[0].group_id == "group-e00logs" &&
+      toset(nebius_storage_v1_bucket.access_log.bucket_policy.rules[0].roles) == toset(["storage.uploader"]) &&
+      toset(nebius_storage_v1_bucket.access_log.bucket_policy.rules[0].paths) == toset(["access-log/*"])
+    )
+    error_message = "The log writer gets only the upload role, only on the access log."
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in nebius_storage_v1_bucket.backup.bucket_policy.rules :
+      rule.group_id == "group-e00backup" && !contains(rule.paths, "access-log/*")
+    ])
+    error_message = "The backup writer gets nothing of the access log."
+  }
+}
+
+run "rejects_short_access_log_retention" {
+  command = plan
+
+  variables {
+    access_log_retention_days = 90
+  }
+
+  expect_failures = [var.access_log_retention_days]
+}

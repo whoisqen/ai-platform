@@ -9,7 +9,7 @@
 - StorageClass за замовчуванням (`local-path` у `local`) і DNS кластера.
 - Prometheus collects Loki metrics (job `loki`, egress to port 3100). Not verified on a cluster.
 - Grafana has **no** Loki data source. [CVE-2026-111019](https://grafana.com/security/security-advisories/cve-2026-111019/) lets a Viewer make the data source call paths outside the Loki API, and every Grafana user here is a Viewer. Checked 2026-12-31 by web search only (grafana.com is not reachable from the session): no fixed version found. Connect it only after the advisory names a fixed version that this chart ships; `make test-loki-scrape` fails until then if it is added.
-- Log collector: there is none yet, so Loki receives nothing.
+- Log collector: [../access-log](../access-log/README.md) (Vector) sends an allow-list of pod logs.
 - Argo CD: `clusters/*/apps/loki.yaml`.
 
 ## Тексти запитів і відповідей
@@ -22,8 +22,8 @@
 
 Не забезпечено:
 
-- Loki не фільтрує вміст: усе, що йому надішлють, він збереже;
-- сервіси не повинні писати тексти в журнали, а майбутній збирач має відкидати зайве ще до відправлення;
+- Loki does not filter content: it keeps whatever is sent to it;
+- services must not log texts; the collector reads only an allow-list and rebuilds access log records;
 - перевірка контрольної фрази в живому кластері належить T004 (`tests/observability/no_prompts_test.py`);
 - повідомлення рівнів `warn` і `error` можуть містити фрагменти запиту або рядка; перевірено лише один хибний запит.
 
@@ -37,7 +37,7 @@
 
 ## Мережа
 
-Дозволено лише напрямки з `network-policy.yaml`. Збирач не допущено: правило для нього додається разом із ним. Grafana і Prometheus технічно можуть писати, бо читання й запис мають один порт.
+Only the directions in `network-policy.yaml` are allowed, including the log collector. Grafana and Prometheus can technically write, because reading and writing share one port.
 
 ## Перевірка
 

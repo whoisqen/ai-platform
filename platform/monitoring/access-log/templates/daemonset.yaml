@@ -1,0 +1,87 @@
+# Reading pod logs needs a hostPath volume, which needs the privileged level
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: log-collector
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-collector
+data:
+  vector.yaml: |
+    {{- .Files.Get "files/vector.yaml" | nindent 4 }}
+  {{- if .Values.s3.enabled }}
+  s3.yaml: |
+    {{- tpl (.Files.Get "files/s3.yaml.tpl") . | nindent 4 }}
+  {{- end }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: log-collector
+  labels:
+    app.kubernetes.io/name: log-collector
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: log-collector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: log-collector
+      annotations:
+        checksum/config: {{ print (.Files.Get "files/vector.yaml") (.Files.Get "files/s3.yaml.tpl") (toJson .Values.s3) | sha256sum }}
+    spec:
+      serviceAccountName: log-collector
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Pod log files belong to root; without capabilities root reads only what it owns.
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vector
+          image: {{ .Values.image | quote }}
+          args: ["--config", "/etc/vector/vector.yaml"{{ if .Values.s3.enabled }}, "--config", "/etc/vector/s3.yaml"{{ end }}]
+          {{- if .Values.s3.enabled }}
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.s3.secretName | quote }}, key: access-key-id}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.s3.secretName | quote }}, key: secret-access-key}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: config, mountPath: /etc/vector, readOnly: true}
+            - {name: pod-logs, mountPath: /var/log/pods, readOnly: true}
+            # Read positions and the upload buffer survive a restart of the pod.
+            - {name: data, mountPath: /var/lib/vector}
+      volumes:
+        - name: config
+          configMap:
+            name: log-collector
+        - name: pod-logs
+          hostPath: {path: /var/log/pods, type: Directory}
+        - name: data
+          hostPath: {path: /var/lib/log-collector, type: DirectoryOrCreate}

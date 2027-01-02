@@ -132,3 +132,46 @@ spec:
         !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
         && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
         && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+---
+# Reads the pod log files of the node: root without capabilities and two fixed hostPath volumes (004 T006).
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: log-collector
+  namespace: kyverno
+spec:
+  policyRefs:
+    - {name: require-non-root, kind: ValidatingPolicy}
+    - {name: disallow-privileges, kind: ValidatingPolicy}
+  matchConditions:
+    - name: namespace
+      expression: >-
+        object.metadata.namespace == 'log-collector'
+    - name: account
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?serviceAccountName.orValue('') == 'log-collector'
+    - name: image
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c, c.image == 'docker.io/timberio/vector:0.64.0-distroless-libc@sha256:f75f686abdee401e65ea3c09f8d7cb404ee26b06716ff205b83c2835ceba1ad3')
+        && (has(object.spec.template) ? object.spec.template.spec : object.spec).?initContainers.orValue([]).size() == 0
+        && (has(object.spec.template) ? object.spec.template.spec : object.spec).?ephemeralContainers.orValue([]).size() == 0
+    - name: unprivileged
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c,
+        !c.?securityContext.?privileged.orValue(false) && !c.?securityContext.?allowPrivilegeEscalation.orValue(true)
+        && 'ALL' in c.?securityContext.?capabilities.?drop.orValue([]) && c.?securityContext.?capabilities.?add.orValue([]).size() == 0)
+    - name: host-namespaces
+      expression: >-
+        !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostNetwork.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
+        && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
+    - name: volumes
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).?volumes.orValue([]).all(v,
+        has(v.hostPath)
+        ? v.hostPath.path in ['/var/log/pods', '/var/lib/log-collector']
+        : has(v.configMap) && v.configMap.name == 'log-collector')
+    - name: read-only-logs
+      expression: >-
+        (has(object.spec.template) ? object.spec.template.spec : object.spec).containers.all(c,
+        c.?volumeMounts.orValue([]).all(m, m.name != 'pod-logs' || m.?readOnly.orValue(false)))

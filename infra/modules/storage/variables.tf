@@ -42,8 +42,8 @@ variable "bucket_names" {
   default     = []
 
   validation {
-    condition     = length(setintersection(var.bucket_names, ["state", "state-replica", "backup"])) == 0
-    error_message = "bucket_names: the names state, state-replica and backup are taken by the module."
+    condition     = length(setintersection(var.bucket_names, ["state", "state-replica", "backup", "access-log"])) == 0
+    error_message = "bucket_names: the names state, state-replica, backup and access-log are taken by the module."
   }
 }
 

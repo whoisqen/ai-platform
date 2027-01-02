@@ -25,3 +25,7 @@ output "state_replication_id" {
 output "backup_bucket_policy" {
   value = nebius_storage_v1_bucket.backup.bucket_policy
 }
+
+output "access_log_bucket" {
+  value = { id = nebius_storage_v1_bucket.access_log.id, name = nebius_storage_v1_bucket.access_log.name }
+}

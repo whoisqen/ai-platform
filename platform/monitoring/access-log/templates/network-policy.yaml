@@ -1,0 +1,9 @@
+{{ .Files.Get "network-policy.yaml" }}
+{{- if and .Values.s3.enabled .Values.s3.cidrs }}
+    - to:
+        {{- range .Values.s3.cidrs }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: {{ int .Values.s3.port }}}
+{{- end }}

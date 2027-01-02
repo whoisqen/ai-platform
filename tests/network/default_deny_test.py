@@ -15,7 +15,9 @@ SERVICES = {
     "platform/data/backup": "backup",
     "platform/data/postgres": "postgres",
     "platform/monitoring/alertmanager": "monitoring",
+    "platform/monitoring/access-log": "log-collector",
     "platform/monitoring/grafana": "monitoring",
+    "platform/monitoring/loki": "monitoring",
     "platform/monitoring/prometheus": "monitoring",
     "platform/security/external-secrets": "external-secrets",
     "platform/security/keycloak": "keycloak",
@@ -28,6 +30,7 @@ WITHOUT_POLICY = {"platform/network/cilium"}
 NAME = "app.kubernetes.io/name"
 # client namespace and labels, server namespace and labels, port
 FLOWS = [
+    ("log-collector", {NAME: "log-collector"}, "monitoring", {NAME: "loki", "app.kubernetes.io/instance": "loki"}, 3100),
     ("monitoring", {NAME: "grafana"}, "monitoring", {NAME: "prometheus"}, 9090),
     ("monitoring", {NAME: "grafana"}, "keycloak", {NAME: "keycloak"}, 8080),
     ("monitoring", {NAME: "prometheus"}, "monitoring", {NAME: "alertmanager"}, 9093),
