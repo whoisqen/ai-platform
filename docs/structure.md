@@ -196,6 +196,7 @@ ai-platform-config/
 │   │   │   ├── rollback.yaml              # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   ├── model-tests/                   # 008
+│   │   │   ├── judge.yaml                 # 008
 │   │   │   ├── premerge.yaml              # 008
 │   │   │   └── workflow.yaml              # 008
 │   │   └── night-shift/                   # 006
@@ -473,6 +474,9 @@ ai-platform-config/
 │   │   ├── compare.py                     # 008
 │   │   ├── compare_test.py                # 008
 │   │   ├── canary.py                      # 008
+│   │   ├── deploy-candidate.sh            # 008
+│   │   ├── evaluate.py                    # 008
+│   │   ├── judge_server.py                # 008
 │   │   ├── premerge.py                    # 008
 │   │   ├── rollback.py                    # 008
 │   │   └── promote.sh                     # 008
@@ -504,6 +508,7 @@ ai-platform-config/
 │   │   ├── infra_apply_test.sh                # 002
 │   │   ├── restore_check_test.sh              # 004
 │   │   ├── fork_secrets_test.py               # 002
+│   │   ├── model_report_test.py               # 008
 │   │   ├── manifests_test.py                  # 002
 │   │   └── fixtures/                          # 002
 │   ├── cluster/                           # 001
