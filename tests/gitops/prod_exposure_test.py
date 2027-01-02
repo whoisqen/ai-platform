@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prod exposure and identity: storage network policy and gateway address (offline, no cluster)."""
+"""Prod exposure and identity: storage policy, gateway address and bootstrap runbook (offline, no cluster)."""
 
 import hashlib
 import pathlib
@@ -93,6 +93,46 @@ class CiliumTest(unittest.TestCase):
         # port 443 is privileged
         self.assertEqual(config["envoy-keep-cap-netbindservice"], "true")
         self.assertEqual(capabilities, base | {"NET_BIND_SERVICE"})
+
+
+class RunbookTest(unittest.TestCase):
+    PATH = REPO / "docs" / "runbooks" / "prod-bootstrap.md"
+
+    def setUp(self):
+        self.assertTrue(self.PATH.is_file(), "docs/runbooks/prod-bootstrap.md is missing")
+        self.text = self.PATH.read_text(encoding="utf-8")
+        self.blocks = re.findall(r"(?ms)^ *```bash\n(.*?)^ *```", self.text)
+        self.commands = "\n".join(self.blocks)
+
+    def test_steps_are_in_dependency_order(self):
+        steps = [
+            "platform/network/cilium/files/gateway-api.sha256",
+            "helm upgrade --install cilium platform/network/cilium",
+            "create secret generic openbao-unseal",
+            "create secret generic acme-dns-token",
+            "ai-platform/gateway-access=true",
+            "helm upgrade --install argocd platform/delivery/argocd",
+            "kubectl apply -f clusters/prod/root.yaml",
+        ]
+        positions = [self.commands.find(step) for step in steps]
+        self.assertNotIn(-1, positions, dict(zip(steps, positions)))
+        self.assertEqual(positions, sorted(positions))
+
+    def test_install_commands_use_prod_values(self):
+        for release in ("cilium", "argocd"):
+            line = next(x for x in self.commands.replace("\\\n", " ").splitlines() if f"--install {release} " in x)
+            chart = re.search(r"--install \S+ (\S+)", line).group(1)
+            self.assertIn(f"-f {chart}/values-prod.yaml", line)
+
+    def test_paths_and_links_exist(self):
+        for path in re.findall(r"(?<![\w/.-])(?:platform|clusters|talos|infra)/[\w./-]*\w", self.commands):
+            self.assertTrue((REPO / path).exists(), path)
+        for link in re.findall(r"\]\((?!https?:|#)([^)#]+)", self.text):
+            self.assertTrue((self.PATH.parent / link).exists(), link)
+
+    def test_blocks_are_valid_shell(self):
+        for block in self.blocks:
+            subprocess.run(["bash", "-n"], input=block, text=True, check=True)
 
 
 if __name__ == "__main__":
