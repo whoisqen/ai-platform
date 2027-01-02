@@ -53,7 +53,7 @@ openbao:
 # The profile must choose: enabled is the opposite of openbao.global.tlsDisable.
 tls:
   enabled:
-  # Referenced Secrets, never created by the chart: tls.crt and tls.key here, ca.crt in namespace postgres.
+  # Secrets the server and the stores read: tls.crt and tls.key here, ca.crt in every store namespace.
   secretName: openbao-tls
   caSecretName: openbao-ca
 

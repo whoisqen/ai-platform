@@ -29,7 +29,6 @@ eso-argocd: &controller
     ai-platform/component: external-secrets
   podSpecExtra:
     enableServiceLinks: false
-  # Limits were not measured and must be checked on a live cluster.
   resources:
     requests: {cpu: 20m, memory: 64Mi}
     limits: {cpu: 200m, memory: 256Mi}

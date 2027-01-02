@@ -2,17 +2,22 @@
 """Secret store wiring of prod: stores, per-namespace policies and roles, controllers and certificates (offline)."""
 
 import hashlib
+import os
 import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+import unittest.mock
 import urllib.request
 
 import yaml
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts" / "ci"))
+import manifests  # noqa: E402
 OPENBAO = REPO / "platform" / "security" / "openbao"
 ESO = REPO / "platform" / "security" / "external-secrets"
 ARCHIVES = {
@@ -64,6 +69,17 @@ SECRETS = {
     ("night-shift", "argo-sso"): "night-shift/argo-sso",
 }
 NAMESPACES = sorted({namespace for namespace, _ in SECRETS})
+# Referenced by prod renders but not delivered from OpenBao.
+NOT_FROM_OPENBAO = {
+    ("openbao", "openbao-unseal"): "unseals OpenBao itself",
+    ("envoy-gateway-system", "ai-gateway-mcp-seed"): "needed by wave 4, before OpenBao",
+    ("envoy-gateway-system", "ai-gateway-file-id-seed"): "needed by wave 4, before OpenBao",
+    ("envoy-gateway-system", "envoy-gateway"): "written by the certgen Job of the chart",
+    ("argocd", "argocd-redis"): "written by the init Job of the chart",
+    ("keda", "kedaorg-certs"): "written by the KEDA operator",
+}
+# Charts whose Secrets prod needs although their Application does not render them with prod values.
+EXTRA_CHARTS = (("platform/delivery/argocd", "argocd"), ("platform/data/backup", "backup"))
 # Namespaces that an earlier sync wave already created.
 EXISTING = {"postgres", "monitoring", "argocd"}
 # Never watched by a controller that reads Secrets.
@@ -129,6 +145,63 @@ class Rendered(unittest.TestCase):
         (self.work / "policy.yaml").write_text(yaml.safe_dump_all(policies), encoding="utf-8")
         (self.work / "resource.yaml").write_text(yaml.safe_dump_all(resources), encoding="utf-8")
         return run(["kyverno", "apply", str(self.work / "policy.yaml"), "--resource", str(self.work / "resource.yaml"), *options])
+
+
+def references(node, found):
+    """Collects the names of the Secrets a manifest cannot start without."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("secretKeyRef", "secretRef") and isinstance(value, dict) and not value.get("optional"):
+                found.add(value["name"])
+            elif key == "secretName" and isinstance(value, str) and not node.get("optional"):
+                found.add(value)
+            elif key == "secret" and isinstance(value, dict) and "name" in value and not value.get("optional"):
+                found.add(value["name"])
+            elif isinstance(value, str):
+                found.update(re.findall(r"\$([a-z0-9][a-z0-9.-]*):[A-Za-z]", value) if key == "oidc.config" else [])
+            references(value, found)
+    elif isinstance(node, list):
+        for item in node:
+            references(item, found)
+
+
+class InventoryTest(unittest.TestCase):
+    """The inventory above covers every Secret that the prod renders require."""
+
+    def test_every_required_secret_is_listed(self):
+        (REPO / ".local").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="secret-inventory-", dir=REPO / ".local") as directory:
+            work = pathlib.Path(directory)
+            cache = REPO / ".local" / "manifests-cache" / "helm"
+            helm = {f"HELM_{name}_HOME": str(cache / name.lower()) for name in ("CACHE", "CONFIG", "DATA")}
+            with unittest.mock.patch.dict(os.environ, helm), unittest.mock.patch.object(manifests, "PROFILES", ("prod",)):
+                checker = manifests.Checker(REPO, work)
+                for top in manifests.COPIED:
+                    shutil.copytree(REPO / top, work / "repo" / top, symlinks=True)
+                checker.check_clusters()
+                for chart, namespace in EXTRA_CHARTS:
+                    values = [REPO / chart / name for name in ("values.yaml", "values-prod.yaml")]
+                    options = [("--values", path.read_text(encoding="utf-8")) for path in values if path.is_file()]
+                    checker.render(chart, "prod", namespace, namespace, options)
+        self.assertEqual(checker.failures, [])
+        required, produced = set(), set()
+        for (_, _, namespace, _), result in checker.renders.items():
+            for doc in filter(None, yaml.safe_load_all(result.stdout)):
+                if doc["kind"] == "CustomResourceDefinition":
+                    continue
+                # A ClusterIssuer reads its Secret in the cluster resource namespace of cert-manager.
+                own = "ingress" if doc["kind"] == "ClusterIssuer" else doc["metadata"].get("namespace", namespace)
+                if doc["kind"] == "Secret":
+                    produced.add((own, doc["metadata"]["name"]))
+                elif doc["kind"] == "Certificate":
+                    produced.add((own, doc["spec"]["secretName"]))
+                else:
+                    found = set()
+                    references(doc, found)
+                    required |= {(own, name) for name in found if name}
+        for expected in (("keycloak", "keycloak-db"), ("argocd", "argocd-oidc"), ("datadog", "datadog-api-key")):
+            self.assertIn(expected, required)
+        self.assertEqual(sorted(required - produced - set(SECRETS) - set(NOT_FROM_OPENBAO)), [])
 
 
 class StoreTest(Rendered):
