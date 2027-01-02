@@ -111,7 +111,7 @@
 - [x] T045 [P] [US6] Build a false-hit test set of similar questions with different correct answers in `tests/quality/sets/semantic-cache.jsonl`, and set the acceptance thresholds
 - [x] T046 [US6] Write tests of exclusions, department separation, TTL, invalidation on reindex and the disabled default in `tests/gateway/semantic_cache_test.py`
 - [ ] T047 [US6] Add the semantic cache, disabled by default, in `apps/gateway/semantic-cache.yaml`, and list the file in `docs/structure.md`
-- [ ] T048 [US6] Invalidate semantic cache entries when the document index is rebuilt, in `apps/gateway/semantic-cache.yaml`
+- [x] T048 [US6] Invalidate semantic cache entries when the document index is rebuilt, in `apps/gateway/semantic-cache.yaml`
 
 ## Dependencies & Execution Order
 
