@@ -493,6 +493,7 @@ test-schedule:
 
 # Downloads the chart from GitHub releases; AIP_LIVE=1 adds KWOK checks on the local cluster.
 test-nodes:
+	python3 -B tests/scaling/nodes_live_test.py
 	tests/scaling/nodes_test.sh
 
 # Needs helm on PATH.
