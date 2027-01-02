@@ -10,6 +10,16 @@ The namespace is not `openbao` on purpose: the job never has the unseal key, and
 
 CronJobs `mongodb-backup`, `-daily` and `-weekly` (007, T006), rendered with `mongodb.enabled` (on in `values-prod.yaml`): `mongodump` of the chat database to `6h/mongodb`, `daily/mongodb` and `weekly/mongodb`, so the retention rules of 004/T022 apply. They need `Secret` `mongodb-backup` with the key `uri` in namespace `backup`. `make test-restore-mongo` (needs Docker) dumps with the rendered script and restores into an empty server.
 
+## Restore check job
+
+`templates/restore.yaml` (004, T023) is a Job for a temporary cluster: it takes the newest `6h/postgres/keycloak-db` dump younger than 12 hours, checks its SHA-256, restores it into a PostgreSQL server inside the pod and runs `restore.query`. It prints `success` and exits 0, or exits non-zero; tool output is discarded because it may quote data. The pod reads with its own read-only key in `Secret` `backup-s3-read` and reaches only DNS and the storage.
+
+```bash
+helm template restore-check platform/data/backup --namespace restore-check \
+  --values platform/data/backup/values.yaml --values platform/data/backup/values-restore.yaml \
+  --show-only templates/restore.yaml
+```
+
 ## Depends on
 
 - `Secret` `backup-s3` in namespace `backup` with `endpoint`, `bucket`, `access-key-id`, `secret-access-key` (S11). The key must be able to write and not delete.

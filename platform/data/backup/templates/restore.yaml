@@ -1,0 +1,144 @@
+{{- if .Values.restore.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restore-check
+  labels:
+    app.kubernetes.io/name: restore-check
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: restore-check
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 26
+        runAsGroup: 26
+        fsGroup: 26
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # the newest copy that is young enough; none is a failure
+        - name: fetch
+          image: {{ .Values.images.upload | quote }}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              source=":s3:$BUCKET/$SOURCE/"
+              file="$(rclone lsf "$source" --include '*.dump' --max-age "$MAX_AGE" | sort | tail -n 1)"
+              [ -n "$file" ]
+              rclone copyto "$source$file" /work/copy.dump
+              rclone cat "$source$file.sha256" | sed 's/ .*/  copy.dump/' > /work/copy.dump.sha256
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: RCLONE_CONFIG, value: /dev/null}
+            - {name: RCLONE_S3_PROVIDER, value: Other}
+            - {name: SOURCE, value: {{ printf "6h/postgres/%s" .Values.restore.database | quote }}}
+            - {name: MAX_AGE, value: {{ .Values.restore.maxAge | quote }}}
+            - name: BUCKET
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.restore.secretName | quote }}, key: bucket}
+            - name: RCLONE_S3_ENDPOINT
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.restore.secretName | quote }}, key: endpoint}
+            - name: RCLONE_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.restore.secretName | quote }}, key: access-key-id}
+            - name: RCLONE_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.restore.secretName | quote }}, key: secret-access-key}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        # a server on a local socket only; tool output may quote data, so only the verdict is printed
+        - name: restore
+          image: {{ .Values.restore.image | quote }}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              cd /work
+              sha256sum --check copy.dump.sha256 >/dev/null 2>&1
+              initdb --pgdata=/work/db --auth=trust >/dev/null 2>&1
+              pg_ctl --pgdata=/work/db --options="-k /tmp -c listen_addresses=''" --log=/tmp/server.log --wait start >/dev/null 2>&1
+              createdb --host=/tmp restore >/dev/null 2>&1
+              pg_restore --host=/tmp --dbname=restore --no-owner --no-privileges --exit-on-error copy.dump >/dev/null 2>&1
+              [ "$(psql --host=/tmp --dbname=restore --tuples-only --no-align --command="$QUERY" 2>/dev/null)" = t ]
+              echo success
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: QUERY, value: {{ .Values.restore.query | quote }}}
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: {{ .Values.restore.scratchSize | quote }}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: restore-check
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: restore-check
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: []
+---
+# A NetworkPolicy cannot name a host, so the storage is opened by its DNS name.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: restore-check-storage
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: restore-check
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: {{ required "s3.fqdn is required" .Values.s3.fqdn | quote }}
+      toPorts:
+        - ports:
+            - {port: {{ .Values.s3.port | toString | quote }}, protocol: TCP}
+{{- end }}
