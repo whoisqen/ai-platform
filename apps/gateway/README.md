@@ -171,7 +171,7 @@ Before enabling: deploy the routers (chart, pinned images, signature policy, ing
 
 ## Check
 
-Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
+Without a cluster: `mise exec -- make test-gateway` (helm, kubeconform, Docker, openssl; pulls the pinned `ai-gateway-cli` and Python images) and `mise exec -- tests/gitops/agent_router_test.sh` (also needs kyverno and PyYAML in `python3`).
 
 ```bash
 curl --cacert .local/local-ca.crt https://chat.localhost:8443/v1/chat/completions \
