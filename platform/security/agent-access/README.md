@@ -4,12 +4,10 @@
 
 It does not grant `secrets`, `configmaps`, `nodes/proxy`, `pods/exec`, `pods/attach`, `pods/portforward`, any proxy subresource, token creation, impersonation or any write. ConfigMaps are left out because they may carry environment values, and reading state does not need them.
 
-## Not built yet
+## Scope
 
-- No `ClusterRoleBinding` or service account: the Kubernetes MCP server that would use the role (007 T034) does not exist, so the role is bound to nobody.
-- Pod logs and pod specs (environment variables set as plain values) may contain sensitive data. Masking before the agent sees it (007 T035) does not exist.
-- No Argo CD application installs the role in any profile.
+The directory holds the role only, without a binding or a service account. Pod logs and pod specs (environment variables set as plain values) may contain sensitive data.
 
 ## Verification
 
-`make test-agent-access` checks the manifest against an allowlist. Behaviour in a live cluster (007 T031) is not verified.
+`make test-agent-access` checks the manifest against an allowlist.

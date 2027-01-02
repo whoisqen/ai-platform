@@ -171,7 +171,7 @@ spec:
         && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostPID.orValue(false)
         && !(has(object.spec.template) ? object.spec.template.spec : object.spec).?hostIPC.orValue(false)
 ---
-# The validator starts this pod with a GPU request as its only resource setting.
+# The validator starts this pod without resource settings.
 apiVersion: policies.kyverno.io/v1
 kind: PolicyException
 metadata:

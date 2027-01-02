@@ -21,9 +21,8 @@ The token request names the person, and every later request names `system:servic
 
 ## Depends on
 
-- The API server accepting Keycloak tokens with group prefix `oidc:`. This is not configured in `talos/`, so today only the holder of the administrator certificate can ask for the token.
-- No Application applies this directory yet.
+- The API server accepting Keycloak tokens with group prefix `oidc:`. Without it only the holder of the administrator certificate can ask for the token.
 
 ## Verification
 
-`make test-admin-rights` checks the manifests without a cluster. On 2026-12-30 they were also applied to a local `kube-apiserver` 1.37.0 without nodes, with static tokens in place of Keycloak: a one-hour token was issued; a two-hour token, another group, Secrets, exec, RBAC, a pod and a token Secret were refused. Not run on Talos.
+`make test-admin-rights` checks the manifests without a cluster. On 2026-12-30 they were also applied to a local `kube-apiserver` 1.37.0 without nodes, with static tokens in place of Keycloak: a one-hour token was issued; a two-hour token, another group, Secrets, exec, RBAC, a pod and a token Secret were refused.

@@ -44,7 +44,7 @@ kyverno:
       enabled: false
     forceFailurePolicyIgnore:
       enabled: false
-    # Only the exceptions of clusters/<profile>/policies.yaml (003 T028); writing to kyverno is admin only.
+    # Exceptions come from clusters/<profile>/policies.yaml and policies/exceptions/ (003 T028); writing to kyverno is admin only.
     policyExceptions:
       enabled: true
       namespace: kyverno

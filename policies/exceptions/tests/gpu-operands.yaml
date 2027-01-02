@@ -68,7 +68,7 @@ spec:
       volumes:
         - {name: pod-gpu-resources, hostPath: {path: /var/lib/kubelet/pod-resources}}
 ---
-# Started by the validator; the GPU request is its only resource setting.
+# Started by the validator without resource settings.
 apiVersion: v1
 kind: Pod
 metadata:

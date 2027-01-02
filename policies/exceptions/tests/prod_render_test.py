@@ -68,7 +68,7 @@ def render_prod(kinds=CHECKED):
     return found
 
 
-def apply(resources, exceptions=True):
+def apply(resources, exceptions=True, without=()):
     """Returns (pass, fail, error, output); kyverno rejects two objects of one name in one run."""
     batches = []
     for resource in resources:
@@ -80,9 +80,9 @@ def apply(resources, exceptions=True):
     totals, output = [0, 0, 0], ""
     with tempfile.TemporaryDirectory() as work:
         merged = pathlib.Path(work, "exceptions.yaml")
-        merged.write_text("\n---\n".join(
-            p.read_text(encoding="utf-8")
-            for p in [ROOT / "clusters" / "prod" / "policies.yaml", *sorted(EXCEPTIONS.glob("*.yaml"))]), encoding="utf-8")
+        files = [ROOT / "clusters" / "prod" / "policies.yaml", *sorted(EXCEPTIONS.glob("*.yaml"))]
+        merged.write_text(yaml.safe_dump_all(
+            d for p in files for d in documents(p) if d["metadata"]["name"] not in without), encoding="utf-8")
         for batch in batches:
             path = pathlib.Path(work, "resources.yaml")
             path.write_text(yaml.safe_dump_all(batch.values()), encoding="utf-8")
@@ -170,13 +170,20 @@ class Admission(unittest.TestCase):
                 self.assertGreater(apply([pod])[1], 0, f"{change}: {pod['metadata']['name']}")
 
     def test_host_paths_stay_bounded(self):
+        # The older, wider CSI exception of the profile is left out: it would hide the bound of the new one.
+        checked = set()
         for document in self.rendered:
             name = document["metadata"]["name"]
             if name not in ("gpu-operator-node-feature-discovery-worker", "csi-mounted-fs-path-plugin"):
                 continue
-            forged = copy.deepcopy(document)
-            forged["spec"]["template"]["spec"]["volumes"].append({"name": "extra", "hostPath": {"path": "/root"}})
-            self.assertGreater(apply([forged])[1], 0, name)
+            template = copy.deepcopy(document["spec"]["template"])
+            template["metadata"].update(name=name + "-abcde", namespace=document["metadata"]["namespace"])
+            pod = {"apiVersion": "v1", "kind": "Pod", **template}
+            self.assertEqual(apply([pod], without=("csi-mounted-fs-path",))[1:3], (0, 0), name)
+            pod["spec"]["volumes"].append({"name": "extra", "hostPath": {"path": "/root"}})
+            self.assertGreater(apply([pod], without=("csi-mounted-fs-path",))[1], 0, name)
+            checked.add(name)
+        self.assertEqual(len(checked), 2)
 
 
 if __name__ == "__main__":

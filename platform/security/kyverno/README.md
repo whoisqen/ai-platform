@@ -1,6 +1,6 @@
 # Kyverno
 
-Перевіряє кожен под під час створення за політиками з `policies/` (002, T020). The only rule installed so far is `policies/gateway/` (application `gateway-admission`). Простір імен і реліз: `kyverno`.
+Перевіряє кожен под під час створення за політиками з `policies/` (002, T020). The application `gateway-admission` installs the rules of `policies/gateway/`. Простір імен і реліз: `kyverno`.
 
 Чарт `kyverno/kyverno` 3.10.0 (Kyverno v1.20.0, як `kyverno` у `mise.toml`), образи з `ghcr.io` за digest, по одній репліці. Типовий реєстр чарта `reg.kyverno.io` не входить до дозволених у `policies/images/public-images.yaml`.
 
