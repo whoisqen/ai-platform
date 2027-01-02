@@ -259,12 +259,15 @@ class ProdMcpTest(Prod, unittest.TestCase):
             {"protocol": "TCP", "port": 5432}]]
         self.assertEqual([t["podSelector"]["matchLabels"]["app.kubernetes.io/name"] for t in rule["from"]],
                          ["mcp-audit", "mcp-audit-migrate", "mcp-audit-archive"])
-        self.assertEqual(find(self.docs, "NetworkPolicy", "mcp-audit-database")["spec"]["ingress"], [])
+        self.assertEqual(find(self.docs, "NetworkPolicy", "mcp-audit")["spec"]["ingress"], [])
 
     def test_infra_reaches_the_api_server_and_has_no_caller(self):
-        spec = find(self.docs, "NetworkPolicy", "mcp-infra-api")["spec"]
-        self.assertEqual(spec["ingress"], [])
-        self.assertIn({"ports": [{"protocol": "TCP", "port": 6443}]}, spec["egress"])
+        self.assertEqual(find(self.docs, "NetworkPolicy", "mcp-infra")["spec"]["ingress"], [])
+        # DNS and the issuer come from the reviewed rules, so these add only what a deployment needs.
+        added = find(self.docs, "NetworkPolicy", "mcp-infra-api")["spec"]
+        self.assertEqual((added["policyTypes"], added["egress"]), (["Egress"], [{"ports": [{"protocol": "TCP", "port": 6443}]}]))
+        (rule,) = find(self.docs, "NetworkPolicy", "mcp-audit-database")["spec"]["egress"]
+        self.assertEqual(rule["ports"], [{"protocol": "TCP", "port": 5432}])
 
 
 class ProfileTest(unittest.TestCase):

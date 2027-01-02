@@ -180,17 +180,37 @@ spec:
     # The API server port is not restricted by address: Cilium cannot select nodes with ipBlock.
     - ports:
         - {protocol: TCP, port: 6443}
-{{- range $client := list "mcp-audit" "mcp-audit-migrate" }}
 ---
-# No ingress: the relay runs next to the agent, outside the cluster, and has no route yet.
+# Added to the reviewed rules of the collector (../../network-policy.yaml).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ ternary "mcp-audit-database" $client (eq $client "mcp-audit") }}
+  name: mcp-audit-database
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: {{ $client }}
+      app.kubernetes.io/name: mcp-audit
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $db.namespace }}
+          podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ $db.name }}
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+# No ingress: the Job only connects to the database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-audit-migrate
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-audit-migrate
   policyTypes: [Ingress, Egress]
   ingress: []
   egress:
@@ -204,18 +224,6 @@ spec:
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
-    {{- if eq $client "mcp-audit" }}
-    # Signing keys for the token check.
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: keycloak
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: keycloak
-      ports:
-        - {protocol: TCP, port: 8080}
-    {{- end }}
     - to:
         - namespaceSelector:
             matchLabels:
@@ -225,7 +233,6 @@ spec:
               cnpg.io/cluster: {{ $db.name }}
       ports:
         - {protocol: TCP, port: 5432}
-{{- end }}
 {{- if .Values.externalSecrets.enabled }}
 {{- range $login := list (dict "secret" $db.name "user" "audit_owner") (dict "secret" (printf "%s-writer" $db.name) "user" "audit_collector") (dict "secret" (printf "%s-archiver" $db.name) "user" "audit_archive") }}
 ---

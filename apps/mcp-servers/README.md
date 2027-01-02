@@ -221,5 +221,6 @@ Smoke-тест для кожної програми перевіряє кори�
 `chart/values-prod.yaml` runs `search`, `calc`, `graph` and `infra` from an image pinned by digest; `actions` is left out because it has only imitations. `search` and `calc` accept tokens of the client `chat`, `graph` and `infra` of `agent-api`. Embedding and reranker models and addresses are invented values, and traffic to them stays closed until `egress.cidrs` is set.
 
 - `ExternalSecret` `search` reads `mcp/search` (`qdrant-api-key`, the read-only key), `graph` reads `neo4j/neo4j-auth`.
+- In prod the chart also opens the API server to `mcp-infra` and the database to the collector and its Job.
 - `mcp-infra` has its own ServiceAccount, bound to the ClusterRole `agent-read`, and a one-hour token. Its configuration names the environment `prod` with the Kubernetes API only.
 - With `audit.enabled` the chart adds the collector `mcp-audit`, the database `audit-db` in `postgres` and the Job `mcp-audit-migrate`. The operator creates `audit_writer`, `audit_archiver` and the logins `audit_collector` and `audit_archive`; the Job runs as the owner `audit_owner`. Their passwords are read from `postgres/audit-db`, `postgres/audit-db-writer` and `postgres/audit-db-archiver` (`username` as the role, `password`). The collector admits no traffic; `relaySubject` is an invented value.

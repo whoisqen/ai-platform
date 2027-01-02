@@ -1,5 +1,5 @@
 # The published image of main.
-image: ghcr.io/whoisqen/ai-platform/mcp-servers@sha256:94311c472b24aea9e8bdcad932dd4fb0ff8e7bf23978a59f2b3b88898a3c53b1
+image: ghcr.io/whoisqen/ai-platform/mcp-servers@sha256:36a2a47bbe0cb8152741c297e98f86c70b5201ccff5fd3834f2d217d7c719177
 
 servers: [search, calc, graph, infra]
 

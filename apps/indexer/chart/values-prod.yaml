@@ -1,6 +1,6 @@
 # The published image of main; demo documents and the CPU embedding server are local only.
 images:
-  indexer: ghcr.io/whoisqen/ai-platform/indexer@sha256:4c57487dfbcf302b9de3075847d8b2b19f52d13f6d5861027ff97e2edaf28d3e
+  indexer: ghcr.io/whoisqen/ai-platform/indexer@sha256:8ae0eea076713350e43d770aa4465e3a79151040cf0bae19d44cb61671bf1ad9
   demoData: ""
   embeddings: ""
 
