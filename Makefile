@@ -285,6 +285,14 @@ test-drift:
 	python3 -B tests/gitops/drift_live_test.py
 	AIP_LIVE= PATH="$(CURDIR)/$(DRIFT_VENV)/bin:$$PATH" tests/gitops/drift_test.sh
 
+EXPOSURE_VENV := .local/venv-exposure
+
+# Prod exposure and identity renders; downloads pinned charts, needs helm, no cluster.
+test-exposure:
+	python3 -m venv $(EXPOSURE_VENV)
+	$(EXPOSURE_VENV)/bin/pip install -q --require-hashes -r scripts/ci/requirements.txt
+	$(EXPOSURE_VENV)/bin/python -B tests/gitops/prod_exposure_test.py
+
 # Offline: the backup scripts against a directory in place of S3; needs gpg.
 test-netbird-backup:
 	bash tests/backup/netbird_backup_test.sh

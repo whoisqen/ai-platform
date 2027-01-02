@@ -19,7 +19,6 @@ talosctl get volumestatus x-weights   # очікується ready
 ```bash
 helm dependency build platform/data/storage/prod
 helm upgrade --install storage platform/data/storage/prod --namespace storage
-kubectl apply -f platform/data/storage/prod/network-policy.yaml
 ```
 
 Простір імен `storage` із дозволом на privileged створює сам чарт (`templates/namespace.yaml`), як його застосовує Argo CD. Для ручного `helm` простір імен треба створити заздалегідь і позначити для Helm:

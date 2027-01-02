@@ -201,6 +201,12 @@ paths = [
     "**",
 ]
 
+[targets.test-exposure]
+shard = 2
+paths = [
+    "**",
+]
+
 [targets.test-fake-gpu]
 shard = 3
 paths = [
