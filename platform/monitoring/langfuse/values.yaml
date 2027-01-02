@@ -1,0 +1,133 @@
+# Traces and uploaded objects live this long (004 T009).
+retention:
+  days: 30
+  # Every run restores the TTL after a migration has recreated a table.
+  schedule: "17 * * * *"
+  image: docker.io/curlimages/curl:8.21.0@sha256:7c12af72ceb38b7432ab85e1a265cff6ae58e06f95539d539b654f2cfa64bb13
+  # Limits were not measured and must be checked on a live cluster.
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {cpu: 100m, memory: 64Mi}
+  # Secret created outside Git with keys access-key-id and secret-access-key; it may create the bucket and set its rules.
+  s3SecretName: langfuse-s3-lifecycle
+
+# One server without Keeper; the upstream chart would need an alpha operator with cluster rights.
+clickhouseServer:
+  image: docker.io/clickhouse/clickhouse-server:26.8.36.3@sha256:d426d2f612e1e189c90f9a3f8dcd85a03c6851273833817a296bb327e63aa7a7
+  size: 50Gi
+  # Limits were not measured and must be checked on a live cluster.
+  resources:
+    requests: {cpu: 500m, memory: 2Gi}
+    limits: {cpu: "2", memory: 4Gi}
+
+database:
+  # The CloudNativePG operator watches this namespace only.
+  namespace: postgres
+  name: langfuse-db
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie@sha256:2c01920338218c98ca3187ab7a7af35e2398dce8cfda934c37defffbb602843c
+  size: 10Gi
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+
+# Storage addresses differ per profile; the chart does not render without an endpoint.
+s3Network:
+  cidrs: []
+  port: 443
+
+# All values below belong to the langfuse dependency.
+langfuse:
+  fullnameOverride: langfuse
+  langfuse:
+    nextauth:
+      url: http://langfuse-web.langfuse.svc.cluster.local:3000
+      secret:
+        secretKeyRef: {name: langfuse-core, key: nextauth-secret}
+    # Secrets are created outside Git; generating them at render time would change them on every sync.
+    salt:
+      secretKeyRef: {name: langfuse-core, key: salt}
+    encryptionKey:
+      secretKeyRef: {name: langfuse-core, key: encryption-key}
+    features:
+      telemetryEnabled: false
+      signUpDisabled: true
+    additionalEnv:
+      - {name: NEXT_TELEMETRY_DISABLED, value: "1"}
+    image:
+      pullPolicy: IfNotPresent
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+      runAsGroup: 1001
+      seccompProfile: {type: RuntimeDefault}
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+    web:
+      image:
+        registry: docker.io
+        tag: 4.106.0@sha256:f5d2dcdb0aed496dd70d8fc38838e14742507de3ad3b8c0b9e136a91048e8a39
+      # Limits were not measured and must be checked on a live cluster.
+      resources:
+        requests: {cpu: 250m, memory: 1Gi}
+        limits: {cpu: "2", memory: 2Gi}
+    worker:
+      image:
+        registry: docker.io
+        tag: 4.106.0@sha256:af46f20f5961e8c56c77e2bf937f7f9134e39dbe65ac74a123e59bbe2b29c576
+      resources:
+        requests: {cpu: 250m, memory: 1Gi}
+        limits: {cpu: "2", memory: 2Gi}
+
+  postgresql:
+    deploy: false
+    host: langfuse-db-rw.postgres.svc
+    auth:
+      username: langfuse
+      database: langfuse
+      # Same password as the basic-auth Secret of the database in the postgres namespace.
+      existingSecret: langfuse-db
+      secretKeys:
+        userPasswordKey: password
+
+  clickhouse:
+    deploy: false
+    host: langfuse-clickhouse
+    cluster:
+      enabled: false
+    auth:
+      username: default
+      # The migrations put the password into a URL, so it must be URL-safe.
+      existingSecret: langfuse-clickhouse
+      existingSecretKey: password
+
+  redis:
+    auth:
+      # The password goes into a connection string, so it must be URL-safe.
+      existingSecret: langfuse-redis
+      existingSecretPasswordKey: default
+      usersExistingSecret: langfuse-redis
+    image:
+      tag: 8.1.13@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+    initResources:
+      requests: {cpu: 10m, memory: 16Mi}
+      limits: {cpu: 100m, memory: 64Mi}
+
+  s3:
+    deploy: false
+    bucket: langfuse
+    region: us-east-1
+    endpoint: ""
+    forcePathStyle: true
+    # A number would be rendered as 1e+09.
+    mediaUpload:
+      maxContentLength: "1000000000"
+    # Secret created outside Git: read, write and delete in this bucket only.
+    accessKeyId:
+      secretKeyRef: {name: langfuse-s3, key: access-key-id}
+    secretAccessKey:
+      secretKeyRef: {name: langfuse-s3, key: secret-access-key}

@@ -1,0 +1,78 @@
+{{- if not .Values.langfuse.s3.endpoint }}
+{{- fail "langfuse.s3.endpoint must be set by the profile; without it data would go to AWS" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: langfuse-retention
+data: {{- (.Files.Glob "files/*.sh").AsConfig | nindent 2 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: langfuse-retention
+spec:
+  schedule: {{ .Values.retention.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: langfuse-retention
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 101
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: clickhouse-ttl
+              image: {{ .Values.retention.image }}
+              command: [sh, /scripts/clickhouse-ttl.sh]
+              securityContext: &hardened
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              env:
+                - {name: RETENTION_DAYS, value: "{{ .Values.retention.days }}"}
+                - {name: CLICKHOUSE_URL, value: "http://{{ .Values.langfuse.clickhouse.host }}:8123"}
+                - {name: CLICKHOUSE_USER, value: {{ .Values.langfuse.clickhouse.auth.username | quote }}}
+                - {name: CLICKHOUSE_DB, value: default}
+                - name: CLICKHOUSE_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.langfuse.clickhouse.auth.existingSecret }}
+                      key: {{ .Values.langfuse.clickhouse.auth.existingSecretKey }}
+              resources: {{- toYaml .Values.retention.resources | nindent 16 }}
+              volumeMounts:
+                - {name: scripts, mountPath: /scripts, readOnly: true}
+            - name: s3-lifecycle
+              image: {{ .Values.retention.image }}
+              command: [sh, /scripts/s3-lifecycle.sh]
+              securityContext: *hardened
+              env:
+                - {name: RETENTION_DAYS, value: "{{ .Values.retention.days }}"}
+                - {name: S3_ENDPOINT, value: {{ .Values.langfuse.s3.endpoint | quote }}}
+                - {name: S3_BUCKET, value: {{ .Values.langfuse.s3.bucket | quote }}}
+                - {name: S3_REGION, value: {{ .Values.langfuse.s3.region | quote }}}
+                - name: S3_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: {name: {{ .Values.retention.s3SecretName }}, key: access-key-id}
+                - name: S3_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef: {name: {{ .Values.retention.s3SecretName }}, key: secret-access-key}
+              resources: {{- toYaml .Values.retention.resources | nindent 16 }}
+              volumeMounts:
+                - {name: scripts, mountPath: /scripts, readOnly: true}
+          volumes:
+            - name: scripts
+              configMap: {name: langfuse-retention}

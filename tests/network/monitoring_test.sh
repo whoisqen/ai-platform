@@ -33,6 +33,15 @@ PODS = {
     "keda": pod("keda", app="keda-operator"),
     "simulator": {"ns": "models", "labels": {"app.kubernetes.io/instance": "local-simulator"}},
     "dns": pod("kube-system", **{"k8s-app": "kube-dns"}),
+    "langfuse-web": named("langfuse", "langfuse", app="web"),
+    "langfuse-worker": named("langfuse", "langfuse", app="worker"),
+    "langfuse-clickhouse": named("langfuse", "langfuse-clickhouse"),
+    "langfuse-redis": named("langfuse", "redis"),
+    "langfuse-retention": named("langfuse", "langfuse-retention"),
+    "langfuse-db": pod("postgres", **{"cnpg.io/cluster": "langfuse-db"}),
+    "models-envoy": pod("envoy-gateway-system", **{"gateway.envoyproxy.io/owning-gateway-name": "models"}),
+    "librechat": named("librechat", "librechat"),
+    "langfuse-stranger": named("langfuse", "stranger"),
     "stranger": named("monitoring", "stranger"),
     "outsider": named("default", "prometheus"),
     # An address outside the cluster: only ipBlock rules and rules without "to" reach it.
@@ -49,6 +58,13 @@ ALLOWED = [
     ("loki", "loki", 9095),
     ("prometheus", "loki", 3100),
     *[(name, "dns", 53) for name in ("prometheus", "grafana", "loki", "alertmanager")],
+    ("models-envoy", "langfuse-web", 3000),
+    ("librechat", "langfuse-web", 3000),
+    *[(name, "langfuse-clickhouse", port) for name in ("langfuse-web", "langfuse-worker") for port in (8123, 9000)],
+    *[(name, "langfuse-redis", 6379) for name in ("langfuse-web", "langfuse-worker")],
+    *[(name, "langfuse-db", 5432) for name in ("langfuse-web", "langfuse-worker")],
+    ("langfuse-retention", "langfuse-clickhouse", 8123),
+    *[(name, "dns", 53) for name in ("langfuse-web", "langfuse-worker", "langfuse-retention")],
 ]
 
 FORBIDDEN = [
@@ -68,6 +84,15 @@ FORBIDDEN = [
     ("prometheus", "loki", 9095),
     # Alertmanager is left out: templates/receivers-network.yaml opens public 443 for its receivers.
     *[(name, "internet", 443) for name in ("prometheus", "grafana", "loki", "kube-state-metrics")],
+    *[(name, "langfuse-web", 3000) for name in ("outsider", "stranger", "langfuse-stranger")],
+    *[("langfuse-stranger", name, port) for name, port in
+      (("langfuse-clickhouse", 8123), ("langfuse-redis", 6379), ("langfuse-db", 5432))],
+    ("langfuse-retention", "langfuse-redis", 6379),
+    ("langfuse-retention", "langfuse-db", 5432),
+    ("langfuse-clickhouse", "langfuse-web", 3000),
+    # The storage address of a profile is added by the chart template, which is not evaluated here.
+    *[(name, "internet", 443) for name in
+      ("langfuse-web", "langfuse-worker", "langfuse-clickhouse", "langfuse-redis", "langfuse-retention")],
 ]
 
 # KEDA queries Prometheus, so its own policy decides that direction too.
