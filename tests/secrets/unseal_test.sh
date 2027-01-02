@@ -298,6 +298,15 @@ for want in external-secrets-postgres secrets-writer openbao-writer openbao-admi
 done
 echo "PASS: unseal key, chart and manifests"
 
+# Prod consumers: stores, policies, roles, controllers and certificates.
+python=python3
+if ! "$python" -c 'import yaml' 2>/dev/null; then
+  python3 -m venv "$work/venv"
+  "$work/venv/bin/pip" install --quiet -r observability/alerts/tests/requirements.txt || fail "cannot install PyYAML"
+  python=$work/venv/bin/python
+fi
+"$python" -B tests/gitops/secret_store_test.py || fail "secret store wiring of prod"
+
 # --- throwaway container with the rendered configuration ---
 if [[ ${AIP_CONTAINER:-} == 1 ]]; then
   run=$work/run
@@ -482,6 +491,43 @@ HCL
     fail "the TLS listener answers plain HTTP"
   fi
   echo "PASS: TLS listener"
+
+  # Self-init of prod with its consumers, on an empty volume and the local listener.
+  docker rm -f "$container" >/dev/null
+  docker volume rm "$volume" >/dev/null
+  docker volume create --label aip.test=openbao "$volume" >/dev/null
+  docker run --rm --user 0 --network none -v "$volume:/openbao/data" --entrypoint chown "$image" "100:$(id -g)" /openbao/data
+  chmod -R u=rwX "$run/extra"
+  block "$work/prod.yaml" bootstrap.hcl >"$run/extra/bootstrap.hcl"
+  cp "$work/listener.hcl" "$run/extra/listener.hcl"
+  sed -i 's/"external-secrets-postgres"\]$/"external-secrets-keycloak"]/' "$run/extra/test-logins.hcl"
+  chmod -R u=rwX,g=rX,o= "$run"
+  docker run -d --name "$container" --label aip.test=openbao --network none --memory 512m \
+    --add-host openbao-0.openbao-internal:127.0.0.1 --user "100:$(id -g)" \
+    --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp \
+    -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_API_ADDR=http://127.0.0.1:8200 -e BAO_CLUSTER_ADDR=https://openbao-0.openbao-internal:8201 \
+    -e SKIP_CHOWN=true -e SKIP_SETCAP=true -e TEST_READER_LOGIN -e TEST_WRITER_LOGIN -e TEST_ADMIN_LOGIN \
+    -v "$volume:/openbao/data" -v "$run/config:/openbao/config:ro" -v "$run/extra:/openbao/extra:ro" \
+    -v "$run/unseal:/openbao/unseal:ro" -v "$run/sa:/var/run/secrets/kubernetes.io/serviceaccount:ro" \
+    "$image" bao server -config=/openbao/config -config=/openbao/extra >/dev/null
+  wait_unsealed
+  writer_token=$(login writer "$TEST_WRITER_LOGIN")
+  for secret in keycloak/keycloak-admin postgres/keycloak-db postgres/backup-s3; do
+    printf '%s' "$(random)" | as "$writer_token" kv put -mount=secret "$secret" password=- >/dev/null ||
+      fail "the writer cannot create $secret"
+  done
+  reader_token=$(login reader "$TEST_READER_LOGIN")
+  for secret in keycloak/keycloak-admin postgres/keycloak-db; do
+    as "$reader_token" kv get -mount=secret "$secret" >/dev/null || fail "keycloak cannot read $secret"
+  done
+  denied "$reader_token" "reading the backup key by keycloak" kv get -mount=secret postgres/backup-s3
+  denied "$writer_token" "reading a consumer value by the writer" kv get -mount=secret keycloak/keycloak-admin
+  admin_token=$(login admin "$TEST_ADMIN_LOGIN")
+  for namespace in argocd backup datadog keycloak langfuse librechat model-release model-tests monitoring neo4j night-shift qdrant; do
+    as "$admin_token" read "auth/kubernetes/role/external-secrets-$namespace" >/dev/null || fail "no role of $namespace"
+    as "$admin_token" read "sys/policies/acl/external-secrets-$namespace" >/dev/null || fail "no policy of $namespace"
+  done
+  echo "PASS: consumer policies and roles of prod"
 fi
 
 # --- live cluster: needs installed OpenBao, External Secrets and the example ---

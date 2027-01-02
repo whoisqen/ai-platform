@@ -1,0 +1,86 @@
+# One External Secrets controller per consumer namespace: none of them can read Secrets of another.
+eso-argocd: &controller
+  enabled: true
+  fullnameOverride: eso-argocd
+  scopedNamespace: argocd
+  scopedRBAC: true
+  installCRDs: false
+  processClusterStore: false
+  processClusterExternalSecret: false
+  processClusterPushSecret: false
+  processPushSecret: false
+  processClusterGenerator: false
+  webhook:
+    create: false
+  certController:
+    create: false
+  rbac:
+    serviceAccountTokenCreate: false
+    aggregateToView: false
+    aggregateToEdit: false
+    aggregateToAdmin: false
+    servicebindings:
+      create: false
+    leaderElection:
+      create: false
+  image:
+    tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
+  podLabels:
+    ai-platform/component: external-secrets
+  podSpecExtra:
+    enableServiceLinks: false
+  # Limits were not measured and must be checked on a live cluster.
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 200m, memory: 256Mi}
+eso-backup:
+  <<: *controller
+  fullnameOverride: eso-backup
+  scopedNamespace: backup
+eso-datadog:
+  <<: *controller
+  fullnameOverride: eso-datadog
+  scopedNamespace: datadog
+eso-keycloak:
+  <<: *controller
+  fullnameOverride: eso-keycloak
+  scopedNamespace: keycloak
+eso-langfuse:
+  <<: *controller
+  fullnameOverride: eso-langfuse
+  scopedNamespace: langfuse
+eso-librechat:
+  <<: *controller
+  fullnameOverride: eso-librechat
+  scopedNamespace: librechat
+eso-model-release:
+  <<: *controller
+  fullnameOverride: eso-model-release
+  scopedNamespace: model-release
+eso-model-tests:
+  <<: *controller
+  fullnameOverride: eso-model-tests
+  scopedNamespace: model-tests
+eso-monitoring:
+  <<: *controller
+  fullnameOverride: eso-monitoring
+  scopedNamespace: monitoring
+eso-neo4j:
+  <<: *controller
+  fullnameOverride: eso-neo4j
+  scopedNamespace: neo4j
+eso-night-shift:
+  <<: *controller
+  fullnameOverride: eso-night-shift
+  scopedNamespace: night-shift
+eso-qdrant:
+  <<: *controller
+  fullnameOverride: eso-qdrant
+  scopedNamespace: qdrant
+
+createNamespaces: [backup, datadog, keycloak, langfuse, librechat, model-release, model-tests, neo4j, night-shift, qdrant]
+
+# Replaces the list of values.yaml: namespaces with long-running consumers; argocd reads its Secret live.
+reloader:
+  reloader:
+    namespaces: [postgres, datadog, keycloak, langfuse, librechat, monitoring, neo4j, night-shift, qdrant]

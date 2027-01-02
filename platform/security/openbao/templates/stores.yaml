@@ -1,0 +1,30 @@
+{{- if .Values.stores.enabled }}
+{{- range $namespace := concat (list "postgres") (keys .Values.consumers | sortAlpha) }}
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: openbao
+  namespace: {{ $namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  provider:
+    vault:
+      server: https://openbao.openbao.svc:8200
+      caProvider:
+        type: Secret
+        name: {{ $.Values.tls.caSecretName }}
+        key: ca.crt
+      path: secret
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: external-secrets-{{ $namespace }}
+          serviceAccountRef:
+            name: external-secrets-openbao
+            audiences: [openbao]
+{{- end }}
+{{- end }}

@@ -1,16 +1,26 @@
-# Identity used by SecretStore to log in to OpenBao; the OpenBao role is described by 003/T006.
+{{- $controllers := list (dict "namespace" (index .Values "external-secrets" "scopedNamespace") "account" "external-secrets") }}
+{{- range $name, $value := .Values }}
+{{- if and (hasPrefix "eso-" $name) $value.enabled }}
+{{- $controllers = append $controllers (dict "namespace" $value.scopedNamespace "account" $value.fullnameOverride) }}
+{{- end }}
+{{- end }}
+{{- range $index, $controller := $controllers }}
+{{- if $index }}
+---
+{{- end }}
+# Identity used by SecretStore to log in to OpenBao; the role is in platform/security/openbao.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: external-secrets-openbao
-  namespace: {{ index .Values "external-secrets" "scopedNamespace" }}
+  namespace: {{ $controller.namespace }}
 automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: external-secrets-openbao-token
-  namespace: {{ index .Values "external-secrets" "scopedNamespace" }}
+  namespace: {{ $controller.namespace }}
 rules:
   - apiGroups: [""]
     resources: [serviceaccounts/token]
@@ -21,15 +31,16 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: external-secrets-openbao-token
-  namespace: {{ index .Values "external-secrets" "scopedNamespace" }}
+  namespace: {{ $controller.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: external-secrets-openbao-token
 subjects:
   - kind: ServiceAccount
-    name: external-secrets
-    namespace: {{ .Release.Namespace }}
+    name: {{ $controller.account }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
 {{- range $namespace := append .Values.reloader.reloader.namespaces .Release.Namespace | uniq }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1

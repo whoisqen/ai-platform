@@ -104,6 +104,14 @@ bootstrap:
     path "secret/metadata/postgres/*" {
       capabilities = ["read", "list"]
     }
+    {{- range $namespace, $consumer := .Values.consumers }}
+    path "secret/data/{{ $namespace }}/*" {
+      capabilities = ["create", "update"]
+    }
+    path "secret/metadata/{{ $namespace }}/*" {
+      capabilities = ["read", "list"]
+    }
+    {{- end }}
     EOT
         }
       }
@@ -216,6 +224,18 @@ bootstrap:
         }
       }
     }
+
+# Namespaces besides postgres that read secrets: each reads secret/<namespace>/* and the exact paths in reads.
+consumers: {}
+
+# SecretStore openbao in postgres and in every consumer namespace; needs TLS and the External Secrets CRDs.
+stores:
+  enabled: false
+
+# Internal CA and server certificate from cert-manager; the CA key stays in its cluster resource namespace.
+certificates:
+  enabled: false
+  clusterResourceNamespace: ingress
 
 # One example SecretStore and ExternalSecret; needs External Secrets CRDs and namespace postgres.
 example:

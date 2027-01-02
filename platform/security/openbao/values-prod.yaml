@@ -1,4 +1,4 @@
-# TLS from Secret openbao-tls (tls.crt, tls.key, ca.crt), created outside Git.
+# TLS from Secret openbao-tls (tls.crt, tls.key, ca.crt), issued by cert-manager (templates/certificates.yaml).
 # No OpenBao seal supports Nebius KMS: the key is a file from Secret openbao-unseal, created outside Git.
 openbao:
   server:
@@ -16,3 +16,27 @@ seal:
       current_key_id = "prod-1"
       current_key = "file:///openbao/unseal/unseal.key"
     }
+
+certificates:
+  enabled: true
+
+stores:
+  enabled: true
+
+# Shared values are entered once under postgres/ and read by exact path (docs/secrets.md).
+consumers:
+  argocd: {}
+  backup:
+    reads: [postgres/backup-s3]
+  datadog: {}
+  keycloak:
+    reads: [postgres/keycloak-db]
+  langfuse:
+    reads: [postgres/langfuse-db]
+  librechat: {}
+  model-release: {}
+  model-tests: {}
+  monitoring: {}
+  neo4j: {}
+  night-shift: {}
+  qdrant: {}

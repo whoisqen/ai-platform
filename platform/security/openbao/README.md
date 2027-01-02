@@ -6,6 +6,7 @@ The secret store of the platform with automatic unseal (003, T006). Chart `openb
 
 - Secret `openbao-unseal` with the unseal key: created by `scripts/local/keys.sh apply`, the chart does not contain it.
 - A StorageClass for the volume, the Kubernetes API server and cluster DNS.
+- In `prod`: the CRDs and controllers of cert-manager and External Secrets, and the consumer namespaces ([external-secrets](../external-secrets/README.md)).
 - For the example: the External Secrets CRDs and namespace `postgres` ([external-secrets](../external-secrets/README.md)).
 
 `make local` does not install OpenBao, and `clusters/<profile>/apps/openbao.yaml` is not added yet.
@@ -28,9 +29,16 @@ The example `SecretStore` and `ExternalSecret` for `secret/postgres/example` is 
 Every profile must choose: `tls.enabled` and the opposite value in `openbao.global.tlsDisable`. Without both the chart does not render.
 
 - `local`, `local-lite`, `ci` (`values-local.yaml`): TLS off, tokens and values travel in plain HTTP inside the cluster.
-- `prod` (`values-prod.yaml`): TLS on. The platform has no certificate issuer, so the chart only references Secrets created outside Git:
-  - `openbao/openbao-tls` with `tls.crt`, `tls.key`, `ca.crt`; the certificate needs the names `openbao.openbao.svc`, `openbao-0.openbao-internal` and the address `127.0.0.1`;
-  - `postgres/openbao-ca` with `ca.crt`, used by the `SecretStore`.
+- `prod` (`values-prod.yaml`): TLS on, certificates from cert-manager ([ingress](../../network/ingress/README.md), which must be installed first).
+
+`templates/certificates.yaml` creates the internal CA: ClusterIssuer `openbao-selfsigned` signs Certificate `openbao-internal-ca` in `ingress` (the cluster resource namespace of cert-manager), and ClusterIssuer `openbao-ca` issues from it:
+
+- `openbao/openbao-tls` with the names `openbao.openbao.svc`, `openbao-0.openbao-internal` and the address `127.0.0.1`;
+- `Secret` `openbao-ca` in every namespace with a `SecretStore` and in `backup`; readers use its `ca.crt`, and its own certificate allows client authentication only.
+
+A `ValidatingAdmissionPolicy` lets only namespace `openbao` request anything but a client certificate from `openbao-ca`. Whoever can read Secrets in `ingress`, or create issuers or certificates in `openbao`, can still pose as the server.
+
+OpenBao does not notice a renewed certificate by itself. The server certificate is renewed 90 days before it ends: restart the pod in that window (`kubectl -n openbao delete pod openbao-0`).
 
 The `manifests` check (`scripts/ci/manifests.py`) renders `local-lite` and `ci` with `values-local.yaml`.
 
@@ -129,7 +137,11 @@ printf '%s\n%s' "$token" "$value" | kubectl -n openbao exec -i openbao-0 -- \
 unset token value
 ```
 
-A new consumer needs its own policy and role in `values.yaml`; on existing storage the administrator adds them too. The admin login cannot enable a new auth method or mount (for example for Keycloak) directly: it takes an additional policy and role that grant `sys/auth/*` or `sys/mounts/*`, visible in the audit log, or new storage.
+## Consumers in prod
+
+`consumers` in `values-prod.yaml` gives every namespace a policy and a role `external-secrets-<namespace>` bound to ServiceAccount `external-secrets-openbao` of that namespace (token 10 min, at most 1 h): `read` on `secret/data/<namespace>/*`, plus the exact paths listed in `reads`. The same list widens `secrets-writer` (`create`, `update`, no reading of values) and creates one `SecretStore` `openbao` per namespace, `postgres` included. The paths and property names are in [secrets.md](../../../docs/secrets.md#openbao-paths).
+
+A new consumer is an entry in `consumers`, a controller in [external-secrets](../external-secrets/README.md) and a row in `secrets.md`; on existing storage the administrator adds the policy and role too. The admin login cannot enable a new auth method or mount (for example for Keycloak) directly: it takes an additional policy and role that grant `sys/auth/*` or `sys/mounts/*`, visible in the audit log, or new storage.
 
 ## Audit
 

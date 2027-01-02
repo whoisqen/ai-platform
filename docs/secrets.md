@@ -38,7 +38,7 @@
 | R6 | OpenBao unseal key in prod: 32 bytes in a file (`seal "static"`), because OpenBao has no seal for Nebius KMS. Needed before OpenBao | Administrator; a person, by hand | `Secret` `openbao-unseal` (node disks are encrypted) and a copy in the root key store. The key and the OpenBao backup are held by two different people | Once a year or after an incident: [rotation](../platform/security/openbao/README.md). Keep the old key while snapshots made with it exist (14 days) | Create the `Secret` from the copy of the key. Without the key the OpenBao backup is useless | Code: [values-prod.yaml](../platform/security/openbao/values-prod.yaml), 003/T007; not applied to prod |
 | R7 | Recovery-ключі й root-токен OpenBao | Не зберігаються: self-init відкликає root-токен; змінами ролей і політик займається вхід `openbao-admin` (токен на 10 хвилин) | Немає | Немає | Немає | 003/T006; перевірено в контейнері, не в кластері |
 | R8 | OpenBao credentials for KMS | Not needed: prod does not use KMS (R6) | None | None | None | 003/T007 |
-| R9 | TLS-сертифікат і приватний ключ OpenBao у prod (`Secret` `openbao-tls`, CA `openbao-ca`). До OpenBao | Адміністратор; спосіб випуску не визначений | Kubernetes `Secret` | До закінчення строку дії, не рідше ніж раз на рік | Не визначено | Очікується: видавця сертифікатів на платформі ще немає |
+| R9 | TLS certificate and key of OpenBao in prod (`Secret` `openbao-tls`) and the internal CA (`openbao-internal-ca` in `ingress`; `ca.crt` reaches readers as `openbao-ca`). Needed before OpenBao | cert-manager ([certificates](../platform/security/openbao/templates/certificates.yaml)) | Kubernetes `Secret` | Server certificate 1 year, renewed 90 days before the end; restart OpenBao to load it. CA 10 years, renewal keeps the key | cert-manager issues them again; a lost CA means new certificates everywhere | Code: [openbao](../platform/security/openbao/README.md) |
 
 ### Похідні від ключів кластера
 
@@ -49,7 +49,7 @@
 
 ## Секрети сервісів і зовнішніх систем
 
-За [003](../specs/003-identity-security/spec.md) сервіси отримують секрети з OpenBao через External Secrets: нове значення доходить до сервісу за 5 хвилин. Шляхи в OpenBao ще не визначені. OpenBao і External Secrets ще не розгорнуті. Відновлення всіх значень в OpenBao: копія OpenBao (зберігається 14 днів, [004](../specs/004-observability-backup/spec.md), FR-006, 004/T021) плюс R6.
+За [003](../specs/003-identity-security/spec.md) сервіси отримують секрети з OpenBao через External Secrets: нове значення доходить до сервісу за 5 хвилин. Paths are listed in [OpenBao paths](#openbao-paths). Відновлення всіх значень в OpenBao: копія OpenBao (зберігається 14 днів, [004](../specs/004-observability-backup/spec.md), FR-006, 004/T021) плюс R6.
 
 У колонці «Відновлення» слово «OpenBao» означає саме це.
 
@@ -76,7 +76,7 @@
 | № | Секрет | Власник; хто створює | Де зберігається | Строк і перевипуск | Відновлення | Стан і джерело |
 | --- | --- | --- | --- | --- | --- | --- |
 | S11 | S3-ключ створення копій (без права видалення) і ключ читання для відновлення. Копії NetBird робить сервер VPN. Ключ читання: до OpenBao | Адміністратор; ключ людина вручну (очікується) | Копії: OpenBao; відновлення: сховище кореневих ключів (пропозиція) | Кожні 90 днів або після інциденту | Новий ключ | План: [004](../specs/004-observability-backup/spec.md) FR-008, 004/T019-T023, 003/T021. Облікового запису в коді ще немає |
-| S12 | Паролі й ключі Langfuse, ClickHouse, Valkey та S3 для них і журналу доступу | Адміністратор; 003/T009 або задача сервісу | OpenBao | Кожні 90 днів або після інциденту | OpenBao | Очікується: 004/T009, T010 |
+| S12 | Langfuse: `langfuse-core` (`salt`, `encryption-key` of 64 hex characters, `nextauth-secret`), `langfuse-db` (`username` `langfuse`, `password`), `langfuse-clickhouse` (`password`) and `langfuse-redis` (`default`), both letters and digits only, `langfuse-s3` (bucket read, write, delete, list) and `langfuse-s3-lifecycle` (create the bucket, set lifecycle rules), both `access-key-id` and `secret-access-key`; keys of the access log storage | Administrator; a person | OpenBao | Every 90 days or after an incident; `encryption-key` and `salt` once a year, which may affect stored data | OpenBao | Expected: 004/T009, T010 |
 | S13 | Ключ API Datadog (агент, OpenTofu, MCP) | Адміністратор; людина в Datadog | OpenBao; для OpenTofu не визначено | Кожні 90 днів або після інциденту | Новий ключ | Очікується: 004/T008, T015, T027, 007/T034 |
 | S14 | Доступ Alertmanager до отримувачів і Jira; сповіщення про витрати | Адміністратор; не визначено | OpenBao | Кожні 90 днів або після інциденту | Новий токен | Очікується: 004/T014, 009/T013 |
 | S15 | Паролі MongoDB, Neo4j, ключ Qdrant | Адміністратор; 003/T009 або задача сервісу | OpenBao | Кожні 90 днів або після інциденту | OpenBao | Очікується: 007/T006, T014, T028 |
@@ -85,8 +85,41 @@
 | S18 | OAuth-клієнти систем і токени згоди працівників | Клієнти: адміністратор; токени: видаються за згодою працівника | Клієнти: OpenBao; сховище токенів не визначене | Кожні 90 днів або після інциденту; якщо система задає коротший строк, діє він | Повторна згода | План: 007/T042 |
 | S19 | Приватний ключ GitHub App агента | Адміністратор; людина в GitHub | Не визначено; очікується OpenBao | Кожні 90 днів або після інциденту. Виданий ним токен: 1 година, один репозиторій | Новий ключ у GitHub | План: 007/T039 |
 | S20 | Ключ кешу відділу (`cache_salt`). Чи є він секретом, не визначено | Адміністратор; не визначено | Якщо секрет: OpenBao, а не `apps/gateway/cache-salt.yaml` | Раз на рік або після інциденту | Нове значення скидає кеш (очікується) | План: 005/T011, T023 |
-| S24 | `model-release-github` in `model-tests`: GitHub token of the pre-merge check, this repository only: commit statuses write; contents, pull requests and issues read | Administrator; a person in GitHub | `Secret` in `model-tests`; delivery not defined | Every 90 days or after an incident | New token in GitHub | Planned: [model release](model-release.md), 008/T028. Not created by code |
-| S25 | `model-release-github` in `model-release`: GitHub token of the automatic rollback, this repository only: contents and pull requests write. A separate token, never the one of S24; needs protection of `main` | Administrator; a person in GitHub | `Secret` in `model-release`; delivery not defined | Every 90 days or after an incident | New token in GitHub | Planned: [model release](model-release.md), 008/T014. Not created by code |
+| S24 | `model-release-github` in `model-tests`: GitHub token of the pre-merge check, this repository only: commit statuses write; contents, pull requests and issues read | Administrator; a person in GitHub | OpenBao, delivered to the `Secret` in `model-tests` | Every 90 days or after an incident | New token in GitHub | Planned: [model release](model-release.md), 008/T028. Not created by code |
+| S25 | `model-release-github` in `model-release`: GitHub token of the automatic rollback, this repository only: contents and pull requests write. A separate token, never the one of S24; needs protection of `main` | Administrator; a person in GitHub | OpenBao, delivered to the `Secret` in `model-release` | Every 90 days or after an incident | New token in GitHub | Planned: [model release](model-release.md), 008/T014. Not created by code |
+
+## OpenBao paths
+
+Every path is under the KV v2 mount `secret/`. The property names are the keys of the Kubernetes `Secret`. An `ExternalSecret` uses the `SecretStore` `openbao` of its own namespace and a `refreshInterval` of 2 minutes or less. A namespace reads `secret/<namespace>/*`; a value used in two namespaces is entered once under `postgres/` and read there by exact path. A person enters the values with the `secrets-writer` role ([OpenBao](../platform/security/openbao/README.md)).
+
+| Namespace | Secret | Path | Properties | Row |
+| --- | --- | --- | --- | --- |
+| `postgres` | `keycloak-db` | `postgres/keycloak-db` | `username`, `password` | S1 |
+| `postgres` | `langfuse-db` | `postgres/langfuse-db` | `username`, `password` | S12 |
+| `postgres` | `backup-s3` | `postgres/backup-s3` | `endpoint`, `bucket`, `access-key-id`, `secret-access-key` | S11 |
+| `keycloak` | `keycloak-db` | `postgres/keycloak-db` | `username`, `password` | S1 |
+| `keycloak` | `keycloak-admin` | `keycloak/keycloak-admin` | `username`, `password` | S2 |
+| `keycloak` | `keycloak-admin-client` | `keycloak/keycloak-admin-client` | `client-secret` | S22 |
+| `backup` | `backup-s3` | `postgres/backup-s3` | `endpoint`, `bucket`, `access-key-id`, `secret-access-key` | S11 |
+| `backup` | `mongodb-backup` | `backup/mongodb-backup` | `uri` | S15 |
+| `monitoring` | `grafana-oidc` | `monitoring/grafana-oidc` | `secret-key`, `client-secret`, `root-url`, `auth-url`, `token-url`, `api-url`, `jwks-url` | S3 |
+| `monitoring` | `alertmanager-receivers` | `monitoring/alertmanager-receivers` | `oncall-url`, `jira-user`, `jira-token` | S14 |
+| `datadog` | `datadog-api-key` | `datadog/datadog-api-key` | `api-key` | S13 |
+| `datadog` | `datadog-cluster-agent-token` | `datadog/datadog-cluster-agent-token` | `token` (32 characters or more) | S13 |
+| `argocd` | `argocd-oidc` | `argocd/argocd-oidc` | `clientSecret` | S3 |
+| `langfuse` | `langfuse-core` | `langfuse/langfuse-core` | `salt`, `encryption-key`, `nextauth-secret` | S12 |
+| `langfuse` | `langfuse-db` | `postgres/langfuse-db` | `username`, `password` | S12 |
+| `langfuse` | `langfuse-clickhouse` | `langfuse/langfuse-clickhouse` | `password` | S12 |
+| `langfuse` | `langfuse-redis` | `langfuse/langfuse-redis` | `default` | S12 |
+| `langfuse` | `langfuse-s3` | `langfuse/langfuse-s3` | `access-key-id`, `secret-access-key` | S12 |
+| `langfuse` | `langfuse-s3-lifecycle` | `langfuse/langfuse-s3-lifecycle` | `access-key-id`, `secret-access-key` | S12 |
+| `librechat` | `librechat` | `librechat/librechat` | `creds-key`, `creds-iv`, `jwt-secret`, `jwt-refresh-secret`, `session-secret`, `oidc-client-secret`, `mongo-uri`, `gateway-api-key` | S16 |
+| `librechat` | `librechat-mongodb` | `librechat/librechat-mongodb` | `username`, `password` | S15 |
+| `qdrant` | `qdrant-api-keys` | `qdrant/qdrant-api-keys` | `api-key`, `read-only-api-key` | S15 |
+| `neo4j` | `neo4j-auth` | `neo4j/neo4j-auth` | `auth` (`neo4j/<password>`) | S15 |
+| `model-tests` | `model-release-github` | `model-tests/model-release-github` | `token` | S24 |
+| `model-release` | `model-release-github` | `model-release/model-release-github` | `token` | S25 |
+| `night-shift` | `argo-sso` | `night-shift/argo-sso` | `client-id`, `client-secret` | S3 |
 
 ## CI та приватна конфігурація
 
@@ -156,7 +189,7 @@
 | --- | --- |
 | Друга особа з доступом до R6 та копії OpenBao | Людина |
 | Сховище кореневих ключів і порядок доступу до нього | Людина |
-| Ініціалізація OpenBao: R7, шляхи секретів і політики читання | 003/T006, T008 |
+| Initialization of OpenBao: R7 | 003/T006 |
 | Автентифікація `tofu` в Nebius, ключі R2 та C1 | 002/T029 |
 | Відновлення OpenBao в тимчасовому кластері щотижневої перевірки без розкриття R6 | 004/T023 |
 | Порядок заміни секретів | Задача відповідного сервісу |

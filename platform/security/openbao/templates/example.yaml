@@ -1,4 +1,5 @@
 {{- if .Values.example.enabled }}
+{{- if not .Values.stores.enabled }}
 apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
@@ -23,6 +24,7 @@ spec:
           serviceAccountRef:
             name: external-secrets-openbao
             audiences: [openbao]
+{{- end }}
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret

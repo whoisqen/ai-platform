@@ -76,3 +76,20 @@ reloader:
       resources:
         requests: {cpu: 10m, memory: 64Mi}
         limits: {cpu: 200m, memory: 256Mi}
+
+# Controllers of further namespaces (aliases in Chart.yaml); only values-prod.yaml turns them on.
+eso-argocd: {enabled: false}
+eso-backup: {enabled: false}
+eso-datadog: {enabled: false}
+eso-keycloak: {enabled: false}
+eso-langfuse: {enabled: false}
+eso-librechat: {enabled: false}
+eso-model-release: {enabled: false}
+eso-model-tests: {enabled: false}
+eso-monitoring: {enabled: false}
+eso-neo4j: {enabled: false}
+eso-night-shift: {enabled: false}
+eso-qdrant: {enabled: false}
+
+# Consumer namespaces that no earlier sync wave creates.
+createNamespaces: []
