@@ -9,6 +9,17 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   instances: 1
+  {{- with .Values.database.backupRole.secret }}
+  # The dump logs in with a role that reads every table and can change nothing.
+  managed:
+    roles:
+      - name: keycloak_backup
+        ensure: present
+        login: true
+        inRoles: [pg_read_all_data]
+        passwordSecret:
+          name: {{ . }}
+  {{- end }}
   imageName: "{{ .Values.database.image }}"
   enablePDB: false
   bootstrap:

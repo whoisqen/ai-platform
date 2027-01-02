@@ -187,11 +187,11 @@ Not built: the manifests, service account and `ClusterRoleBinding`, a read-only 
 
 ## Network
 
-`network-policy.yaml` covers `search`, `graph`, `calc`, `actions`, `infra` and the `audit` collector in namespace `mcp` (pod label `app.kubernetes.io/name: mcp-<name>`). No chart applies it yet.
+`network-policy.yaml` covers `search`, `graph`, `calc`, `actions`, `infra` and the `audit` collector in namespace `mcp` (pod label `app.kubernetes.io/name: mcp-<name>`). The local chart applies it and adds the embedding server for `search`.
 
 - `search` and `calc` accept the chat on 8080, and `search` also the model test jobs (`model-tests`); nothing reaches `graph`, `actions`, `infra` or `audit`, which have no configured client in the cluster.
 - All six reach DNS and Keycloak; `search` also Qdrant, `graph` also Neo4j.
-- Closed until they have a deployment or an address: the embedding and reranker endpoints of `search`, the API server, Argo CD and Prometheus of `infra`, and the database of `audit`.
+- Closed until they have a deployment or an address: the reranker endpoint of `search`, the API server, Argo CD and Prometheus of `infra`, and the database of `audit`.
 
 ## Тести
 
@@ -211,3 +211,7 @@ apps/mcp-servers/smoke_test.sh mcp-servers:dev
 ```
 
 Smoke-тест для кожної програми перевіряє користувача не root, відмову старту без `MCP_OIDC_*` і `401` без токена. У CI його запускає `image.yml`.
+
+## Local chart
+
+`chart/` installs `mcp-search` and `mcp-calc` in `local` only. They accept access tokens of the Keycloak client `chat` and read the signing keys inside the cluster. After a code change, update the image tag in `chart/values.yaml` (`scripts/local/chat-images.sh tag mcp-servers`).

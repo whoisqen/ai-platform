@@ -55,6 +55,6 @@ The same script checks the Synced state and the revert of a manual change on a l
 mise exec -- bash -c 'AIP_LIVE=1 PATH="$PWD/.local/venv-drift/bin:$PATH" tests/gitops/drift_test.sh'
 ```
 
-Scaling is checked by `make demo`.
+The live part (`tests/gitops/drift_live.sh`) also pins `local-simulator` to one more replica with the KEDA pause annotation, checks that Argo CD keeps that count and stays `Synced`, and removes the annotation. It needs rights to annotate the `ScaledObject` and has only run against a stub `kubectl` (`tests/gitops/drift_live_test.py`), not on a cluster. Scaling is checked by `make demo`.
 
 Наживо в `local` перевірено встановлення, синхронізацію всіх застосунків і повернення ручної зміни (`make demo`). Заборонні напрямки мережевих політик і межі ресурсів під тривалим навантаженням не перевірялись.

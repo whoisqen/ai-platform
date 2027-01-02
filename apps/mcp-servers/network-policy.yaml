@@ -1,4 +1,4 @@
-# The MCP servers and the audit collector (007 T004). No chart applies this file yet.
+# The MCP servers and the audit collector (007 T004). The local chart applies this file.
 # The chat calls search and calc, the model test jobs call search; no client of graph is configured, so nothing reaches it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

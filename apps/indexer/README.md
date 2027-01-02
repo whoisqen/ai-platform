@@ -144,7 +144,7 @@ With `NEO4J_URL` set, the indexer also rebuilds the graph in Neo4j every 2 minut
 
 ## Network
 
-`network-policy.yaml` (namespace `indexer`, label `app.kubernetes.io/name: indexer`) allows only DNS, Qdrant and Neo4j, and no ingress. No chart applies it yet. PostgreSQL, the embedding model, Git sources and the metrics scrape are closed until they have a deployment or an address.
+`network-policy.yaml` (namespace `indexer`, label `app.kubernetes.io/name: indexer`) allows only DNS, Qdrant and Neo4j, and no ingress. The local chart applies it and adds PostgreSQL and the embedding server; Git sources and the metrics scrape stay closed.
 
 ## Not done yet
 
@@ -170,3 +170,9 @@ apps/indexer/smoke_test.sh indexer:dev
 make test-indexer           # fakes for Qdrant and the model, no Docker
 make test-indexer-postgres  # queue, cache and file names against PostgreSQL in a throwaway container
 ```
+
+## Local chart
+
+`chart/` is installed only in `local`: one indexer, a CPU embedding server (the `local-model` image), and a CloudNativePG database in namespace `postgres`. The sources are the demo documents, `support` open to group `support` and `sales` to group `sales`. Backups of this database are not configured.
+
+Images come from the local registry; their tags are a hash of the build inputs (`scripts/local/chat-images.sh tag indexer`). After a code change, update the tag in `chart/values.yaml`; `make test-local-profile` fails until then. `make test-local-search` runs the indexer and the search server against real Qdrant and PostgreSQL with a stand-in model and issuer.
