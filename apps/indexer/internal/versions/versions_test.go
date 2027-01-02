@@ -14,6 +14,7 @@ type fake struct {
 	record    Record
 	found     map[string]int // collection to the number of questions it answers
 	switchErr error
+	saveErr   error
 	rights    map[string]map[string][]string // collection to document to groups
 }
 
@@ -34,6 +35,9 @@ func (f *fake) Switch(_ context.Context, _, collection string) error {
 func (f *fake) Load(context.Context, string) (Record, error) { return f.record, nil }
 
 func (f *fake) Save(_ context.Context, _ string, record Record) error {
+	if f.saveErr != nil {
+		return f.saveErr
+	}
 	f.record = record
 	return nil
 }
@@ -94,6 +98,30 @@ func TestFailedSwitchKeepsRollback(t *testing.T) {
 	before := f.record
 	if _, err := m.Switch(ctx, "v2"); err == nil || f.record != before {
 		t.Fatalf("%v, record %+v", err, f.record)
+	}
+}
+
+func TestErrorsAfterAMoveSaySo(t *testing.T) {
+	ctx := context.Background()
+	record := Record{Current: "v2", Previous: "v1", SwitchedAt: now, Score: 1}
+	unavailable := errors.New("unavailable")
+	f := &fake{target: "v2", record: record, saveErr: unavailable}
+	m, _ := manager(f)
+	if err := m.Rollback(ctx); !errors.Is(err, ErrMaybeMoved) || !errors.Is(err, unavailable) || f.target != "v1" {
+		t.Errorf("rollback with an unsaved record: %v, %q", err, f.target)
+	}
+	// A lost answer of the alias request does not say whether the alias moved.
+	f = &fake{target: "v2", record: record, switchErr: unavailable, found: map[string]int{"v1": 4, "v2": 4}}
+	m, _ = manager(f)
+	if err := m.Rollback(ctx); !errors.Is(err, ErrMaybeMoved) {
+		t.Errorf("rollback with a failed alias request: %v", err)
+	}
+	if _, err := m.Switch(ctx, "v1"); !errors.Is(err, ErrMaybeMoved) {
+		t.Errorf("switch with a failed alias request: %v", err)
+	}
+	f.target = "v9"
+	if err := m.Rollback(ctx); err == nil || errors.Is(err, ErrMaybeMoved) {
+		t.Errorf("a refused rollback: %v", err)
 	}
 }
 

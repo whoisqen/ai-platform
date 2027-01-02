@@ -24,6 +24,9 @@ var ErrWorse = errors.New("the new version answers worse")
 // ErrWider means the collection lets someone read what the current version does not.
 var ErrWider = errors.New("documents would be readable more widely")
 
+// ErrMaybeMoved marks a failure after which the alias may point at another collection.
+var ErrMaybeMoved = errors.New("the alias may have moved")
+
 // Question is a control question with the document that must be found for it.
 type Question struct {
 	Text   string   `json:"question"`
@@ -163,7 +166,7 @@ func (m *Manager) Switch(ctx context.Context, candidate string) (float64, error)
 		return score, err
 	}
 	if err := m.Aliases.Switch(ctx, m.Alias, candidate); err != nil {
-		return score, errors.Join(err, m.Records.Save(ctx, m.Alias, old))
+		return score, errors.Join(ErrMaybeMoved, err, m.Records.Save(ctx, m.Alias, old))
 	}
 	return score, nil
 }
@@ -210,10 +213,13 @@ func (m *Manager) Rollback(ctx context.Context) error {
 
 func (m *Manager) restore(ctx context.Context, record Record, score float64) error {
 	if err := m.Aliases.Switch(ctx, m.Alias, record.Previous); err != nil {
-		return err
+		return errors.Join(ErrMaybeMoved, err)
 	}
 	// No previous version: a second rollback must not return to the rejected one.
-	return m.Records.Save(ctx, m.Alias, Record{Current: record.Previous, SwitchedAt: m.Now(), Score: score})
+	if err := m.Records.Save(ctx, m.Alias, Record{Current: record.Previous, SwitchedAt: m.Now(), Score: score}); err != nil {
+		return errors.Join(ErrMaybeMoved, err)
+	}
+	return nil
 }
 
 // Check is the morning run: it only reports, since a revoked control document also lowers the score.

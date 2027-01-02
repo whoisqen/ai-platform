@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/versions"
 )
 
 // router answers a flush with 500 for the first failures calls and counts every call.
@@ -78,6 +80,10 @@ func TestAliasMoveEmitsTheEvent(t *testing.T) {
 	refused := errors.New("refused")
 	if err := moveAlias(context.Background(), flusherFor(t, url), func() error { return refused }); !errors.Is(err, refused) || calls.Load() != 1 {
 		t.Errorf("a refused move must not flush: %v, %d calls", err, calls.Load())
+	}
+	uncertain := errors.Join(versions.ErrMaybeMoved, refused)
+	if err := moveAlias(context.Background(), flusherFor(t, url), func() error { return uncertain }); !errors.Is(err, refused) || calls.Load() != 2 {
+		t.Errorf("a move that may have happened must flush and keep its error: %v, %d calls", err, calls.Load())
 	}
 	broken, _ := router(t, 100)
 	err := moveAlias(context.Background(), flusherFor(t, broken), func() error { return nil })

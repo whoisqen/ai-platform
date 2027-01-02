@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/whoisqen/ai-platform/apps/indexer/internal/versions"
 )
 
 const (
@@ -109,15 +111,16 @@ func (f *flusher) untilDone(ctx context.Context, wait time.Duration, log *slog.L
 	}
 }
 
-// moveAlias runs a switch or rollback and then flushes the caches of answers from the old version.
+// moveAlias runs a switch or rollback and flushes the caches of old answers, also when the alias only may have moved.
 func moveAlias(ctx context.Context, f *flusher, move func() error) error {
-	if err := move(); err != nil {
-		return err
+	moved := move()
+	if moved != nil && !errors.Is(moved, versions.ErrMaybeMoved) {
+		return moved
 	}
 	if err := f.flush(ctx); err != nil {
-		return fmt.Errorf("the alias moved but the semantic cache was not flushed, repeat with `indexer cache-flush`: %w", err)
+		return errors.Join(moved, fmt.Errorf("the semantic cache was not flushed after the alias moved, repeat with `indexer cache-flush`: %w", err))
 	}
-	return nil
+	return moved
 }
 
 // cacheFlush is the manual repeat of a failed flush.

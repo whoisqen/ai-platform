@@ -102,7 +102,7 @@ indexer versions check                # morning run; fails if the current versio
 indexer versions rollback             # within 7 days of the switch
 ```
 
-With `SEMANTIC_CACHE_URLS` set, `switch` and `rollback` also [flush the semantic cache](#semantic-cache-flush). If they report that the alias moved but the flush failed, run `indexer cache-flush`; do not repeat the move.
+With `SEMANTIC_CACHE_URLS` set, `switch` and `rollback` also [flush the semantic cache](#semantic-cache-flush). A move that fails after the alias may have changed flushes too. If they report that the flush failed after the alias moved, run `indexer cache-flush`; do not repeat the move.
 
 **Keep the previous indexer running for 7 days.** A rollback to a collection that is no longer updated would bring back deleted and revoked text. `rollback` and `switch` refuse a collection that holds a document the current one lacks, or lets more groups read it. After checking the difference a person may add `--accept-wider-access`, for example when the current version lost documents. The check compares documents and groups, not text removed inside a document. Without an alias, `switch` compares with the last recorded version; only the very first switch is not compared.
 
