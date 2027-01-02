@@ -28,6 +28,12 @@ ALL = [
 ]
 
 
+def executable(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o755)
+
+
 class DeployTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="deploy-")
@@ -174,7 +180,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertTrue(path.is_file(), ".github/workflows/cluster-ci.yml is missing")
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         # PyYAML reads the key "on" as True; a paths filter would leave a required check pending
-        self.assertEqual(workflow[True], {"pull_request": None})
+        self.assertEqual(workflow[True], {"pull_request": None, "push": {"branches": ["main"]}})
         self.assertEqual(workflow["permissions"], {"contents": "read"})
         (job,) = workflow["jobs"].values()
         self.assertEqual(job["runs-on"], "ubuntu-24.04")
@@ -189,6 +195,29 @@ class WorkflowTest(unittest.TestCase):
         # the Git storage of the cluster rejects a push from a shallow clone
         (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
         self.assertEqual(checkout["with"]["fetch-depth"], 0)
+
+    def test_a_push_to_main_is_compared_with_the_previous_head_and_is_never_cancelled(self):
+        workflow = yaml.safe_load((REPO / ".github" / "workflows" / "cluster-ci.yml").read_text(encoding="utf-8"))
+        # each commit on main has its own group, so a later merge does not cancel the run of an earlier one
+        self.assertEqual(workflow["concurrency"]["group"],
+                         "cluster-ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}")
+        self.assertEqual(workflow["concurrency"]["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}")
+        (job,) = workflow["jobs"].values()
+        (step,) = [step for step in job["steps"] if step.get("id") == "changed"]
+        # a pull_request synchronize event has a "before" too, which is not the base of the pull request
+        self.assertEqual(step["env"], {"BEFORE": "${{ github.event_name == 'push' && github.event.before || '' }}"})
+        for before, base in (("a" * 40, "a" * 40), ("", "parent")):
+            with self.subTest(before=before), tempfile.TemporaryDirectory() as directory:
+                work = pathlib.Path(directory)
+                executable(work / "bin" / "git", '#!/bin/sh\ncase "$2" in HEAD^1) echo parent ;; *) echo head ;; esac\n')
+                executable(work / "bin" / "python3", '#!/bin/sh\necho "$*" >>"$LOG"\necho "[]"\n')
+                executable(work / "scripts" / "ci" / "deploy.sh", '#!/bin/sh\necho "$*" >>"$LOG"\nmkdir -p "$7"\n')
+                env = {"PATH": f"{work / 'bin'}:{os.environ['PATH']}", "BEFORE": before, "RUNNER_TEMP": directory,
+                       "GITHUB_OUTPUT": str(work / "output"), "LOG": str(work / "log")}
+                done = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=work, env=env, capture_output=True, text=True)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertIn(f"base={base}\n", (work / "output").read_text())
+                self.assertEqual((work / "log").read_text().count(f"--base {base}"), 2)
 
     def test_the_administrator_login_is_checked_on_the_ci_cluster_without_keycloak(self):
         workflow = yaml.safe_load((REPO / ".github" / "workflows" / "cluster-ci.yml").read_text(encoding="utf-8"))

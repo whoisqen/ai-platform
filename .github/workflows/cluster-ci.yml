@@ -1,16 +1,19 @@
 name: cluster-ci
 
-# A temporary ci cluster with the components that the pull request changes; no secrets, so forks run it too.
+# A temporary ci cluster with the components that a pull request or a push to main changes; no secrets, so forks run it too.
 on:
   # no paths filter: a skipped required check would leave a pull request pending
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: cluster-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # on main every commit has its own group, so a later merge does not cancel an earlier run
+  group: cluster-ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   cluster:
@@ -43,8 +46,11 @@ jobs:
 
       - name: Select what changed
         id: changed
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: |
-          base=$(git rev-parse HEAD^1)
+          # a push to main is compared with the previous head, a pull request with its target branch
+          base=${BEFORE:-$(git rev-parse HEAD^1)}
           images=$(python3 scripts/ci/changed-images.py --base "$base")
           scripts/ci/deploy.sh plan --sha "$(git rev-parse HEAD)" --base "$base" --out "$RUNNER_TEMP/plan"
           needed=false
