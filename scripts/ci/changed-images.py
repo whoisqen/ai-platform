@@ -57,7 +57,12 @@ def changed(base, head, merge_base):
         diff = paths(
             "diff", "-z", "--name-only", "--no-renames", base, head, "--", *ROOTS
         )
-        touched = {"/".join(p.split("/")[:2]) for p in diff if p.count("/") >= 2}
+        # <context>/chart holds the Helm chart with the promoted digest, never image sources
+        touched = {
+            "/".join(p.split("/")[:2])
+            for p in diff
+            if p.count("/") >= 2 and not (p.count("/") >= 3 and p.split("/")[2] == "chart")
+        }
         images = {n: c for n, c in images.items() if c in touched}
     return [{"name": name, "context": images[name]} for name in sorted(images)]
 

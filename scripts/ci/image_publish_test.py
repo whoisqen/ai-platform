@@ -28,7 +28,7 @@ echo "crane $*" >>"$LOG"
 if [ "$1" = digest ]; then echo sha256:other; fi
 """,
     "cosign": 'echo "cosign $*" >>"$LOG"\n',
-    "git": 'if [ "$1" = diff ]; then exit "$DIFF_STATUS"; fi\n',
+    "git": 'echo "git $*" >>"$LOG"\nif [ "$1" = diff ]; then exit "$DIFF_STATUS"; fi\n',
 }
 
 
@@ -193,6 +193,11 @@ class PublishTest(unittest.TestCase):
         result, log = self.publish(1)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("crane tag", log)
+
+    def test_chart_of_a_service_is_not_an_image_source(self):
+        result, log = self.publish(0)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("-- images/demo :(exclude)images/demo/chart\n", log)
 
     def test_git_diff_error_fails_the_job(self):
         result, log = self.publish(128)

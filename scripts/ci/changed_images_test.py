@@ -79,6 +79,15 @@ class ChangedImagesTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.names("--base", self.start), ["one"])
 
+    def test_chart_of_a_service_does_not_rebuild_its_image(self):
+        # a promoted digest in the chart must not build the next image, which would have another digest
+        self.write("apps/two/chart/values-prod.yaml")
+        self.commit()
+        self.assertEqual(self.names("--base", self.start), [])
+        self.write("apps/two/internal/chart/main.go")
+        self.commit()
+        self.assertEqual(self.names("--base", self.start), ["two"])
+
     def test_nothing_changed(self):
         self.write("docs/x.md")
         self.commit()

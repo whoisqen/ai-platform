@@ -194,7 +194,7 @@ jobs:
           # An older run does not move main back if the image was already changed in a newer commit.
           git fetch --depth=1 origin main
           changed=0
-          git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- "$CONTEXT" || changed=$?
+          git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- "$CONTEXT" ":(exclude)$CONTEXT/chart" || changed=$?
           case "$changed" in
             0) crane tag "$index" main ;;
             1) echo "Image changed in a newer commit: leaving the main tag as is" ;;
