@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Thinking mode and effort set by the gateway on every request, without a cluster (005 T041, T053)."""
 
+import json
 import subprocess
 import unittest
 
@@ -89,6 +90,25 @@ class ReasoningModeTest(unittest.TestCase):
             paths = [f["path"] for r in gateway.rules(self.docs) for ref in r["backendRefs"]
                      if r["matches"][0]["headers"][0]["value"] == model for f in ref["bodyMutation"]["set"]]
             self.assertNotIn("thinking_token_budget", paths, model)
+
+    def test_deepseek_gets_only_values_the_pinned_server_renders(self):
+        # vLLM 0.36.0 renders low as 50, high and xhigh as 75, max as 100 (research.md, T040).
+        refs = [b for r in gateway.rules(self.docs) for b in r["backendRefs"] if b["name"] == "deepseek"]
+        self.assertTrue(refs)
+        for ref in refs:
+            (value,) = [f["value"] for f in ref["bodyMutation"]["set"] if f["path"] == "chat_template_kwargs"]
+            kwargs = json.loads(value)
+            self.assertEqual(sorted(kwargs), ["reasoning_effort", "thinking"])
+            self.assertIs(kwargs["thinking"], True)
+            self.assertIn(kwargs["reasoning_effort"], ["low", "high", "xhigh", "max"])
+
+    def test_qwen_gets_only_the_switch_its_encoder_declares(self):
+        # vLLM 0.36.0 drops any other argument without an error (research.md, T050).
+        refs = [b for r in gateway.rules(self.docs) for b in r["backendRefs"] if b["name"].startswith("qwen-")]
+        self.assertTrue(refs)
+        for ref in refs:
+            (value,) = [f["value"] for f in ref["bodyMutation"]["set"] if f["path"] == "chat_template_kwargs"]
+            self.assertIn(json.loads(value), [{"enable_thinking": True}, {"enable_thinking": False}], ref["name"])
 
     def test_every_server_gets_the_repeat_detection_of_its_catalog_entry(self):
         forged = {"repetition_detection": {"max_pattern_size": 0}}

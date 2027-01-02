@@ -46,5 +46,6 @@ repos:
         files: ^\.github/workflows/.*\.ya?ml$
       - id: gitleaks
         name: gitleaks
-        entry: bash -c 'for f in "$@"; do gitleaks dir --redact --no-banner --log-level=warn --verbose "$f" || exit 1; done' --
+        # one scan of a copy of the passed files: a process per file took minutes
+        entry: bash -c 'set -eu; tree=$(mktemp -d); trap "rm -rf \"$tree\"" EXIT; cp -P --parents -- "$@" "$tree"; cd "$tree"; gitleaks dir --redact --no-banner --log-level=warn --verbose .' --
         language: system

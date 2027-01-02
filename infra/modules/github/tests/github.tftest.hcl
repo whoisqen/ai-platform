@@ -62,7 +62,7 @@ run "required_checks_exist_in_workflows" {
           yamldecode(file("${path.module}/../../../.github/workflows/${name}"))
           ] : [
           for id, job in workflow.jobs : id
-          if try(job.name, id) == context && !can(job["if"]) && !can(job.needs) && !can(job.strategy)
+          if try(job.name, id) == context && !can(job.strategy) && ((!can(job["if"]) && !can(job.needs)) || (try(job["if"], "") == "always()" && can(job.needs)))
         ]
         # yamldecode reads the "on" key as the YAML 1.1 boolean "true".
         if can(try(workflow["true"], workflow["on"]).pull_request) && alltrue([
@@ -71,7 +71,7 @@ run "required_checks_exist_in_workflows" {
         ])
       ])) == 1
     ])
-    error_message = "Every required check must be an unconditional job of exactly one workflow that runs on all pull requests."
+    error_message = "Every required check must be one always-running job of exactly one workflow that runs on all pull requests."
   }
 }
 

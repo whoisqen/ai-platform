@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Runs the history scan of checks.yml on throwaway repositories: a committed token must block the merge."""
+"""Runs the history scan of checks.yml on throwaway repositories: a committed token must block the merge; so must the commit hook."""
 
+import os
 import pathlib
 import secrets
+import shlex
 import string
 import subprocess
 import tempfile
@@ -76,6 +78,52 @@ class SecretScan(unittest.TestCase):
     def test_repository_has_no_scanner_exceptions(self):
         for name in (".gitleaks.toml", ".gitleaksignore"):
             self.assertFalse((ROOT / name).exists(), name)
+
+
+def hook_command():
+    """The entry of the gitleaks hook of pre-commit, a single-quoted YAML scalar or a plain one."""
+    text = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    entry = text.split("- id: gitleaks\n", 1)[1].split("entry: ", 1)[1].split("\n", 1)[0]
+    return shlex.split(entry)
+
+
+class CommitHook(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.tree = pathlib.Path(self.directory.name)
+
+    def write(self, name, text):
+        path = self.tree / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return name
+
+    def scan(self, names, path=None):
+        env = dict(os.environ, PATH=path) if path else None
+        return subprocess.run([*hook_command(), *names], cwd=self.tree, env=env, capture_output=True, text=True)
+
+    def test_clean_files_pass(self):
+        self.assertEqual(self.scan([self.write("a/b/clean", "clean\n"), self.write("c", "clean\n")]).returncode, 0)
+
+    def test_token_in_a_nested_file_blocks_and_is_named(self):
+        names = [self.write("c", "clean\n"), self.write("a/b/config", f"token = {fake_token()}\n")]
+        result = self.scan(names)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("a/b/config", result.stdout + result.stderr)
+
+    def test_only_the_passed_files_are_scanned(self):
+        self.write("other", f"token = {fake_token()}\n")
+        self.assertEqual(self.scan([self.write("c", "clean\n")]).returncode, 0)
+
+    def test_one_scanner_process_serves_all_files(self):
+        calls = self.tree / "calls"
+        stub = self.tree / "bin" / "gitleaks"
+        self.write("bin/gitleaks", f'#!/bin/sh\necho call >>"{calls}"\n')
+        stub.chmod(0o755)
+        names = [self.write(f"f{n}", "clean\n") for n in range(3)]
+        self.assertEqual(self.scan(names, f"{stub.parent}:{os.environ['PATH']}").returncode, 0)
+        self.assertEqual(calls.read_text(encoding="utf-8").splitlines(), ["call"])
 
 
 if __name__ == "__main__":

@@ -108,6 +108,28 @@ prometheus:
               port: 8000
           relabel_configs:
             - {target_label: namespace, replacement: models}
+        # prod vLLM servers through their headless Service; a stopped model resolves to no target, so service.up stays quiet (005 T024)
+        - job_name: deepseek
+          dns_sd_configs:
+            - names: [deepseek.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
+        - job_name: qwen-shared
+          dns_sd_configs:
+            - names: [qwen-shared.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
+        - job_name: qwen-closed
+          dns_sd_configs:
+            - names: [qwen-closed.models.svc.cluster.local]
+              type: A
+              port: 8000
+          relabel_configs:
+            - {target_label: namespace, replacement: models}
         # Agent Router sidecar of the gateway Envoy pods; the job name is an exception, the Deployment name is generated
         - job_name: model-gateway
           scrape_interval: 15s
