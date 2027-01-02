@@ -73,8 +73,6 @@
 
 Потребує облікового запису й бюджету. Не входить в умову завершення етапу.
 
-- [ ] T026 Вести журнал готовності п'ять робочих днів: `docs/verification/warmup-log.md`
-- [ ] T027 Виміряти створення та видалення сервера: `docs/verification/nebius-autoscaler.md`
 
 ## Dependencies & Execution Order
 
