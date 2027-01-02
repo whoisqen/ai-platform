@@ -22,7 +22,7 @@ Ingress only from the Envoy pods of the gateway `models-cache` on 50051 and from
 
 ## Management API
 
-The indexer uses it to [flush the cache on reindex](../../../apps/indexer/README.md#semantic-cache-flush). **It has no authentication and no TLS**: the network policy is the only protection. A pod admitted on 8080 has the administrator role on every route, not only the flush: it can read the configuration and cache statistics, flush and invalidate entries, call the classification models, use the file and vector store routes and request configuration changes. The configuration mount is read-only, so a change cannot be written to it; whether the router can still change its running behaviour this way was not checked. A compromised indexer can therefore reach all of this on all five routers.
+The indexer uses it to [flush the cache on reindex](../../../apps/indexer/README.md#semantic-cache-flush). **It has no authentication and no TLS**: the network policy is the only protection. A pod admitted on 8080 has the administrator role on every route, not only the flush: it can read the configuration, cache statistics and the routing records of past requests (ids, models and usage; by the v0.5.0 sources no request or response text by default), flush and invalidate entries, call the classification models, use the file and vector store routes and request configuration changes. The configuration mount is read-only, so a change cannot be written to it; whether the router can still change its running behaviour this way was not checked. A compromised indexer can therefore reach all of this on all five routers.
 
 ## Check
 

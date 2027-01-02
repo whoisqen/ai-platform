@@ -1,4 +1,4 @@
-# The indexer writes Qdrant and Neo4j (007 T004) and flushes the semantic cache (005 T048). No chart applies this file yet.
+# The indexer writes Qdrant and Neo4j (007 T004) and flushes the semantic cache (005 T048). The local chart applies this file.
 # PostgreSQL, the embedding model and Git sources have no deployment or address in this repository, so they stay closed.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

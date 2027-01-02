@@ -152,7 +152,7 @@ With a second hop the model gateway has no cache filter at all. A request reache
 | Invalidation | `revision` values are part of the key; the epoch API is per replica and lost on restart | `revision.cache_epoch` carries the index revision; the indexer also flushes the epoch (T048) |
 | False hits | A lexical negation guard for English only | The test set has Ukrainian pairs (T045) |
 
-**Alternatives considered**: An own cache service (rejected: constitution VII). One router for all departments, separated only by `scope: tenant`: fewer processes, but separation then depends on the router and on a request header. `mode: exact` only: paraphrases would miss, which US6 requires; it is the fallback if the thresholds are missed.
+**Alternatives considered**: The upstream Helm chart of the router (rejected: one router per release with a configuration ConfigMap rendered from its own values, so it cannot mount the per department ConfigMaps of `apps/gateway/chart`). An own cache service (rejected: constitution VII). One router for all departments, separated only by `scope: tenant`: fewer processes, but separation then depends on the router and on a request header. `mode: exact` only: paraphrases would miss, which US6 requires; it is the fallback if the thresholds are missed.
 
 **Cost**: One more Envoy and five router processes, each with its embedding model, and one more hop for marked requests.
 
