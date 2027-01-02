@@ -61,12 +61,71 @@ grep -q ' MAKEFLAGS= ' "$tmp/calls" || fail "MAKEFLAGS reached make"
 GNUMAKEFLAGS=-n run local
 grep -q 'GNUMAKEFLAGS=$' "$tmp/calls" || fail "GNUMAKEFLAGS reached make"
 
-echo "== prod is never success and touches nothing"
+echo "== prod without a temporary cluster is a failure and touches nothing"
 run prod
 [[ "$status" != 0 ]] || fail "prod reported success"
-[[ "$(cat "$tmp/out")" == "failure: the restore in a temporary Nebius cluster is not implemented" ]] ||
+[[ "$(cat "$tmp/out")" == "failure: RESTORE_KUBECONFIG is not set, there is no temporary cluster to restore into" ]] ||
   fail "prod must print one failure line"
 [[ ! -s "$tmp/calls" ]] || fail "prod ran a tool"
+
+cat >"$tmp/bin/kubectl" <<'EOF'
+#!/usr/bin/env bash
+echo "kubectl $* KUBECONFIG=${KUBECONFIG:-}" >>"$FAKE_DIR/calls"
+echo "detail from kubectl" >&2
+case " $* " in
+  *" get namespace argocd "*) [[ -z ${FAKE_ARGOCD:-} ]] || echo namespace/argocd ;;
+  *" get secret "*) [[ -z ${FAKE_NO_SECRET:-} ]] || exit 1 ;;
+  *" get job "*) printf '%s' "${FAKE_JOB-Complete}" ;;
+  *" apply "*) [[ -z ${FAKE_APPLY_FAILS:-} ]] || exit 1 ;;
+esac
+EOF
+cat >"$tmp/bin/helm" <<'EOF'
+#!/usr/bin/env bash
+echo "helm $*" >>"$FAKE_DIR/calls"
+echo "kind: Job"
+EOF
+chmod +x "$tmp/bin/kubectl" "$tmp/bin/helm"
+: >"$tmp/temporary"
+export RESTORE_KUBECONFIG="$tmp/temporary" RESTORE_S3_FQDN=storage.example.test RESTORE_TIMEOUT=2 RESTORE_POLL=1
+removed() { [[ "$(tail -n 1 "$tmp/calls")" == "kubectl -n restore-check delete -f "* ]]; }
+
+echo "== prod without the restore job in the chart is a failure"
+run prod
+[[ "$status" != 0 && "$(last)" == "failure: the restore job is missing"* ]] || fail "reason is not named"
+[[ ! -s "$tmp/calls" ]] || fail "ran a tool without the job"
+mkdir -p "$tmp/repo/platform/data/backup/templates"
+: >"$tmp/repo/platform/data/backup/templates/restore.yaml"
+
+echo "== a completed job is success, and it is removed"
+run prod
+[[ "$status" == 0 && "$(cat "$tmp/out")" == success ]] || fail "a completed job is not a single success line"
+render="helm template restore-check $tmp/repo/platform/data/backup --namespace restore-check"
+render+=" --set restore.enabled=true --set-string s3.fqdn=storage.example.test --show-only templates/restore.yaml"
+grep -qxF "$render" "$tmp/calls" || fail "the job is not rendered from the chart"
+! grep '^kubectl' "$tmp/calls" | grep -qv "KUBECONFIG=$tmp/temporary$" || fail "another cluster was used"
+removed || fail "the job is left behind"
+
+echo "== a failed or unfinished job is a failure without tool output"
+for state in Failed ""; do
+  FAKE_JOB="$state" run prod
+  [[ "$status" != 0 && "$(wc -l <"$tmp/out")" == 1 && "$(last)" == "failure: "* ]] || fail "state '$state' is not one failure line"
+  removed || fail "the job is left behind"
+done
+FAKE_APPLY_FAILS=1 run prod
+[[ "$status" != 0 && "$(wc -l <"$tmp/out")" == 1 && "$(last)" == "failure: "* ]] || fail "a failed apply is not a failure"
+
+echo "== the prod cluster and a cluster without the read key are refused"
+FAKE_ARGOCD=1 run prod
+[[ "$status" != 0 && "$(last)" == *"Argo CD"* ]] || fail "a cluster with Argo CD was accepted"
+! grep -q apply "$tmp/calls" || fail "something was applied"
+FAKE_NO_SECRET=1 run prod
+[[ "$status" != 0 && "$(last)" == *"backup-s3-read"* ]] || fail "the missing Secret is not named"
+! grep -q apply "$tmp/calls" || fail "something was applied"
+
+echo "== a bad storage name is refused"
+RESTORE_S3_FQDN="a.example.test,restore.query=x" run prod
+[[ "$status" != 0 && ! -s "$tmp/calls" ]] || fail "a value with a comma was accepted"
+unset RESTORE_KUBECONFIG RESTORE_S3_FQDN RESTORE_TIMEOUT RESTORE_POLL
 
 echo "== unknown arguments are a failure"
 for args in other "local extra"; do

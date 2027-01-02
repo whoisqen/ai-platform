@@ -1,6 +1,6 @@
 name: restore-check
 
-# Weekly restore check in a temporary Nebius cluster (004 T023). The cluster and the in-cluster job do not exist yet, so an enabled run fails.
+# Weekly restore check in a temporary Nebius cluster (004 T023). Nothing creates that cluster yet, so an enabled run fails.
 on:
   schedule:
     - cron: "23 3 * * 0"
