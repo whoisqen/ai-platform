@@ -1,0 +1,5 @@
+apiVersion: v2
+name: model-weights-claim
+description: Shared volume with the weights of all models.
+type: application
+version: 0.1.0

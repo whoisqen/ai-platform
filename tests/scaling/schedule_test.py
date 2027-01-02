@@ -430,6 +430,60 @@ class WarmupTrafficTest(unittest.TestCase):
                 self.assertEqual(command[3:], ["http://127.0.0.1:8000", record])
                 self.assertGreaterEqual(container["startupProbe"]["timeoutSeconds"], 300)
 
+ASSISTANTS = ROOT / "assistants"
+WARMUP_VALUES = WARMUP.parent / "prod"
+METRICS = ROOT / "apps" / "gateway" / "metrics.yaml"
+
+
+def prod_render(record):
+    """The values files of a prod Application, in the order the chart expects them."""
+    args = ["helm", "template", record, str(CHART), "--namespace", "models"]
+    for path in (CHART / "values.yaml", PROD / f"{record}.yaml", SCHEDULE_PATH, METRICS,
+                 CHART / "values-prod.yaml", WARMUP_VALUES / f"{record}.yaml"):
+        args += ["--values", str(path)]
+    result = subprocess.run(args, capture_output=True, encoding="utf-8", check=False)
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return {d["kind"]: d for d in yaml.safe_load_all(result.stdout) if d}
+
+
+class ProdValuesTest(unittest.TestCase):
+    RECORDS = sorted(p.stem for p in PROD.glob("*.yaml"))
+
+    def test_every_prod_model_scales_on_its_queue_and_schedule(self):
+        pools = load_schedule()["pools"]
+        for record in self.RECORDS:
+            with self.subTest(record):
+                spec = prod_render(record)["ScaledObject"]["spec"]
+                queries = [t["metadata"].get("query", "") for t in spec["triggers"]]
+                self.assertTrue(any("vllm:num_requests_waiting" in q for q in queries))
+                pool = yaml.safe_load((PROD / f"{record}.yaml").read_text(encoding="utf-8"))["pool"]
+                self.assertEqual(bool(cron_triggers(spec)), "starts" in pools[pool])
+
+    def test_gateway_demand_wakes_deepseek(self):
+        spec = prod_render("deepseek")["ScaledObject"]["spec"]
+        demand = yaml.safe_load(METRICS.read_text(encoding="utf-8"))["demand"]["deepseek"]["query"]
+        self.assertIn(demand, [t["metadata"].get("query") for t in spec["triggers"]])
+
+    def test_warmup_values_match_the_assistants(self):
+        self.assertEqual(sorted(p.stem for p in WARMUP_VALUES.glob("*.yaml")), self.RECORDS)
+        for record in self.RECORDS:
+            with self.subTest(record):
+                result = subprocess.run(
+                    [sys.executable, "-B", str(WARMUP.parent / "render.py"), "--by-group", record, str(ASSISTANTS)],
+                    capture_output=True, encoding="utf-8", timeout=30, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                committed = (WARMUP_VALUES / f"{record}.yaml").read_text(encoding="utf-8")
+                self.assertEqual(committed, result.stdout)
+
+    def test_prod_renders_warm_the_department_prompts(self):
+        prompts = json.loads((WARMUP_VALUES / "qwen-shared.yaml").read_text(encoding="utf-8"))["warmupPrompts"]
+        self.assertEqual(
+            sorted(p["system"] for p in prompts),
+            sorted((ASSISTANTS / d / "instructions.md").read_text(encoding="utf-8") for d in ("sales", "support")))
+        (container,) = prod_render("qwen-shared")["Deployment"]["spec"]["template"]["spec"]["containers"]
+        self.assertEqual(json.loads(container["startupProbe"]["exec"]["command"][5]), prompts)
+
 
 if __name__ == "__main__":
     unittest.main()

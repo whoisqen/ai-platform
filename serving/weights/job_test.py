@@ -128,6 +128,66 @@ class JobTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
 
+CATALOG = CHART.parent / "catalog" / "prod"
+
+
+def template(chart, *values):
+    args = ["helm", "template", "release", str(chart), "--namespace", "models"]
+    for path in values:
+        args += ["-f", str(path)]
+    result = subprocess.run(args, capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return [o for o in yaml.safe_load_all(result.stdout) if o]
+
+
+class ProdWeightsTest(unittest.TestCase):
+    """Each prod record has values that render its Job against the one shared claim."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.records = {p.stem: yaml.safe_load(p.read_text(encoding="utf-8")) for p in sorted(CATALOG.glob("*.yaml"))}
+        (cls.claim,) = template(CHART / "claim")
+
+    def job_objects(self, name):
+        return template(CHART, CATALOG / f"{name}.yaml", CHART / "prod" / f"{name}.yaml")
+
+    def test_every_record_has_values_with_its_checksum_list(self):
+        for name, record in self.records.items():
+            with self.subTest(name):
+                values = yaml.safe_load((CHART / "prod" / f"{name}.yaml").read_text(encoding="utf-8"))
+                listing = (CHART / "sums" / f"{record['model']}.sha256").read_bytes()
+                self.assertEqual(values, {"sums": listing.decode()})
+                self.assertEqual(hashlib.sha256(values["sums"].encode()).hexdigest(), record["sha256"])
+
+    def test_claim_is_shared_and_survives_a_sync(self):
+        self.assertEqual(self.claim["kind"], "PersistentVolumeClaim")
+        self.assertEqual(self.claim["spec"]["accessModes"], ["ReadWriteMany"])
+        self.assertEqual(self.claim["spec"]["storageClassName"], "csi-mounted-fs-path-sc")
+        self.assertEqual(
+            self.claim["metadata"]["annotations"]["argocd.argoproj.io/sync-options"], "Prune=false,Delete=false"
+        )
+
+    def test_job_and_server_use_the_declared_claim(self):
+        name_of_claim = self.claim["metadata"]["name"]
+        for name in self.records:
+            with self.subTest(name):
+                objects = self.job_objects(name)
+                self.assertNotIn("PersistentVolumeClaim", [o["kind"] for o in objects])
+                server = template(CHART.parent / "chart", CATALOG / f"{name}.yaml")
+                for kind, found in (("Job", objects), ("Deployment", server)):
+                    (workload,) = [o for o in found if o["kind"] == kind]
+                    volumes = workload["spec"]["template"]["spec"]["volumes"]
+                    claims = [v["persistentVolumeClaim"]["claimName"] for v in volumes if "persistentVolumeClaim" in v]
+                    self.assertEqual(claims, [name_of_claim])
+
+    def test_job_egress_is_limited_to_the_source_hosts(self):
+        hosts = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))["egressFQDNs"]
+        for name in self.records:
+            with self.subTest(name):
+                (policy,) = [o for o in self.job_objects(name) if o["kind"] == "CiliumNetworkPolicy"]
+                self.assertEqual(policy["spec"]["egress"][1]["toFQDNs"], hosts)
+
 
 if __name__ == "__main__":
     unittest.main()

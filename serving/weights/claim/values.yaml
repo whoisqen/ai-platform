@@ -1,0 +1,5 @@
+# the name in weights.claimName of serving/chart and claimName of serving/weights
+claimName: model-weights
+storageClassName: csi-mounted-fs-path-sc
+# one directory per catalog record; the shared filesystem does not enforce the size
+size: 600Gi
