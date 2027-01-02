@@ -5,6 +5,8 @@ import re
 import sys
 
 LIMIT = 1.10
+# 95% of answers from the knowledge base (007 SC-009), in ms
+KNOWLEDGE_LIMIT = 10000
 
 
 def report(data):
@@ -41,10 +43,34 @@ def report(data):
     return lines, failed
 
 
+def knowledge(data):
+    """The knowledge answer target, enforced only for a run that asked for it with SLO=1."""
+    enforced = data["load"].get("slo")
+    lines, failed = [], False
+    for phase in ("P2", "P3", "P4"):
+        if phase not in data["load"]["phases"]:
+            continue
+        p95 = data["metrics"].get(f"knowledge_duration{{phase:{phase}}}", {}).get("values", {}).get("p(95)")
+        if not p95:
+            lines.append(f"NOT VERIFIED F7 knowledge answers in {phase}: none were measured")
+            failed = failed or bool(enforced)
+        elif not enforced:
+            lines.append(f"NOT VERIFIED F7 knowledge answers in {phase}: p95 {p95:.0f} ms, target applies with SLO=1")
+        else:
+            over = p95 > KNOWLEDGE_LIMIT
+            failed = failed or over
+            lines.append(f"{'FAIL' if over else 'PASS'} F7 knowledge answers in {phase}: p95 {p95:.0f} ms")
+    lines.append("NOT VERIFIED F6 first token: measured by `make test-contention SCENARIO=first-token` beside this load")
+    return lines, failed
+
+
 def main(path):
     try:
         with open(path, encoding="utf-8") as source:
-            lines, failed = report(json.load(source))
+            data = json.load(source)
+        lines, failed = report(data)
+        targets, missed = knowledge(data)
+        lines, failed = lines + targets, failed or missed
     except (OSError, ValueError, KeyError) as error:
         print(f"FAIL: no usable summary in {path}: {error}")
         return 1

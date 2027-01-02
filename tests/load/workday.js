@@ -22,6 +22,12 @@ const INLINE_ONLY = env.INLINE_ONLY === '1';
 if (!INLINE_ONLY && !(env.SEARCH_URL && env.FILES_URL)) {
   throw new Error('SEARCH_URL and FILES_URL are required; INLINE_ONLY=1 runs generations only');
 }
+// departments that may call only their closed model (apps/gateway/auth.yaml)
+const CLOSED_GROUPS = ['hr', 'accounting', 'management'];
+const CLOSED_MODEL = env.MODEL_CLOSED;
+// enforce the latency targets of a prod run; evaluate.py reads the flag
+const SLO = env.SLO === '1';
+const REFRESH_SECONDS = positive('REFRESH_SECONDS', 600);
 const TIME_SCALE = positive('TIME_SCALE', 1);
 const PROMPT_SCALE = positive('PROMPT_SCALE', 1);
 // timeout of one request including the queue (A11)
@@ -77,6 +83,7 @@ const errors = new Rate('load_errors');
 const requests = new Counter('load_requests');
 const chatDuration = new Trend('chat_duration', true);
 const chatFirstByte = new Trend('chat_first_byte', true);
+const knowledgeDuration = new Trend('knowledge_duration', true);
 
 const thresholds = {};
 for (const phase of MEASURED) {
@@ -84,6 +91,7 @@ for (const phase of MEASURED) {
   // listed so that the summary keeps the value of the phase
   thresholds[`chat_duration{phase:${phase}}`] = ['p(95)>=0'];
   thresholds[`chat_first_byte{phase:${phase}}`] = ['p(95)>=0'];
+  if (!INLINE_ONLY) thresholds[`knowledge_duration{phase:${phase}}`] = ['p(95)>=0'];
   for (const flow of Object.keys(FLOWS).filter((name) => runs(name, phase))) {
     thresholds[`load_errors{phase:${phase},flow:${flow}}`] = ['rate<0.01'];
     thresholds[`load_requests{phase:${phase},flow:${flow}}`] = ['count>0'];
@@ -120,8 +128,32 @@ function currentPhase() {
   return SELECTED[SELECTED.length - 1];
 }
 
+// access tokens live 15 minutes, shorter than the run, so each unit renews its own
+const cached = {};
+function token(group) {
+  const key = group.toUpperCase();
+  const refresh = env[`REFRESH_TOKEN_${key}`];
+  if (!refresh) return env[`TOKEN_${key}`] || env.TOKEN;
+  if (!cached[group] || Date.now() - cached[group].at > REFRESH_SECONDS * 1000) {
+    const response = http.post(required('TOKEN_URL'), {
+      grant_type: 'refresh_token', client_id: required('TOKEN_CLIENT_ID'), refresh_token: refresh,
+    }, { tags: { flow: 'token' } });
+    // a failed renewal sends no token, and the refused request counts as an error
+    if (response.status !== 200) return undefined;
+    cached[group] = { value: response.json('access_token'), at: Date.now() };
+  }
+  return cached[group].value;
+}
+
+// synthetic users are named load-<group>-<number>; the stride spreads the few units over every group
+function userOf(flow) {
+  if (flow === 'agent') return DEVELOPERS[exec.vu.idInTest % DEVELOPERS.length];
+  return USERS[(exec.vu.idInTest * 37) % USERS.length];
+}
+
 function params(flow, phase, headers) {
-  if (env.TOKEN) headers.Authorization = `Bearer ${env.TOKEN}`;
+  const bearer = token(userOf(flow).split('-')[1]);
+  if (bearer) headers.Authorization = `Bearer ${bearer}`;
   headers['X-Load-Flow'] = flow;
   return { headers, timeout: TIMEOUT, tags: { phase, flow } };
 }
@@ -134,12 +166,13 @@ function record(ok, flow, phase) {
 function generate(flow) {
   const spec = FLOWS[flow];
   const phase = currentPhase();
-  const users = flow === 'agent' ? DEVELOPERS : USERS;
+  const user = userOf(flow);
+  const closed = CLOSED_MODEL && CLOSED_GROUPS.includes(user.split('-')[1]);
   const body = JSON.stringify({
-    model: MODELS[spec.pool],
+    model: closed ? CLOSED_MODEL : MODELS[spec.pool],
     stream: true,
     max_tokens: Math.max(1, Math.round(spec.output * PROMPT_SCALE)),
-    user: users[exec.vu.idInTest % users.length],
+    user,
     messages: [{ role: 'user', content: PROMPTS[flow] }],
   });
   const response = http.post(`${BASE_URL}/chat/completions`, body,
@@ -151,6 +184,7 @@ function generate(flow) {
     chatDuration.add(response.timings.duration, { phase });
     chatFirstByte.add(response.timings.waiting, { phase });
   }
+  return ok ? response.timings.duration : undefined;
 }
 
 export function agent() {
@@ -162,6 +196,7 @@ export function chat() {
 }
 
 export function search() {
+  let lookup;
   if (!INLINE_ONLY) {
     const phase = currentPhase();
     const call = JSON.stringify({
@@ -172,9 +207,13 @@ export function search() {
       'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
     }));
     const body = String(response.body);
-    record(response.status === 200 && body.includes('"result"') && !body.includes('"isError":true'), 'search', phase);
+    const found = response.status === 200 && body.includes('"result"') && !body.includes('"isError":true');
+    record(found, 'search', phase);
+    if (found) lookup = { phase, duration: response.timings.duration };
   }
-  generate('search');
+  const answer = generate('search');
+  // an answer from the knowledge base is the search call and the generation (007 SC-009)
+  if (lookup && answer !== undefined) knowledgeDuration.add(lookup.duration + answer, { phase: lookup.phase });
 }
 
 export function files() {
@@ -190,6 +229,7 @@ export function files() {
 export function handleSummary(data) {
   data.load = {
     phases: SELECTED, models: MODELS, inlineOnly: INLINE_ONLY, timeScale: TIME_SCALE, promptScale: PROMPT_SCALE,
+    slo: SLO,
   };
   return { [env.SUMMARY || 'load-summary.json']: JSON.stringify(data, null, 2) };
 }

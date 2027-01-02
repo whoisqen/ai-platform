@@ -160,7 +160,9 @@ class WorkdayTest(unittest.TestCase):
             expected = "stub-closed" if closed else ("stub-code" if model == "stub-code" else "stub-shared")
             self.assertEqual(model, expected, group)
             self.assertEqual(header, f"Bearer t-{group}" if f"TOKEN_{group.upper()}" in tokens else "Bearer t-other")
-        self.assertTrue({"hr", "accounting", "developers"} <= {group for _, _, group in stub.sent})
+        # the chat, search and files flows reach every department, not only the developers
+        self.assertEqual({group for _, _, group in stub.sent}, {"developers", "support", "sales", "product",
+                                                                "marketing", "accounting", "hr", "management"})
 
     def test_expiring_tokens_are_refreshed(self):
         refresh = {f"REFRESH_TOKEN_{g.upper()}": f"r-{g}" for g in
