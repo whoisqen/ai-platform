@@ -1,5 +1,5 @@
 # Series names exposed by the pinned components, one per line; checked by scripts/checks/dashboard_metrics.py.
-# Source-derived from the references in observability/README.md, not captured from a running platform.
+# The gen_ai_* names are captured from a running gateway; the others are source-derived (observability/README.md).
 # Do not add a name only to make a panel pass: confirm it in the component first.
 
 # Prometheus 3.17.0 (synthetic and own)
@@ -16,7 +16,7 @@ kube_deployment_spec_replicas
 kubelet_volume_stats_available_bytes
 kubelet_volume_stats_capacity_bytes
 
-# Agent Router 1.3.0: internal/metrics/genai.go and tests/data-plane/vcr/prometheus_metrics_test.go
+# Agent Router 1.3.0: /metrics of envoyproxy/ai-gateway-cli:v1.3.0 with a stub backend, 2027-01-02
 gen_ai_client_token_usage_bucket
 gen_ai_client_token_usage_sum
 gen_ai_client_token_usage_count
