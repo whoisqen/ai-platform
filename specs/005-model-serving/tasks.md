@@ -99,7 +99,7 @@
 - [ ] T050 [US5] Verify the thinking mode of Qwen4-35B-A3B on the pinned vLLM version and how a request switches it; record in `research.md`
 - [x] T051 [US5] Allow DeepSeek only to the `developers` token group in `apps/gateway/auth.yaml`
 - [x] T052 [US5] Make fallback one-way, DeepSeek to Qwen for developers, in `apps/gateway/fallback.yaml`
-- [x] T053 [US5] Limit concurrent reasoning requests in `apps/gateway/limits.yaml`, limit reasoning length with `thinking_token_budget`, and give `code` the higher vLLM queue priority in `apps/gateway/queue.yaml`. `make test-gateway` checks the rendered limits and priorities
+- [x] T053 [US5] Limit concurrent reasoning requests in `apps/gateway/limits.yaml`, limit reasoning length with `thinking_token_budget`, and give `code` the higher vLLM queue priority in `apps/gateway/queue.yaml`. `make test-gateway` checks the rendered limits and priorities, `make test-models` that every department server runs with `--scheduling-policy priority`
 
 ## Phase 11: User Story 6 - Narrow semantic cache (P3)
 
