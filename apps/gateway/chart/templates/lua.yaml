@@ -6,7 +6,8 @@
 {{- end }}
 {{- end }}
 {{- $fileLimits := (.Values.fileLimits).lua }}
-{{- if and (or $department $fileLimits) (not .Values.canaryOnly) }}
+{{- if not .Values.canaryOnly }}
+{{- $uniqueKeys := required "unique-keys.lua is missing or empty" (.Files.Get "unique-keys.lua") }}
 # One policy for every Lua script: Envoy Gateway attaches only one EnvoyExtensionPolicy to the Gateway.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyExtensionPolicy
@@ -42,6 +43,10 @@ spec:
           end
         end
     {{- end }}
+    # Repeated JSON keys (005 T023): in every profile, before any script that reads the body.
+    - type: Inline
+      inline: |
+        {{- $uniqueKeys | nindent 8 }}
     {{- with $fileLimits }}
     # File limits: present only with ../file-limits/values.yaml.
     - type: Inline
