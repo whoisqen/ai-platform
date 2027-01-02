@@ -15,7 +15,7 @@ Runners are hosted by GitHub; no runner lives inside a platform cluster. Pull re
 | Workflow | What it checks |
 | --- | --- |
 | `checks` | Pre-commit hooks, secret scan of the history, repository structure, the `checks-test` targets that the changed paths select (all of them on `main` and for unmapped paths), and chart checks for changed services |
-| `cluster-ci` | A temporary `ci` cluster with the changed components of the pull request, delivered by commit id; not run yet |
+| `cluster-ci` | A temporary `ci` cluster with the changed components of a pull request or of a push to `main`, delivered by commit id |
 | `manifests` | Chart renders for every profile, manifest schemas, the public image policy, secrets in forks |
 | `infra` | OpenTofu format, validation and mocked tests, infrastructure policies |
 | `models` | Model catalog and serving chart |

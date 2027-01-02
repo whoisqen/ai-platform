@@ -169,12 +169,12 @@ class DeployTest(unittest.TestCase):
 
 
 class WorkflowTest(unittest.TestCase):
-    def test_pull_requests_get_a_ci_cluster_with_their_own_commit(self):
+    def test_pull_requests_and_main_get_a_ci_cluster_with_their_own_commit(self):
         path = REPO / ".github" / "workflows" / "cluster-ci.yml"
         self.assertTrue(path.is_file(), ".github/workflows/cluster-ci.yml is missing")
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         # PyYAML reads the key "on" as True; a paths filter would leave a required check pending
-        self.assertEqual(workflow[True], {"pull_request": None})
+        self.assertEqual(workflow[True], {"pull_request": None, "push": {"branches": ["main"]}})
         self.assertEqual(workflow["permissions"], {"contents": "read"})
         (job,) = workflow["jobs"].values()
         self.assertEqual(job["runs-on"], "ubuntu-24.04")
@@ -189,6 +189,44 @@ class WorkflowTest(unittest.TestCase):
         # the Git storage of the cluster rejects a push from a shallow clone
         (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
         self.assertEqual(checkout["with"]["fetch-depth"], 0)
+
+    def test_runs_on_main_are_never_cancelled_or_replaced(self):
+        workflow = yaml.safe_load((REPO / ".github" / "workflows" / "cluster-ci.yml").read_text(encoding="utf-8"))
+        # a group per commit on main: a shared group drops a pending run even without cancel-in-progress
+        self.assertEqual(workflow["concurrency"], {
+            "group": "cluster-ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}",
+            "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+        })
+
+    def test_the_base_is_the_first_parent_of_a_pull_request_and_the_previous_head_of_a_push(self):
+        workflow = yaml.safe_load((REPO / ".github" / "workflows" / "cluster-ci.yml").read_text(encoding="utf-8"))
+        (job,) = workflow["jobs"].values()
+        (step,) = [step for step in job["steps"] if step.get("id") == "changed"]
+        self.assertEqual(step["env"], {"BEFORE": "${{ github.event.before }}"})
+        with tempfile.TemporaryDirectory(prefix="select-") as temporary:
+            work = pathlib.Path(temporary)
+            (work / "scripts" / "ci").mkdir(parents=True)
+            (work / "scripts" / "ci" / "changed-images.py").write_text('print("[]")\n', encoding="utf-8")
+            deploy = work / "scripts" / "ci" / "deploy.sh"
+            deploy.write_text('#!/usr/bin/env bash\nmkdir -p "${!#}"\n: >"${!#}/selected"\n', encoding="utf-8")
+            deploy.chmod(0o755)
+            git = ["git", "-C", temporary, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+            subprocess.run([*git, "init", "-q"], check=True)
+            for _ in range(2):
+                subprocess.run([*git, "commit", "-qm", "change", "--allow-empty"], check=True)
+            parent = subprocess.run([*git, "rev-parse", "HEAD^1"], check=True, capture_output=True, encoding="utf-8").stdout.strip()
+            for event, before, base in (
+                ("pull_request", "", parent), ("push", "1" * 40, "1" * 40), ("push", "0" * 40, "0" * 40),
+            ):
+                with self.subTest(event=event, before=before):
+                    output = work / "output"
+                    output.write_text("", encoding="utf-8")
+                    env = {
+                        **os.environ, "GITHUB_EVENT_NAME": event, "BEFORE": before,
+                        "GITHUB_OUTPUT": str(output), "RUNNER_TEMP": temporary,
+                    }
+                    subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], cwd=work, env=env, check=True)
+                    self.assertIn(f"base={base}\n", output.read_text(encoding="utf-8"))
 
     def test_the_administrator_login_is_checked_on_the_ci_cluster_without_keycloak(self):
         workflow = yaml.safe_load((REPO / ".github" / "workflows" / "cluster-ci.yml").read_text(encoding="utf-8"))
