@@ -20,9 +20,13 @@ SCRIPT = pathlib.Path(__file__).with_name("scale_test.js")
 class Platform(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, fault):
+    request_queue_size = 256
+
+    def __init__(self, fault, floor=0, busy=7):
         super().__init__(("127.0.0.1", 0), Handler)
         self.fault = fault
+        # minimum replicas of the schedule and running requests per replica that add the next one
+        self.floor, self.busy = floor, busy
         self.lock = threading.Lock()
         self.active = 0
         self.seen = collections.deque()
@@ -41,7 +45,9 @@ class Platform(http.server.ThreadingHTTPServer):
             return 1 if deployment in self.woken else 0
         if self.fault == "over":
             return 5
-        wanted = min(4, math.ceil(self.load() / 7))
+        wanted = max(self.floor, min(4, math.ceil(self.load() / self.busy)))
+        if self.fault == "early" and self.load():
+            wanted = 2
         return min(wanted, 1) if self.fault == "stuck" else wanted
 
 
@@ -77,18 +83,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
             server.served.append((model, self.headers.get("Authorization")))
             if server.fault == "wakes-closed":
                 server.woken.add(own)
-        time.sleep(0.2)
+        long = body["max_tokens"] >= 10000
+        time.sleep(6 if long else server.short)
         with server.lock:
             server.active -= 1
         if server.fault == "drop" and number == 5:
             self.reply(500, {})
             return
-        finish = None if server.fault == "cut" else "stop"
+        finish = None if server.fault == "cut" or (long and server.fault == "cut-long") else "stop"
         self.reply(200, {"model": answered, "choices": [{"finish_reason": finish}]})
 
 
-def run(scenario, fault=None, **env):
-    server = Platform(fault)
+def run(scenario, fault=None, floor=0, busy=7, short=0.2, **env):
+    server = Platform(fault, floor, busy)
+    server.short = short
     thread = threading.Thread(target=server.serve_forever)
     thread.start()
     url = f"http://127.0.0.1:{server.server_port}"
@@ -130,6 +138,50 @@ class NightTest(unittest.TestCase):
     def test_a_pool_that_starts_at_night_fails_the_run(self):
         result, _ = run("night", "wakes-closed")
         self.assertNotEqual(result.returncode, 0, result.stdout)
+
+
+class SlotsTest(unittest.TestCase):
+    def test_load_steps_follow_the_slots_of_a_replica(self):
+        result, _ = run("cycle", busy=14, SLOTS="20")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class ThresholdTest(unittest.TestCase):
+    def test_the_second_replica_comes_only_above_the_busy_share(self):
+        result, _ = run("threshold", floor=1)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_replica_added_too_early_or_never_fails(self):
+        for fault in ("early", "stuck", "drop"):
+            with self.subTest(fault):
+                result, _ = run("threshold", fault, floor=1)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+
+
+class LimitTest(unittest.TestCase):
+    def test_every_request_of_the_burst_is_answered_with_four_replicas(self):
+        result, served = run("limit", floor=2, short=1, REQUESTS="60")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(served), 60)
+
+    def test_a_fifth_replica_a_lost_request_or_an_unreached_limit_fails(self):
+        for fault in ("over", "drop", "stuck"):
+            with self.subTest(fault):
+                result, _ = run("limit", fault, floor=2, short=1, REQUESTS="60")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+
+
+class DrainTest(unittest.TestCase):
+    def test_long_answers_are_finished_while_the_replicas_step_down(self):
+        result, served = run("drain", floor=1, short=1)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(served), 10)
+
+    def test_a_cut_answer_or_no_step_down_fails(self):
+        for fault, floor in (("cut-long", 1), (None, 2), ("stuck", 1)):
+            with self.subTest(fault=fault, floor=floor):
+                result, _ = run("drain", fault, floor=floor, short=1)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
 
 
 if __name__ == "__main__":

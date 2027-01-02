@@ -32,17 +32,26 @@ const WAIT = positive('WAIT_SECONDS', 1200);
 // longer than the drain of a stopping replica
 const TIMEOUT = env.TIMEOUT || '900s';
 const LIMIT = 4;
+// running requests of one replica that add the next one: 70% of the server slots (006 US2.1)
+const BUSY = positive('SLOTS', 10) * 0.7;
+const REQUESTS = positive('REQUESTS', 700);
+const LONG_TOKENS = positive('LONG_TOKENS', 30000);
+const LONG = 4;
 
 // concurrent generations and expected replicas, scenario N1 of README.md
 const STEPS = [
   { vus: 0, replicas: 0, seconds: STAGE },
   { vus: 1, replicas: 1, seconds: STAGE },
-  { vus: 10, replicas: 2, seconds: STAGE },
-  { vus: 17, replicas: 3, seconds: STAGE },
-  { vus: 24, replicas: LIMIT, seconds: STAGE },
+  ...[2, 3, LIMIT].map((replicas) => ({ vus: Math.floor(BUSY * (replicas - 1)) + 3, replicas, seconds: STAGE })),
   { vus: 0, replicas: 0, seconds: IDLE },
 ];
-const TOTAL = STEPS.reduce((sum, step) => sum + step.seconds, 0);
+// scenario N2: just below and just above the share that adds the second replica
+const THRESHOLD = [
+  { vus: Math.floor(BUSY) - 2, replicas: 1, seconds: STAGE },
+  { vus: Math.ceil(BUSY) + 2, replicas: 2, seconds: STAGE },
+];
+const PLAN = SCENARIO === 'threshold' ? THRESHOLD : STEPS;
+const TOTAL = PLAN.reduce((sum, step) => sum + step.seconds, 0);
 
 // night requests: the pool stays off and the fallback answers, only DeepSeek starts
 const NIGHT = [
@@ -53,30 +62,41 @@ const NIGHT = [
 
 const lost = new Rate('lost_requests');
 const answers = new Counter('primary_answers');
+const outlived = new Counter('answers_outliving_step_down');
 
 function stages() {
   const result = [];
-  for (const step of STEPS) {
+  for (const step of PLAN) {
     result.push({ duration: '0s', target: step.vus });
     result.push({ duration: `${step.seconds}s`, target: step.vus });
   }
   return result;
 }
 
-const SCENARIOS = {
-  cycle: {
+const STEPPED = {
     load: {
       executor: 'ramping-vus', exec: 'load', startVUs: 0, stages: stages(),
       // a request in flight at a step down is finished, not interrupted
       gracefulRampDown: TIMEOUT, gracefulStop: TIMEOUT,
     },
     watch: { executor: 'per-vu-iterations', exec: 'watch', vus: 1, iterations: 1, maxDuration: `${TOTAL + 60}s` },
+};
+const once = (exec, vus, iterations = 1) => ({ executor: 'per-vu-iterations', exec, vus, iterations, maxDuration: '2h' });
+
+const SCENARIOS = {
+  cycle: STEPPED,
+  threshold: STEPPED,
+  limit: { burst: once('burst', REQUESTS), cap: once('cap', 1) },
+  drain: {
+    long: once('long', LONG),
+    short: once('short', Math.floor(BUSY) + 3 - LONG),
+    stepdown: once('stepdown', 1),
   },
   night: {
     night: { executor: 'per-vu-iterations', exec: 'night', vus: 1, iterations: 1, maxDuration: '1h' },
   },
 };
-if (!SCENARIOS[SCENARIO]) throw new Error(`SCENARIO: cycle or night, not ${SCENARIO}`);
+if (!SCENARIOS[SCENARIO]) throw new Error(`SCENARIO: ${Object.keys(SCENARIOS).join(', ')}, not ${SCENARIO}`);
 
 export const options = {
   scenarios: SCENARIOS[SCENARIO],
@@ -84,15 +104,16 @@ export const options = {
     lost_requests: ['rate==0'],
     checks: ['rate==1'],
     ...(SCENARIO === 'cycle' ? { primary_answers: ['count>0'] } : {}),
+    ...(SCENARIO === 'drain' ? { answers_outliving_step_down: ['count>0'] } : {}),
   },
 };
 
 // returns the model that answered, or nothing when the request is lost
-function ask(model, token) {
+function ask(model, token, tokens = 500) {
   const headers = { 'Content-Type': 'application/json' };
   if (env[token]) headers.Authorization = `Bearer ${env[token]}`;
   const response = http.post(`${BASE_URL}/v1/chat/completions`,
-    JSON.stringify({ model, messages: [{ role: 'user', content: 'Count to one hundred.' }], max_tokens: 500 }),
+    JSON.stringify({ model, messages: [{ role: 'user', content: 'Count to one hundred.' }], max_tokens: tokens }),
     { headers, timeout: TIMEOUT });
   let answered;
   if (response.status === 200) {
@@ -125,7 +146,7 @@ export function load() {
 
 export function watch() {
   let end = exec.scenario.startTime;
-  for (const [index, step] of STEPS.entries()) {
+  for (const [index, step] of PLAN.entries()) {
     end += step.seconds * 1000;
     let ready;
     let highest = 0;
@@ -142,6 +163,47 @@ export function watch() {
     });
     sleep(Math.max(0, (end - Date.now()) / 1000));
   }
+}
+
+export function burst() {
+  ask(MODEL, 'TOKEN_DEVELOPER', 100);
+}
+
+// scenario N3: the burst asks for far more than the limit, which is reached and never passed
+export function cap() {
+  let highest = 0;
+  let quiet = 0;
+  // two polling intervals after the start; the burst itself may finish earlier
+  const deadline = Date.now() + STAGE * 1000;
+  while (Date.now() < deadline && quiet < 1) {
+    const wanted = replicas('spec', DEPLOYMENT) || 0;
+    highest = Math.max(highest, wanted);
+    if (wanted > LIMIT) quiet = 1;
+    sleep(0.2);
+  }
+  check(highest, {
+    [`at most ${LIMIT} replicas`]: (n) => n <= LIMIT,
+    [`the limit of ${LIMIT} replicas was reached, otherwise NOT VERIFIED`]: (n) => n >= LIMIT,
+  });
+}
+
+// scenario N6: when a long answer arrives after the step down, the stopping replica did not cut it
+export function long() {
+  if (ask(MODEL, 'TOKEN_DEVELOPER', LONG_TOKENS) && replicas('ready', DEPLOYMENT) === 1) outlived.add(1);
+}
+
+export function short() {
+  ask(MODEL, 'TOKEN_DEVELOPER');
+}
+
+export function stepdown() {
+  const deadline = Date.now() + STAGE * 1000;
+  let ready = 0;
+  while (ready !== 2 && Date.now() < deadline) {
+    ready = replicas('ready', DEPLOYMENT);
+    if (ready !== 2) sleep(0.2);
+  }
+  check(ready, { 'a second replica serves the load before the step down': (n) => n === 2 });
 }
 
 export function night() {
