@@ -33,7 +33,7 @@ cleanup() {
 trap cleanup EXIT
 
 until_ok() { # seconds description command...
-  local deadline=$((SECONDS + $1)) what=$2
+  local deadline=$((SECONDS + ${DEMO_TIMEOUT:-$1})) what=$2
   shift 2
   until "$@"; do
     ((SECONDS < deadline)) || fail "$what"

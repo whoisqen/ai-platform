@@ -31,16 +31,11 @@ Two settings are needed only for simulated nodes: `enable-csi-node-aware-schedul
 ## Depends on
 
 - cert-manager (prod), the Kubernetes API server and cluster DNS.
-- There is no Argo CD application for this chart yet.
+- Argo CD installs it in `local`: `clusters/local/apps/cluster-autoscaler.yaml`.
 
 ## Verification
 
 - `make test-priorities`: matching order, without a cluster.
 - `make test-nodes`: chart render, image digests and policy, without a cluster.
-- `AIP_LIVE=1 make test-nodes` on a cluster with the chart installed: scale-up, fallback to a regular server, removal. Takes about 25 minutes. Install:
-
-```sh
-helm dependency build platform/gpu/cluster-autoscaler
-helm upgrade --install cluster-autoscaler platform/gpu/cluster-autoscaler -n cluster-autoscaler --create-namespace \
-  -f platform/gpu/cluster-autoscaler/values-local.yaml
-```
+- `make test-nodes` also runs the live scenarios of `tests/scaling/nodes_live.sh` against a stub cluster.
+- `AIP_LIVE=1 make test-nodes` on the local cluster: scale-up, fallback to a regular server, removal. Takes about 25 minutes.

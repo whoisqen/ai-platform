@@ -13,7 +13,7 @@
 Блокує всі сценарії нижче.
 
 - [x] T002 Описати єдиний формат результату тестів у `tests/quality/result.schema.json`
-- [ ] T003 Описати мережеві правила сервісів етапу й перевірити дозволений і заборонений напрямок: `tests/network/release_test.sh`
+- [x] T003 Describe the network rules of the stage services and check the allowed and forbidden directions in `tests/network/release_test.sh`. `make test-release-network` checks them on the manifests
 
 ## Phase 3: User Story 1 - Погіршення не проходить (P1)
 

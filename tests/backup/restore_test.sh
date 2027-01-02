@@ -122,7 +122,9 @@ restore_and_verify() { # directory-with-<kind>/-subdirectories expected-control-
 }
 
 offline() (
-  pg=$(find /usr/lib/postgresql/*/bin -maxdepth 0 2>/dev/null | sort -V | tail -n 1)
+  # a directory with client tools only must not hide a server installed elsewhere
+  pg=$(find /usr/lib/postgresql/*/bin/initdb 2>/dev/null | sort -V | tail -n 1 || true)
+  pg=${pg%/initdb}
   [[ -n $pg ]] || pg=$(dirname "$(command -v initdb || echo /missing/initdb)")
   [[ -x $pg/initdb ]] || fail "PostgreSQL server binaries (initdb) are not installed"
 
