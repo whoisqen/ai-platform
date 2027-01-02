@@ -82,7 +82,7 @@ PYTHONPATH=<directory> python3 tests/quality/calibrate.py --judge <module>:<func
 
 `assistant:current` and `assistant:candidate` answer a question as `run.py` expects: for a knowledge question `search_docs` of the search server with the role's token, then the gateway with the fragments as data, both at temperature 0. The search query is the question without the set instruction. A retrieved document is the fragment's `path`, which assumes one indexer source with department directories (`support/`, `sales/`). `assistant:ask` calls the judge.
 
-They can vary only the model. The candidate refuses to run unless `CHANGE` is `model`, the prompt and index versions are equal and the model names differ. The instructions in `assistants/` are not sent.
+Every reply must name the model that was asked for, so a fallback of the gateway to another pool ends the run. Where a gateway name differs from the name the server answers with (`code` served by `deepseek`), set `CURRENT_SERVED_MODEL`, `CANDIDATE_SERVED_MODEL` or `JUDGE_SERVED_MODEL`. They can vary only the model. The candidate refuses to run unless `CHANGE` is `model`, the prompt and index versions are equal and the model names differ. The instructions in `assistants/` are not sent.
 
 The run fails if search reports a mode other than `hybrid` (the server falls back to words when the embedding model or the reranker fails) or returns no fragments: either would lower the baseline and hide a worse candidate.
 

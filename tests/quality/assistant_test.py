@@ -23,8 +23,13 @@ FRAGMENT = {"text": DOCUMENT, "source": "docs", "path": "support/ticket-prioriti
 FOUND = {"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"mode": "hybrid", "fragments": [FRAGMENT]}}}
 
 
-def completion(content):
-    return {"choices": [{"message": {"role": "assistant", "content": content}}]}
+# the fake server puts the requested model name in place of this, as a server answering for itself would
+ECHO = "echo"
+
+
+def completion(content, model=ECHO):
+    reply = {"choices": [{"message": {"role": "assistant", "content": content}}]}
+    return reply if model is None else {**reply, "model": model}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -32,6 +37,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.requests.append((self.path, dict(self.headers), body))
         status, kind, reply, headers = self.server.replies[self.path]
+        reply = reply.replace(b'"model": "echo"', b'"model": ' + json.dumps(body.get("model")).encode())
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(reply)))
@@ -133,6 +139,24 @@ class AssistantTest(unittest.TestCase):
             with self.subTest(name=name, value=value), mock.patch.dict("os.environ", {name: value}):
                 self.failure(lambda: assistant.candidate("support", "kn-1", PROMPT, True))
         self.assertEqual(self.server.requests, [])
+
+    def test_an_answer_of_another_model_ends_the_run(self):
+        # The gateway falls back to another pool without an error, so the run would grade the wrong model.
+        for served in ("qwen-shared", None, 7):
+            with self.subTest(served=served):
+                self.reply("/gateway/v1/chat/completions", completion("In 30 minutes.", model=served))
+                self.assertIn("another model", self.failure(self.ask_current))
+
+    def test_a_client_model_name_is_checked_against_the_server_behind_it(self):
+        self.reply("/gateway/v1/chat/completions", completion("In 30 minutes.", model="deepseek"))
+        with mock.patch.dict("os.environ", {"CURRENT_SERVED_MODEL": "deepseek"}):
+            self.assertEqual(self.ask_current()[0], "In 30 minutes.")
+        with mock.patch.dict("os.environ", {"CURRENT_SERVED_MODEL": "deepseek", "CANDIDATE_SERVED_MODEL": "deepseek"}):
+            self.assertIn("current model", self.failure(lambda: assistant.candidate("support", "kn-1", PROMPT, True)))
+
+    def test_the_judge_must_answer_as_the_pinned_model(self):
+        self.reply("/judge/v1/chat/completions", completion("verdict", model="new-model"))
+        self.assertIn("another model", self.failure(lambda: assistant.ask([{"role": "user", "content": "grade"}])))
 
     def test_search_needs_the_token_of_the_role(self):
         self.assertIn("TOKEN_SALES", self.failure(lambda: self.ask_current(role="sales")))

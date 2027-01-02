@@ -95,20 +95,29 @@ def _search(query, token):
     return found
 
 
-def _chat(step, url, model, messages, token=None):
+def _served(side, model):
+    """The name the server behind a gateway model answers with; they differ only for client model names."""
+    return os.environ.get(f"{side}_SERVED_MODEL", "").strip() or model
+
+
+def _chat(step, url, model, served, messages, token=None):
     body = {"model": model, "messages": messages, "temperature": 0}
     _, reply = _post(step, f"{url.rstrip('/')}/v1/chat/completions", body, token)
     try:
-        content = json.loads(reply)["choices"][0]["message"]["content"]
-    except (ValueError, TypeError, KeyError, IndexError, RecursionError):
-        content = None
+        data = json.loads(reply)
+        content, answered = data["choices"][0]["message"]["content"], data.get("model")
+    except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
+        content = answered = None
     if not isinstance(content, str):
         raise AssistantError(f"{step}: the reply has no answer text")
+    # The gateway can fall back to another pool without an error, which would grade the wrong model.
+    if answered != served:
+        raise AssistantError(f"{step}: another model answered, or the reply names none")
     return content
 
 
-def _answer(model_setting, role, prompt, search):
-    model, gateway = _setting(model_setting), _setting("GATEWAY_URL")
+def _answer(side, role, prompt, search):
+    model, gateway = _setting(f"{side}_MODEL"), _setting("GATEWAY_URL")
     name = f"TOKEN_{role.upper()}"
     # A gateway with token checks needs it for tasks too; without checks it may be absent.
     token = _setting(name) if search else os.environ.get(name, "").strip()
@@ -119,13 +128,13 @@ def _answer(model_setting, role, prompt, search):
         data = json.dumps([{"document": document, "text": text} for document, text in fragments], ensure_ascii=False)
         messages = [{"role": "system", "content": DATA_RULE},
                     {"role": "user", "content": f"{prompt}\n\nDocument fragments:\n{data}"}]
-    answer = _chat("model", gateway, model, messages, token)
+    answer = _chat("model", gateway, model, _served(side, model), messages, token)
     latency = round((time.monotonic() - started) * 1000)
     return answer, [document for document, _ in fragments], [text for _, text in fragments], latency
 
 
 def current(role, question_id, prompt, search):
-    return _answer("CURRENT_MODEL", role, prompt, search)
+    return _answer("CURRENT", role, prompt, search)
 
 
 def candidate(role, question_id, prompt, search):
@@ -135,11 +144,13 @@ def candidate(role, question_id, prompt, search):
     for kind in ("PROMPT", "INDEX"):
         if _setting(f"CURRENT_{kind}") != _setting(f"CANDIDATE_{kind}"):
             raise AssistantError(f"this client tests only a model change: the {kind.lower()} versions differ")
-    if _setting("CURRENT_MODEL") == _setting("CANDIDATE_MODEL"):
+    names = [(_setting(f"{side}_MODEL"), _served(side, _setting(f"{side}_MODEL"))) for side in ("CURRENT", "CANDIDATE")]
+    if names[0][0] == names[1][0] or names[0][1] == names[1][1]:
         raise AssistantError("the candidate model is the current model")
-    return _answer("CANDIDATE_MODEL", role, prompt, search)
+    return _answer("CANDIDATE", role, prompt, search)
 
 
 def ask(messages):
     """The judge: messages -> reply text at temperature 0."""
-    return _chat("judge", _setting("JUDGE_URL"), _setting("JUDGE_MODEL"), messages)
+    model = _setting("JUDGE_MODEL")
+    return _chat("judge", _setting("JUDGE_URL"), model, _served("JUDGE", model), messages)
